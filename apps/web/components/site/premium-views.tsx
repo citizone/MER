@@ -52,7 +52,7 @@ export function BookingView() {
 				title={t("mer.landing.bookingTitle")}
 				lead={t("mer.landing.bookingLead")}
 				visualSlug="portfolio"
-				visualSrc="/images/mer-hq-booking.svg"
+				visualSrc="/images/mer-wide-hq-booking.svg"
 				visualAlt={t("mer.landing.bookingSeoTitle")}
 				crumbs={[
 					{ href: "/", label: t("mer.landing.navHome") },

@@ -8,7 +8,7 @@ export const PAIN_CATEGORIES_1: PainCategory[] = [
 			vi: "Mất khách vì trả lời chậm, dữ liệu khách nằm rải rác trong Excel và Zalo, nhân viên nghỉ việc mang theo lịch sử chăm sóc, website rẻ phải làm lại nhiều lần — chuyên mục này gọi đúng từng nỗi lo của chủ doanh nghiệp và chỉ ra cách MER Platform xử lý tận gốc bằng CRM, dữ liệu tập trung và một nền tảng code tay bền vững, thay vì vá víu ngắn hạn.",
 			en: "Losing customers to slow replies, customer data scattered across Excel and Zalo, staff departures taking care history with them, cheap websites rebuilt again and again — this category names each worry business owners actually carry and shows how MER Platform fixes it at the root with CRM, centralised data and a durable hand-coded platform instead of short-term patchwork.",
 		},
-		image: "/images/mer-pain-crm-care.svg",
+		image: "/images/mer-wide-pain-crm-care.svg",
 		imageAlt: {
 			vi: "Đội chăm sóc khách hàng theo dõi hồ sơ khách tập trung trên một màn hình CRM",
 			en: "A customer care team following centralised customer profiles on one CRM screen",
@@ -21,7 +21,7 @@ export const PAIN_CATEGORIES_1: PainCategory[] = [
 			vi: "AI hỗ trợ vận hành, dashboard thời gian thực, tự động hóa, bán hàng đa kênh và cách người dùng tìm kiếm thông tin đang thay đổi — nhưng xu hướng chỉ có giá trị khi đứng trên nền dữ liệu và kỹ thuật vững. Chuyên mục này phân tích xu hướng CRM, ERP, omnichannel và SEO 2026–2027 theo hướng bền: chọn đúng thứ doanh nghiệp cần, tránh chạy theo trào lưu rồi trả giá dài hạn.",
 			en: "AI-assisted operations, real-time dashboards, automation, multichannel selling and changing search behaviour — but a trend only pays off when it stands on solid data and engineering. This category analyses CRM, ERP, omnichannel and SEO trends for 2026–2027 the durable way: adopt what the business truly needs and avoid chasing hype that costs more in the long run.",
 		},
-		image: "/images/mer-pain-ai-ops.svg",
+		image: "/images/mer-wide-pain-ai-ops.svg",
 		imageAlt: {
 			vi: "Dashboard vận hành có AI hỗ trợ, biểu đồ và cảnh báo cập nhật theo thời gian thực",
 			en: "An AI-assisted operations dashboard with charts and alerts updating in real time",
@@ -34,7 +34,7 @@ export const PAIN_CATEGORIES_1: PainCategory[] = [
 			vi: "CRM là gì, khi nào doanh nghiệp thật sự cần CRM, ERP cho doanh nghiệp vừa triển khai thế nào để không quá sức, và vì sao CRM + ERP trên một lõi dữ liệu thắng các phần mềm rời rạc — chuyên mục này giải thích thẳng, dễ hiểu, gắn với module thật của MER Platform để chủ doanh nghiệp ra quyết định đầu tư đúng ngay từ đầu.",
 			en: "What CRM is, when a business truly needs it, how mid-sized companies should roll out ERP without overreaching, and why CRM + ERP on one data core beats disconnected software — this category explains it plainly, tied to real MER Platform modules, so owners can make the right investment decision from the start.",
 		},
-		image: "/images/mer-pain-erp-command.svg",
+		image: "/images/mer-wide-pain-erp-command.svg",
 		imageAlt: {
 			vi: "Trung tâm điều hành ERP hiển thị bán hàng, kho và tài chính trên cùng một hệ thống",
 			en: "An ERP command centre showing sales, inventory and finance in one system",
@@ -57,7 +57,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		date: "2026-12-11",
 		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-fanpage-mat-khach-tra-loi-cham.svg",
+		image: "/images/mer-wide-pain-slow-reply.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: mất khách không phải vì giá cao mà vì trả lời chậm, dữ liệu khách rải rác nhiều kênh",
 			en: "MER fanpage artwork: customers are lost not to high prices but to slow replies and scattered data",
@@ -191,7 +191,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-10",
 		readingMinutes: 7,
-		image: "/images/mer-fanpage-nhan-vien-nghi-viec.svg",
+		image: "/images/mer-wide-pain-data-security.svg",
 		imageAlt: {
 			vi: "Bàn giao công việc và đào tạo nhân viên mới trên hệ thống dữ liệu khách chung",
 			en: "Work handover and new-staff training on a shared customer data system",
@@ -296,7 +296,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		date: "2026-12-09",
 		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-fanpage-website-re-dat-nhat.svg",
+		image: "/images/mer-wide-pain-cheap-trap.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: website rẻ nhất thường là website đắt nhất khi phải làm lại nhiều lần",
 			en: "MER fanpage artwork: the cheapest website is usually the most expensive when rebuilt again and again",
@@ -432,7 +432,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-08",
 		readingMinutes: 8,
-		image: "/images/mer-pain-control-dashboard.svg",
+		image: "/images/mer-wide-pain-control-dashboard.svg",
 		imageAlt: {
 			vi: "Dashboard điều hành hiển thị chỉ số kinh doanh cập nhật theo thời gian thực",
 			en: "An executive dashboard showing business indicators updated in real time",
@@ -536,7 +536,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-07",
 		readingMinutes: 7,
-		image: "/images/mer-pain-omnichannel.svg",
+		image: "/images/mer-wide-pain-omnichannel.svg",
 		imageAlt: {
 			vi: "Các kênh bán hàng trực tuyến và cửa hàng cùng đổ về một hệ thống dữ liệu chung",
 			en: "Online sales channels and physical stores flowing into one shared data system",
@@ -640,7 +640,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-06",
 		readingMinutes: 7,
-		image: "/images/mer-pain-seo-growth.svg",
+		image: "/images/mer-wide-pain-seo-growth.svg",
 		imageAlt: {
 			vi: "Biểu đồ tăng trưởng lượng truy cập tự nhiên từ nội dung và SEO kỹ thuật vững chắc",
 			en: "A growth chart of organic traffic driven by content and solid technical SEO",
@@ -744,7 +744,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-05",
 		readingMinutes: 7,
-		image: "/images/mer-pain-scattered-data.svg",
+		image: "/images/mer-wide-pain-scattered-data.svg",
 		imageAlt: {
 			vi: "Dữ liệu khách hàng rời rạc được gom về một hồ sơ CRM thống nhất",
 			en: "Scattered customer data being gathered into one unified CRM profile",
@@ -848,7 +848,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-04",
 		readingMinutes: 8,
-		image: "/images/mer-pain-staff-training.svg",
+		image: "/images/mer-wide-pain-staff-training.svg",
 		imageAlt: {
 			vi: "Đào tạo đội ngũ vận hành ERP theo từng giai đoạn phù hợp với doanh nghiệp vừa",
 			en: "Training the team to operate ERP in phases suited to a mid-sized business",
@@ -952,7 +952,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-03",
 		readingMinutes: 8,
-		image: "/images/mer-pain-automation.svg",
+		image: "/images/mer-wide-pain-automation.svg",
 		imageAlt: {
 			vi: "CRM và ERP kết nối trên một lõi dữ liệu, tự động đồng bộ giữa các bộ phận",
 			en: "CRM and ERP connected on one data core, syncing automatically between departments",

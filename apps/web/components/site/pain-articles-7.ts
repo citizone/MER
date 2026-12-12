@@ -24,7 +24,7 @@ export const PAIN_ARTICLES_7: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-chu-di-vang.svg",
+		image: "/images/mer-wide-pain-control-dashboard.svg",
 		imageAlt: {
 			vi: "Hình thước phim fanpage MER: chủ đi vắng, mọi việc đứng hình, phê duyệt và báo cáo ngay trên điện thoại",
 			en: "MER fanpage reel artwork: owner away, everything frozen, approvals and reports right on the phone",
@@ -161,7 +161,7 @@ export const PAIN_ARTICLES_7: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-gioi-thieu-mer-platform.svg",
+		image: "/images/mer-wide-pain-erp-command.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: MER Platform, code tay theo Figma, backend chắc, website nhanh, team dev làm việc cùng nhau",
 			en: "MER fanpage artwork: MER Platform, hand-coded from Figma, solid backend, fast website, a dev team working together",

@@ -68,7 +68,7 @@ const SECTIONS: {
 	items: { vi: string[]; en: string[] };
 }[] = [
 	{
-		image: "/images/mer-pain-cost-saving.svg",
+		image: "/images/mer-wide-pain-cost-saving.svg",
 		alt: L(
 			"Minh họa tiết kiệm chi phí đầu tư website và hệ thống quản trị",
 			"Illustration of saving on website and management-system investment",
@@ -97,7 +97,7 @@ const SECTIONS: {
 		},
 	},
 	{
-		image: "/images/mer-pain-erp-command.svg",
+		image: "/images/mer-wide-pain-erp-command.svg",
 		alt: L(
 			"Minh họa dashboard điều hành ERP quyết định chi phí hệ thống",
 			"Illustration of an ERP command dashboard driving system cost",
@@ -130,7 +130,7 @@ const SECTIONS: {
 		},
 	},
 	{
-		image: "/images/mer-pain-cheap-trap.svg",
+		image: "/images/mer-wide-pain-cheap-trap.svg",
 		alt: L(
 			"Minh họa bẫy giá rẻ khi làm website và phần mềm doanh nghiệp",
 			"Illustration of the cheap trap in website and business software",
@@ -163,7 +163,7 @@ const SECTIONS: {
 		},
 	},
 	{
-		image: "/images/mer-pain-saigon-consult.svg",
+		image: "/images/mer-wide-pain-saigon-consult.svg",
 		alt: L(
 			"Minh họa gặp gỡ tư vấn tại Sài Gòn về chi phí dự án",
 			"Illustration of a Saigon consultation about project cost",

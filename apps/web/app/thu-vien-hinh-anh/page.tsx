@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
 	description:
 		"Thư viện hình minh họa do MER tự sáng tạo về CRM, ERP, kho, nhân sự, bảo mật và tăng trưởng, kèm đường dẫn tới module và giải pháp xử lý từng vấn đề.",
 	path: "/thu-vien-hinh-anh",
-	image: "/images/mer-pain-erp-command.svg",
+	image: "/images/mer-wide-pain-erp-command.svg",
 	imageAlt: "Minh họa dashboard ERP điều hành doanh nghiệp của MER Platform",
 });
 

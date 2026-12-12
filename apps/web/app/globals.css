@@ -70,8 +70,8 @@ textarea {
 }
 
 /*
- * Poster-with-text images never crop. Fanpage/day-13 article
- * posters, launch/backend posters and admin/project/Figma
+ * Poster-with-text images never crop. Launch/backend posters
+ * and admin/project screenshots
  * screenshots carry headline or UI text at their edges; the
  * module styles crop every frame with object-fit: cover, which
  * cut headline lines off whenever the frame ratio differed from
@@ -91,12 +91,9 @@ textarea {
  * cover/hover-zoom rule, present and future.
  */
 img[data-fit="poster"],
-img[src*="mer-day13-"],
-img[src*="mer-fanpage-"],
 img[src*="mer-poster-"],
 img[src*="mer-admin-"],
 img[src*="mer-shot-"],
-img[src*="mer-figma-"],
 img[src*="mer-ba-"] {
 	object-fit: contain !important;
 	object-position: center !important;
@@ -111,12 +108,9 @@ img[src*="mer-ba-"] {
 }
 /* Hover zoom would re-crop the text the contain just saved. */
 :hover img[data-fit="poster"],
-:hover img[src*="mer-day13-"],
-:hover img[src*="mer-fanpage-"],
 :hover img[src*="mer-poster-"],
 :hover img[src*="mer-admin-"],
 :hover img[src*="mer-shot-"],
-:hover img[src*="mer-figma-"],
-:hover img[src*="mer-ba-"] {
+:hover :hover img[src*="mer-ba-"] {
 	transform: none !important;
 }

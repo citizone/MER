@@ -145,7 +145,7 @@ function Header() {
 				{ heading: t("mer.landing.menuSolutionsService"), links: industryLinks(SERVICE_SLUGS) },
 				{ heading: t("mer.landing.menuSolutionsBusiness"), links: industryLinks(BUSINESS_SLUGS) },
 			],
-			featured: { href: "/vi-du", image: "/images/mer-img-design-figma.svg", title: t("mer.landing.menuExamples"), desc: t("mer.landing.menuAllSolutions"), cta: t("mer.landing.menuExamples") },
+			featured: { href: "/vi-du", image: "/images/mer-wide-img-design-figma.svg", title: t("mer.landing.menuExamples"), desc: t("mer.landing.menuAllSolutions"), cta: t("mer.landing.menuExamples") },
 		},
 		{
 			id: "products", href: "/san-pham", label: t("mer.landing.navProducts"),
@@ -157,7 +157,7 @@ function Header() {
 					label: language === "vi" ? product.nameVi : product.nameEn,
 				})) },
 			],
-			featured: { href: "/bang-gia", image: "/images/mer-img-erp-dashboard.svg", title: t("mer.landing.navPricing"), desc: t("mer.landing.menuPricingDesc"), cta: t("mer.landing.seePricing") },
+			featured: { href: "/bang-gia", image: "/images/mer-wide-img-erp-dashboard.svg", title: t("mer.landing.navPricing"), desc: t("mer.landing.menuPricingDesc"), cta: t("mer.landing.seePricing") },
 		},
 		{
 			id: "projects", href: "/du-an", label: t("mer.landing.navProjects"),
@@ -188,7 +188,7 @@ function Header() {
 					{ href: "/tags", label: t("mer.landing.navTags") },
 				] },
 			],
-			featured: { href: "/bai-viet/danh-muc/chon-team-dev-tranh-bay-gia-re", image: "/images/mer-pain-cheap-trap.svg", title: t("mer.landing.menuPainCategories"), desc: t("mer.landing.menuPainCategories"), cta: t("mer.landing.menuAllArticles") },
+			featured: { href: "/bai-viet/danh-muc/chon-team-dev-tranh-bay-gia-re", image: "/images/mer-wide-pain-cheap-trap.svg", title: t("mer.landing.menuPainCategories"), desc: t("mer.landing.menuPainCategories"), cta: t("mer.landing.menuAllArticles") },
 		},
 		{
 			id: "about", href: "/gioi-thieu", label: t("mer.landing.navAboutMer"),
@@ -207,7 +207,7 @@ function Header() {
 					{ href: ADMIN_URL, label: t("mer.landing.navAdmin") },
 				] },
 			],
-			featured: { href: "/dat-lich-tu-van", image: "/images/mer-pain-saigon-consult.svg", title: t("mer.landing.navBooking"), desc: t("mer.landing.menuBookingDesc"), cta: t("mer.landing.navBooking") },
+			featured: { href: "/dat-lich-tu-van", image: "/images/mer-wide-pain-saigon-consult.svg", title: t("mer.landing.navBooking"), desc: t("mer.landing.menuBookingDesc"), cta: t("mer.landing.navBooking") },
 		},
 	];
 

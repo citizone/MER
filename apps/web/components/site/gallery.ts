@@ -80,7 +80,7 @@ const bookingLink: GalleryLink = {
 export const GALLERY_ITEMS: GalleryItem[] = [
 	{
 		id: "hq-hero-team",
-		src: "/images/mer-hq-hero-team.svg",
+		src: "/images/mer-wide-hq-hero-team.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Team dev MER tại studio", en: "The MER dev team in studio" },
@@ -96,7 +96,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "hq-pricing",
-		src: "/images/mer-hq-pricing.svg",
+		src: "/images/mer-wide-hq-pricing.svg",
 		isNew: true,
 		topic: "kiem-soat",
 		title: { vi: "Đầu tư đúng, không làm lại", en: "Invest right, never rebuild" },
@@ -112,7 +112,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "hq-estimator",
-		src: "/images/mer-hq-estimator.svg",
+		src: "/images/mer-wide-hq-estimator.svg",
 		isNew: true,
 		topic: "van-hanh",
 		title: { vi: "Ước tính rõ trước khi làm", en: "Clear estimates before building" },
@@ -128,7 +128,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "hq-booking",
-		src: "/images/mer-hq-booking.svg",
+		src: "/images/mer-wide-hq-booking.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Gặp trực tiếp tại Sài Gòn", en: "Meet in person in Saigon" },
@@ -144,7 +144,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "crm-care",
-		src: "/images/mer-pain-crm-care.svg",
+		src: "/images/mer-wide-pain-crm-care.svg",
 		isNew: true,
 		topic: "crm-erp",
 		title: { vi: "Chăm khách không sót một ai", en: "Care for every customer, miss none" },
@@ -163,7 +163,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "erp-command",
-		src: "/images/mer-pain-erp-command.svg",
+		src: "/images/mer-wide-pain-erp-command.svg",
 		isNew: true,
 		topic: "crm-erp",
 		title: { vi: "Một màn hình điều hành toàn doanh nghiệp", en: "One screen to run the whole business" },
@@ -182,7 +182,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "control-dashboard",
-		src: "/images/mer-pain-control-dashboard.svg",
+		src: "/images/mer-wide-pain-control-dashboard.svg",
 		isNew: true,
 		topic: "kiem-soat",
 		title: { vi: "Nhìn rõ số liệu, kiểm soát kịp thời", en: "See the numbers, stay in control" },
@@ -201,7 +201,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "staff-kpi",
-		src: "/images/mer-pain-staff-kpi.svg",
+		src: "/images/mer-wide-pain-staff-kpi.svg",
 		isNew: true,
 		topic: "nhan-su",
 		title: { vi: "KPI nhân viên minh bạch, công bằng", en: "Transparent, fair staff KPIs" },
@@ -220,7 +220,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "warehouse-loss",
-		src: "/images/mer-pain-warehouse-loss.svg",
+		src: "/images/mer-wide-pain-warehouse-loss.svg",
 		isNew: true,
 		topic: "van-hanh",
 		title: { vi: "Kho hết thất thoát âm thầm", en: "Stop silent warehouse losses" },
@@ -239,7 +239,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "omnichannel",
-		src: "/images/mer-pain-omnichannel.svg",
+		src: "/images/mer-wide-pain-omnichannel.svg",
 		isNew: true,
 		topic: "ban-hang",
 		title: { vi: "Bán mọi kênh, quản một nơi", en: "Sell everywhere, manage in one place" },
@@ -258,7 +258,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "data-security",
-		src: "/images/mer-pain-data-security.svg",
+		src: "/images/mer-wide-pain-data-security.svg",
 		isNew: true,
 		topic: "bao-mat",
 		title: { vi: "Dữ liệu doanh nghiệp được khóa chặt", en: "Business data, locked down" },
@@ -277,7 +277,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "backup",
-		src: "/images/mer-pain-backup.svg",
+		src: "/images/mer-wide-pain-backup.svg",
 		isNew: true,
 		topic: "bao-mat",
 		title: { vi: "Sao lưu tự động, khôi phục yên tâm", en: "Automatic backups, calm recovery" },
@@ -300,7 +300,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "staff-training",
-		src: "/images/mer-pain-staff-training.svg",
+		src: "/images/mer-wide-pain-staff-training.svg",
 		isNew: true,
 		topic: "nhan-su",
 		title: { vi: "Đào tạo nhân viên dùng hệ thống thật nhanh", en: "Train staff on the system, fast" },
@@ -319,7 +319,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "exec-meeting",
-		src: "/images/mer-pain-exec-meeting.svg",
+		src: "/images/mer-wide-pain-exec-meeting.svg",
 		isNew: true,
 		topic: "kiem-soat",
 		title: { vi: "Họp điều hành bằng số thật", en: "Executive meetings run on real numbers" },
@@ -338,7 +338,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "finance-report",
-		src: "/images/mer-pain-finance-report.svg",
+		src: "/images/mer-wide-pain-finance-report.svg",
 		isNew: true,
 		topic: "kiem-soat",
 		title: { vi: "Báo cáo tài chính rõ từng dòng", en: "Financial reports, clear line by line" },
@@ -357,7 +357,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "automation",
-		src: "/images/mer-pain-automation.svg",
+		src: "/images/mer-wide-pain-automation.svg",
 		isNew: true,
 		topic: "van-hanh",
 		title: { vi: "Tự động hóa việc lặp lại mỗi ngày", en: "Automate the daily repetitive work" },
@@ -376,7 +376,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "ai-ops",
-		src: "/images/mer-pain-ai-ops.svg",
+		src: "/images/mer-wide-pain-ai-ops.svg",
 		isNew: true,
 		topic: "van-hanh",
 		title: { vi: "Trợ lý AI hỗ trợ vận hành", en: "An AI assistant for operations" },
@@ -395,7 +395,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "branch-expansion",
-		src: "/images/mer-pain-branch-expansion.svg",
+		src: "/images/mer-wide-pain-branch-expansion.svg",
 		isNew: true,
 		topic: "tang-truong",
 		title: { vi: "Mở thêm chi nhánh, vẫn một hệ thống", en: "Open more branches, keep one system" },
@@ -417,7 +417,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "ecommerce-growth",
-		src: "/images/mer-pain-ecommerce-growth.svg",
+		src: "/images/mer-wide-pain-ecommerce-growth.svg",
 		isNew: true,
 		topic: "tang-truong",
 		title: { vi: "Website bán hàng tăng trưởng đều", en: "An online store that keeps growing" },
@@ -436,7 +436,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "maintenance",
-		src: "/images/mer-pain-maintenance.svg",
+		src: "/images/mer-wide-pain-maintenance.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Bảo trì dài hạn sau bàn giao", en: "Long-term maintenance after handover" },
@@ -459,7 +459,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "handover-training",
-		src: "/images/mer-pain-handover-training.svg",
+		src: "/images/mer-wide-pain-handover-training.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Bàn giao kèm đào tạo tận tay", en: "Handover with hands-on training" },
@@ -475,7 +475,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "saigon-consult",
-		src: "/images/mer-pain-saigon-consult.svg",
+		src: "/images/mer-wide-pain-saigon-consult.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Gặp trực tiếp tại Sài Gòn để tư vấn", en: "Meet in person in Saigon for advice" },
@@ -491,7 +491,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "slow-reply",
-		src: "/images/mer-pain-slow-reply.svg",
+		src: "/images/mer-wide-pain-slow-reply.svg",
 		isNew: true,
 		topic: "ban-hang",
 		title: { vi: "Trả lời chậm là mất khách", en: "Slow replies lose customers" },
@@ -510,7 +510,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "scattered-data",
-		src: "/images/mer-pain-scattered-data.svg",
+		src: "/images/mer-wide-pain-scattered-data.svg",
 		isNew: true,
 		topic: "bao-mat",
 		title: { vi: "Từ dữ liệu rời rạc thành một nguồn thật", en: "From scattered data to one source of truth" },
@@ -529,7 +529,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "approval-flow",
-		src: "/images/mer-pain-approval-flow.svg",
+		src: "/images/mer-wide-pain-approval-flow.svg",
 		isNew: true,
 		topic: "van-hanh",
 		title: { vi: "Phê duyệt rõ người, rõ bước", en: "Approvals with clear owners and steps" },
@@ -548,7 +548,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "cost-saving",
-		src: "/images/mer-pain-cost-saving.svg",
+		src: "/images/mer-wide-pain-cost-saving.svg",
 		isNew: true,
 		topic: "kiem-soat",
 		title: { vi: "Tiết kiệm chi phí vận hành mỗi tháng", en: "Save operating costs every month" },
@@ -564,7 +564,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "cheap-trap",
-		src: "/images/mer-pain-cheap-trap.svg",
+		src: "/images/mer-wide-pain-cheap-trap.svg",
 		isNew: true,
 		topic: "dong-hanh",
 		title: { vi: "Rẻ lúc đầu, đắt về sau", en: "Cheap at first, costly later" },
@@ -587,7 +587,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "seo-growth",
-		src: "/images/mer-pain-seo-growth.svg",
+		src: "/images/mer-wide-pain-seo-growth.svg",
 		isNew: true,
 		topic: "tang-truong",
 		title: { vi: "Lên top tìm kiếm, khách tự tìm đến", en: "Rank on search, let customers find you" },
@@ -607,7 +607,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	/* ---- Selected existing MER artwork ---- */
 	{
 		id: "erp-dashboard",
-		src: "/images/mer-img-erp-dashboard.svg",
+		src: "/images/mer-wide-img-erp-dashboard.svg",
 		topic: "crm-erp",
 		title: { vi: "Dashboard ERP tổng quan", en: "ERP overview dashboard" },
 		caption: {
@@ -619,7 +619,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "retail-pos",
-		src: "/images/mer-img-retail-pos.svg",
+		src: "/images/mer-wide-img-retail-pos.svg",
 		topic: "ban-hang",
 		title: { vi: "Điểm bán lẻ tại quầy", en: "Retail point of sale" },
 		caption: {
@@ -634,7 +634,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "warehouse",
-		src: "/images/mer-img-warehouse.svg",
+		src: "/images/mer-wide-img-warehouse.svg",
 		topic: "van-hanh",
 		title: { vi: "Kho hàng ngăn nắp", en: "An orderly warehouse" },
 		caption: {
@@ -646,7 +646,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "ecommerce-packing",
-		src: "/images/mer-img-ecommerce-packing.svg",
+		src: "/images/mer-wide-img-ecommerce-packing.svg",
 		topic: "ban-hang",
 		title: { vi: "Đóng gói đơn thương mại điện tử", en: "Packing e-commerce orders" },
 		caption: {
@@ -658,7 +658,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "qr-payment",
-		src: "/images/mer-img-qr-payment.svg",
+		src: "/images/mer-wide-img-qr-payment.svg",
 		topic: "kiem-soat",
 		title: { vi: "Thanh toán QR, đối soát tự động", en: "QR payments, automatic reconciliation" },
 		caption: {
@@ -677,7 +677,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "design-figma",
-		src: "/images/mer-img-design-figma.svg",
+		src: "/images/mer-wide-img-design-figma.svg",
 		topic: "dong-hanh",
 		title: { vi: "Thiết kế theo Figma riêng từng khách", en: "Design from each client's Figma" },
 		caption: {
@@ -692,7 +692,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "backend-server",
-		src: "/images/mer-img-backend-server.svg",
+		src: "/images/mer-wide-img-backend-server.svg",
 		topic: "bao-mat",
 		title: { vi: "Backend chắc, website nhanh", en: "Solid backend, fast website" },
 		caption: {
@@ -711,7 +711,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "handover",
-		src: "/images/mer-img-handover.svg",
+		src: "/images/mer-wide-img-handover.svg",
 		topic: "dong-hanh",
 		title: { vi: "Bàn giao sản phẩm hoàn chỉnh", en: "Delivering the finished product" },
 		caption: {
@@ -723,7 +723,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "team-leader",
-		src: "/images/mer-img-team-leader.svg",
+		src: "/images/mer-wide-img-team-leader.svg",
 		topic: "dong-hanh",
 		title: { vi: "Leader cùng đội Design, Dev, QA", en: "A leader with Design, Dev and QA" },
 		caption: {
@@ -735,7 +735,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "mini-supermarket",
-		src: "/images/mer-img-mini-supermarket.svg",
+		src: "/images/mer-wide-img-mini-supermarket.svg",
 		topic: "ban-hang",
 		title: { vi: "Siêu thị mini, tạp hóa hiện đại", en: "Modern mini-supermarkets and grocers" },
 		caption: {
@@ -747,7 +747,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "real-estate",
-		src: "/images/mer-img-real-estate.svg",
+		src: "/images/mer-wide-img-real-estate.svg",
 		topic: "tang-truong",
 		title: { vi: "Website dự án bất động sản", en: "Real-estate project websites" },
 		caption: {
@@ -762,7 +762,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "newsroom",
-		src: "/images/mer-img-newsroom.svg",
+		src: "/images/mer-wide-img-newsroom.svg",
 		topic: "tang-truong",
 		title: { vi: "Tòa soạn và trang tin tức", en: "Newsrooms and news sites" },
 		caption: {
@@ -777,7 +777,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "delivery",
-		src: "/images/mer-img-delivery.svg",
+		src: "/images/mer-wide-img-delivery.svg",
 		topic: "van-hanh",
 		title: { vi: "Giao hàng và thu hộ COD", en: "Delivery and cash on delivery" },
 		caption: {
@@ -789,7 +789,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 	},
 	{
 		id: "qa-testing",
-		src: "/images/mer-img-qa-testing.svg",
+		src: "/images/mer-wide-img-qa-testing.svg",
 		topic: "van-hanh",
 		title: { vi: "Kiểm thử kỹ trước khi ra mắt", en: "Thorough testing before launch" },
 		caption: {

@@ -50,12 +50,9 @@ export interface SiteImage {
 export type ImageFit = "poster" | "photo";
 
 export const POSTER_IMAGE_PREFIXES = [
-	"mer-day13-",
-	"mer-fanpage-",
 	"mer-poster-",
 	"mer-admin-",
 	"mer-shot-",
-	"mer-figma-",
 	"mer-ba-",
 ] as const;
 
@@ -70,46 +67,46 @@ export function imageFit(src: string): ImageFit {
 
 /* ---------------- Path constants (apps/web/public/images/) ---------------- */
 
-export const IMG_RETAIL_POS = "/images/mer-img-retail-pos.svg";
-export const IMG_WAREHOUSE = "/images/mer-img-warehouse.svg";
-export const IMG_ECOMMERCE_PACKING = "/images/mer-img-ecommerce-packing.svg";
-export const IMG_QR_PAYMENT = "/images/mer-img-qr-payment.svg";
-export const IMG_COSMETICS = "/images/mer-img-cosmetics.svg";
-export const IMG_REAL_ESTATE = "/images/mer-img-real-estate.svg";
-export const IMG_NEWSROOM = "/images/mer-img-newsroom.svg";
-export const IMG_CLASSIFIEDS = "/images/mer-img-classifieds.svg";
-export const IMG_CAFE_FNB = "/images/mer-img-cafe-fnb.svg";
-export const IMG_FASHION_BOUTIQUE = "/images/mer-img-fashion-boutique.svg";
-export const IMG_DELIVERY = "/images/mer-img-delivery.svg";
-export const IMG_MINI_SUPERMARKET = "/images/mer-img-mini-supermarket.svg";
-export const IMG_DESIGN_FIGMA = "/images/mer-img-design-figma.svg";
-export const IMG_BACKEND_SERVER = "/images/mer-img-backend-server.svg";
-export const IMG_ERP_DASHBOARD = "/images/mer-img-erp-dashboard.svg";
-export const IMG_HANDOVER = "/images/mer-img-handover.svg";
-export const IMG_PHARMACY = "/images/mer-img-pharmacy.svg";
-export const IMG_ELECTRONICS = "/images/mer-img-electronics.svg";
-export const IMG_BUILDING_MATERIALS = "/images/mer-img-building-materials.svg";
-export const IMG_FURNITURE = "/images/mer-img-furniture.svg";
-export const IMG_SALON_SPA = "/images/mer-img-salon-spa.svg";
-export const IMG_GARAGE = "/images/mer-img-garage.svg";
-export const IMG_MOTHER_BABY = "/images/mer-img-mother-baby.svg";
-export const IMG_BOOKSTORE = "/images/mer-img-bookstore.svg";
-export const IMG_PET_SHOP = "/images/mer-img-pet-shop.svg";
-export const IMG_FLOWER_GIFT = "/images/mer-img-flower-gift.svg";
-const IMG_CHEESE = "/images/mer-img-cheese.svg";
-const IMG_SOFA = "/images/mer-img-sofa.svg";
-const IMG_CRAFT_BEER = "/images/mer-img-craft-beer.svg";
-const IMG_COFFEE = "/images/mer-img-coffee.svg";
-const IMG_HEALTHCARE = "/images/mer-img-healthcare.svg";
-const IMG_MARINE = "/images/mer-img-marine.svg";
-const IMG_NAIL = "/images/mer-img-nail.svg";
-const IMG_WIFI = "/images/mer-img-wifi.svg";
-const IMG_TEAM_LEADER = "/images/mer-img-team-leader.svg";
-const IMG_QA_TESTING = "/images/mer-img-qa-testing.svg";
-const IMG_MAINTENANCE = "/images/mer-img-maintenance.svg";
-const IMG_FIGMA_CODE = "/images/mer-img-figma-code.svg";
-export const IMG_POSTER_BACKEND = "/images/mer-poster-backend.svg";
-export const IMG_POSTER_LAUNCH = "/images/mer-poster-launch.svg";
+export const IMG_RETAIL_POS = "/images/mer-wide-img-retail-pos.svg";
+export const IMG_WAREHOUSE = "/images/mer-wide-img-warehouse.svg";
+export const IMG_ECOMMERCE_PACKING = "/images/mer-wide-img-ecommerce-packing.svg";
+export const IMG_QR_PAYMENT = "/images/mer-wide-img-qr-payment.svg";
+export const IMG_COSMETICS = "/images/mer-wide-img-cosmetics.svg";
+export const IMG_REAL_ESTATE = "/images/mer-wide-img-real-estate.svg";
+export const IMG_NEWSROOM = "/images/mer-wide-img-newsroom.svg";
+export const IMG_CLASSIFIEDS = "/images/mer-wide-img-classifieds.svg";
+export const IMG_CAFE_FNB = "/images/mer-wide-img-cafe-fnb.svg";
+export const IMG_FASHION_BOUTIQUE = "/images/mer-wide-img-fashion-boutique.svg";
+export const IMG_DELIVERY = "/images/mer-wide-img-delivery.svg";
+export const IMG_MINI_SUPERMARKET = "/images/mer-wide-img-mini-supermarket.svg";
+export const IMG_DESIGN_FIGMA = "/images/mer-wide-img-design-figma.svg";
+export const IMG_BACKEND_SERVER = "/images/mer-wide-img-backend-server.svg";
+export const IMG_ERP_DASHBOARD = "/images/mer-wide-img-erp-dashboard.svg";
+export const IMG_HANDOVER = "/images/mer-wide-img-handover.svg";
+export const IMG_PHARMACY = "/images/mer-wide-img-pharmacy.svg";
+export const IMG_ELECTRONICS = "/images/mer-wide-img-electronics.svg";
+export const IMG_BUILDING_MATERIALS = "/images/mer-wide-img-building-materials.svg";
+export const IMG_FURNITURE = "/images/mer-wide-img-furniture.svg";
+export const IMG_SALON_SPA = "/images/mer-wide-img-salon-spa.svg";
+export const IMG_GARAGE = "/images/mer-wide-img-garage.svg";
+export const IMG_MOTHER_BABY = "/images/mer-wide-img-mother-baby.svg";
+export const IMG_BOOKSTORE = "/images/mer-wide-img-bookstore.svg";
+export const IMG_PET_SHOP = "/images/mer-wide-img-pet-shop.svg";
+export const IMG_FLOWER_GIFT = "/images/mer-wide-img-flower-gift.svg";
+const IMG_CHEESE = "/images/mer-wide-img-cheese.svg";
+const IMG_SOFA = "/images/mer-wide-img-sofa.svg";
+const IMG_CRAFT_BEER = "/images/mer-wide-img-craft-beer.svg";
+const IMG_COFFEE = "/images/mer-wide-img-coffee.svg";
+const IMG_HEALTHCARE = "/images/mer-wide-img-healthcare.svg";
+const IMG_MARINE = "/images/mer-wide-img-marine.svg";
+const IMG_NAIL = "/images/mer-wide-img-nail.svg";
+const IMG_WIFI = "/images/mer-wide-img-wifi.svg";
+const IMG_TEAM_LEADER = "/images/mer-wide-img-team-leader.svg";
+const IMG_QA_TESTING = "/images/mer-wide-img-qa-testing.svg";
+const IMG_MAINTENANCE = "/images/mer-wide-img-maintenance.svg";
+const IMG_FIGMA_CODE = "/images/mer-wide-img-figma-code.svg";
+export const IMG_POSTER_BACKEND = "/images/mer-wide-poster-backend.svg";
+export const IMG_POSTER_LAUNCH = "/images/mer-wide-poster-launch.svg";
 
 /* ---------------- Named images (src + alt key) ---------------- */
 
@@ -322,7 +319,7 @@ export const ALL_SITE_IMAGES: readonly SiteImage[] = [
 
 /** Home hero: the MER dev team at work (HQ editorial image). */
 export const heroImage: SiteImage = {
-	src: "/images/mer-hq-hero-team.svg",
+	src: "/images/mer-wide-hq-hero-team.svg",
 	altKey: "mer.landing.imgAltHeroTeam",
 };
 /** About page: team handing over the finished website to the client. */
@@ -588,12 +585,12 @@ export const projectImage: Record<string, SiteImage> = {
 	totliving: imageFurniture,
 	"du-an": imageDesignFigma,
 	portfolio: imageLeaderOg,
-	"figma-thanh-hung": { src: "/images/mer-figma-thanh-hung.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-website-hai-san": { src: "/images/mer-figma-hai-san.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-dlv-app": { src: "/images/mer-figma-dlv.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-noi-that-kien-truc": { src: "/images/mer-figma-noi-that-kien-truc.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-venusgiti-resort": { src: "/images/mer-figma-venusgiti.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-9inn-homestay": { src: "/images/mer-figma-9inn.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-landing-du-lich-bien": { src: "/images/mer-figma-landing-bien.svg", altKey: "mer.landing.imgAltProjectShot" },
-	"figma-dashboard-admin": { src: "/images/mer-figma-dashboard.svg", altKey: "mer.landing.imgAltProjectShot" },
+	"figma-thanh-hung": { src: "/images/mer-project-figma-thanh-hung.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-website-hai-san": { src: "/images/mer-project-figma-website-hai-san.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-dlv-app": { src: "/images/mer-project-figma-dlv-app.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-noi-that-kien-truc": { src: "/images/mer-project-figma-noi-that-kien-truc.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-venusgiti-resort": { src: "/images/mer-project-figma-venusgiti-resort.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-9inn-homestay": { src: "/images/mer-project-figma-9inn-homestay.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-landing-du-lich-bien": { src: "/images/mer-project-figma-landing-du-lich-bien.svg", altKey: "mer.landing.imgAltProjectIllustration" },
+	"figma-dashboard-admin": { src: "/images/mer-project-figma-dashboard-admin.svg", altKey: "mer.landing.imgAltProjectIllustration" },
 };

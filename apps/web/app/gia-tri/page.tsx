@@ -24,7 +24,7 @@ export const metadata: Metadata = pageMetadata({
 	title: VALUE_COPY.seoTitle.vi,
 	description: VALUE_COPY.seoDescription.vi,
 	path: "/gia-tri",
-	image: "/images/mer-pain-cheap-trap.svg",
+	image: "/images/mer-wide-pain-cheap-trap.svg",
 	imageAlt: VALUE_COPY.heroTitle.vi,
 });
 

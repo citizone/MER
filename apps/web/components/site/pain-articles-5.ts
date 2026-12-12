@@ -22,7 +22,7 @@ export const PAIN_ARTICLES_5: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-website-cham.svg",
+		image: "/images/mer-wide-pain-seo-growth.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: website chậm, khách rời đi, 3 giây quyết định ở lại hay thoát",
 			en: "MER fanpage artwork: a slow website, customers leaving, 3 seconds decide stay or go",
@@ -159,7 +159,7 @@ export const PAIN_ARTICLES_5: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-sot-inbox.svg",
+		image: "/images/mer-wide-pain-omnichannel.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: sót inbox là sót tiền, tin nhắn khách từ nhiều kênh cần một hệ thống chung",
 			en: "MER fanpage artwork: a missed inbox is missed money, customer messages from many channels need one system",
@@ -296,7 +296,7 @@ export const PAIN_ARTICLES_5: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-quang-cao-ton-tien.svg",
+		image: "/images/mer-wide-pain-ecommerce-growth.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: quảng cáo tốn tiền, đơn hàng đến từ đâu, cần đo lường theo kênh",
 			en: "MER fanpage artwork: ads cost money, where do orders come from, measure by channel",
@@ -433,7 +433,7 @@ export const PAIN_ARTICLES_5: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-khach-cu-bo-quen.svg",
+		image: "/images/mer-wide-pain-crm-care.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: khách cũ bị bỏ quên, doanh thu dễ nhất đang bị lãng phí",
 			en: "MER fanpage artwork: returning customers forgotten, the easiest revenue being wasted",
@@ -570,7 +570,7 @@ export const PAIN_ARTICLES_5: PainArticle[] = [
 		},
 		date: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-ten-mien.svg",
+		image: "/images/mer-wide-pain-backup.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: tên miền website có thật sự là của doanh nghiệp bạn không",
 			en: "MER fanpage artwork: is your website domain really yours",

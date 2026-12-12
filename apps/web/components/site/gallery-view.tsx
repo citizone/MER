@@ -198,8 +198,8 @@ export function GalleryView() {
 					<figure className={site.heroVisual}>
 <Link href="/san-pham" className={site.imgLink} aria-label={pick(GALLERY_ITEMS[1]!.alt)}>
 						<Image
-							src="/images/mer-pain-erp-command.svg"
-							data-fit={imageFit("/images/mer-pain-erp-command.svg")}
+							src="/images/mer-wide-pain-erp-command.svg"
+							data-fit={imageFit("/images/mer-wide-pain-erp-command.svg")}
 							alt={pick(GALLERY_ITEMS[1]!.alt)}
 							width={800}
 							height={600}

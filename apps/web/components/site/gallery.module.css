@@ -132,7 +132,7 @@
 	display: block;
 	width: 100%;
 	height: auto;
-	aspect-ratio: 4 / 3;
+	aspect-ratio: 16 / 9;
 	object-fit: cover;
 }
 
@@ -283,7 +283,7 @@
 	display: block;
 	width: 100%;
 	height: auto;
-	aspect-ratio: 4 / 3;
+	aspect-ratio: 16 / 9;
 	object-fit: cover;
 	background: var(--espresso, #160b04);
 }
@@ -416,7 +416,7 @@
 	}
 
 	.list .thumbBtn img {
-		aspect-ratio: 4 / 3;
+		aspect-ratio: 16 / 9;
 		min-height: 0;
 	}
 

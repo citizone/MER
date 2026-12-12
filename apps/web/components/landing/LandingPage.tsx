@@ -248,7 +248,7 @@ const LandingPage = ({
 			messengerUrl: "https://m.me/subin.subin.90",
 			seoTitle: t("mer.landing.seoTitle"),
 			seoDescription: t("mer.landing.seoDescription"),
-			ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+			ogImageUrl: "https://mercms.shop/images/mer-wide-poster-backend.svg",
 			faq: FAQS.map((faq) => ({ question: t(faq.q), answer: t(faq.a) })),
 			pricing: [],
 		},

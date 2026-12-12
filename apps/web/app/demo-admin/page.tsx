@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
 	description:
 		"Vào một chạm trang quản trị MER ERP demo chỉ xem: dashboard, đơn hàng, kho, CRM và báo cáo trên dữ liệu mẫu. Không đăng ký, không mật khẩu, không sửa/xóa được dữ liệu.",
 	path: "/demo-admin",
-	image: "/images/mer-img-erp-dashboard.svg",
+	image: "/images/mer-wide-img-erp-dashboard.svg",
 	imageAlt: "Trang quản trị MER ERP — demo công khai chỉ xem",
 });
 

@@ -2719,12 +2719,35 @@ export const ARTICLE_CATEGORIES: ArticleCategory[] = [
  * shared article system so they get SEO, sitemap, related-article and
  * two-way internal linking with their industry hub page.
  */
+
+/** Full-bleed 16:9 cover per industry side article (3 variants rotate). */
+const INDUSTRY_ARTICLE_IMAGES: Record<string, string[]> = {
+	"bat-dong-san": ["mer-wide-img-real-estate", "mer-wide-pain-branch-expansion", "mer-wide-img-handover"],
+	"dang-tin-rao-vat": ["mer-wide-img-classifieds", "mer-wide-pain-omnichannel", "mer-wide-img-qr-payment"],
+	"tin-tuc-noi-dung": ["mer-wide-img-newsroom", "mer-wide-pain-seo-growth", "mer-wide-img-backend-server"],
+	"nen-tang-tuy-bien": ["mer-wide-img-design-figma", "mer-wide-pain-erp-command", "mer-wide-img-figma-code"],
+	"ban-le-erp": ["mer-wide-img-retail-pos", "mer-wide-pain-warehouse-loss", "mer-wide-pain-control-dashboard"],
+	"thuong-mai-dien-tu": ["mer-wide-img-ecommerce-packing", "mer-wide-pain-ecommerce-growth", "mer-wide-img-delivery"],
+	"fnb-dich-vu": ["mer-wide-day13-nha-hang-gio-cao-diem", "mer-wide-img-cafe-fnb", "mer-wide-img-coffee"],
+	"thoi-trang": ["mer-wide-day13-thoi-trang-ton-kho", "mer-wide-img-fashion-boutique", "mer-wide-pain-omnichannel"],
+	"my-pham-lam-dep": ["mer-wide-day13-spa-my-pham", "mer-wide-img-cosmetics", "mer-wide-pain-crm-care"],
+	"salon-spa": ["mer-wide-img-salon-spa", "mer-wide-img-nail", "mer-wide-pain-crm-care"],
+	"me-va-be": ["mer-wide-img-mother-baby", "mer-wide-img-flower-gift", "mer-wide-pain-crm-care"],
+	"sach-van-phong-pham": ["mer-wide-img-bookstore", "mer-wide-img-newsroom", "mer-wide-pain-scattered-data"],
+	"tap-hoa-sieu-thi-mini": ["mer-wide-img-mini-supermarket", "mer-wide-pain-warehouse-loss", "mer-wide-img-retail-pos"],
+	"nha-thuoc": ["mer-wide-img-pharmacy", "mer-wide-img-healthcare", "mer-wide-pain-crm-care"],
+	"dien-thoai-dien-may": ["mer-wide-img-electronics", "mer-wide-img-wifi", "mer-wide-pain-maintenance"],
+	"vat-lieu-xay-dung": ["mer-wide-img-building-materials", "mer-wide-pain-approval-flow", "mer-wide-img-delivery"],
+	"noi-that-gia-dung": ["mer-wide-day13-noi-that-bao-gia", "mer-wide-img-furniture", "mer-wide-img-sofa"],
+	"gara-o-to-xe-may": ["mer-wide-img-garage", "mer-wide-pain-maintenance", "mer-wide-pain-crm-care"],
+};
+
 const INDUSTRY_ARTICLES: SiteArticle[] = Object.entries({
 	...INDUSTRY_HUBS_A,
 	...INDUSTRY_HUBS_B,
 	...INDUSTRY_HUBS_C,
 }).flatMap(([industrySlug, hub]) =>
-	hub.articles.map((article) => ({
+	hub.articles.map((article, articleIndex) => ({
 		slug: article.slug,
 		categorySlug: "nganh-nghe",
 		title: article.title,
@@ -2733,6 +2756,11 @@ const INDUSTRY_ARTICLES: SiteArticle[] = Object.entries({
 		updatedDate: article.updated,
 		readingMinutes: 5,
 		industrySlugs: [industrySlug],
+		image: `/images/${(INDUSTRY_ARTICLE_IMAGES[industrySlug] ?? ["mer-wide-pain-erp-command"])[articleIndex % 3]}.svg`,
+		imageAlt: {
+			vi: "Hình minh họa ngang đầy khung cho bài viết ngành",
+			en: "Full-frame wide illustration for the industry article",
+		},
 		blocks: [
 			...article.body.vi.map((_, index) => ({
 				type: "paragraph" as const,

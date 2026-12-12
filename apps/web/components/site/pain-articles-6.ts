@@ -15,7 +15,7 @@ export const PAIN_CATEGORIES_6: PainCategory[] = [
 			vi: "Mỗi ngành một nỗi lo riêng: nhà hàng rối bếp giờ cao điểm, bất động sản nhiều lead mà không biết khách thật, spa mất khách sau lần đầu, nội thất báo giá chậm, thời trang lệch tồn size màu, trung tâm đào tạo học viên bỏ học giữa chừng. Chuyên mục này gọi đúng từng nỗi lo theo ngành và chỉ ra cách MER Platform xử lý bằng pack ngành, module chọn thêm và frontend riêng theo Figma.",
 			en: "Every industry has its own worry: restaurants with chaotic peak-hour kitchens, real estate with many leads but no idea who is serious, spas losing clients after one visit, interior firms quoting too slowly, fashion brands with skewed size and colour stock, training centres losing students mid-course. This category names each industry pain and shows how MER Platform answers with industry packs, optional modules and a bespoke Figma frontend.",
 		},
-		image: "/images/mer-day13-nha-hang-gio-cao-diem.svg",
+		image: "/images/mer-wide-day13-nha-hang-gio-cao-diem.svg",
 		imageAlt: {
 			vi: "Bếp nhà hàng giờ cao điểm với phiếu order và màn hình bếp",
 			en: "A restaurant kitchen at peak hour with order tickets and a kitchen display",
@@ -37,7 +37,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-nha-hang-gio-cao-diem.svg",
+		image: "/images/mer-wide-day13-nha-hang-gio-cao-diem.svg",
 		imageAlt: {
 			vi: "Quầy bếp nhà hàng với món ăn, phiếu order treo và màn hình bếp",
 			en: "A restaurant kitchen pass with dishes, hanging order tickets and a kitchen display",
@@ -141,7 +141,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-bat-dong-san-lead.svg",
+		image: "/images/mer-wide-day13-bat-dong-san-lead.svg",
 		imageAlt: {
 			vi: "Tòa nhà căn hộ và bảng mặt bằng giỏ hàng bất động sản tông nâu vàng",
 			en: "Apartment buildings and a real-estate unit board in brown and gold tones",
@@ -245,7 +245,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-spa-my-pham.svg",
+		image: "/images/mer-wide-day13-spa-my-pham.svg",
 		imageAlt: {
 			vi: "Phòng spa tông nâu vàng với giường trị liệu và mỹ phẩm chăm sóc da",
 			en: "A brown-and-gold spa room with a treatment bed and skincare cosmetics",
@@ -349,7 +349,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-noi-that-bao-gia.svg",
+		image: "/images/mer-wide-day13-noi-that-bao-gia.svg",
 		imageAlt: {
 			vi: "Showroom nội thất tông nâu vàng với mẫu vật liệu, bản vẽ và laptop báo giá",
 			en: "A brown-and-gold interior showroom with material samples, drawings and a quoting laptop",
@@ -453,7 +453,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-thoi-trang-ton-kho.svg",
+		image: "/images/mer-wide-day13-thoi-trang-ton-kho.svg",
 		imageAlt: {
 			vi: "Cửa hàng thời trang tông nâu vàng với giá treo đồ và bảng tồn size màu",
 			en: "A brown-and-gold fashion store with clothing racks and a size-colour stock board",
@@ -557,7 +557,7 @@ export const PAIN_ARTICLES_6: PainArticle[] = [
 		},
 		date: "2026-12-13",
 		readingMinutes: 7,
-		image: "/images/mer-day13-giao-duc-bo-hoc.svg",
+		image: "/images/mer-wide-day13-giao-duc-bo-hoc.svg",
 		imageAlt: {
 			vi: "Lớp học tông nâu vàng với bàn trống và màn hình báo cáo tiến độ học viên",
 			en: "A brown-and-gold classroom with an empty desk and a student progress report screen",

@@ -15,7 +15,7 @@ export const PAIN_CATEGORIES_3: PainCategory[] = [
 			vi: "Tính đúng tổng chi phí sở hữu website, thương mại điện tử, ERP hay nền tảng trong 3–5 năm thay vì chỉ nhìn giá làm ban đầu: tự động hóa việc lặp lại, đầu tư module theo giai đoạn, không mua thừa tính năng và đo hiệu quả bằng chỉ số doanh nghiệp tự theo dõi được trên MER Platform.",
 			en: "Work out the true 3–5 year total cost of owning a website, e-commerce store, ERP or platform instead of looking only at the build price: automate repetitive work, invest in modules stage by stage, avoid buying features you do not need, and measure results with indicators your business can track itself on MER Platform.",
 		},
-		image: "/images/mer-pain-control-dashboard.svg",
+		image: "/images/mer-wide-pain-control-dashboard.svg",
 		imageAlt: {
 			vi: "Bảng điều khiển chi phí và hiệu quả đầu tư hệ thống",
 			en: "Dashboard for system cost and investment effectiveness",
@@ -31,7 +31,7 @@ export const PAIN_CATEGORIES_3: PainCategory[] = [
 			vi: "Cách nhận diện báo giá website, ERP hay app rẻ bất thường, phân biệt team Design/Dev/QA có bảo trì dài hạn với một người làm tất cả, và hiểu khác biệt giữa code tay theo Figma với theme/plugin chắp vá khi doanh nghiệp cần mở rộng lâu dài.",
 			en: "How to spot an abnormally cheap quote for a website, ERP or app, tell a Design/Dev/QA team with long-term maintenance apart from one person doing everything, and understand hand-coding from Figma versus patchwork themes and plugins when your business needs to grow for years.",
 		},
-		image: "/images/mer-pain-exec-meeting.svg",
+		image: "/images/mer-wide-pain-exec-meeting.svg",
 		imageAlt: {
 			vi: "Buổi họp đánh giá báo giá và chọn đội phát triển",
 			en: "Meeting to review quotes and choose a development team",
@@ -47,7 +47,7 @@ export const PAIN_CATEGORIES_3: PainCategory[] = [
 			vi: "Bảo vệ dữ liệu khách hàng, đơn hàng và vận hành bằng sao lưu có kiểm tra khôi phục, phân quyền theo vai trò khi nhân viên thay đổi, nhật ký hoạt động rõ ràng và thỏa thuận minh bạch về quyền sở hữu dữ liệu, mã nguồn khi dùng nền tảng hay plugin bên ngoài.",
 			en: "Protect customer, order and operations data with backups whose restore is actually tested, role-based permissions as staff change, clear activity logs, and transparent agreements on data and source-code ownership when using an external platform or plugins.",
 		},
-		image: "/images/mer-pain-data-security.svg",
+		image: "/images/mer-wide-pain-data-security.svg",
 		imageAlt: {
 			vi: "Lớp bảo vệ dữ liệu doanh nghiệp và phân quyền truy cập",
 			en: "Protection layer for business data and access permissions",
@@ -69,7 +69,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 8,
-		image: "/images/mer-pain-finance-report.svg",
+		image: "/images/mer-wide-pain-finance-report.svg",
 		imageAlt: {
 			vi: "Báo cáo tổng chi phí sở hữu hệ thống qua nhiều năm",
 			en: "Report of total system ownership cost over several years",
@@ -173,7 +173,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-10",
 		readingMinutes: 7,
-		image: "/images/mer-pain-automation.svg",
+		image: "/images/mer-wide-pain-automation.svg",
 		imageAlt: {
 			vi: "Quy trình tự động hóa các thao tác lặp lại trong vận hành",
 			en: "Automation workflow for repetitive operations tasks",
@@ -277,7 +277,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-09",
 		readingMinutes: 6,
-		image: "/images/mer-pain-cost-saving.svg",
+		image: "/images/mer-wide-pain-cost-saving.svg",
 		imageAlt: {
 			vi: "Lộ trình đầu tư module theo từng giai đoạn tăng trưởng",
 			en: "Roadmap for investing in modules at each growth stage",
@@ -381,7 +381,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-08",
 		readingMinutes: 7,
-		image: "/images/mer-pain-cheap-trap.svg",
+		image: "/images/mer-wide-pain-cheap-trap.svg",
 		imageAlt: {
 			vi: "Bẫy giá rẻ ẩn sau một báo giá website thấp bất thường",
 			en: "The cheap trap hidden behind an abnormally low website quote",
@@ -485,7 +485,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-07",
 		readingMinutes: 7,
-		image: "/images/mer-pain-saigon-consult.svg",
+		image: "/images/mer-wide-pain-saigon-consult.svg",
 		imageAlt: {
 			vi: "Gặp trực tiếp đội phát triển tại Sài Gòn để trao đổi dự án",
 			en: "Meeting the development team in person in Saigon to discuss a project",
@@ -589,7 +589,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-06",
 		readingMinutes: 8,
-		image: "/images/mer-pain-scattered-data.svg",
+		image: "/images/mer-wide-pain-scattered-data.svg",
 		imageAlt: {
 			vi: "Dữ liệu và tính năng rời rạc do chắp vá nhiều plugin",
 			en: "Scattered data and features from patching together many plugins",
@@ -693,7 +693,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-05",
 		readingMinutes: 7,
-		image: "/images/mer-pain-backup.svg",
+		image: "/images/mer-wide-pain-backup.svg",
 		imageAlt: {
 			vi: "Sao lưu dữ liệu và kiểm tra khôi phục hệ thống",
 			en: "Data backup and system restore testing",
@@ -797,7 +797,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-04",
 		readingMinutes: 7,
-		image: "/images/mer-pain-approval-flow.svg",
+		image: "/images/mer-wide-pain-approval-flow.svg",
 		imageAlt: {
 			vi: "Luồng phân quyền và phê duyệt truy cập dữ liệu khách hàng",
 			en: "Permission and approval flow for customer data access",
@@ -901,7 +901,7 @@ export const PAIN_ARTICLES_3: PainArticle[] = [
 		},
 		date: "2026-12-03",
 		readingMinutes: 8,
-		image: "/images/mer-pain-maintenance.svg",
+		image: "/images/mer-wide-pain-maintenance.svg",
 		imageAlt: {
 			vi: "Bảo trì dài hạn và quyền kiểm soát hệ thống của doanh nghiệp",
 			en: "Long-term maintenance and business control of its system",

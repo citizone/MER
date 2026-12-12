@@ -28,7 +28,7 @@ const fallback = {
 	messengerUrl: "https://m.me/subin.subin.90",
 	seoTitle: landingText.vi["mer.landing.seoTitle"],
 	seoDescription: landingText.vi["mer.landing.seoDescription"],
-	ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+	ogImageUrl: "https://mercms.shop/images/mer-wide-poster-backend.svg",
 	faq: [],
 	pricing: [],
 };

@@ -325,8 +325,8 @@ export function BeforeAfter() {
 					>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
-							src={`/images/mer-ba-${pair.slug}-figma.svg`}
-							data-fit="poster"
+							src="/images/mer-wide-img-wifi.svg"
+							data-fit="photo"
 							alt={`${t("mer.landing.beforeLabel")} — ${pair.name}`}
 							width={1200}
 							height={760}

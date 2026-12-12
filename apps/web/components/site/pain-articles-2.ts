@@ -14,7 +14,7 @@ export const PAIN_CATEGORIES_2: PainCategory[] = [
 			vi: "Quản trị nội bộ là phần việc ít ai nhìn thấy nhưng quyết định doanh nghiệp có lớn lên trật tự hay không: ai được xem và sửa dữ liệu nào, chi phí và đơn hàng do ai phê duyệt, mở thêm chi nhánh hay công ty thì hệ thống có giữ được một nguồn sự thật duy nhất. MER Platform đặt phân quyền theo vai trò, nhật ký kiểm toán (audit log), quy trình phê duyệt và quản trị đa chi nhánh, đa công ty ngay trong lõi CORE, để chủ doanh nghiệp kiểm soát được con người và dòng tiền mà không phải đứng sau lưng từng nhân viên.",
 			en: "Internal governance is the invisible work that decides whether a business grows in order or in chaos: who may view and change which data, who approves spending and orders, and whether adding a branch or a company keeps one single source of truth. MER Platform builds role-based permissions, audit logs, approval workflows and multi-branch, multi-company management into its CORE, so owners control people and money without standing behind every employee.",
 		},
-		image: "/images/mer-pain-erp-command.svg",
+		image: "/images/mer-wide-pain-erp-command.svg",
 		imageAlt: {
 			vi: "Trung tâm điều hành quản trị nội bộ doanh nghiệp trên một hệ thống ERP",
 			en: "An ERP command centre for internal business governance",
@@ -30,7 +30,7 @@ export const PAIN_CATEGORIES_2: PainCategory[] = [
 			vi: "Kho lệch mà không biết lệch ở đâu, cuối tháng mới biết lãi hay lỗ, bán đa kênh thì tồn kho sai và phải hủy đơn của khách — đó là dấu hiệu vận hành đang chạy bằng trí nhớ và file rời thay vì dữ liệu thật. Nhóm bài này đi vào cách MER Platform kiểm soát kho, báo cáo thời gian thực và tồn kho đa kênh trên cùng một lõi dữ liệu, để mọi con số ở quầy, trong kho, trên sàn và trên báo cáo luôn khớp nhau và truy vết được đến từng chứng từ.",
 			en: "Stock that drifts with no known cause, profit or loss revealed only at month-end, omnichannel selling that oversells and forces order cancellations — these are signs operations run on memory and scattered files instead of real data. This series shows how MER Platform controls inventory, real-time reporting and omnichannel stock on one data core, so figures at the till, in the warehouse, on marketplaces and in reports always agree and trace back to each document.",
 		},
-		image: "/images/mer-pain-control-dashboard.svg",
+		image: "/images/mer-wide-pain-control-dashboard.svg",
 		imageAlt: {
 			vi: "Bảng điều khiển kiểm soát kho, doanh thu và vận hành theo thời gian thực",
 			en: "A control dashboard for inventory, revenue and real-time operations",
@@ -46,7 +46,7 @@ export const PAIN_CATEGORIES_2: PainCategory[] = [
 			vi: "Không biết nhân viên nào thật sự làm tốt, KPI đặt theo cảm tính khiến người giỏi bất mãn và người yếu vẫn yên vị, mục tiêu quý treo trên tường còn việc hằng ngày đi một đường khác. MER Platform gắn đánh giá hiệu suất vào dữ liệu vận hành thật — đơn hàng, công việc, ca làm, mục tiêu OKR và quá trình đào tạo người mới — để ghi nhận đúng người, đúng việc, minh bạch mà không biến quản trị thành giám sát cực đoan.",
 			en: "Not knowing who truly performs, gut-feel KPIs that frustrate strong staff while weak performers stay comfortable, quarterly goals on the wall while daily work goes another way. MER Platform ties performance review to real operational data — orders, tasks, shifts, OKR goals and new-hire training — so recognition goes to the right person for the right work, transparently, without turning management into extreme surveillance.",
 		},
-		image: "/images/mer-pain-exec-meeting.svg",
+		image: "/images/mer-wide-pain-exec-meeting.svg",
 		imageAlt: {
 			vi: "Ban điều hành đánh giá hiệu suất nhân viên bằng dữ liệu thật",
 			en: "An executive team reviewing employee performance with real data",
@@ -68,7 +68,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 7,
-		image: "/images/mer-pain-data-security.svg",
+		image: "/images/mer-wide-pain-data-security.svg",
 		imageAlt: {
 			vi: "Phân quyền tài khoản và nhật ký kiểm toán bảo vệ dữ liệu doanh nghiệp",
 			en: "Account permissions and audit logs protecting business data",
@@ -172,7 +172,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-10",
 		readingMinutes: 6,
-		image: "/images/mer-pain-approval-flow.svg",
+		image: "/images/mer-wide-pain-approval-flow.svg",
 		imageAlt: {
 			vi: "Quy trình phê duyệt chi phí và đơn hàng nhiều cấp trong hệ thống",
 			en: "A multi-level approval workflow for spending and orders in the system",
@@ -277,7 +277,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		date: "2026-12-09",
 		updatedDate: "2026-12-12",
 		readingMinutes: 8,
-		image: "/images/mer-fanpage-mo-chi-nhanh.svg",
+		image: "/images/mer-wide-pain-branch-expansion.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: mở chi nhánh thứ 2, quy trình rối gấp đôi nếu chưa chuẩn hoá hệ thống",
 			en: "MER fanpage artwork: opening a second branch doubles the process chaos without a standardised system",
@@ -412,7 +412,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		date: "2026-12-08",
 		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-fanpage-kho-lech-that-thoat.svg",
+		image: "/images/mer-wide-pain-warehouse-loss.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: kho lệch, hàng thất thoát mà không biết nguyên nhân, kiểm soát bằng hệ thống không bằng trí nhớ",
 			en: "MER fanpage artwork: stock discrepancies and shrinkage with no known cause — control by system, not memory",
@@ -547,7 +547,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		date: "2026-12-07",
 		updatedDate: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-cuoi-thang-moi-biet-lo.svg",
+		image: "/images/mer-wide-pain-finance-report.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: cuối tháng mới biết doanh nghiệp lỗ thì đã quá muộn, cần báo cáo theo thời gian thực",
 			en: "MER fanpage artwork: learning the business lost money at month-end is too late — real-time reporting needed",
@@ -681,7 +681,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-06",
 		readingMinutes: 7,
-		image: "/images/mer-pain-omnichannel.svg",
+		image: "/images/mer-wide-pain-omnichannel.svg",
 		imageAlt: {
 			vi: "Bán hàng đa kênh đồng bộ tồn kho giữa cửa hàng, website và sàn",
 			en: "Omnichannel selling with stock synced across store, website and marketplaces",
@@ -785,7 +785,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-05",
 		readingMinutes: 6,
-		image: "/images/mer-fanpage-kpi-cam-tinh.svg",
+		image: "/images/mer-wide-pain-staff-kpi.svg",
 		imageAlt: {
 			vi: "Bảng KPI nhân viên dựa trên dữ liệu bán hàng và công việc thật",
 			en: "An employee KPI board based on real sales and task data",
@@ -890,7 +890,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		date: "2026-12-04",
 		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-fanpage-do-dung-hieu-suat.svg",
+		image: "/images/mer-wide-pain-exec-meeting.svg",
 		imageAlt: {
 			vi: "Hình fanpage MER: muốn nhân viên làm tốt hơn, trước hết phải đo đúng hiệu suất bằng dữ liệu thật",
 			en: "MER fanpage artwork: to help staff perform better, first measure performance correctly with real data",
@@ -1024,7 +1024,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-03",
 		readingMinutes: 8,
-		image: "/images/mer-pain-staff-training.svg",
+		image: "/images/mer-wide-pain-staff-training.svg",
 		imageAlt: {
 			vi: "Đào tạo nhân viên mới gắn với mục tiêu và quy trình vận hành thật",
 			en: "Training new employees around real goals and operating processes",

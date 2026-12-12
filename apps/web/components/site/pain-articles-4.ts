@@ -20,7 +20,7 @@ export const PAIN_ARTICLES_4: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 7,
-		image: "/images/mer-pain-cheap-trap.svg",
+		image: "/images/mer-wide-pain-cheap-trap.svg",
 		imageAlt: {
 			vi: "Cái bẫy giá rẻ khi làm website và chi phí phát sinh về sau",
 			en: "The cheap-price trap in website building and the costs that follow",
@@ -124,7 +124,7 @@ export const PAIN_ARTICLES_4: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 8,
-		image: "/images/mer-pain-cost-saving.svg",
+		image: "/images/mer-wide-pain-cost-saving.svg",
 		imageAlt: {
 			vi: "So sánh các mức báo giá website theo phạm vi công việc thật",
 			en: "Comparing website quote levels by their real scope of work",
@@ -228,7 +228,7 @@ export const PAIN_ARTICLES_4: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 8,
-		image: "/images/mer-fanpage-tu-3-trieu-toi-vai-ty.svg",
+		image: "/images/mer-wide-pain-cost-saving.svg",
 		imageAlt: {
 			vi: "Báo cáo phân bổ chi phí đầu tư website, app và ERP theo phạm vi",
 			en: "Report allocating website, app and ERP investment cost by scope",

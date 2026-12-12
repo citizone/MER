@@ -595,7 +595,7 @@ button.chip:hover {
 .articleHeroImg {
 	border-radius: var(--radius);
 	overflow: hidden;
-	aspect-ratio: 16 / 8;
+	aspect-ratio: 16 / 9;
 	margin-bottom: 30px;
 	box-shadow: 0 20px 44px rgba(90, 52, 24, 0.18);
 }
@@ -747,7 +747,7 @@ button.chip:hover {
 		grid-template-columns: 1fr;
 	}
 	.articleHeroImg {
-		aspect-ratio: 4 / 3;
+		aspect-ratio: 16 / 9;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1030,7 +1030,7 @@ button.chip:hover {
 .relatedLinks h2 { margin-top: 0; font-size: 1.35rem; }
 .relatedLinks ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 .relatedLinks a { color: #7a4a21; font-weight: 700; }
-.projectHeroImg { border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 8; margin-bottom: 34px; box-shadow: 0 20px 44px rgba(90,52,24,.18); }
+.projectHeroImg { border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; margin-bottom: 34px; box-shadow: 0 20px 44px rgba(90,52,24,.18); }
 .projectHeroImg img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .projectInfoCard { margin-top: 18px; background: #2a1706; color: #f7ead2; border-radius: 20px; padding: 22px; display: grid; gap: 12px; }
 .projectInfoCard h2 { margin: 0; font-size: 1.05rem; color: #e8c476; }
@@ -1048,7 +1048,7 @@ button.chip:hover {
   .articleLayout > .toc { order: 0; position: static; }
   .articleLayout > .prose, .articleLayout > .articleBody { order: 1; max-width: none; }
   .highlightGrid { grid-template-columns: 1fr; }
-  .projectHeroImg { aspect-ratio: 4 / 3; }
+  .projectHeroImg { aspect-ratio: 16 / 9; }
 }
 .detailSidebar { order: 2; position: sticky; top: 110px; display: grid; gap: 18px; align-content: start; min-width: 0; }
 .detailSidebar .toc { position: static; }
@@ -1229,7 +1229,7 @@ button.chip:hover {
 /* Featured article: large card left, compact list right (sample blog) */
 .featuredGrid { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 22px; margin-top: 30px; align-items: stretch; }
 .featuredCard { position: relative; display: flex; flex-direction: column; background: #211a14; border-radius: var(--radius); overflow: hidden; box-shadow: 0 20px 46px rgba(0,0,0,.45); cursor: pointer; }
-.featuredCard .cardVisual { aspect-ratio: 16/8.2; }
+.featuredCard .cardVisual { aspect-ratio: 16/9; }
 .featuredCard .cardBody h3 { font-size: clamp(1.35rem,2.4vw,1.8rem); }
 .featuredCard h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .featuredCard h3 a:focus-visible::after { outline: 3px solid var(--gold-2); outline-offset: -3px; border-radius: var(--radius); }
@@ -1237,11 +1237,11 @@ button.chip:hover {
 .featuredList { display: grid; gap: 12px; grid-auto-rows: 1fr; }
 .featuredRow { position: relative; display: grid; grid-template-columns: 118px minmax(0,1fr); gap: 16px; align-items: center; background: #211a14; border-radius: 18px; padding: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.38); cursor: pointer; transition: transform .18s ease, background .18s ease; }
 .featuredRow:hover { transform: translateY(-2px); background: #2a2118; }
-.featuredRow img { width: 118px; height: 82px; object-fit: cover; border-radius: 12px; }
+.featuredRow img { width: 118px; height: 66px; object-fit: cover; border-radius: 12px; }
 .featuredRow h3 { margin: 4px 0 0; font-size: 1rem; line-height: 1.4; color: #fff8ec; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .featuredRow h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .featuredRow h3 a:focus-visible::after { outline: 3px solid var(--gold-2); outline-offset: -3px; border-radius: 18px; }
-@media (max-width: 900px) { .featuredGrid { grid-template-columns: minmax(0,1fr); } .featuredRow { grid-template-columns: 104px minmax(0,1fr); } .featuredRow img { width: 104px; height: 76px; } }
+@media (max-width: 900px) { .featuredGrid { grid-template-columns: minmax(0,1fr); } .featuredRow { grid-template-columns: 104px minmax(0,1fr); } .featuredRow img { width: 104px; height: 59px; } }
 @media (prefers-reduced-motion: reduce) { .featuredRow { transition: none; } .featuredRow:hover { transform: none; } }
 
 /* Article/project detail on dark */

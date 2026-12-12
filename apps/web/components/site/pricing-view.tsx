@@ -37,8 +37,8 @@ import {
 } from "./pricing";
 import { imageFit } from "./images";
 
-const IMG_CHEAP_TRAP = "/images/mer-pain-cheap-trap.svg";
-const IMG_ERP_DASHBOARD = "/images/mer-img-erp-dashboard.svg";
+const IMG_CHEAP_TRAP = "/images/mer-wide-pain-cheap-trap.svg";
+const IMG_ERP_DASHBOARD = "/images/mer-wide-img-erp-dashboard.svg";
 
 export function PricingView() {
 	const { pick } = useLanguage();

@@ -107,8 +107,8 @@
 }
 
 .cardCompact .thumb {
-	width: 112px;
-	aspect-ratio: 4 / 3;
+	width: 128px;
+	aspect-ratio: 16 / 9;
 	align-self: flex-start;
 }
 
