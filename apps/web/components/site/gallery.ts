@@ -10,6 +10,7 @@
  */
 import type { Localized } from "./language";
 import { ADMIN_SCREENS } from "./admin-screens";
+import { PRODUCTS } from "./products";
 
 export type GalleryTopicId =
 	| "crm-erp"
@@ -818,3 +819,18 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 export function galleryTopicLabel(topic: GalleryTopicId): Localized {
 	return GALLERY_TOPICS.find((item) => item.id === topic)?.label ?? { vi: topic, en: topic };
 }
+
+/* One illustration per MER module (60), linked to its module page. */
+const MODULE_GALLERY_ITEMS: GalleryItem[] = PRODUCTS.map((product) => ({
+	id: `module-${product.slug}`,
+	src: `/images/mer-module-${product.slug}.svg`,
+	title: { vi: product.nameVi, en: product.nameEn },
+	caption: { vi: product.descVi, en: product.descEn },
+	alt: {
+		vi: `Hình minh họa chức năng ${product.nameVi}`,
+		en: `Illustration of ${product.nameEn}`,
+	},
+	topic: "crm-erp",
+	links: [moduleLink(product.slug, product.nameVi, product.nameEn)],
+}));
+GALLERY_ITEMS.push(...MODULE_GALLERY_ITEMS);

@@ -33,6 +33,7 @@ export function EstimatorView() {
 				crumb={{ vi: "Ước tính chi phí", en: "Cost estimator" }}
 				faq={PRICING_FAQ}
 				showPolicyLinks
+				variant="estimator"
 				afterTool={
 					<div className={pt.lightBand}>
 						<EstimatorGuide />

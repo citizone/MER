@@ -74,6 +74,8 @@ export interface PriceExperienceProps {
 	/** Extra sections rendered after packages (e.g. comparison/factors). */
 	afterPackages?: React.ReactNode;
 	showPolicyLinks?: boolean;
+	/** pricing = segment ladder/packages; estimator = self-serve tool. */
+	variant?: "pricing" | "estimator";
 }
 
 export function PriceExperience({
@@ -82,6 +84,7 @@ export function PriceExperience({
 	afterTool,
 	afterPackages,
 	showPolicyLinks,
+	variant = "pricing",
 }: PriceExperienceProps) {
 	const { language, pick } = useLanguage();
 	const copy = PRICE_COPY;
@@ -215,6 +218,14 @@ export function PriceExperience({
 						<span>{pick(copy.heroTitleB)}</span>
 					</h1>
 					<p className={styles.heroLead}>{pick(copy.heroLead)}</p>
+					<p className={styles.heroLead}>
+						{variant === "estimator"
+							? pick({ vi: "Trang này là công cụ tự ước tính theo hạng mục bạn chọn. Muốn xem mặt bằng giá theo phân khúc khách hàng và các gói tham khảo, mời xem ", en: "This page is the self-serve estimator for the items you pick. For market ranges by customer segment and reference packages, see " })
+							: pick({ vi: "Trang này trình bày mặt bằng giá theo phân khúc khách hàng và gói tham khảo, không ép gói cố định. Muốn tự cộng/trừ hạng mục để ra con số của riêng bạn, mời dùng ", en: "This page shows market ranges by customer segment and reference packages, with no forced bundle. To add or remove items and get your own number, use " })}
+						<Link href={variant === "estimator" ? "/bang-gia" : "/uoc-tinh-chi-phi"}>
+							{variant === "estimator" ? pick({ vi: "Bảng giá theo phân khúc", en: "Pricing by segment" }) : pick({ vi: "Công cụ ước tính chi phí", en: "the cost estimator" })} →
+						</Link>
+					</p>
 					<div className={styles.heroActions}>
 						<a className={styles.btnGhost} href="#goi-dich-vu">
 							{pick(copy.heroCtaPackages)}

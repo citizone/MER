@@ -973,6 +973,8 @@ export function ProductDetailView({ slug }: { slug: string }) {
 					{ label: name },
 				]}
 				visualSlug={product.slug}
+				visualSrc={`/images/mer-module-${product.slug}.svg`}
+				visualAlt={language === "vi" ? `Hình minh họa chức năng ${product.nameVi}: ${product.descVi}` : `Illustration of ${product.nameEn}: ${product.descEn}`}
 			>
 				<div className={site.heroActions}>
 					<Link

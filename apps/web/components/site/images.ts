@@ -537,18 +537,11 @@ function groupToken(group: string): string {
  * both hash identically.
  */
 export function productImage(slug: string, group: string = ""): SiteImage {
-	const key = `${slug}#${groupToken(group)}`;
-	let hash = 0x811c9dc5;
-	for (let i = 0; i < key.length; i += 1) {
-		hash ^= key.charCodeAt(i);
-		hash = Math.imul(hash, 0x01000193) >>> 0;
-	}
-	hash = (hash ^ 61) ^ (hash >>> 16);
-	hash = (hash + (hash << 3)) >>> 0;
-	hash ^= hash >>> 4;
-	hash = Math.imul(hash, 0x27d4eb2d) >>> 0;
-	hash = (hash ^ (hash >>> 15)) >>> 0;
-	return ALL_SITE_IMAGES[hash % ALL_SITE_IMAGES.length]!;
+	void group;
+	return {
+		src: `/images/mer-module-${slug}.svg`,
+		altKey: "mer.landing.imgAltErpDashboard",
+	};
 }
 
 

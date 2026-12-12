@@ -1469,3 +1469,40 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
 @media (max-width: 900px) {
 	.productSide { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
+
+/* Module illustration cards + mobile responsive hardening (393/390/360):
+   full-frame 16:9 artwork, grids never overflow, floating buttons
+   never cover card CTAs, bottom bar clearance. */
+.productVisual { aspect-ratio: 16 / 9; min-height: 0; height: auto; }
+.productVisual img { opacity: 1; object-fit: cover; }
+.cardGrid .productVisual { aspect-ratio: 16 / 9; min-height: 0; }
+.cardGrid > *, .productRow, .productMain, .productSide { min-width: 0; }
+.productRow { box-sizing: border-box; max-width: 100%; }
+.productMain h3, .productMain p, .metaLine strong { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .cardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cardGrid .productRow { padding: 10px; gap: 8px; }
+  .cardGrid .productVisual { aspect-ratio: 16 / 9; border-radius: 12px; }
+  .cardGrid .productMain h3 { font-size: .94rem; min-height: 0; }
+  .cardGrid .productMain p { font-size: .82rem; min-height: 0; -webkit-line-clamp: 3; }
+  .cardGrid .productSide a, .cardGrid .productSide button { flex: 1 1 100%; min-height: 40px; padding-inline: 8px; font-size: .84rem; white-space: normal; }
+  .cardGrid .routeBadge { font-size: 1rem; margin-right: 0; }
+  .metaLine { flex-wrap: wrap; gap: 6px; }
+  .tagChip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .backToTop { display: none !important; }
+  .page { padding-bottom: 104px; }
+}
+@media (max-width: 400px) {
+  .cardGrid { gap: 8px; }
+  .cardGrid .productRow { padding: 9px; }
+}
+
+/* Polish: article grid mobile readable, pill/tag walls controlled. */
+@media (max-width: 640px) {
+  .cardGrid .cardBody h3 { font-size: .96rem; -webkit-line-clamp: 3; }
+  .cardGrid .cardBody p { font-size: .84rem; -webkit-line-clamp: 3; }
+  .tagChip { font-size: .8rem; padding: 6px 10px; }
+}
+.tagRow, .chipRow, .filterRow { max-width: 100%; }
+.productVisual { width: 100%; min-width: 0; box-sizing: border-box; }
+.productVisual img { max-width: 100%; }

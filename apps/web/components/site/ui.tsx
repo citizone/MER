@@ -397,45 +397,6 @@ export function productName(product: SiteProduct, language: "vi" | "en") {
 }
 
 
-/* Semantic module icon: one recognizable glyph per module family,
-   replacing random industry photos + monogram letters on cards. */
-const MODULE_ICONS: [RegExp, string][] = [
-	[/accounting|finance|budget|receivable/, "M4 5h16M4 12h16M4 19h10M18 16l3 3-3 3"],
-	[/warehouse|inventory|catalog|pim|assets/, "M3 8l9-5 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"],
-	[/ai|growth/, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"],
-	[/audit|security|user-accounts/, "M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6l8-3zM9 12l2 2 4-4"],
-	[/b2b|multi-company|supplier/, "M4 21V6a2 2 0 012-2h8a2 2 0 012 2v15M16 10h3a1 1 0 011 1v10M2 21h20M8 8h2m-2 4h2m-2 4h2"],
-	[/qr|wallet|payment/, "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 20h.01M17 20h.01M20 17h.01"],
-	[/pos|sales|trade-in/, "M4 7h16l-1.5 9h-13L4 7zM4 7L3 4H1m6 16a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm10 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"],
-	[/crm|customer|self-service/, "M16 19c0-2.2-1.8-4-4-4s-4 1.8-4 4M12 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19 19c0-1.7-1-3.2-2.5-3.8M17.5 4.6a3.5 3.5 0 010 6.3"],
-	[/hrm|payroll|performance|okr/, "M4 20V10m6 10V4m6 16v-8m4 8H2"],
-	[/report|bi-|alert/, "M4 4v16h16M8 16v-5m4 5V8m4 8v-7"],
-	[/delivery|logistics|fulfilment/, "M2 7h11v9H2zM13 10h5l3 3v3h-8M6 19a2 2 0 100-4 2 2 0 000 4zm11 0a2 2 0 100-4 2 2 0 000 4z"],
-	[/marketing|social|live/, "M3 11l14-6v14L3 13v-2zM7 13v6a2 2 0 004 0v-4.5M20 9a4 4 0 010 6"],
-	[/seo|search/, "M11 5a6 6 0 106 6 6 6 0 00-6-6zM16 16l5 5"],
-	[/booking|services|fnb|kitchen/, "M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4m8-4v4"],
-	[/real-estate|classifieds/, "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"],
-	[/content|media|cms|publishing/, "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6"],
-	[/documents|approvals|invoicing/, "M7 3h7l5 5v13H7zM14 3v5h5M10 15l2 2 4-4"],
-	[/automation|api|headless|extension|sdk|integrations/, "M8 8l-5 4 5 4m8-8l5 4-5 4M13 4l-2 16"],
-	[/notifications/, "M18 16H6c1.5-1.5 2-3 2-6a4 4 0 018 0c0 3 .5 4.5 2 6zM10 20a2.2 2.2 0 004 0"],
-	[/projects|tasks|release|operations|architecture/, "M4 6h16M4 12h10M4 18h13M18 10l2 2-2 2"],
-	[/manufacturing|quality|maintenance/, "M14 7a4 4 0 015.6-3.6L16 7l2 2 3.6-3.6A4 4 0 0118 11l-8.5 8.5a2.1 2.1 0 01-3-3L15 8"],
-	[/purchasing/, "M3 4h3l2.5 12h10L21 8H7M10 20a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm8 0a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"],
-	[/support|warranty/, "M12 21s-7-4.3-9.3-9A5.2 5.2 0 0112 6.4 5.2 5.2 0 0121.3 12C19 16.7 12 21 12 21z"],
-	[/platform|core|admin|builder|packs|customization|mer-platform|website/, "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10l2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"],
-	[/executive|strategy/, "M4 19l5-6 4 3 6-8M15 8h4v4"],
-	[/omnichannel/, "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z"],
-];
-export function ModuleIcon({ slug }: { slug: string }) {
-	const path = MODULE_ICONS.find(([re]) => re.test(slug))?.[1] ?? "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z";
-	return (
-		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-			<path d={path} />
-		</svg>
-	);
-}
-
 export function ProductRow({
 	product,
 	query = "",
@@ -452,7 +413,12 @@ export function ProductRow({
 				className={site.productVisual}
 				aria-label={name}
 			>
-				<ModuleIcon slug={product.slug} />
+				<Image
+					src={`/images/mer-module-${product.slug}.svg`}
+					alt={language === "vi" ? `Hình minh họa chức năng ${product.nameVi}: ${product.descVi}` : `Illustration of ${product.nameEn}: ${product.descEn}`}
+					width={1024}
+					height={576}
+				/>
 			</Link>
 			<div className={site.productMain}>
 				<p className={site.metaLine}>

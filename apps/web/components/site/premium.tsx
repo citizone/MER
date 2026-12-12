@@ -604,7 +604,8 @@ export function Estimator() {
 const BOOK_TIMES = ["09:00", "10:30", "14:00", "15:30", "17:00", "19:30"];
 
 export function Booking() {
-	const { t } = useLanguage();
+	const { t, language } = useLanguage();
+	const [touched, setTouched] = useState(false);
 	const [date, setDate] = useState("");
 	const [time, setTime] = useState(BOOK_TIMES[1]!);
 	const [channel, setChannel] = useState<LandingKey>("mer.landing.bookZalo");
@@ -615,6 +616,11 @@ export function Booking() {
 		const preset = new URLSearchParams(window.location.search).get("chu-de");
 		if (preset) setTopic(preset.slice(0, 2000));
 	}, []);
+	const today = new Date().toISOString().slice(0, 10);
+	const nameError = name.trim().length < 2;
+	const dateError = !date || date < today;
+	const valid = !nameError && !dateError;
+	const err = (vi: string, en: string) => (language === "vi" ? vi : en);
 	const summary = [
 		t("mer.landing.bookSummary"),
 		`${t("mer.landing.bookName")}: ${name || "—"}`,
@@ -633,11 +639,13 @@ export function Booking() {
 				<label className={premium.fieldLabel} htmlFor="book-name">
 					{t("mer.landing.bookName")}
 				</label>
-				<input id="book-name" className={premium.input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+				<input id="book-name" className={premium.input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} autoComplete="name" aria-invalid={touched && nameError} placeholder={err("Ví dụ: Anh/Chị + tên hoặc tên doanh nghiệp", "e.g. your name or company")} />
+				{touched && nameError ? <p className={premium.fieldError} role="alert">{err("Vui lòng nhập tên để MER xưng hô đúng khi liên hệ.", "Please enter your name so MER can address you correctly.")}</p> : null}
 				<label className={premium.fieldLabel} htmlFor="book-date">
 					{t("mer.landing.bookDate")}
 				</label>
-				<input id="book-date" type="date" className={premium.input} value={date} onChange={(e) => setDate(e.target.value)} />
+				<input id="book-date" type="date" min={today} className={premium.input} value={date} onChange={(e) => setDate(e.target.value)} onBlur={() => setTouched(true)} aria-invalid={touched && dateError} />
+				{touched && dateError ? <p className={premium.fieldError} role="alert">{err("Vui lòng chọn ngày tư vấn từ hôm nay trở đi.", "Please pick a consultation date from today onwards.")}</p> : null}
 				<span className={premium.fieldLabel}>{t("mer.landing.bookTime")}</span>
 				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.bookTime")}>
 					{BOOK_TIMES.map((slot) => (
@@ -677,6 +685,8 @@ export function Booking() {
 				<div className={premium.resultActions}>
 					<a
 						className={styles.btnGold}
+						aria-disabled={!valid}
+						onClick={(e) => { if (!valid) { e.preventDefault(); setTouched(true); } }}
 						href={`${channel === "mer.landing.bookMessenger" ? MESSENGER_URL : ZALO_URL}?text=${encodeURIComponent(summary)}`}
 						target="_blank"
 						rel="noopener noreferrer"
