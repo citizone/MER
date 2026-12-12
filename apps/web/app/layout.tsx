@@ -127,9 +127,13 @@ export const metadata: Metadata = {
 		...(process.env.GOOGLE_SITE_VERIFICATION
 			? { google: process.env.GOOGLE_SITE_VERIFICATION }
 			: {}),
-		...(process.env.BING_SITE_VERIFICATION
-			? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }
-			: {}),
+		other: {
+			"ahrefs-site-verification":
+				"a25c3f2b947f112947f37b79764967b319a26b8e8645b1f145881d9ca6356484",
+			...(process.env.BING_SITE_VERIFICATION
+				? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+				: {}),
+		},
 	},
 };
 

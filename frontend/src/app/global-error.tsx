@@ -5,7 +5,8 @@ import React, { useEffect } from "react";
 /**
  * Last-resort surface when the root layout itself fails: Next.js
  * replaces the whole document, so this file must render its own
- * <html>/<body> and cannot rely on the app CSS, i18n provider or
+ * <html>
+      <head><meta name="ahrefs-site-verification" content="a25c3f2b947f112947f37b79764967b319a26b8e8645b1f145881d9ca6356484" /></head>/<body> and cannot rely on the app CSS, i18n provider or
  * router. Inline styles + plain anchors only — whatever broke, the
  * visitor still gets working exits (home, one-touch demo, Zalo)
  * instead of Next's bare default error page or a white screen.

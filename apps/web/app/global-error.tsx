@@ -30,6 +30,9 @@ export default function GlobalError({
 	};
 	return (
 		<html lang="vi">
+			<head>
+				<meta name="ahrefs-site-verification" content="a25c3f2b947f112947f37b79764967b319a26b8e8645b1f145881d9ca6356484" />
+			</head>
 			<body
 				style={{
 					margin: 0,

@@ -66,6 +66,7 @@ export default async function RootLayout({
           {GOOGLE_TAG}
         </Script>
         <meta name="google" content="notranslate" />
+        <meta name="ahrefs-site-verification" content="a25c3f2b947f112947f37b79764967b319a26b8e8645b1f145881d9ca6356484" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
