@@ -1541,3 +1541,9 @@
 	.whyCard, .whyCardLink img, .techGrid a { transition: none; }
 	.whyCard:hover, .techGrid a:hover { transform: none; }
 }
+
+/* Gold buttons always carry dark text. */
+a.btnGold.btnGold, button.btnGold.btnGold { color: #2a1706; }
+@media (max-width: 760px) {
+	.page { padding-bottom: 72px; }
+}

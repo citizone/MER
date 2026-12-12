@@ -1417,3 +1417,28 @@ div.contactChannels > a:nth-child(2) { color: #f7ead2; }
 div.contactChannels > a:nth-child(3) { color: #5a3418; }
 .cardFoot a { color: #e8c476; font-weight: 700; }
 .cardFoot a:hover { color: #f3d894; }
+
+/* Mobile fixed-bar clearance: back-to-top sits above the CTA bar,
+   page bottom padding keeps footer links reachable. */
+@media (max-width: 899px) {
+	.backToTop { right: 16px; bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 760px) {
+	.toolbarRow > *, .toolbar > * { min-width: 0; }
+	.toolbar select, .toolbar input, .toolbarRow select, .toolbarRow input { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
+/* Compact mobile floating CTA bar: slim, readable, safe-area aware. */
+@media (max-width: 760px) {
+	.mobileCta {
+		left: 10px; right: 10px;
+		bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+		gap: 6px; padding: 5px; border-radius: 999px;
+	}
+	.mobileCta a, .mobileCta button {
+		min-height: 38px; padding: 6px 4px;
+		font-size: .8rem; font-weight: 750; letter-spacing: .01em;
+	}
+	.backToTop { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); width: 42px; height: 42px; font-size: 19px; }
+	.page { padding-bottom: 72px; }
+}

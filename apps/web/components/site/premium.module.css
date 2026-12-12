@@ -438,10 +438,10 @@ textarea.input {
 .chatFab {
 	position: fixed;
 	right: 18px;
-	bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+	bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 	z-index: 70;
-	width: 58px;
-	height: 58px;
+	width: 50px;
+	height: 50px;
 	border: 0;
 	border-radius: 50%;
 	background: linear-gradient(135deg, #f3d894, #d6a94f);
@@ -613,3 +613,24 @@ textarea.input {
 .chatBot { background: #251a11; color: #f7ead2; }
 .chatForm input { background: #17100a; color: #f7ead2; }
 .pkgPopular { background: linear-gradient(170deg, #2e2011, #1d150e); }
+
+/* Before/After: identical frame both sides; design side is the same
+   image in grayscale with a blueprint grid, pixel-aligned on drag. */
+.baBefore { filter: grayscale(1) contrast(0.92) brightness(1.07); }
+.baWrap::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	clip-path: inset(0 calc(100% - var(--ba, 50%)) 0 0);
+	background:
+		repeating-linear-gradient(0deg, rgba(214,169,79,.16) 0 1px, transparent 1px 56px),
+		repeating-linear-gradient(90deg, rgba(214,169,79,.16) 0 1px, transparent 1px 56px);
+}
+.baTag { z-index: 2; }
+.baHandle { z-index: 3; }
+.baRange { z-index: 4; }
+@media (max-width: 560px) {
+	.baTag { font-size: .68rem; padding: 6px 9px; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

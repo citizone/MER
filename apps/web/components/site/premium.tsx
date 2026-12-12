@@ -325,8 +325,9 @@ export function BeforeAfter() {
 					>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
-							src="/images/mer-wide-img-wifi.svg"
-							data-fit="photo"
+							className={premium.baBefore}
+							src={`/images/mer-ba-${pair.slug}-live.svg`}
+							data-fit="poster"
 							alt={`${t("mer.landing.beforeLabel")} — ${pair.name}`}
 							width={1200}
 							height={760}
