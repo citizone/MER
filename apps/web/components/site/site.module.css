@@ -1442,3 +1442,30 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
 	.backToTop { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); width: 42px; height: 42px; font-size: 19px; }
 	.page { padding-bottom: 72px; }
 }
+
+/* Card action row: compact primary CTA, small balanced secondary
+   Compare/Save buttons with icon+label, clear selected state. */
+.productSide { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.productSide > a { min-height: 40px; padding: 9px 18px; font-size: .92rem; border-radius: 12px; width: auto; }
+.compareBtn {
+	display: inline-flex; align-items: center; gap: 6px;
+	min-height: 38px; padding: 8px 14px; border-radius: 12px;
+	border: 1px solid rgba(214,169,79,.4); background: transparent;
+	color: #e8c476; font-size: .9rem; font-weight: 700; width: auto;
+}
+.compareBtn:hover { border-color: rgba(214,169,79,.8); color: #f3d894; }
+.compareActive { background: #d6a94f; color: #241408; border-color: transparent; }
+.productSide .favBtn {
+	width: auto; height: 38px; padding: 0 14px; border-radius: 12px;
+	display: inline-flex; align-items: center; gap: 7px;
+	border: 1px solid rgba(214,169,79,.4); background: transparent;
+	color: #e8c476; box-shadow: none; font: inherit; font-size: .9rem; font-weight: 700;
+}
+.productSide .favBtn:hover { border-color: rgba(214,169,79,.8); color: #f3d894; }
+.productSide .favActive { background: #d6a94f; color: #241408; border-color: transparent; }
+.favLabel { line-height: 1; }
+.cardFav .favLabel { display: none; }
+.cardGrid .productSide { flex-direction: row; flex-wrap: wrap; align-items: center; }
+@media (max-width: 900px) {
+	.productSide { flex-direction: row; flex-wrap: wrap; align-items: center; }
+}

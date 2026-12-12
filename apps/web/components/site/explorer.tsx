@@ -495,6 +495,9 @@ export function FavoriteButton({ item }: { item: SavedItem }) {
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M6 3h12v18l-6-4.5L6 21z" />
 			</svg>
+			<span className={site.favLabel}>
+				{t(saved ? "mer.landing.savedShort" : "mer.landing.saveShort")}
+			</span>
 		</button>
 	);
 }
