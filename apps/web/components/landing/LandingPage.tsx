@@ -338,7 +338,7 @@ const LandingPage = ({
 						</div>
 					<dl className={styles.stats}>
 						<div>
-							<dt><CountUp value={35} /></dt>
+							<dt><CountUp value={24} /></dt>
 							<dd>{t("mer.landing.statProjects")}</dd>
 						</div>
 						<div>
@@ -744,7 +744,7 @@ const LandingPage = ({
 					<h2 className={styles.h2}>{t("mer.landing.evidenceTitle")}</h2>
 					<p className={styles.lead}>{t("mer.landing.evidenceLead")}</p>
 					<dl className={styles.evidenceGrid}>
-						<div><dt><CountUp value={35} /></dt><dd>{t("mer.landing.statProjects")}</dd></div>
+						<div><dt><CountUp value={24} /></dt><dd>{t("mer.landing.statProjects")}</dd></div>
 						<div><dt><CountUp value={60} /></dt><dd>{t("mer.landing.statModules")}</dd></div>
 						<div><dt><CountUp value={1389} /></dt><dd>{t("mer.landing.statRoutes")}</dd></div>
 						<div><dt><CountUp value={18} /></dt><dd>{t("mer.landing.bentoStatIndustries")}</dd></div>

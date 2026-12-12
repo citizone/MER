@@ -452,8 +452,6 @@ export const personJsonLd = {
 			"Node.js",
 			"Laravel",
 			"PHP",
-			"WordPress",
-			"WooCommerce",
 			"MySQL",
 			"MongoDB",
 			"Figma",

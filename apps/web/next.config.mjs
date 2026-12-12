@@ -10,6 +10,23 @@ export default {
     images: {
         formats: ["image/avif", "image/webp"],
     },
+    async redirects() {
+        // Removed portfolio entries land on the projects index instead
+        // of a dead detail page.
+        return [
+                { source: "/du-an/ottima-cheese", destination: "/du-an", permanent: false },
+                { source: "/du-an/sofa-company", destination: "/du-an", permanent: false },
+                { source: "/du-an/blingerie", destination: "/du-an", permanent: false },
+                { source: "/du-an/heart-of-darkness", destination: "/du-an", permanent: false },
+                { source: "/du-an/nespresso-vietnam", destination: "/du-an", permanent: false },
+                { source: "/du-an/victoria-healthcare", destination: "/du-an", permanent: false },
+                { source: "/du-an/efi-esbjerg", destination: "/du-an", permanent: false },
+                { source: "/du-an/dream-shop", destination: "/du-an", permanent: false },
+                { source: "/du-an/batdongsan68", destination: "/du-an", permanent: false },
+                { source: "/du-an/odms-badudstyr", destination: "/du-an", permanent: false },
+                { source: "/du-an/gk-concept", destination: "/du-an", permanent: false },
+        ];
+    },
     async headers() {
         return [
             {

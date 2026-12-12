@@ -243,7 +243,7 @@ export function BentoCapabilities() {
 						<div className={premium.bentoStats}>
 							<div>
 								<b>
-									<CountUp value={35} suffix="+" />
+									<CountUp value={24} suffix="+" />
 								</b>
 								<span>{t("mer.landing.bentoStatProjects")}</span>
 							</div>
@@ -289,8 +289,6 @@ export function BentoCapabilities() {
 
 const BEFORE_AFTER_PAIRS = [
 	{ slug: "wifiprovn", name: "WifiProVN" },
-	{ slug: "sofa-company", name: "SofaCompany" },
-	{ slug: "heart-of-darkness", name: "Heart of Darkness" },
 ] as const;
 
 export function BeforeAfter() {
@@ -803,7 +801,7 @@ export function ChatAssistant() {
 			entry.keywords.some((keyword) => needle.includes(keyword)),
 		);
 		const answer = hit
-			? t(hit.answer, { v0: "35" })
+			? t(hit.answer, { v0: "24" })
 			: t("mer.landing.chatFallback");
 		setMessages((prev) => [
 			...prev,

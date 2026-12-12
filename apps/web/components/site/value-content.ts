@@ -6,7 +6,7 @@
  * language for non-technical owners: what painful problem → how MER
  * solves it → what measurable benefit → what real proof → next step.
  *
- * Honesty rules: only real known numbers (35 real projects, 60
+ * Honesty rules: only real known numbers (24 real projects, 60
  * modules, 1,389 routes, reference budget ranges mirrored from
  * pricing.ts / the estimator). No invented testimonials, no promised
  * percentages, no competitor names.
@@ -22,7 +22,7 @@ export const VALUE_COPY = {
 		"Why investing with the MER dev team is worth it | MER Platform",
 	),
 	seoDescription: L(
-		"Chi phí ẩn của làm rẻ rồi làm lại, bạn nhận được gì ở từng mức đầu tư từ 3 triệu đến vài tỷ, bằng chứng 35 dự án thật, 60 module, demo admin xem thật — giải thích dễ hiểu cho chủ doanh nghiệp.",
+		"Chi phí ẩn của làm rẻ rồi làm lại, bạn nhận được gì ở từng mức đầu tư từ 3 triệu đến vài tỷ, bằng chứng 24 dự án thật, 60 module, demo admin xem thật — giải thích dễ hiểu cho chủ doanh nghiệp.",
 		"The hidden cost of building cheap then rebuilding, what you get at each investment level from VND 3 million to several billion, proof from 35 real projects and 60 modules, and a real admin demo — explained plainly for business owners.",
 	),
 	heroKicker: L("Không bán website · Bán sự yên tâm vận hành", "Not selling a website · Selling peace of mind"),
@@ -190,7 +190,7 @@ export const INVESTMENT_LEVELS: InvestmentLevel[] = [
 
 /** 3 — Real proof. Numbers are the known real ones only. */
 export const PROOF_STATS = [
-	{ value: "35", label: L("dự án thật đã làm cho khách", "real client projects delivered"), href: "/du-an" },
+	{ value: "24", label: L("dự án thật đã làm cho khách", "real client projects delivered"), href: "/du-an" },
 	{ value: "60", label: L("module nghiệp vụ đã xây dựng", "business modules built"), href: "/san-pham" },
 	{ value: "1.389", label: L("màn hình/chức năng (route) trong hệ thống", "screens/features (routes) in the system"), href: "/san-pham" },
 	{ value: "3", label: L("vai trò đủ trong team: Design · Dev · QA", "roles in-house: Design · Dev · QA"), href: "/gioi-thieu" },
@@ -199,10 +199,10 @@ export const PROOF_CARDS = [
 	{
 		title: L("Xem dự án thật, không xem ảnh mẫu", "See real projects, not stock mockups"),
 		body: L(
-			"35 dự án thật thuộc nhiều ngành: bán lẻ, F&B, y tế, bất động sản, nội thất… Mỗi dự án bấm vào xem chi tiết được, không phải hình minh họa cho đẹp.",
+			"24 dự án thật thuộc nhiều ngành: bán lẻ, F&B, y tế, bất động sản, nội thất… Mỗi dự án bấm vào xem chi tiết được, không phải hình minh họa cho đẹp.",
 			"35 real projects across retail, F&B, healthcare, real estate, interiors and more. Each one opens to real detail — not decorative mockups.",
 		),
-		cta: L("Xem 35 dự án thật", "View the 35 real projects"),
+		cta: L("Xem 24 dự án thật", "View the 24 real projects"),
 		href: "/du-an",
 	},
 	{
@@ -255,7 +255,7 @@ export const CHECKLIST: { question: Localized; why: Localized; merAnswer: Locali
 	{
 		question: L("Có xem được sản phẩm thật đang chạy không?", "Can you see a real running product?"),
 		why: L("Ảnh chụp màn hình ai cũng làm đẹp được; hệ thống thật mới chứng minh năng lực.", "Screenshots can flatter anyone; a live system proves capability."),
-		merAnswer: L("MER: demo admin vào xem thật + 35 dự án thật bấm xem chi tiết.", "MER: a real admin demo + 35 real projects with detail pages."),
+		merAnswer: L("MER: demo admin vào xem thật + 24 dự án thật bấm xem chi tiết.", "MER: a real admin demo + 35 real projects with detail pages."),
 	},
 	{
 		question: L("Báo giá có ghi rõ nhận được gì, không nhận gì không?", "Does the quote state what's included and excluded?"),
@@ -310,8 +310,8 @@ export const MONEY_FAQ: { q: Localized; a: Localized }[] = [
 	{
 		q: L("Tôi chưa chắc chắn, kiểm chứng bằng cách nào trước khi chi tiền?", "I'm not sure yet — how can I verify before spending?"),
 		a: L(
-			"Ba bước không tốn tiền: xem 35 dự án thật, vào demo admin tự thao tác, dùng công cụ ước tính để thấy khoảng ngân sách của mình. Sau đó đặt lịch tư vấn (gặp trực tiếp ở Sài Gòn nếu muốn) để chốt phạm vi.",
-			"Three free steps: view the 35 real projects, operate the admin demo yourself, and use the estimator to see your budget range. Then book a consultation (in person in Saigon if you like) to agree scope.",
+			"Ba bước không tốn tiền: xem 24 dự án thật, vào demo admin tự thao tác, dùng công cụ ước tính để thấy khoảng ngân sách của mình. Sau đó đặt lịch tư vấn (gặp trực tiếp ở Sài Gòn nếu muốn) để chốt phạm vi.",
+			"Three free steps: view the 24 real projects, operate the admin demo yourself, and use the estimator to see your budget range. Then book a consultation (in person in Saigon if you like) to agree scope.",
 		),
 	},
 	{

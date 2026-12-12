@@ -554,65 +554,15 @@ export function productImage(slug: string, group: string = ""): SiteImage {
 	return ALL_SITE_IMAGES[hash % ALL_SITE_IMAGES.length]!;
 }
 
-const SHOT_BATDONGSAN68 = "/images/mer-shot-batdongsan68.svg";
-export const imageShotBatdongsan68: SiteImage = {
-	src: SHOT_BATDONGSAN68,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_OTTIMA_CHEESE = "/images/mer-shot-ottima-cheese.svg";
-export const imageShotOttimaCheese: SiteImage = {
-	src: SHOT_OTTIMA_CHEESE,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_SOFA_COMPANY = "/images/mer-shot-sofa-company.svg";
-export const imageShotSofaCompany: SiteImage = {
-	src: SHOT_SOFA_COMPANY,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_BLINGERIE = "/images/mer-shot-blingerie.svg";
-export const imageShotBlingerie: SiteImage = {
-	src: SHOT_BLINGERIE,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_NESPRESSO_VIETNAM = "/images/mer-shot-nespresso-vietnam.svg";
-export const imageShotNespressoVietnam: SiteImage = {
-	src: SHOT_NESPRESSO_VIETNAM,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_VICTORIA_HEALTHCARE = "/images/mer-shot-victoria-healthcare.svg";
-export const imageShotVictoriaHealthcare: SiteImage = {
-	src: SHOT_VICTORIA_HEALTHCARE,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_ODMS_BADUDSTYR = "/images/mer-shot-odms-badudstyr.svg";
-export const imageShotOdmsBadudstyr: SiteImage = {
-	src: SHOT_ODMS_BADUDSTYR,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_EFI_ESBJERG = "/images/mer-shot-efi-esbjerg.svg";
-export const imageShotEfiEsbjerg: SiteImage = {
-	src: SHOT_EFI_ESBJERG,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_DREAM_SHOP = "/images/mer-shot-dream-shop.svg";
-export const imageShotDreamShop: SiteImage = {
-	src: SHOT_DREAM_SHOP,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
-const SHOT_HEART_OF_DARKNESS = "/images/mer-shot-heart-of-darkness.svg";
-export const imageShotHeartOfDarkness: SiteImage = {
-	src: SHOT_HEART_OF_DARKNESS,
-	altKey: "mer.landing.imgAltProjectShot",
-};
 
 export const imageLeaderOg: SiteImage = {
 	src: "/images/mer-leader-og-illustration.svg",
@@ -620,23 +570,12 @@ export const imageLeaderOg: SiteImage = {
 };
 
 export const projectImage: Record<string, SiteImage> = {
-	"ottima-cheese": imageShotOttimaCheese,
-	"sofa-company": imageShotSofaCompany,
-	blingerie: imageShotBlingerie,
-	"heart-of-darkness": imageShotHeartOfDarkness,
-	"nespresso-vietnam": imageShotNespressoVietnam,
-	"victoria-healthcare": imageShotVictoriaHealthcare,
-	"efi-esbjerg": imageShotEfiEsbjerg,
-	"dream-shop": imageShotDreamShop,
 	sencibio: imageCosmetics,
-	batdongsan68: imageShotBatdongsan68,
 	"trang-sakia": imageNail,
 	wifiprovn: { src: "/images/mer-shot-wifiprovn.svg", altKey: "mer.landing.imgAltProjectShot" },
 	"mer-erp-platform": imageErpDashboard,
 	"noi-that-tam-dan": imageFurniture,
-	"odms-badudstyr": imageShotOdmsBadudstyr,
 	"bite-mobile-center": imageElectronics,
-	"gk-concept": imageBuildingMaterials,
 	weconstruction: imageHandover,
 	picaverse: imageNewsroom,
 	baive: imageCafeFnb,

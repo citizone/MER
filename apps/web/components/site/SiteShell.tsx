@@ -6,7 +6,7 @@
  * the dark multi-column footer. Styles reuse the landing CSS module
  * so the home page and inner pages share one visual language.
  */
-import React, { useEffect, useState, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../landing/landing.module.css";
@@ -59,14 +59,36 @@ interface MenuItem {
 const RETAIL_SLUGS = ["ban-le-erp","thuong-mai-dien-tu","thoi-trang","tap-hoa-sieu-thi-mini","my-pham-lam-dep","nha-thuoc"];
 const SERVICE_SLUGS = ["dien-thoai-dien-may","vat-lieu-xay-dung","noi-that-gia-dung","me-va-be","sach-van-phong-pham","fnb-dich-vu"];
 const BUSINESS_SLUGS = ["salon-spa","gara-o-to-xe-may","nen-tang-tuy-bien","tin-tuc-noi-dung","bat-dong-san","dang-tin-rao-vat"];
-const FEATURED_PROJECT_SLUGS = ["mer-erp-platform","weconstruction","heart-of-darkness","wifiprovn"];
+const FEATURED_PROJECT_SLUGS = ["mer-erp-platform","weconstruction","sencibio","wifiprovn"];
 
 function Header() {
 	const { language, chooseLanguage, t, pick } = useLanguage();
 	const pathname = usePathname();
 	const [isNavOpen, setIsNavOpen] = useState(false);
 	const [isInboxOpen, setIsInboxOpen] = useState(false);
-	const [openMenu, setOpenMenu] = useState<string | null>(null);
+	// Mega menu: hover previews a panel, clicking the parent PINS it
+	// open so the user can move down and pick a submenu item. A pinned
+	// panel only closes on a second parent click, Escape, an outside
+	// click, or navigation. (Previously hover opened the panel and the
+	// parent click then toggled it shut, so submenus were unpickable.)
+	const [pinnedMenu, setPinnedMenu] = useState<string | null>(null);
+	const [hoverMenu, setHoverMenu] = useState<string | null>(null);
+	const openMenu = pinnedMenu ?? hoverMenu;
+	// After a click closes a panel the pointer is still over the parent;
+	// suppress hover-reopen until the pointer leaves that item.
+	const suppressedMenu = useRef<string | null>(null);
+	const navRef = useRef<HTMLElement | null>(null);
+	const closeMenus = () => { setPinnedMenu(null); setHoverMenu(null); };
+	const toggleMenu = (id: string) => {
+		if (pinnedMenu === id) {
+			suppressedMenu.current = id;
+			closeMenus();
+		} else {
+			suppressedMenu.current = null;
+			setPinnedMenu(id);
+			setHoverMenu(id);
+		}
+	};
 	const [isScrolled, setIsScrolled] = useState(false);
 	useEffect(() => {
 		const onScroll = () => setIsScrolled(window.scrollY > 24);
@@ -74,7 +96,22 @@ function Header() {
 		window.addEventListener("scroll", onScroll, { passive: true });
 		return () => window.removeEventListener("scroll", onScroll);
 	}, []);
-	useEffect(() => { setOpenMenu(null); setIsNavOpen(false); }, [pathname]);
+	useEffect(() => { setPinnedMenu(null); setHoverMenu(null); setIsNavOpen(false); }, [pathname]);
+	useEffect(() => {
+		if (!pinnedMenu && !hoverMenu) return;
+		const onPointerDown = (event: PointerEvent) => {
+			if (navRef.current && !navRef.current.contains(event.target as Node)) closeMenus();
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") closeMenus();
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [pinnedMenu, hoverMenu]);
 	const isActive = (href: string) =>
 		href === "/" ? pathname === "/" : pathname.startsWith(href.split("?")[0] ?? href);
 
@@ -182,9 +219,9 @@ function Header() {
 					<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
 				</Link>
 				<nav
+					ref={navRef}
 					className={`${styles.nav} ${site.megaNav} ${isNavOpen ? styles.navOpen : ""}`}
 					aria-label={t("mer.landing.navPlatform")}
-					onKeyDown={(event) => { if (event.key === "Escape") setOpenMenu(null); }}
 				>
 					<ul className={site.megaList}>
 						<li className={site.megaItem}>
@@ -198,15 +235,26 @@ function Header() {
 								<li
 									key={item.id}
 									className={site.megaItem}
-									onMouseEnter={() => setOpenMenu(item.id)}
-									onMouseLeave={() => setOpenMenu((current) => (current === item.id ? null : current))}
+									onMouseEnter={() => { if (suppressedMenu.current !== item.id && !pinnedMenu) setHoverMenu(item.id); }}
+									onMouseLeave={() => {
+										if (suppressedMenu.current === item.id) suppressedMenu.current = null;
+										setHoverMenu((current) => (current === item.id ? null : current));
+									}}
+									onBlur={(event) => {
+										if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+											setHoverMenu((current) => (current === item.id ? null : current));
+										}
+									}}
 								>
 									<span className={site.megaTop}>
 										<Link
 											href={item.href}
 											className={isActive(item.href) ? site.navActive : ""}
 											aria-current={isActive(item.href) ? "page" : undefined}
-											onFocus={() => setOpenMenu(item.id)}
+											aria-expanded={open}
+											aria-haspopup="true"
+											onFocus={() => { if (suppressedMenu.current !== item.id && !pinnedMenu) setHoverMenu(item.id); }}
+											onClick={(event) => { event.preventDefault(); toggleMenu(item.id); }}
 										>
 											{item.label}
 										</Link>
@@ -216,12 +264,15 @@ function Header() {
 											aria-expanded={open}
 											aria-haspopup="true"
 											aria-label={t("mer.landing.menuOpenSubmenu", { v0: item.label })}
-											onClick={() => setOpenMenu(open ? null : item.id)}
+											onClick={() => toggleMenu(item.id)}
 										>
 											▾
 										</button>
 									</span>
 									<div className={`${site.megaPanel} ${item.columns.length < 3 ? site.megaPanelNarrow : ""} ${open ? site.megaPanelOpen : ""}`} role="group" aria-label={item.label}>
+										<Link href={item.href} className={site.megaOverview} onClick={() => { closeMenus(); setIsNavOpen(false); }}>
+											{item.label} →
+										</Link>
 										<div className={`${site.megaColumns} ${item.columns.length < 3 ? site.megaColumns2 : ""}`}>
 											{item.columns.map((column, columnIndex) => (
 												<div key={`${item.id}-${columnIndex}`} className={site.megaColumn}>
@@ -229,7 +280,7 @@ function Header() {
 													<ul>
 														{column.links.map((link) => (
 															<li key={link.href}>
-																<Link href={link.href} onClick={() => { setOpenMenu(null); setIsNavOpen(false); }}>
+																<Link href={link.href} onClick={() => { closeMenus(); setIsNavOpen(false); }}>
 																	<span>{link.label}</span>
 																	{link.desc ? <small>{link.desc}</small> : null}
 																</Link>
@@ -239,7 +290,7 @@ function Header() {
 												</div>
 											))}
 											{item.featured ? (
-												<Link href={item.featured.href} className={site.megaFeatured} onClick={() => { setOpenMenu(null); setIsNavOpen(false); }}>
+												<Link href={item.featured.href} className={site.megaFeatured} onClick={() => { closeMenus(); setIsNavOpen(false); }}>
 													{/* eslint-disable-next-line @next/next/no-img-element */}
 													<img src={item.featured.image} data-fit={imageFit(item.featured.image)} alt={item.featured.title} width={320} height={180} loading="lazy" />
 													<strong>{item.featured.title}</strong>

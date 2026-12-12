@@ -1843,7 +1843,6 @@ const SKILLS = [
 	"React / Next.js",
 	"Node.js",
 	"Laravel / PHP",
-	"WordPress / WooCommerce",
 	"MySQL / MongoDB",
 	"Tailwind / Bootstrap",
 	"Figma / Adobe XD",
@@ -1858,9 +1857,9 @@ export function PortfolioView() {
 		[
 			"mer-erp-platform",
 			"weconstruction",
-			"ottima-cheese",
-			"heart-of-darkness",
-			"batdongsan68",
+			"sencibio",
+			"wifiprovn",
+			"noi-that-tam-dan",
 			"trang-sakia",
 		].includes(project.slug),
 	);

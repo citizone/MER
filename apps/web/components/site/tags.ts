@@ -195,23 +195,12 @@ const GUIDE_CATEGORY_TAGS: Record<string, string[]> = {
 };
 
 const PROJECT_TAGS: Record<string, string[]> = {
-	"ottima-cheese": ["fnb", "da-kenh", "website-figma"],
-	"sofa-company": ["website-figma", "da-kenh"],
-	blingerie: ["thoi-trang", "da-kenh", "website-figma"],
-	"heart-of-darkness": ["fnb", "da-kenh"],
-	"nespresso-vietnam": ["fnb", "da-kenh", "khach-hang-crm"],
-	"victoria-healthcare": ["dat-lich", "website-figma"],
-	"efi-esbjerg": ["da-kenh", "kho-ton-kho"],
-	"dream-shop": ["thoi-trang", "da-kenh"],
 	sencibio: ["my-pham", "da-kenh", "website-figma"],
-	batdongsan68: ["bat-dong-san", "rao-vat"],
 	"trang-sakia": ["salon-spa", "dat-lich", "website-figma"],
 	wifiprovn: ["dien-may", "da-kenh"],
 	"mer-erp-platform": ["nen-tang-core", "pos-ban-hang", "da-kenh", "song-ngu"],
 	"noi-that-tam-dan": ["website-figma", "da-kenh"],
-	"odms-badudstyr": ["kho-ton-kho", "da-kenh"],
 	"bite-mobile-center": ["dien-may", "pos-ban-hang"],
-	"gk-concept": ["xay-dung", "website-figma"],
 	weconstruction: ["website-figma", "tin-tuc", "xay-dung"],
 	picaverse: ["tin-tuc", "da-kenh"],
 	baive: ["fnb", "dat-lich"],
