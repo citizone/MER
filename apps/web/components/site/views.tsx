@@ -38,6 +38,7 @@ import {
 	imageFit,
 } from "./images";
 import { PRODUCTS, type SiteProduct } from "./products";
+import { IndustryHubSection } from "./industry-hub";
 import { PROJECTS } from "./projects";
 import {
 	JsonLd,
@@ -431,6 +432,7 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 					</Link>
 				</div>
 			</PageHero>
+			<IndustryHubSection slug={category.slug} industryName={pick(category.name)} />
 			<section className={styles.section}>
 				<div className={styles.container}>
 					<SectionHead

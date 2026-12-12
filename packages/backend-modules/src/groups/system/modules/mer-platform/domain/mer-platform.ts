@@ -28,6 +28,7 @@ export type MerPlatformItemKind =
 	| "pricing-plan"
 	| "faq"
 	| "menu-item"
+	| "industry"
 	| "seo";
 
 export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
@@ -37,6 +38,7 @@ export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"pricing-plan",
 	"faq",
 	"menu-item",
+	"industry",
 	"seo",
 ];
 
@@ -80,6 +82,17 @@ export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
 	],
 	faq: ["group"],
 	"menu-item": ["href", "location", "parentSlug"],
+	industry: [
+		"variant",
+		"tool",
+		"heroNote",
+		"benefits",
+		"pains",
+		"solutions",
+		"checklist",
+		"sideTitle",
+		"coverImageUrl",
+	],
 	seo: ["path", "ogImageUrl", "canonicalUrl", "noIndex"],
 };
 

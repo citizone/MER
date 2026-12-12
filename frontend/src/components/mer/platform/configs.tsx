@@ -1511,6 +1511,7 @@ const merPlatformKinds = (): [string, string][] => [
   ["pricing-plan", t("mer.merPlatform.kindPricing")],
   ["faq", t("mer.merPlatform.kindFaq")],
   ["menu-item", t("mer.merPlatform.kindMenu")],
+  ["industry", t("mer.merPlatform.kindIndustry")],
   ["seo", t("mer.merPlatform.kindSeo")],
 ];
 

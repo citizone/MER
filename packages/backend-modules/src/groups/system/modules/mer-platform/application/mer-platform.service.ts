@@ -902,6 +902,32 @@ function seedItems(): MerPlatformItemInput[] {
 		items.push({ kind: "menu-item", slug, locale: "vi", title: vi, sortOrder: index + 1, data: { href, location: "both" } });
 		items.push({ kind: "menu-item", slug, locale: "en", title: en, sortOrder: index + 1, data: { href, location: "both" } });
 	});
+	// Per-industry hub pages (/giai-phap/[slug]): each industry keeps its
+	// own layout variant, tool and side-article cluster, editable here.
+	const industries: [string, string, string, string, string][] = [
+		["ban-le-erp", "Bán lẻ & ERP", "Retail & ERP", "platform", "stock"],
+		["thuong-mai-dien-tu", "Thương mại điện tử", "E-commerce", "catalog", "margin"],
+		["tin-tuc-noi-dung", "Tin tức & Nội dung", "News & Content", "newsroom", "margin"],
+		["bat-dong-san", "Bất động sản", "Real Estate", "listing", "loan-tax"],
+		["dang-tin-rao-vat", "Đăng tin & Rao vặt", "Classifieds", "listing", "margin"],
+		["my-pham-lam-dep", "Mỹ phẩm & Làm đẹp", "Cosmetics & Beauty", "lookbook", "booking"],
+		["fnb-dich-vu", "F&B & Dịch vụ", "F&B & Services", "menu", "booking"],
+		["nen-tang-tuy-bien", "Nền tảng tùy biến", "Custom Platform", "platform", "quote"],
+		["thoi-trang", "Thời trang", "Fashion", "lookbook", "stock"],
+		["tap-hoa-sieu-thi-mini", "Tạp hóa & Siêu thị mini", "Grocery & Mini Supermarket", "catalog", "stock"],
+		["nha-thuoc", "Nhà thuốc", "Pharmacy", "care", "stock"],
+		["dien-thoai-dien-may", "Điện thoại & Điện máy", "Phones & Electronics", "catalog", "margin"],
+		["vat-lieu-xay-dung", "Vật liệu xây dựng", "Building Materials", "catalog", "quote"],
+		["noi-that-gia-dung", "Nội thất & Gia dụng", "Furniture & Home", "lookbook", "quote"],
+		["salon-spa", "Salon & Spa", "Salon & Spa", "booking", "booking"],
+		["gara-o-to-xe-may", "Gara ô tô & xe máy", "Auto & Motorbike Garage", "booking", "booking"],
+		["me-va-be", "Mẹ và bé", "Mother & Baby", "catalog", "stock"],
+		["sach-van-phong-pham", "Sách & Văn phòng phẩm", "Books & Stationery", "catalog", "margin"],
+	];
+	industries.forEach(([slug, vi, en, variant, tool], index) => {
+		items.push({ kind: "industry", slug, locale: "vi", title: vi, summary: `Trang giải pháp ngành ${vi}: bố cục, công cụ và bài bên lề riêng cho khách ngành này.`, sortOrder: index + 1, data: { variant, tool } });
+		items.push({ kind: "industry", slug, locale: "en", title: en, summary: `${en} solution page: its own layout, tool and side-article cluster for this industry's customers.`, sortOrder: index + 1, data: { variant, tool } });
+	});
 	const defaults = defaultMerPlatformSettings();
 	items.push(
 		{ kind: "seo", slug: "home", locale: "vi", title: defaults.seo.titleVi, summary: defaults.seo.descriptionVi, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.shop/" } },

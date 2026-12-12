@@ -11,6 +11,9 @@ import { PAIN_ARTICLES_5 } from "./pain-articles-5";
 import { PAIN_ARTICLES_6, PAIN_CATEGORIES_6 } from "./pain-articles-6";
 import { PAIN_ARTICLES_7 } from "./pain-articles-7";
 import type { PainArticle } from "./pain-types";
+import { INDUSTRY_HUBS_A } from "./industry-content-a";
+import { INDUSTRY_HUBS_B } from "./industry-content-b";
+import { INDUSTRY_HUBS_C } from "./industry-content-c";
 
 export interface SiteCategory {
 	slug: string;
@@ -2711,7 +2714,64 @@ export const ARTICLE_CATEGORIES: ArticleCategory[] = [
 	...PAIN_CATEGORIES,
 ];
 
+/**
+ * Industry side articles (legal/market/know-how per industry) join the
+ * shared article system so they get SEO, sitemap, related-article and
+ * two-way internal linking with their industry hub page.
+ */
+const INDUSTRY_ARTICLES: SiteArticle[] = Object.entries({
+	...INDUSTRY_HUBS_A,
+	...INDUSTRY_HUBS_B,
+	...INDUSTRY_HUBS_C,
+}).flatMap(([industrySlug, hub]) =>
+	hub.articles.map((article) => ({
+		slug: article.slug,
+		categorySlug: "nganh-nghe",
+		title: article.title,
+		excerpt: article.excerpt,
+		date: article.updated ?? "2026-12-12",
+		updatedDate: article.updated,
+		readingMinutes: 5,
+		industrySlugs: [industrySlug],
+		blocks: [
+			...article.body.vi.map((_, index) => ({
+				type: "paragraph" as const,
+				text: {
+					vi: article.body.vi[index] ?? "",
+					en: article.body.en[index] ?? article.body.vi[index] ?? "",
+				},
+			})),
+			...(article.source
+				? [
+						{
+							type: "paragraph" as const,
+							text: {
+								vi: `Nguồn tham khảo: ${article.source.label} (${article.source.url}). Nội dung tóm tắt để tham khảo, không thay thế tư vấn chuyên môn cho trường hợp cụ thể.`,
+								en: `Reference source: ${article.source.label} (${article.source.url}). This summary is for reference and does not replace professional advice for a specific case.`,
+							},
+						},
+					]
+				: []),
+			{
+				type: "heading" as const,
+				text: {
+					vi: "Xem giải pháp cho ngành của bạn",
+					en: "See the solution for your industry",
+				},
+			},
+			{
+				type: "paragraph" as const,
+				text: {
+					vi: `Trang giải pháp ngành tại mercms.shop/giai-phap/${industrySlug} trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định.`,
+					en: `The industry solution page at mercms.shop/giai-phap/${industrySlug} lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding.`,
+				},
+			},
+		],
+	})),
+);
+
 export const ARTICLES: SiteArticle[] = [
+	...INDUSTRY_ARTICLES,
 	...PAIN_ARTICLES.map(painToSiteArticle),
 	...BASE_ARTICLES,
 ];

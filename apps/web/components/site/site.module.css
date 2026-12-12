@@ -1293,3 +1293,59 @@ button.chip:hover {
 @media (max-width: 1180px) { .headerDemoBtn { display: none; } }
 
 .articleDemoBtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
+
+/* Per-industry hub: each variant has its own layout rhythm while the
+   MER espresso/gold/cream brand stays constant. */
+.hubSection { background: linear-gradient(180deg, rgba(214,169,79,.06), transparent 320px); }
+.hubHeroNote { font-size: clamp(1.05rem,2vw,1.3rem); font-weight: 750; color: #f3d894; max-width: 62ch; line-height: 1.55; margin: 0 0 8px; }
+.hubBlock { margin-top: 42px; }
+.hubTitle { font-size: clamp(1.35rem,2.6vw,1.9rem); color: #fff8ec; margin: 0 0 18px; }
+.hubNote { color: #cdb894; max-width: 68ch; line-height: 1.65; margin: -6px 0 18px; }
+.hubBenefitGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.hubBenefit { background: #1d150e; border-radius: 20px; padding: 22px; box-shadow: 0 16px 38px rgba(0,0,0,.42); }
+.hubBenefit h3 { color: #e8c476; margin: 0 0 10px; font-size: 1.05rem; line-height: 1.4; }
+.hubBenefit p { color: #e9d9ba; line-height: 1.65; margin: 0; }
+.hubPainGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.hubPain { background: #17100a; border-radius: 20px; padding: 22px; box-shadow: inset 0 0 0 1px rgba(232,196,118,.14); }
+.hubPain p { color: #e9d9ba; line-height: 1.65; margin: 0 0 12px; }
+.hubSolution { color: #cdb894 !important; margin-bottom: 0 !important; }
+.hubSolution strong { color: #e8c476; }
+.hubTool { background: #1d150e; border-radius: 24px; padding: 24px; box-shadow: 0 20px 46px rgba(0,0,0,.45); display: grid; gap: 18px; }
+.hubFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; }
+.hubField { display: grid; gap: 7px; color: #e8c476; font-weight: 750; font-size: .9rem; }
+.hubField input { background: #17100a; color: #fff8ec; border: 1px solid rgba(214,169,79,.28); border-radius: 14px; padding: 13px 14px; font: inherit; font-size: 1.05rem; min-height: 50px; width: 100%; box-sizing: border-box; }
+.hubField input:focus-visible { outline: 3px solid rgba(232,196,118,.55); outline-offset: 1px; }
+.hubResults { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 14px; margin: 0; }
+.hubResults > div { background: #251a11; border-radius: 16px; padding: 16px; }
+.hubResults dt { color: #cdb894; font-size: .88rem; line-height: 1.45; }
+.hubResults dd { color: #fff8ec; font-size: 1.35rem; font-weight: 900; margin: 6px 0 0; }
+.hubSlots { display: flex; flex-wrap: wrap; gap: 10px; }
+.hubSlots button { min-height: 48px; min-width: 84px; border-radius: 999px; border: 1px solid rgba(232,196,118,.35); background: #17100a; color: #f7ead2; font: inherit; font-weight: 800; cursor: pointer; }
+.hubSlots button.hubSlotActive { background: linear-gradient(135deg,#f3d894,#d6a94f); color: #2a1706; }
+.hubChecklist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.hubChecklist label { display: flex; gap: 12px; align-items: flex-start; background: #1d150e; border-radius: 16px; padding: 16px; color: #e9d9ba; line-height: 1.55; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.hubChecklist input { width: 22px; height: 22px; accent-color: #d6a94f; flex: none; margin-top: 1px; }
+.hubProgress { color: #e8c476; font-size: .95rem; }
+.hubSideGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.hubSideCard { position: relative; background: #211a14; border-radius: 20px; padding: 22px; box-shadow: 0 16px 38px rgba(0,0,0,.42); display: flex; flex-direction: column; gap: 10px; }
+.hubSideCard h3 { margin: 0; font-size: 1.08rem; line-height: 1.45; }
+.hubSideCard h3 a { color: #fff8ec; text-decoration: none; }
+.hubSideCard h3 a::after { content: ""; position: absolute; inset: 0; }
+.hubSideCard p { color: #d9c8a6; line-height: 1.65; margin: 0; }
+.hubSource { font-size: .85rem; position: relative; z-index: 1; }
+.hubSource a { color: #e8c476; }
+.hubReadMore { color: #e8c476; font-weight: 850; text-decoration: none; margin-top: auto; }
+/* Variant rhythms */
+.hubSection[data-variant="lookbook"] .hubBenefitGrid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.hubSection[data-variant="lookbook"] .hubBenefit:nth-child(2) { transform: translateY(18px); }
+.hubSection[data-variant="menu"] .hubBenefitGrid { grid-auto-flow: column; grid-auto-columns: minmax(260px,1fr); grid-template-columns: none; overflow-x: auto; padding-bottom: 10px; }
+.hubSection[data-variant="listing"] .hubTool { background: linear-gradient(150deg,#251a11,#17100a); }
+.hubSection[data-variant="newsroom"] .hubSideCard:first-child { grid-column: span 2; }
+.hubSection[data-variant="care"] .hubBenefit { background: #20180f; }
+.hubSection[data-variant="platform"] .hubBenefit { box-shadow: inset 0 0 0 1px rgba(232,196,118,.22); }
+@media (max-width: 900px) {
+  .hubBenefitGrid, .hubPainGrid, .hubSideGrid, .hubChecklist { grid-template-columns: minmax(0,1fr); }
+  .hubSection[data-variant="newsroom"] .hubSideCard:first-child { grid-column: auto; }
+  .hubSection[data-variant="lookbook"] .hubBenefit:nth-child(2) { transform: none; }
+  .hubTool { padding: 18px; }
+}
