@@ -3,12 +3,14 @@ import {
 	Inject,
 	Injectable,
 	Logger,
+	ModuleRef,
 	OnApplicationBootstrap,
 } from "@nestjs/common";
 import {
 	InMemoryPlatformTenantStore,
 	PLATFORM_PERMISSIONS,
 	PlatformAdminService,
+	PosSalesService,
 	UserAccountsService,
 } from "@mer/backend-modules";
 
@@ -52,12 +54,24 @@ import {
  *   MER_DEMO_ORG_NAME        default "MER Demo"
  *   MER_DEMO_TENANT_ID       guard-side override, see session.guard
  *   API_DEMO_RATE_LIMIT_MAX  demo auto-login requests/min/IP (20)
+ *   MER_DEMO_AUTOSEED        default on; "0"/"false"/"off" disables
+ *                            the background demo-data seed below
+ *   MER_DEMO_AUTOSEED_PROFILE small (default) | large
  *
  * Changing the email/org here must be mirrored in the frontends
  * (NEXT_PUBLIC_MER_DEMO_EMAIL / _ORG_ID) or one-touch entry will
- * target the wrong organisation. Seed data itself is NOT created
- * here: run the demo seeder (`pnpm db:seed` without
- * MER_SEED_ORG_ID) once — see docs/runbooks/public-demo-admin.md.
+ * target the wrong organisation.
+ *
+ * Demo DATA: after ensuring the org/account, if the demo org has
+ * no orders — or its newest order is over 7 days old, so the
+ * dashboard's 7/30/90-day windows would show zeros — the rich
+ * demo seeder is kicked off in the BACKGROUND (never blocking API
+ * start or demo login) into this same demo org. The seeder is
+ * idempotent (natural-key existence checks) and re-dates seeded
+ * orders across the trailing 90 days on every run, so a refresh
+ * run creates nothing twice. Operators can still seed explicitly
+ * any time: `bash manage.sh seed-demo` (large profile). See
+ * docs/runbooks/public-demo-admin.md.
  */
 
 export const DEMO_ADMIN_DEFAULT_EMAIL = "demo@mercms.shop";
@@ -134,6 +148,8 @@ export function deterministicDemoOrgId(slug: string): string {
 @Injectable()
 export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(DemoAdminBootstrapService.name);
+	/** In-process guard so overlapping bootstraps never seed twice. */
+	private static autoSeedRunning = false;
 
 	constructor(
 		@Inject(PlatformAdminService)
@@ -142,6 +158,9 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		private readonly accounts: UserAccountsService,
 		@Inject(InMemoryPlatformTenantStore)
 		private readonly tenants: InMemoryPlatformTenantStore,
+		@Inject(PosSalesService)
+		private readonly pos: PosSalesService,
+		private readonly moduleRef: ModuleRef,
 	) {}
 
 	async onApplicationBootstrap(): Promise<void> {
@@ -203,5 +222,74 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		this.logger.log(
 			`[demo] Public read-only demo ready: org ${tenant.id} (slug: ${tenant.slug}), account ${config.email}${result.created ? " (created)" : result.changed ? " (reset)" : ""}.`,
 		);
+		this.maybeAutoSeedDemoData(config, tenant.id);
+	}
+
+	/**
+	 * Empty or stale demo org => seed/refresh demo data in the
+	 * background. Fire-and-forget: API start and one-touch demo
+	 * login never wait for seeding; the dashboard fills in as the
+	 * idempotent seeder progresses. Cross-replica safety rests on
+	 * the seeder's natural-key idempotency.
+	 */
+	private maybeAutoSeedDemoData(
+		config: DemoAdminConfig,
+		orgId: string,
+	): void {
+		const autoSeedRaw = process.env.MER_DEMO_AUTOSEED?.trim().toLowerCase();
+		if (["0", "false", "off", "no"].includes(autoSeedRaw ?? "")) return;
+		if (DemoAdminBootstrapService.autoSeedRunning) return;
+		let reason: string | undefined;
+		try {
+			const orders = this.pos.listOrders(orgId, {}, { page: 1, pageSize: 1 });
+			const newest = orders.items[0]?.createdAt ?? 0;
+			if (orders.total === 0) reason = "demo org has no orders yet";
+			else if (Date.now() - newest > 7 * 24 * 60 * 60 * 1000)
+				reason = "newest demo order is over 7 days old (dashboard would show zeros)";
+		} catch (error) {
+			this.logger.warn(
+				`[demo] Could not inspect demo orders for auto-seed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+			return;
+		}
+		if (!reason) return;
+		DemoAdminBootstrapService.autoSeedRunning = true;
+		const profile =
+			process.env.MER_DEMO_AUTOSEED_PROFILE?.trim().toLowerCase() === "large"
+				? "large"
+				: "small";
+		this.logger.log(
+			`[demo] Auto-seeding demo data in background (${reason}, profile=${profile}, org slug=${config.orgSlug})…`,
+		);
+		void (async () => {
+			try {
+				// Dynamic import: seed-demo-data imports AppModule for
+				// its CLI main, so a static import here would cycle.
+				const seed = await import("../seed/seed-demo-data.js");
+				const services = await seed.buildSeedServices(
+					(token: new (...args: never[]) => unknown) =>
+					this.moduleRef.get(token, { strict: false }),
+				);
+				const summary = await seed.seedDemoData(
+					services,
+					await seed.loadSeedData(),
+					{
+						orgSlug: config.orgSlug,
+						orgName: config.orgName,
+						profile,
+						log: (line: string) => this.logger.log(line),
+					},
+				);
+				this.logger.log(
+					`[demo] Auto-seed complete for org ${summary.orgId} in ${summary.runtimeMs}ms; created=${JSON.stringify(summary.created)}`,
+				);
+			} catch (error) {
+				this.logger.error(
+					`[demo] Auto-seed failed (demo login still works; run "bash manage.sh seed-demo"): ${error instanceof Error ? error.message : String(error)}`,
+				);
+			} finally {
+				DemoAdminBootstrapService.autoSeedRunning = false;
+			}
+		})();
 	}
 }

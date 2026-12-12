@@ -474,3 +474,35 @@ test("admin login screen renders: no reactstrap Carousel (React 19 findDOMNode c
 		"demo email routes to the demo organisation",
 	);
 });
+
+test("empty or stale demo org auto-seeds demo data in the background", () => {
+	const bootstrap = readFileSync(
+		"apps/api/src/bootstrap/demo-admin-bootstrap.service.ts",
+		"utf8",
+	);
+	assert.ok(
+		bootstrap.includes("maybeAutoSeedDemoData"),
+		"bootstrap checks demo data freshness",
+	);
+	assert.ok(
+		bootstrap.includes("MER_DEMO_AUTOSEED"),
+		"auto-seed can be disabled by the operator",
+	);
+	assert.ok(
+		bootstrap.includes("orgSlug: config.orgSlug"),
+		"auto-seed targets the demo organisation, never a real org",
+	);
+	assert.ok(
+		!bootstrap.includes("MER_SEED_ORG_ID"),
+		"auto-seed never seeds into an operator-chosen real org",
+	);
+	const manage = readFileSync("scripts/manage.sh", "utf8");
+	assert.ok(
+		manage.includes("seed-demo) cmd_seed_demo"),
+		"manage.sh exposes an explicit seed-demo command",
+	);
+	assert.ok(
+		manage.includes("-e MER_SEED_ORG_ID="),
+		"seed-demo explicitly clears MER_SEED_ORG_ID",
+	);
+});

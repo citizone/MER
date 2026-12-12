@@ -87,11 +87,20 @@ cd /www/wwwroot/MER
 bash manage.sh update
 ```
 
-Seed dữ liệu mẫu vào tổ chức demo (chạy một lần; KHÔNG đặt
-`MER_SEED_ORG_ID` — biến đó seed vào tổ chức thật). Cách chạy seed
-trên VPS theo `docs/runbooks/database-seed.md`, ví dụ qua container
-migrate/api với `MER_SEED_ALLOW_PRODUCTION=yes` và
-`MER_SEED_PROFILE=small` (hoặc `large`).
+Dữ liệu mẫu trong tổ chức demo được **tự đổ/làm mới ở nền** khi
+API khởi động nếu tổ chức demo chưa có đơn nào hoặc đơn mới nhất
+đã quá 7 ngày (dashboard lọc 7/30/90 ngày nên dữ liệu cũ sẽ hiện
+toàn 0). Auto-seed không chặn khởi động/đăng nhập demo, idempotent
+(chạy lại không nhân đôi, đơn demo được trải lại 90 ngày gần
+nhất). Tắt bằng `MER_DEMO_AUTOSEED=0`, đổi độ giàu bằng
+`MER_DEMO_AUTOSEED_PROFILE=large`.
+
+Đổ/làm mới ngay thủ công (profile large; KHÔNG đặt
+`MER_SEED_ORG_ID` — biến đó seed vào tổ chức thật):
+
+```bash
+bash manage.sh seed-demo
+```
 
 Kiểm chứng nhanh sau deploy (mobile càng tốt):
 

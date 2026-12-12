@@ -2908,7 +2908,50 @@ let ordersSinceCheckpoint = 0;
 	log.done("rich extended modules");
 }
 
-async function loadSeedData(): Promise<SeedData> {
+/**
+ * Assemble SeedServices from a Nest context getter — shared by the
+ * CLI seeder (main) and the API demo bootstrap auto-seed, so both
+ * seed through the exact same domain services.
+ */
+export async function buildSeedServices(
+	get: <T>(token: new (...args: never[]) => T) => T,
+): Promise<SeedServices> {
+	let seo: SeedSeoPort | undefined;
+	try {
+		const seoSpecifier =
+			"../../../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/application/product-seo.service";
+		const seoModule = (await import(seoSpecifier)) as {
+			ProductSeoService: new (...args: never[]) => SeedSeoPort;
+		};
+		seo = get(seoModule.ProductSeoService) as SeedSeoPort;
+	} catch {
+		seo = undefined;
+	}
+	return {
+		platform: get(PlatformAdminService),
+		companies: get(MultiCompanyService),
+		catalog: get(ManageProducts),
+		inventory: get(CatalogInventoryService),
+		crm: get(CustomerCrmService),
+		hrm: get(HrmPayrollService),
+		pos: get(PosSalesService),
+		checkout: get(PosCheckoutService),
+		omnichannel: get(OmnichannelService),
+		reporting: get(ReportingAlertsService),
+		bi: get(BiBudgetingService),
+		accounting: get(AccountingService),
+		finance: get(FinanceReceivablesService),
+		purchasing: get(PurchasingService),
+		marketing: get(MarketingAutomationService),
+		b2b: get(B2bSalesService),
+		social: get(SocialLiveCommerceService),
+		advancedWarehouse: get(AdvancedWarehouseService),
+		seo,
+		app: { get },
+	};
+}
+
+export async function loadSeedData(): Promise<SeedData> {
 	const read = async <T>(name: string): Promise<T> =>
 		JSON.parse(
 			await readFile(join(process.cwd(), "seed-data", name), "utf8"),
@@ -2948,42 +2991,8 @@ async function main(): Promise<void> {
 		// (plus periodic checkpoints during the rich order loop so a
 		// large-profile run never holds everything only in memory).
 		await initializePersistentStores(db, { flushIntervalMs: 0 });
-		// ProductSeoService is not on the @mer/backend-modules barrel
-		// yet; resolve it by deep import (coordinator may export it).
-		let seo: SeedSeoPort | undefined;
-		try {
-			const seoSpecifier =
-				"../../../../packages/backend-modules/src/groups/ecommerce/modules/product-seo/application/product-seo.service";
-			const seoModule = (await import(seoSpecifier)) as {
-				ProductSeoService: new (...args: never[]) => SeedSeoPort;
-			};
-			seo = app.get(seoModule.ProductSeoService) as SeedSeoPort;
-		} catch {
-			seo = undefined;
-		}
 		const summary = await seedDemoData(
-			{
-				platform: app.get(PlatformAdminService),
-				companies: app.get(MultiCompanyService),
-				catalog: app.get(ManageProducts),
-				inventory: app.get(CatalogInventoryService),
-				crm: app.get(CustomerCrmService),
-				hrm: app.get(HrmPayrollService),
-				pos: app.get(PosSalesService),
-				checkout: app.get(PosCheckoutService),
-				omnichannel: app.get(OmnichannelService),
-				reporting: app.get(ReportingAlertsService),
-				bi: app.get(BiBudgetingService),
-				accounting: app.get(AccountingService),
-				finance: app.get(FinanceReceivablesService),
-				purchasing: app.get(PurchasingService),
-				marketing: app.get(MarketingAutomationService),
-				b2b: app.get(B2bSalesService),
-				social: app.get(SocialLiveCommerceService),
-				advancedWarehouse: app.get(AdvancedWarehouseService),
-				seo,
-				app,
-			},
+			await buildSeedServices((token) => app.get(token)),
 			await loadSeedData(),
 			{
 				orgSlug: process.env.MER_SEED_ORG_SLUG?.trim() || undefined,

@@ -724,6 +724,24 @@ cmd_bootstrap() {
     fi
 }
 
+
+# --------------------------------------------------------------------------
+# seed-demo — đổ/làm mới dữ liệu demo vào tổ chức demo công khai (mer-demo)
+# --------------------------------------------------------------------------
+cmd_seed_demo() {
+    require_docker
+    sect "Seed dữ liệu demo (tổ chức mer-demo, profile large)"
+    info ">> Idempotent: chạy lại không nhân đôi; đơn demo được trải lại 90 ngày gần nhất."
+    # MER_SEED_ORG_ID cố ý để trống: seed phải vào tổ chức demo riêng,
+    # không bao giờ vào tổ chức thật của khách/chủ hệ thống.
+    dc run --rm \
+        -e MER_SEED_ALLOW_PRODUCTION=yes \
+        -e MER_SEED_PROFILE="${MER_SEED_PROFILE:-large}" \
+        -e MER_SEED_ORG_ID= \
+        migrate pnpm db:seed || die "Seed demo thất bại — xem log phía trên."
+    ok "Seed demo xong. Kiểm chứng: https://admin.$DOMAIN/login?demo=1 (dashboard có số liệu)."
+}
+
 # --------------------------------------------------------------------------
 # 11. backup / backups / restore
 # --------------------------------------------------------------------------
@@ -968,6 +986,7 @@ SSL
 
 KHỞI TẠO & DỮ LIỆU
   bootstrap               Tạo tổ chức + owner đầu tiên từ BOOTSTRAP_*; in org id để điền NEXT_PUBLIC_MER_ORG_ID
+  seed-demo               Đổ/làm mới dữ liệu demo vào tổ chức mer-demo (large, idempotent)
   backup                  pg_dump -> /www/wwwroot/mer-backups/mer-<thời gian>.sql.gz (giữ 7 bản)
   backups                 Liệt kê các bản sao lưu
   restore <file.sql.gz>   Khôi phục DB (tự sao lưu hiện tại trước; gõ xác nhận)
@@ -1068,6 +1087,7 @@ main() {
         check-ssl) cmd_ssl check ;;
         renew-ssl) cmd_ssl renew ;;
         bootstrap) cmd_bootstrap ;;
+        seed-demo) cmd_seed_demo ;;
         backup) cmd_backup ;;
         backups) cmd_backups ;;
         restore) cmd_restore "${1:-}" ;;
