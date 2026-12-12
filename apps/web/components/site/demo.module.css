@@ -65,6 +65,7 @@
 
 .tourCard {
 	background: #fff7e8;
+	color: #4a2f16;
 	border: 1px solid #ecd9ae;
 	border-radius: 20px;
 	padding: 22px;
@@ -72,12 +73,13 @@
 
 .tourCard h3 {
 	margin: 0 0 10px;
-	color: #7a4a21;
+	color: #5a3418;
 	font-size: 1.1rem;
 }
 
 .tourCard p {
 	margin: 0;
+	color: #4a2f16;
 	line-height: 1.65;
 }
 

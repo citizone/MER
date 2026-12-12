@@ -1095,8 +1095,9 @@ button.chip:hover {
 .megaFeatured em { color: #e8c476; font-style: normal; font-weight: 850; font-size: .88rem; line-height: 1.4; margin-top: 2px; padding-inline: 10px; text-align: center; }
 .megaFeatured:hover { color: #fff3da; }
 .megaMobileCta { display: none; }
-.footerGridNew { display: grid; grid-template-columns: minmax(230px,1.35fr) repeat(5, minmax(140px,1fr)); gap: 34px; padding-bottom: 44px; }
-@media (max-width: 1180px) { .footerGridNew { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+.footerGridNew { display: grid; grid-template-columns: minmax(260px,1.5fr) repeat(5, minmax(160px,1fr)); gap: clamp(28px,3.5vw,56px); padding-bottom: 52px; }
+.footerGridNew nav a { font-size: 1rem; line-height: 1.55; overflow-wrap: break-word; }
+@media (max-width: 1280px) { .footerGridNew { grid-template-columns: repeat(3, minmax(0,1fr)); } }
 @media (max-width: 900px) {
   .megaList { flex-direction: column; align-items: stretch; gap: 2px; max-height: calc(100dvh - 90px); overflow-y: auto; padding-bottom: 12px; }
   .megaItem { border-bottom: 1px solid rgba(232,196,118,.16); }
@@ -1278,10 +1279,14 @@ button.chip:hover {
 
 /* CTA band + footer: giant faded MER watermark (sample) */
 .ctaDark { position: relative; overflow: hidden; background: radial-gradient(760px 320px at 90% 0%, rgba(243,216,148,.22), transparent 60%), linear-gradient(120deg,#241a12,#171310 70%); }
-.merWatermark { position: absolute; right: -1%; bottom: -0.32em; font-family: "Playfair Display","Be Vietnam Pro",serif; font-weight: 900; font-size: clamp(7rem,20vw,17rem); line-height: 1; letter-spacing: .02em; color: rgba(232,196,118,.13); pointer-events: none; user-select: none; }
-.ctaInner { position: relative; z-index: 1; }
+.merWatermark { position: absolute; right: clamp(16px,4vw,72px); bottom: 10px; font-family: "Playfair Display","Be Vietnam Pro",serif; font-weight: 900; font-size: clamp(4.5rem,11vw,10rem); line-height: 1; letter-spacing: .02em; color: rgba(232,196,118,.13); pointer-events: none; user-select: none; }
+.ctaInner { position: relative; z-index: 1; text-align: center; }
+.ctaInner .leaderChips, .ctaInner .contactChannels, .ctaInner .ctaNextLinks { justify-content: center; }
+.ctaInner .leaderChips { margin-inline: auto; max-width: 980px; }
+.ctaInner .contactChannels { margin-top: 26px; }
+.ctaInner .ctaNextLinks { margin-top: 22px; }
 .footerDark { position: relative; overflow: hidden; }
-.footerMer { position: absolute; left: 50%; transform: translateX(-50%); color: rgba(232,196,118,.12); bottom: -0.24em; font-family: "Playfair Display","Be Vietnam Pro",serif; font-weight: 900; font-size: clamp(8rem,24vw,20rem); line-height: 1; letter-spacing: .04em; pointer-events: none; user-select: none; white-space: nowrap; }
+.footerMer { position: absolute; left: 50%; transform: translateX(-50%); color: rgba(232,196,118,.12); bottom: 10px; font-family: "Playfair Display","Be Vietnam Pro",serif; font-weight: 900; font-size: clamp(5rem,13vw,11rem); line-height: 1; letter-spacing: .04em; pointer-events: none; user-select: none; white-space: nowrap; }
 .footerDark > div { position: relative; z-index: 1; }
 .darkPage .sectionHead p { color: #d9c8a6; }
 .darkPage .sectionHead > div > p:first-child { color: #e8c476; }
@@ -1349,3 +1354,66 @@ button.chip:hover {
   .hubSection[data-variant="lookbook"] .hubBenefit:nth-child(2) { transform: none; }
   .hubTool { padding: 18px; }
 }
+
+/* Contrast guard (WCAG AA on espresso/coal surfaces): legacy light-theme
+   heading/body colors must never sit on the dark cards. Cream headings,
+   warm-cream body, gold accents — all >= 4.5:1 on #1d150e/#141110. */
+.storyRow h2, .contactInfoCard h3, .leaderMessage blockquote,
+.articleBody h2, .articleBody h3, .prose h2, .prose h3,
+.featureList h3, .guideSteps h3, .journeyList h3, .highlightGrid h3,
+.toc h2 { color: #fff8ec; }
+.storyRow p, .contactInfoCard p, .articleBody, .prose,
+.featureList li, .guideSteps li, .journeyList li { color: #eadfc6; }
+.leaderMessage figcaption, .portfolioLife figcaption,
+.journeyList strong, .toc a, .relatedLinks a { color: #e8c476; }
+.toc .tocActive { color: #f3d894; }
+.viewToggle { background: #2a2118; }
+.viewToggle button { color: #e8d9bd; }
+.viewToggle .viewActive { background: #d6a94f; color: #2a1706; }
+.activeFilters, .loadMoreBar, .resultLine { color: #e8d9bd; }
+.compareBtn { background: #2e2418; color: #f3d894; }
+.pageHero .tagChip { color: #f3d894; }
+
+/* Module cards: semantic icon tile (no random photo, no monogram),
+   balanced height, complete 3-line description, one tidy CTA row. */
+.productRow { align-items: stretch; padding: 20px; gap: 20px; }
+.productVisual { aspect-ratio: auto; min-height: 168px; height: 100%;
+  background: radial-gradient(220px 160px at 80% 0%, rgba(243,216,148,.35), transparent 65%), linear-gradient(150deg,#3a2410,#17100a 75%);
+  color: #f3d894; }
+.productVisual svg { width: clamp(64px,7vw,88px); height: auto; filter: drop-shadow(0 10px 22px rgba(0,0,0,.45)); }
+.productMain { display: flex; flex-direction: column; min-width: 0; }
+.productMain h3 { color: #fff8ec; font-size: 1.32rem; }
+.productMain p { color: #eadfc6; -webkit-line-clamp: 3; line-height: 1.6; min-height: 4.8em; }
+.productMain .tagChip { background: #2e2418; color: #f3d894; }
+.productMain > a { margin-top: auto; color: #e8c476; font-weight: 850; min-height: 44px; display: inline-flex; align-items: center; }
+.metaLine strong { color: #e8c476; }
+.tierBadge { background: #d6a94f; color: #2a1706; font-weight: 900; }
+.productSide { align-content: center; }
+.routeBadge { color: #f3d894; }
+.routeBadge small { color: #cdb894; }
+.cardGrid .productRow { height: 100%; grid-template-columns: minmax(0,1fr); gap: 14px; padding: 18px; }
+.cardGrid .productVisual { min-height: 132px; aspect-ratio: 16/8; }
+.cardGrid .productMain h3 { font-size: 1.12rem; -webkit-line-clamp: 2; min-height: 2.6em; }
+.cardGrid .productMain p { font-size: .95rem; line-height: 1.55; -webkit-line-clamp: 3; min-height: 4.65em; }
+.cardGrid .productSide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-items: start; text-align: left; }
+.cardGrid .routeBadge { font-size: 1.25rem; margin-right: auto; }
+.cardGrid .routeBadge small { display: inline; margin-left: 6px; }
+.cardGrid .productSide a, .cardGrid .productSide button { flex: 0 1 auto; min-height: 44px; }
+@media (max-width: 900px) {
+  .productRow { grid-template-columns: 150px minmax(0,1fr); }
+  .productSide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-items: start; text-align: left; }
+  .routeBadge { margin-right: auto; }
+  .routeBadge small { display: inline; margin-left: 6px; }
+}
+@media (max-width: 560px) {
+  .productRow { grid-template-columns: minmax(0,1fr); padding: 16px; }
+  .productVisual { min-height: 118px; aspect-ratio: 16/8; }
+  .productMain p { min-height: 0; }
+}
+
+/* Contact channel buttons keep dark text on gold/cream fills. */
+div.contactChannels > a { color: #2a1706; }
+div.contactChannels > a:nth-child(2) { color: #f7ead2; }
+div.contactChannels > a:nth-child(3) { color: #5a3418; }
+.cardFoot a { color: #e8c476; font-weight: 700; }
+.cardFoot a:hover { color: #f3d894; }

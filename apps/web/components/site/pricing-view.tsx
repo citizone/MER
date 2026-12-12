@@ -32,6 +32,8 @@ import {
 	PRICING_COPY,
 	PRICING_FAQ,
 	PRICING_PACKAGES,
+	PRICING_SEGMENTS,
+	PRICING_SEGMENTS_COPY,
 	VALUE_POINTS,
 	type PricingPackage,
 } from "./pricing";
@@ -55,6 +57,46 @@ export function PricingView() {
 			afterPackages={
 				<div className={pt.lightBand}>
 					<InvestmentLevelsSection />
+					{/* Customer-segment price ladder, low to high. */}
+					<section className={`${styles.section} ${pricing.segmentSection}`}>
+						<div className={styles.container}>
+							<Reveal>
+								<SectionHead
+									kicker={pick(PRICING_SEGMENTS_COPY.kicker)}
+									title={pick(PRICING_SEGMENTS_COPY.title)}
+									lead={pick(PRICING_SEGMENTS_COPY.lead)}
+								/>
+							</Reveal>
+							<div className={pricing.segmentGrid}>
+								{PRICING_SEGMENTS.map((seg) => (
+									<Reveal key={seg.id} className={pricing.segmentCard}>
+										<h3>{pick(seg.name)}</h3>
+										<p className={pricing.segmentWho}>{pick(seg.who)}</p>
+										<p className={pricing.segmentRange}>{pick(seg.range)}</p>
+										<p className={pricing.segmentNote}>{pick(seg.marketNote)}</p>
+										<ul className={pricing.segmentList}>
+											{seg.typical.map((item) => (
+												<li key={item.vi}>{pick(item)}</li>
+											))}
+										</ul>
+										<p className={pricing.segmentCta}>
+											<Link href={seg.id === "chain" ? "/dat-lich-tu-van" : seg.id === "enterprise" ? "https://zalo.me/0938788091" : "/uoc-tinh-chi-phi"}>
+												{pick(seg.cta)} →
+											</Link>
+										</p>
+									</Reveal>
+								))}
+							</div>
+							<div className={pricing.approachGrid}>
+								{PRICING_SEGMENTS_COPY.approaches.map((item) => (
+									<Reveal key={item.title.vi} className={pricing.approachCard}>
+										<h3>{pick(item.title)}</h3>
+										<p>{pick(item.body)}</p>
+									</Reveal>
+								))}
+							</div>
+						</div>
+					</section>
 			{/* Interactive comparison: pick a package, highlight its column. */}
 			<section
 				className={`${styles.section} ${styles.sectionTint}`}

@@ -697,3 +697,23 @@
 		transform: none;
 	}
 }
+
+/* Customer-segment price ladder (low to high, no forced packages). */
+.segmentGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 36px; }
+.segmentCard { display: flex; flex-direction: column; gap: 12px; background: #1d150e; border-radius: 20px; padding: 26px 24px; color: #eadfc6; }
+.segmentCard h3 { margin: 0; color: #fff8ec; font-size: 1.22rem; line-height: 1.35; }
+.segmentWho { margin: 0; color: #eadfc6; line-height: 1.6; }
+.segmentRange { margin: 0; color: #e8c476; font-weight: 700; font-size: 1.08rem; line-height: 1.5; }
+.segmentNote { margin: 0; color: #d8c9a8; line-height: 1.65; font-size: 0.96rem; }
+.segmentList { margin: 0; padding-left: 18px; color: #eadfc6; line-height: 1.65; display: grid; gap: 6px; }
+.segmentCta { margin-top: auto; padding-top: 10px; }
+.segmentCta a { color: #e8c476; font-weight: 700; text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
+.segmentCta a:hover { color: #f3d894; text-decoration: underline; }
+.approachGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
+.approachCard { background: #241a10; border-radius: 18px; padding: 22px; color: #eadfc6; }
+.approachCard h3 { margin: 0 0 8px; color: #fff8ec; font-size: 1.1rem; }
+.approachCard p { margin: 0; line-height: 1.65; }
+@media (max-width: 1180px) { .segmentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .segmentGrid, .approachGrid { grid-template-columns: 1fr; } }
+
+.segmentSection { background: linear-gradient(180deg, #1a130c, #120d08); }

@@ -667,3 +667,96 @@ export const PRICING_COPY = {
 	paymentPolicyLink: L("Chính sách Thanh toán & hoàn tiền", "Payment & Refunds policy"),
 	warrantyPolicyLink: L("Chính sách Bảo hành & hỗ trợ kỹ thuật", "Warranty & Technical Support policy"),
 } as const;
+
+/**
+ * Customer-segment price ladder, low to high, anchored to the public
+ * Vietnam market survey of 2026-12-12 (template/subscription floor,
+ * hand-coded Figma SME range, multi-branch deployment, enterprise ERP).
+ * Ranges are reference estimates only; customers add/remove scope and
+ * the binding quote follows their actual requirements. No competitor
+ * is named on the page.
+ */
+export interface PricingSegment {
+	id: string;
+	name: Localized;
+	who: Localized;
+	range: Localized;
+	marketNote: Localized;
+	typical: Localized[];
+	cta: Localized;
+}
+
+export const PRICING_SEGMENTS: PricingSegment[] = [
+	{
+		id: "small",
+		name: L("Cá nhân & hộ kinh doanh nhỏ", "Individuals & small household businesses"),
+		who: L("Một cửa hàng, một điểm bán, cần hiện diện online gọn gàng và kênh chốt đơn rõ ràng.", "One shop, one selling point, needing a tidy online presence and a clear ordering channel."),
+		range: L("Từ 3 triệu – khoảng 15 triệu năm đầu", "From VND 3M – about VND 15M in year one"),
+		marketNote: L("Mặt bằng thị trường: landing/website mẫu sẵn 1–8 triệu một lần, phần mềm bán hàng thuê bao 170.000–490.000đ/tháng. MER bắt đầu từ 3 triệu với bản gọn code tay, bạn cộng thêm trang/tính năng khi cần.", "Market floor: template landing/websites VND 1–8M one-off, subscription POS VND 170k–490k/month. MER starts at VND 3M with a lean hand-coded build; add pages/features as you grow."),
+		typical: [
+			L("Landing hoặc website giới thiệu gọn, chuẩn SEO", "Lean landing or brochure site, SEO-ready"),
+			L("Trang sản phẩm/dịch vụ, bài viết, nút Zalo/Messenger", "Product/service pages, articles, Zalo/Messenger buttons"),
+			L("Tùy chọn cộng: đặt lịch, giỏ hàng cơ bản, VietQR", "Optional add-ons: booking, basic cart, VietQR"),
+		],
+		cta: L("Ước tính cho quy mô của tôi", "Estimate for my size"),
+	},
+	{
+		id: "sme",
+		name: L("SME đang lớn, một cơ sở", "Growing SME, one location"),
+		who: L("Doanh nghiệp cần website riêng theo thương hiệu, bán hàng online và quản trị kho – đơn – khách hàng trong một admin.", "Businesses needing a branded website, online selling and inventory – orders – customers in one admin."),
+		range: L("Khoảng 15 – 50 triệu xây dựng; duy trì 4 – 22 triệu/năm", "About VND 15–50M to build; VND 4–22M/year to run"),
+		marketNote: L("Mặt bằng thị trường: website thiết kế riêng/Figma 12–30 triệu, bán hàng tùy biến thanh toán/vận chuyển 15–40 triệu. Bạn chọn module nào trả module đó, bỏ bớt là giá giảm tương ứng.", "Market range: custom/Figma websites VND 12–30M, customised e-commerce with payments/shipping VND 15–40M. You pay for the modules you pick; removing scope lowers the price accordingly."),
+		typical: [
+			L("Frontend code tay theo Figma riêng, song ngữ VI/EN", "Hand-coded frontend from your Figma, VI/EN bilingual"),
+			L("Bán hàng, kho, CRM, thanh toán QR/ví, đối soát", "Sales, inventory, CRM, QR/wallet payments, reconciliation"),
+			L("Tùy chọn cộng/trừ: tích hợp sàn, vận chuyển, hóa đơn điện tử", "Add/remove: marketplace, shipping, e-invoice integrations"),
+		],
+		cta: L("Tự cộng/trừ hạng mục xem giá", "Add/remove items to see the price"),
+	},
+	{
+		id: "chain",
+		name: L("Chuỗi 3 – 10 chi nhánh", "Chains of 3–10 branches"),
+		who: L("Chuỗi bán lẻ, F&B, spa, giáo dục… mất kiểm soát kho – tiền – công nợ giữa các điểm bán.", "Retail, F&B, spa or education chains losing control of stock – cash – receivables across branches."),
+		range: L("Khoảng 50 – 300 triệu triển khai riêng (hoặc thuê bao 10 – 40 triệu/năm nếu dùng nền tảng sẵn)", "About VND 50–300M for a dedicated deployment (or VND 10–40M/year on subscription platforms)"),
+		marketNote: L("Mặt bằng thị trường: thương mại điện tử code tay tích hợp CRM/ERP 40–100+ triệu, ERP nhỏ/trung 49–149+ triệu năm đầu. MER đề xuất pilot 1 chi nhánh trước, đo hiệu quả rồi mới mở rộng — không ép mua cả chuỗi ngay.", "Market range: hand-coded e-commerce integrated with CRM/ERP VND 40–100M+, small/mid ERP VND 49–149M+ in year one. MER proposes a one-branch pilot first, measured before scaling — no forced chain-wide purchase."),
+		typical: [
+			L("POS đa chi nhánh, kho trung tâm, chuyển kho, kiểm kê", "Multi-branch POS, central warehouse, transfers, stocktake"),
+			L("Kế toán, công nợ, phân quyền theo vai trò/chi nhánh", "Accounting, receivables, role/branch permissions"),
+			L("Báo cáo hợp nhất toàn chuỗi, cảnh báo tồn kho/doanh thu", "Consolidated chain reporting, stock/revenue alerts"),
+		],
+		cta: L("Đặt lịch tư vấn pilot 1 chi nhánh", "Book a one-branch pilot consult"),
+	},
+	{
+		id: "enterprise",
+		name: L("Doanh nghiệp lớn & ERP", "Large enterprises & ERP"),
+		who: L("Nhiều phòng ban, nhiều kho, sản xuất/phân phối, yêu cầu tích hợp và chuẩn hóa quy trình sâu.", "Many departments and warehouses, manufacturing/distribution, deep integration and process standardisation."),
+		range: L("Khoảng 300 triệu – vài tỷ theo phạm vi phân hệ", "About VND 300M – several billion by module scope"),
+		marketNote: L("Mặt bằng thị trường: ERP nhiều phân hệ 500 triệu – 6 tỷ, nền tảng riêng 80–500+ triệu. Giá thật phụ thuộc số phân hệ, tích hợp và dữ liệu cần chuyển đổi; MER khảo sát phạm vi rồi mới báo giá ràng buộc.", "Market range: multi-module ERP VND 500M–6B, bespoke platforms VND 80–500M+. The real price depends on modules, integrations and data migration; MER surveys scope before any binding quote."),
+		typical: [
+			L("CORE bắt buộc + pack ngành + module chọn thêm", "Mandatory CORE + industry pack + selectable modules"),
+			L("Tích hợp kế toán, ngân hàng, sàn, đối tác qua API", "Accounting, banking, marketplace and partner API integrations"),
+			L("Bảo trì dài hạn, SLA hỗ trợ theo thỏa thuận riêng", "Long-term maintenance, support SLA by agreement"),
+		],
+		cta: L("Trao đổi phạm vi qua Zalo", "Discuss scope on Zalo"),
+	},
+];
+
+export const PRICING_SEGMENTS_COPY = {
+	kicker: L("Giá theo phân khúc khách hàng", "Pricing by customer segment"),
+	title: L("Bạn ở quy mô nào, trả theo quy mô đó — không ép gói", "Pay for your scale — no forced packages"),
+	lead: L("Khoảng giá dưới đây dò theo mặt bằng thị trường Việt Nam 2025–2026, xếp thấp đến cao. Đây là ước tính tham khảo: bạn tự cộng/trừ trang, tính năng, module, tích hợp và bảo trì trong công cụ ước tính, giá thay đổi minh bạch theo lựa chọn của bạn. Giá thật chốt theo yêu cầu cụ thể sau khảo sát phạm vi và thiết kế Figma.", "Ranges below follow the Vietnam market in 2025–2026, low to high. They are reference estimates: add/remove pages, features, modules, integrations and maintenance in the estimator and the price changes transparently with your choices. The real price is agreed after a scope survey and Figma design."),
+	approaches: [
+		{
+			title: L("Tiết kiệm", "Saving"),
+			body: L("Bắt đầu bản gọn nhất đủ bán hàng/vận hành, hoãn tính năng chưa cần. Hợp khi ngân sách chặt hoặc muốn kiểm chứng thị trường trước.", "Start with the leanest build that sells/operates, defer non-essentials. Fits tight budgets or market validation first."),
+		},
+		{
+			title: L("Cân bằng", "Balanced"),
+			body: L("Đủ module lõi cho 12 tháng tới, giao diện Figma riêng, bảo trì cơ bản. Lựa chọn của đa số SME đang lớn.", "Core modules for the next 12 months, bespoke Figma UI, basic maintenance. The choice of most growing SMEs."),
+		},
+		{
+			title: L("Mở rộng", "Expansion"),
+			body: L("Đầu tư trước cho đa chi nhánh, tích hợp sâu và tự động hóa để không phải xây lại khi tăng trưởng.", "Invest ahead in multi-branch, deep integration and automation so growth never means rebuilding."),
+		},
+	],
+};

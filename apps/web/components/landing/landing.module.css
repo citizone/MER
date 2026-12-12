@@ -77,7 +77,7 @@
 	border-radius: 6px;
 }
 .container {
-	width: min(1180px, 100% - 40px);
+	width: min(1560px, 100% - clamp(32px, 6vw, 96px));
 	margin-inline: auto;
 }
 .section {
@@ -1016,7 +1016,8 @@
 .footer {
 	background: linear-gradient(180deg, var(--espresso-2), var(--espresso));
 	color: #e9d9ba;
-	padding: 64px 0 0;
+	padding: clamp(56px, 6vw, 88px) 0 0;
+	font-size: 1rem;
 }
 .footerGrid {
 	display: grid;
@@ -1025,13 +1026,15 @@
 	padding-bottom: 44px;
 }
 .footerBrand p {
-	margin: 14px 0 0;
+	margin: 16px 0 0;
+	font-size: 1rem;
+	line-height: 1.7;
 	max-width: 42ch;
 	color: #d8c49c;
 }
 .footer h2 {
-	margin: 6px 0 16px;
-	font-size: 0.86rem;
+	margin: 6px 0 18px;
+	font-size: 0.95rem;
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
 	color: var(--gold-2);
@@ -1043,7 +1046,7 @@
 }
 .footer nav ul {
 	display: grid;
-	gap: 10px;
+	gap: 12px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -1063,8 +1066,8 @@
 	align-items: center;
 	gap: 18px;
 	flex-wrap: wrap;
-	padding: 20px 0 26px;
-	font-size: 0.9rem;
+	padding: 24px 0 clamp(84px, 10vw, 132px);
+	font-size: 0.98rem;
 	color: #cbb489;
 }
 .footerBottom p {
@@ -1503,13 +1506,6 @@
 	background:
 		radial-gradient(700px 300px at 90% 0%, rgba(243, 216, 148, 0.22), transparent 60%),
 		linear-gradient(120deg, #241408, #3a2410 60%, #54350f);
-}
-.ctaBand::after, .footer::after {
-	content: "MER";
-	position: absolute; right: -0.06em; bottom: -0.28em;
-	font-family: "Playfair Display", serif; font-weight: 900;
-	font-size: clamp(7rem, 20vw, 17rem); line-height: 1; letter-spacing: 0.04em;
-	color: rgba(247, 234, 210, 0.055); pointer-events: none; user-select: none;
 }
 .ctaBand .container { position: relative; z-index: 1; }
 .footer { position: relative; overflow: hidden; background: linear-gradient(180deg, #17100a, #0c0906); }
