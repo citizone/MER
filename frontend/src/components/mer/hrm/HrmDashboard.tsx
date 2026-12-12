@@ -137,7 +137,7 @@ export default function HrmDashboard() {
         yaxis: {
           labels: { formatter: (v: number) => String(Math.round(v)) },
         },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         grid: { strokeDashArray: 3 },
       },
       series: [
@@ -168,7 +168,7 @@ export default function HrmDashboard() {
                 : v.toLocaleString(locale),
           },
         },
-        colors: ["#0ab39c"],
+        colors: ["#2e7d4f"],
         grid: { strokeDashArray: 3 },
         tooltip: {
           y: { formatter: (v: number) => fmtVnd(v) },

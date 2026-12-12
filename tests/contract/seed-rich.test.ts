@@ -596,9 +596,9 @@ test("rich seed: progress logging phases, order ticks, checkpoint hook", async (
 			`missing done ${phase}`,
 		);
 	}
-	// Small profile has 280 orders: one 250-order progress tick, and
-	// no 500-order checkpoint flush yet.
-	assert.ok(lines.some((line) => /rich orders: 250\/280 orders/.test(line)), lines.join("\n"));
+	// Small profile has 420 orders (280 core + 140 industry demo): one
+	// 250-order progress tick, and no 500-order checkpoint flush yet.
+	assert.ok(lines.some((line) => /rich orders: 250\/420 orders/.test(line)), lines.join("\n"));
 	assert.equal(checkpoints, 0);
 	// log:false silences everything on the idempotent re-run.
 	const second = await seedDemoData(services, LEGACY_DATA, {

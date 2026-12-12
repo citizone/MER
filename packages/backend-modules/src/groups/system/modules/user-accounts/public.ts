@@ -23,6 +23,8 @@ export type {
 	AccountMailer,
 } from "./application/account-mail";
 export {
+	DEMO_READONLY_PERMISSION,
+	DEMO_ROLE_PERMISSIONS,
 	JOB_ROLE_NAMES,
 	JOB_ROLE_PERMISSIONS,
 	ROLE_PERMISSIONS,

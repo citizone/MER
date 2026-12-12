@@ -47,6 +47,7 @@ import GrowthAiSection from "@/components/mer/growthAi/GrowthAiSection";
 import PlatformCoreSection from "@/components/mer/platform/PlatformCoreSection";
 import SiteBuilderSection from "@/components/mer/platform/SiteBuilderSection";
 import ContentCmsSection from "@/components/mer/platform/ContentCmsSection";
+import MerPlatformSection from "@/components/mer/platform/MerPlatformSection";
 import WebsitePacksSection from "@/components/mer/platform/WebsitePacksSection";
 import CustomizationEngineSection from "@/components/mer/platform/CustomizationEngineSection";
 import HeadlessApiSection from "@/components/mer/platform/HeadlessApiSection";
@@ -222,6 +223,9 @@ export default async function ModuleSectionPage({
   }
   if (slug === "content-cms") {
     return <ContentCmsSection section={section} />;
+  }
+  if (slug === "mer-platform") {
+    return <MerPlatformSection section={section} />;
   }
   if (slug === "website-packs") {
     return <WebsitePacksSection section={section} />;

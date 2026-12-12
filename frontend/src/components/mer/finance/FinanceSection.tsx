@@ -1031,7 +1031,7 @@ const AgingView = () => {
         chart: { type: "bar" as const, toolbar: { show: false } },
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
-        colors: ["#0ab39c", "#f06548"],
+        colors: ["#2e7d4f", "#c2410c"],
         xaxis: {
           categories: AGING_BUCKETS.map(b => t(BUCKET_LABEL[b])),
         },

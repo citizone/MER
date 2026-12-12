@@ -22,12 +22,31 @@ const BrandingContext = createContext<TenantBranding | null>(null);
 
 export const useTenantBranding = (): TenantBranding | null => useContext(BrandingContext);
 
+const hexToRgb = (hex: string): string | null => {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const value = parseInt(match[1], 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+};
+
 const applyBranding = (branding: TenantBranding) => {
   if (typeof document === "undefined") return;
   document.title = branding.appName;
   const root = document.documentElement;
-  if (branding.primaryColor) root.style.setProperty("--vz-primary", branding.primaryColor);
-  if (branding.accentColor) root.style.setProperty("--vz-secondary", branding.accentColor);
+  // Tenant branding is a business setting (Settings module), so it may
+  // tint primary/secondary — but set the -rgb companions too, otherwise
+  // rgba() surfaces (soft buttons, active menu) keep the MER wood tint
+  // while solid surfaces change, splitting the palette in two.
+  if (branding.primaryColor) {
+    root.style.setProperty("--vz-primary", branding.primaryColor);
+    const rgb = hexToRgb(branding.primaryColor);
+    if (rgb) root.style.setProperty("--vz-primary-rgb", rgb);
+  }
+  if (branding.accentColor) {
+    root.style.setProperty("--vz-secondary", branding.accentColor);
+    const rgb = hexToRgb(branding.accentColor);
+    if (rgb) root.style.setProperty("--vz-secondary-rgb", rgb);
+  }
 };
 
 const BrandingProvider = ({ children }: { children: React.ReactNode }) => {

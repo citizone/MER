@@ -197,6 +197,20 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "classifieds", method: "POST", pattern: "/reports/:a/resolve", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/reports/${a}/resolve`, body); } },
   { module: "classifieds", method: "POST", pattern: "/posters/:a/block", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/posters/${a}/block`, body); } },
   { module: "classifieds", method: "POST", pattern: "/posters/:a/unblock", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/classifieds/posters/${a}/unblock`, body); } },
+  // mer-platform (site administration: settings, content items, history)
+  { module: "mer-platform", method: "GET", pattern: "/dashboard", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/dashboard${query}`) },
+  { module: "mer-platform", method: "GET", pattern: "/settings", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/settings${query}`) },
+  { module: "mer-platform", method: "PUT", pattern: "/settings", call: (orgId, params, body) => merPut(`/orgs/${orgId}/mer-platform/settings`, body) },
+  { module: "mer-platform", method: "POST", pattern: "/settings/publish", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/settings/publish`, body) },
+  { module: "mer-platform", method: "POST", pattern: "/settings/unpublish", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/settings/unpublish`, body) },
+  { module: "mer-platform", method: "POST", pattern: "/items", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/items`, body) },
+  { module: "mer-platform", method: "GET", pattern: "/items", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/items${query}`) },
+  { module: "mer-platform", method: "GET", pattern: "/items/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/mer-platform/items/${a}${query}`); } },
+  { module: "mer-platform", method: "PATCH", pattern: "/items/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/mer-platform/items/${a}`, body); } },
+  { module: "mer-platform", method: "DELETE", pattern: "/items/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/mer-platform/items/${a}`); } },
+  { module: "mer-platform", method: "POST", pattern: "/items/:a/transition", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/mer-platform/items/${a}/transition`, body); } },
+  { module: "mer-platform", method: "GET", pattern: "/history", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/history${query}`) },
+  { module: "mer-platform", method: "POST", pattern: "/seed-defaults", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/seed-defaults`, body) },
 ];
 
 function dispatch<T>(

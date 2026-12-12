@@ -1,12 +1,15 @@
 "use client";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Alert, Button, Form, Input, Label } from "reactstrap";
+import { Alert, Button, Form, Input, Label, Spinner } from "reactstrap";
 import { loginUser, verifyMfa } from "@slices/auth/login/thunk";
 import type { AppDispatch } from "@slices/store";
 import { useTranslation } from "react-i18next";
+import { enterDemo, safeNextPath } from "@/lib/mer/auth";
+import { loginSuccess } from "@slices/auth/login/reducer";
+import { userFacingErrorText } from "@/lib/mer/api";
 
 // MER login (FE-04 + USR-09) on the Velzon cover form column: email +
 // password verified server-side; the form switches to a TOTP challenge
@@ -27,6 +30,65 @@ const Login = () => {
     email: "",
     password: "",
   });
+  // Public demo entry, one touch and credential-free: the marketing
+  // site hands over a single-use 90-second ticket in the URL
+  // fragment (?demo=1#ticket=… — fragments never reach a server or
+  // its logs); a bare ?demo=1 (old links, error/404 escapes) mints
+  // and exchanges a ticket right here. Either way the guest lands
+  // straight on the read-only demo dashboard: no registration, no
+  // password to see or type. ?demo=expired (a demo session timed
+  // out) only arms the button below — one deliberate tap, no loop.
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const [demoExpired, setDemoExpired] = useState(false);
+  const demoStarted = useRef(false);
+
+  const startDemo = useCallback(
+    async (ticket?: string) => {
+      if (demoStarted.current) return;
+      demoStarted.current = true;
+      setDemoBusy(true);
+      setDemoError(null);
+      try {
+        const session = await enterDemo(ticket);
+        dispatch(loginSuccess(session) as any);
+        router.push(
+          safeNextPath(
+            new URLSearchParams(window.location.search).get("next")
+          )
+        );
+      } catch (error) {
+        demoStarted.current = false;
+        setDemoBusy(false);
+        setDemoError(userFacingErrorText(error, t("mer.auth.demoFailed")));
+      }
+    },
+    [dispatch, router, t]
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const demo = params.get("demo");
+    if (demo === "expired") {
+      setDemoExpired(true);
+      return;
+    }
+    if (demo !== "1") return;
+    const fragment = new URLSearchParams(
+      window.location.hash.replace(/^#/, "")
+    );
+    const ticket = fragment.get("ticket") ?? undefined;
+    // Scrub the one-time ticket from the address bar/history before
+    // exchanging it, so it cannot be copied or replayed from here.
+    const next = params.get("next");
+    window.history.replaceState(
+      null,
+      "",
+      next ? `/login?demo=1&next=${encodeURIComponent(next)}` : "/login?demo=1"
+    );
+    void startDemo(ticket);
+  }, [startDemo]);
+
   const [code, setCode] = useState("");
   const [passwordShow, setPasswordShow] = useState(false);
 
@@ -151,6 +213,41 @@ const Login = () => {
         </Form>
 
         {!mfaRequired ? (
+          <div className="mt-3">
+            {demoExpired ? (
+              <Alert color="info" className="py-2">
+                {t("mer.auth.demoExpired")}
+              </Alert>
+            ) : null}
+            {demoError ? (
+              <Alert color="danger" className="py-2">
+                {demoError}
+              </Alert>
+            ) : null}
+            <Button
+              color="success"
+              outline={!demoExpired}
+              className="w-100"
+              type="button"
+              disabled={demoBusy}
+              onClick={() => void startDemo()}
+            >
+              {demoBusy ? (
+                <Spinner size="sm" className="me-2" />
+              ) : (
+                <i className="ri-eye-line align-middle me-1"></i>
+              )}
+              {demoBusy
+                ? t("mer.auth.demoEntering")
+                : t("mer.auth.demoButton")}
+            </Button>
+            <p className="text-muted text-center mt-2 mb-0">
+              {t("mer.auth.demoHint")}
+            </p>
+          </div>
+        ) : null}
+
+        {!mfaRequired ? (
           <div className="mt-5 text-center">
             <p className="mb-0">
               {t("mer.auth.noAccount")}{" "}
@@ -160,6 +257,23 @@ const Login = () => {
               >
                 {t("mer.common.register")}
               </Link>
+            </p>
+            <p className="mb-0 mt-3">
+              <a
+                href="https://mercms.shop"
+                className="text-muted text-decoration-underline"
+              >
+                {t("mer.escape.home")}
+              </a>
+              {" · "}
+              <a
+                href="https://zalo.me/0938788091"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted text-decoration-underline"
+              >
+                {t("mer.escape.zalo")}
+              </a>
             </p>
           </div>
         ) : null}

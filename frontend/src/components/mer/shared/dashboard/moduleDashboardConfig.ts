@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-module dashboard curation for all 59 modules.
+// Per-module dashboard curation for all 60 modules.
 //
 // Each entry names the module's business list sections (submenu ids from
 // src/config/module-menus.ts, the generated source of truth) whose real
@@ -119,6 +119,7 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
   },
   "site-builder": { sources: ["sites"] },
   "content-cms": { sources: ["entries", "types"] },
+  "mer-platform": { sources: ["items", "history"] },
   "website-packs": { sources: ["blueprints"] },
   // homepage is a composed object; categories/breaking/assignments list.
   "media-publishing": { sources: ["categories", "breaking", "assignments"] },

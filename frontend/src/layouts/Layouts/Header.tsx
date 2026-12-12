@@ -14,7 +14,6 @@ import LanguageDropdown from "@common/LanguageDropdown";
 import FullScreenDropdown from "@common/FullScreenDropdown";
 import NotificationDropdown from "@common/NotificationDropdown";
 import ProfileDropdown from "@common/ProfileDropdown";
-import LightDark from "@common/LightDark";
 
 import { useTenantBranding } from "@/components/mer/branding/BrandingProvider";
 import { changeSidebarVisibility } from "@slices/thunks";
@@ -22,7 +21,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { createSelector } from "reselect";
 import { useTranslation } from "react-i18next";
 
-const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
+const Header = ({ headerClass }: any) => {
   const { t } = useTranslation();
   const dispatch: any = useDispatch();
 
@@ -205,12 +204,6 @@ const Header = ({ onChangeLayoutMode, layoutModeType, headerClass }: any) => {
 
               {/* FullScreenDropdown */}
               <FullScreenDropdown />
-
-              {/* Dark/Light Mode set */}
-              <LightDark
-                layoutMode={layoutModeType}
-                onChangeLayoutMode={onChangeLayoutMode}
-              />
 
               {/* NotificationDropdown */}
               <NotificationDropdown />

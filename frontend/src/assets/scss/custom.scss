@@ -7,71 +7,413 @@ File: Custom Css File
 */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MER brand runtime overrides (FE-01).
-// custom.scss is imported last in themes.scss, so these CSS variables win
-// over the per-theme definitions compiled from the template defaults and
-// guarantee the approved MER palette at runtime:
-//   coffee brown #6B3F2D · warm brown #8C5E41 · cream #F5EFE4 ·
-//   ink #2A211C · energy #E4572E
+// MER admin branding — ONE fixed theme, matching the public MER Platform
+// frontend palette: espresso #241408 · wood #5A3418/#7A4A21 · gold
+// #D6A94F/#E8C476 · cream #FFF8EC/#F7EAD2 · ink #2A1706.
+// There is no theme/layout/font-size customizer any more (the floating
+// gear + RightSidebar panel were removed 2026-12-12): every admin screen
+// renders this palette, so a demo visitor sees the MER identity at once
+// and cannot wander into a Velzon rainbow theme. Business settings stay
+// in their modules' Settings screens. custom.scss is imported last in
+// themes.scss, so these variables win over every per-theme definition.
+// Contrast (WCAG): ink on cream 16.3:1 · muted #6B5A48 on cream 6.3:1 ·
+// white on wood 10.8:1 · cream on espresso 15.0:1 · gold-light on
+// espresso 10.7:1 · bronze #96650F on white 5.0:1 (gold #D6A94F itself
+// is a graphic accent only — never small text on a light surface).
 // ─────────────────────────────────────────────────────────────────────────────
 :root,
 [data-bs-theme="light"] {
-  --vz-primary: #6b3f2d;
-  --vz-primary-rgb: 107, 63, 45;
-  --vz-secondary: #8c5e41;
-  --vz-secondary-rgb: 140, 94, 65;
+  --vz-primary: #5a3418;
+  --vz-primary-rgb: 90, 52, 24;
+  --vz-primary-bg-subtle: #f3e3c2;
+  --vz-primary-border-subtle: #d9c8a6;
+  --vz-primary-text-emphasis: #3b2416;
+  --vz-secondary: #7a4a21;
+  --vz-secondary-rgb: 122, 74, 33;
+  --vz-secondary-bg-subtle: #efe0c4;
+  --vz-secondary-border-subtle: #dcc49c;
+  --vz-secondary-text-emphasis: #5a3418;
   --vz-success: #2e7d4f;
   --vz-success-rgb: 46, 125, 79;
-  --vz-warning: #d9930d;
-  --vz-warning-rgb: 217, 147, 13;
-  --vz-danger: #e4572e;
-  --vz-danger-rgb: 228, 87, 46;
-  --vz-dark: #2a211c;
-  --vz-dark-rgb: 42, 33, 28;
-  --vz-light: #f5efe4;
-  --vz-light-rgb: 245, 239, 228;
-  --vz-body-bg: #f5efe4;
-  --vz-body-color: #2a211c;
-  --vz-body-color-rgb: 42, 33, 28;
-  --vz-link-color: #6b3f2d;
-  --vz-link-color-rgb: 107, 63, 45;
-  --vz-link-hover-color: #54301f;
+  --vz-success-bg-subtle: #e2efe4;
+  --vz-success-border-subtle: #b9d8c2;
+  --vz-success-text-emphasis: #1f5c39;
+  --vz-info: #8a5a2b;
+  --vz-info-rgb: 138, 90, 43;
+  --vz-info-bg-subtle: #f3e7cf;
+  --vz-info-border-subtle: #e0cda3;
+  --vz-info-text-emphasis: #6d4520;
+  --vz-warning: #96650f;
+  --vz-warning-rgb: 150, 101, 15;
+  --vz-warning-bg-subtle: #f7ead2;
+  --vz-warning-border-subtle: #e8c476;
+  --vz-warning-text-emphasis: #7a520c;
+  --vz-danger: #c2410c;
+  --vz-danger-rgb: 194, 65, 12;
+  --vz-danger-bg-subtle: #fbe9e0;
+  --vz-danger-border-subtle: #f0c4ab;
+  --vz-danger-text-emphasis: #9a3412;
+  --vz-dark: #241408;
+  --vz-dark-rgb: 36, 20, 8;
+  --vz-dark-bg-subtle: #e8d9bd;
+  --vz-dark-border-subtle: #cdb894;
+  --vz-dark-text-emphasis: #17100a;
+  --vz-light: #f7ead2;
+  --vz-light-rgb: 247, 234, 210;
+  --vz-light-bg-subtle: #fff8ec;
+  --vz-light-border-subtle: #eadfc6;
+  --vz-light-text-emphasis: #5d4630;
+  --vz-body-bg: #faf1de;
+  --vz-body-bg-rgb: 250, 241, 222;
+  --vz-body-color: #2a1706;
+  --vz-body-color-rgb: 42, 23, 6;
+  --vz-secondary-color: #6b5a48;
+  --vz-secondary-color-rgb: 107, 90, 72;
+  --vz-secondary-bg: #fffdf6;
+  --vz-tertiary-bg: #f7ead2;
+  --vz-emphasis-color: #17100a;
+  --vz-heading-color: #2a1706;
+  --vz-border-color: #eadfc6;
+  --vz-border-color-translucent: rgba(90, 52, 24, 0.16);
+  --vz-link-color: #5a3418;
+  --vz-link-color-rgb: 90, 52, 24;
+  --vz-link-hover-color: #3b2416;
+  --vz-link-hover-color-rgb: 59, 36, 22;
+  --vz-card-bg: #fffdf6;
+  --vz-card-border-color: #eadfc6;
+  --vz-card-cap-bg: #fff8ec;
+  --vz-input-bg-custom: #fffdf6;
+  --vz-input-border-custom: #d9c8a6;
+  --vz-form-valid-color: #2e7d4f;
+  --vz-form-invalid-color: #c2410c;
   --vz-font-sans-serif: "Be Vietnam Pro", "Poppins", system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  // Header / footer / sidebar shell
+  --vz-header-bg: #fff8ec;
+  --vz-header-border: #eadfc6;
+  --vz-header-item-color: #5a3418;
+  --vz-header-item-bg: #f7ead2;
+  --vz-header-item-sub-color: #6b5a48;
+  --vz-topbar-search-bg: #f7ead2;
+  --vz-topbar-search-color: #2a1706;
+  --vz-topbar-user-bg: #f7ead2;
+  --vz-footer-bg: #fff8ec;
+  --vz-footer-color: #5d4630;
+  --vz-vertical-menu-bg: #241408;
+  --vz-vertical-menu-border: #241408;
+  --vz-vertical-menu-item-color: #f3e3c2;
+  --vz-vertical-menu-item-bg: rgba(214, 169, 79, 0.16);
+  --vz-vertical-menu-item-hover-color: #fff8ec;
+  --vz-vertical-menu-item-active-color: #f3d894;
+  --vz-vertical-menu-item-active-bg: rgba(214, 169, 79, 0.2);
+  --vz-vertical-menu-sub-item-color: #e8d9bd;
+  --vz-vertical-menu-sub-item-hover-color: #fff8ec;
+  --vz-vertical-menu-sub-item-active-color: #f3d894;
+  --vz-vertical-menu-title-color: #d9c8a6;
+  --vz-twocolumn-menu-iconview-bg: #17100a;
+  --vz-sidebar-user-bg: rgba(255, 248, 236, 0.08);
+  --vz-sidebar-user-name-text: #fff8ec;
+  --vz-sidebar-user-name-sub-text: #d9c8a6;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// UX-UP26 — cỡ chữ lớn cho chủ shop: the template sizes type in rem
-// (fs-13, fs-14, …), so scaling the root font-size scales the whole
-// admin proportionally. RightSidebar toggles these classes on <html>
-// and persists the choice in localStorage (mer-font-size).
-// ─────────────────────────────────────────────────────────────────────────────
-html.mer-font-large {
-  font-size: 112.5%;
-  --vz-font-base: 1.125rem;
+// Dark mode is no longer offered in the UI (one fixed MER theme), but if
+// data-bs-theme="dark" is ever set programmatically it must still land
+// on the same espresso/cream identity instead of Velzon navy.
+[data-bs-theme="dark"] {
+  --vz-body-bg: #17100a;
+  --vz-body-bg-rgb: 23, 16, 10;
+  --vz-body-color: #f7ead2;
+  --vz-body-color-rgb: 247, 234, 210;
+  --vz-secondary-color: #d9c8a6;
+  --vz-secondary-bg: #241408;
+  --vz-tertiary-bg: #2b1a0c;
+  --vz-emphasis-color: #fff8ec;
+  --vz-heading-color: #fff8ec;
+  --vz-border-color: #5d4630;
+  --vz-border-color-translucent: rgba(232, 196, 118, 0.22);
+  --vz-card-bg: #241408;
+  --vz-card-border-color: #5d4630;
+  --vz-card-cap-bg: #2b1a0c;
+  --vz-input-bg-custom: #2b1a0c;
+  --vz-input-border-custom: #5d4630;
+  --vz-link-color: #e8c476;
+  --vz-link-color-rgb: 232, 196, 118;
+  --vz-link-hover-color: #f3d894;
+  --vz-header-bg: #241408;
+  --vz-header-border: #5d4630;
+  --vz-header-item-color: #f3e3c2;
+  --vz-header-item-bg: #2b1a0c;
+  --vz-header-item-sub-color: #d9c8a6;
+  --vz-topbar-search-bg: #2b1a0c;
+  --vz-topbar-search-color: #f7ead2;
+  --vz-topbar-user-bg: #2b1a0c;
+  --vz-footer-bg: #241408;
+  --vz-footer-color: #d9c8a6;
+  --vz-light: #2b1a0c;
+  --vz-light-rgb: 43, 26, 12;
+  --vz-light-bg-subtle: #241408;
+  --vz-light-text-emphasis: #f3e3c2;
+  --vz-dark: #f7ead2;
+  --vz-dark-rgb: 247, 234, 210;
 }
 
-html.mer-font-xlarge {
-  font-size: 125%;
-  --vz-font-base: 1.25rem;
+// Sidebar: espresso with a gold active rail, whichever Velzon theme
+// attribute a stale session may still carry.
+.navbar-menu {
+  background: linear-gradient(180deg, #2b1a0c 0%, #241408 55%, #17100a 100%);
+  .navbar-nav .nav-link {
+    &.active,
+    &[aria-expanded="true"] {
+      box-shadow: inset 3px 0 0 #d6a94f;
+    }
+    .badge {
+      background-color: rgba(214, 169, 79, 0.22);
+      color: #f3d894;
+    }
+  }
+  .menu-title {
+    color: #d9c8a6;
+    letter-spacing: 0.06em;
+  }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sprint 2 — professional Velzon dark sidebar by default.
-// The layout default is already data-sidebar="dark" (slices/layouts
-// reducer), but the default theme paints the dark sidebar with
-// --vz-primary, which MER brand tokens set to coffee brown — clashing
-// with the template's periwinkle menu text designed for Velzon navy.
-// Restore the template's own dark-sidebar navy (#405189, the Velzon
-// primary the dark menu palette was designed for) for the default
-// theme only; brand primary stays brown everywhere else, and users
-// can still pick another sidebar style in the theme customizer.
-// ─────────────────────────────────────────────────────────────────────────────
-[data-theme="default"][data-sidebar="dark"] {
-  --vz-vertical-menu-bg: #405189;
-  --vz-vertical-menu-border: #405189;
-  --vz-twocolumn-menu-iconview-bg: #3a4878;
-  --vz-sidebar-user-name-sub-text: #aab6d3;
+// Cards / KPI widgets: warm surface, hairline cream border, soft shadow.
+.page-content .card {
+  background-color: var(--vz-card-bg);
+  border: 1px solid var(--vz-card-border-color);
+  box-shadow: 0 1px 3px rgba(59, 36, 22, 0.08);
+  .card-header {
+    background-color: transparent;
+    border-bottom-color: var(--vz-card-border-color);
+  }
+  .card-title {
+    color: var(--vz-heading-color);
+  }
+}
+
+// Buttons: solid wood/gold-family fills, cream text on dark fills,
+// espresso text on gold. Soft variants come from the subtle tokens.
+.btn-primary,
+.btn-secondary,
+.btn-success,
+.btn-info,
+.btn-warning,
+.btn-danger,
+.btn-dark {
+  --vz-btn-color: #fff8ec;
+  --vz-btn-hover-color: #fff8ec;
+  --vz-btn-active-color: #fff8ec;
+  --vz-btn-disabled-color: #fff8ec;
+}
+.btn-light {
+  --vz-btn-color: #5a3418;
+  --vz-btn-hover-color: #3b2416;
+  --vz-btn-active-color: #3b2416;
+}
+.btn-link {
+  color: var(--vz-link-color);
+  &:hover {
+    color: var(--vz-link-hover-color);
+  }
+}
+
+// Badges keep semantic meaning inside the warm family.
+.badge {
+  &.bg-primary-subtle { color: var(--vz-primary-text-emphasis) !important; }
+  &.bg-secondary-subtle { color: var(--vz-secondary-text-emphasis) !important; }
+  &.bg-success-subtle { color: var(--vz-success-text-emphasis) !important; }
+  &.bg-info-subtle { color: var(--vz-info-text-emphasis) !important; }
+  &.bg-warning-subtle { color: var(--vz-warning-text-emphasis) !important; }
+  &.bg-danger-subtle { color: var(--vz-danger-text-emphasis) !important; }
+}
+
+// Tables: cream header band, warm row hover, readable ink text.
+.page-content .table {
+  --vz-table-bg: transparent;
+  --vz-table-color: var(--vz-body-color);
+  --vz-table-border-color: var(--vz-border-color);
+  --vz-table-hover-bg: #fff8ec;
+  --vz-table-hover-color: var(--vz-body-color);
+  --vz-table-striped-bg: rgba(247, 234, 210, 0.45);
+  > thead {
+    background-color: #f7ead2;
+    > tr > th {
+      // Velzon paints th itself (not the thead band), so set both.
+      background-color: #f7ead2;
+      color: #3b2416;
+      border-bottom-color: #d9c8a6;
+    }
+  }
+}
+[data-bs-theme="dark"] .page-content .table {
+  --vz-table-hover-bg: #2b1a0c;
+  --vz-table-striped-bg: rgba(247, 234, 210, 0.06);
+  > thead {
+    background-color: #2b1a0c;
+    > tr > th {
+      background-color: #2b1a0c;
+      color: #f3e3c2;
+      border-bottom-color: #5d4630;
+    }
+  }
+}
+
+// Forms: cream fields, gold focus ring, muted-but-readable placeholder.
+.page-content,
+.modal,
+.offcanvas {
+  .form-control,
+  .form-select {
+    background-color: var(--vz-input-bg-custom);
+    border-color: var(--vz-input-border-custom);
+    color: var(--vz-body-color);
+    &::placeholder {
+      color: var(--vz-secondary-color);
+      opacity: 1;
+    }
+    &:focus {
+      border-color: #b97f26;
+      box-shadow: 0 0 0 0.2rem rgba(214, 169, 79, 0.32);
+    }
+  }
+  .form-check-input:checked {
+    background-color: #5a3418;
+    border-color: #5a3418;
+  }
+  .form-check-input:focus {
+    border-color: #b97f26;
+    box-shadow: 0 0 0 0.2rem rgba(214, 169, 79, 0.32);
+  }
+}
+
+// ApexCharts text: axis/legend in warm muted, donut centre in ink
+// (Apex defaults centre labels to white, invisible on cream cards),
+// segment labels in cream on the coloured slice.
+.apexcharts-canvas {
+  .apexcharts-text,
+  .apexcharts-legend-text {
+    fill: var(--vz-secondary-color);
+    color: var(--vz-secondary-color) !important;
+  }
+  .apexcharts-datalabel-label {
+    fill: var(--vz-secondary-color);
+  }
+  .apexcharts-datalabel-value {
+    fill: var(--vz-heading-color);
+    font-weight: 600;
+  }
+  .apexcharts-pie-label {
+    fill: #fff8ec;
+  }
+  .apexcharts-gridline {
+    stroke: var(--vz-border-color);
+  }
+  .apexcharts-tooltip {
+    background-color: #fffdf6;
+    border-color: #eadfc6;
+    color: #2a1706;
+    .apexcharts-tooltip-title {
+      background-color: #f7ead2;
+      border-bottom-color: #eadfc6;
+    }
+  }
+}
+
+// Nav / pagination / progress / dropdown / modal in the same family.
+.nav-tabs .nav-link.active,
+.nav-pills .nav-link.active {
+  background-color: #5a3418;
+  border-color: #5a3418;
+  color: #fff8ec;
+}
+.page-item.active .page-link {
+  background-color: #5a3418;
+  border-color: #5a3418;
+  color: #fff8ec;
+}
+.page-link {
+  color: #5a3418;
+  &:hover,
+  &:focus {
+    color: #3b2416;
+    background-color: #f7ead2;
+    box-shadow: 0 0 0 0.2rem rgba(214, 169, 79, 0.32);
+  }
+}
+.progress {
+  background-color: #f3e7cf;
+  .progress-bar {
+    background-color: #5a3418;
+  }
+}
+.dropdown-menu {
+  --vz-dropdown-bg: #fffdf6;
+  --vz-dropdown-border-color: #eadfc6;
+  --vz-dropdown-link-color: #2a1706;
+  --vz-dropdown-link-hover-color: #3b2416;
+  --vz-dropdown-link-hover-bg: #f7ead2;
+  --vz-dropdown-link-active-color: #fff8ec;
+  --vz-dropdown-link-active-bg: #5a3418;
+}
+[data-bs-theme="dark"] .dropdown-menu {
+  --vz-dropdown-bg: #241408;
+  --vz-dropdown-border-color: #5d4630;
+  --vz-dropdown-link-color: #f7ead2;
+  --vz-dropdown-link-hover-color: #fff8ec;
+  --vz-dropdown-link-hover-bg: #2b1a0c;
+}
+.modal-content {
+  background-color: var(--vz-card-bg);
+  border-color: var(--vz-card-border-color);
+  .modal-header,
+  .modal-footer {
+    border-color: var(--vz-card-border-color);
+  }
+}
+.breadcrumb-item {
+  a {
+    color: var(--vz-link-color);
+  }
+  &.active {
+    color: var(--vz-secondary-color);
+  }
+}
+::selection {
+  background-color: #e8c476;
+  color: #241408;
+}
+:focus-visible {
+  outline: 2px solid #96650f;
+  outline-offset: 2px;
+}
+
+// Footer: MER credit line stays readable and wraps on small screens.
+.footer {
+  // Credit + tagline wrap to two lines on small screens: never clip.
+  height: auto;
+  min-height: $footer-height;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  line-height: 1.45;
+  background-color: var(--vz-footer-bg);
+  color: var(--vz-footer-color);
+  border-top: 1px solid var(--vz-border-color);
+  .mer-footer-credit {
+    color: var(--vz-footer-color);
+    overflow-wrap: break-word;
+    strong {
+      color: var(--vz-primary-text-emphasis);
+      font-weight: 600;
+    }
+  }
+}
+[data-bs-theme="dark"] .footer .mer-footer-credit strong {
+  color: #e8c476;
+}
+@media (max-width: 767.98px) {
+  .main-content > .page-content {
+    padding-bottom: calc(#{$footer-height} + 64px);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -102,4 +444,279 @@ html.mer-font-xlarge {
 }
 .page-content .search-box {
   max-width: 100%;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin anti-clip layer (2026-12-12): user screenshot of POS orders showed
+// KPI cards sliding under the fixed topbar, sidebar labels running under
+// the collapse chevron, cut search placeholders, the action column flush
+// with the card edge and floating controls covering table rows.
+// Root causes were structural, so the fixes live here (custom.scss is
+// imported last) plus the shell wrapper in layouts/Layouts/index.tsx —
+// every module inherits them, no per-page patches.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// 1) Shell: Layout now always renders .page-content > .container-fluid.
+//    Screens that still render their own wrapper must not double the
+//    topbar offset / side gutters.
+.main-content > .page-content .page-content {
+  padding: 0;
+}
+.main-content > .page-content > .container-fluid > .page-content > .container-fluid {
+  padding-left: 0;
+  padding-right: 0;
+}
+// Extra bottom room so the footer never covers the last table rows /
+// pagination.
+.main-content > .page-content {
+  padding-bottom: calc(#{$footer-height} + 24px);
+  min-width: 0;
+}
+.main-content > .page-content > .container-fluid {
+  min-width: 0;
+}
+
+// 2) Sidebar: labels wrap instead of running under the absolute chevron
+//    ("Omnichannel — Đa kênh" was clipped). Chevron stays vertically
+//    centred; submenu text wraps (template had invalid white-space:none).
+html:not([data-layout="horizontal"]) .navbar-menu .navbar-nav .nav-link {
+  min-width: 0;
+  line-height: 1.35;
+  > span {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  > i,
+  > svg {
+    flex-shrink: 0;
+  }
+  > .badge {
+    flex-shrink: 0;
+  }
+  &[data-bs-toggle="collapse"] {
+    padding-right: 2.25rem;
+    position: relative;
+    &:after {
+      top: 50%;
+      transform: translateY(-50%);
+      right: 14px;
+    }
+    &[aria-expanded="true"]:after {
+      transform: translateY(-50%) rotate(90deg);
+    }
+  }
+}
+html:not([data-layout="horizontal"]) .navbar-menu .navbar-nav .nav-sm .nav-link {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
+  overflow-wrap: break-word;
+}
+// Collapsed (sm) hover flyout: long labels wrap inside the flyout
+// instead of overflowing its fixed width.
+[data-sidebar-size="sm"] .navbar-menu .navbar-nav .nav-item:hover > a.menu-link span {
+  overflow-wrap: break-word;
+}
+
+// 3) Cards / KPI: text wraps, never truncates silently; big values wrap
+//    instead of pushing the icon out or clipping at the card edge.
+.page-content .card {
+  min-width: 0;
+  .card-body {
+    min-width: 0;
+  }
+  .text-truncate {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  h4,
+  .card-title {
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+}
+.page-content .badge {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-align: left;
+}
+
+// 4) Tables: smooth horizontal scroll inside the card; the last column
+//    (Thao tác / actions) sticks to the right edge with a solid
+//    background + breathing padding so it is never flush-clipped, and
+//    cell text can wrap when a column carries .text-truncate.
+.page-content .table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  max-width: 100%;
+  .table {
+    margin-bottom: 0;
+    > :not(caption) > tr > th,
+    > :not(caption) > tr > td {
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
+      vertical-align: middle;
+    }
+  }
+  .table:has(> thead > tr > th:nth-child(3)) {
+    > thead > tr > th:last-child,
+    > tbody > tr > td:last-child:not([colspan]) {
+      position: sticky;
+      right: 0;
+      z-index: 2;
+      padding-right: 1rem;
+      box-shadow: -10px 0 10px -10px rgba(42, 33, 28, 0.35);
+    }
+    > thead > tr > th:last-child {
+      background-color: var(--#{$prefix}tertiary-bg, #f3f3f9);
+      z-index: 3;
+    }
+    > tbody > tr > td:last-child:not([colspan]) {
+      background-color: var(--#{$prefix}secondary-bg, #fff);
+    }
+    > tbody > tr:hover > td:last-child:not([colspan]),
+    > tbody > tr.table-active > td:last-child:not([colspan]) {
+      background-color: var(--#{$prefix}tertiary-bg, #f3f3f9);
+    }
+    // Status badges stay on one line inside tables (the table scrolls
+    // instead of squeezing the badge into two lines).
+    td .badge,
+    th .badge {
+      white-space: nowrap;
+    }
+    // Row-action dropdown must paint above the sticky column.
+    .dropdown-menu {
+      z-index: 5;
+    }
+  }
+}
+
+// 4b) Empty/loading table state: the colspan cell spans the full
+//    (scrollable) table width, so on mobile its centred text sits
+//    off-screen. Pin the block to the visible width instead.
+.page-content .table-responsive td[colspan] .mer-table-empty {
+  max-width: 560px;
+  margin-inline: auto;
+  overflow-wrap: break-word;
+}
+@media (max-width: 767.98px) {
+  .page-content .table-responsive td[colspan] .mer-table-empty {
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 4.5rem);
+    max-width: calc(100vw - 4.5rem);
+    margin-inline: 0;
+  }
+}
+
+// 5) Toolbars / search / filters: search boxes flex wide enough for the
+//    full placeholder; selects keep room for the caret; nothing in a
+//    card toolbar may force the card wider than the viewport.
+.page-content .search-box {
+  flex: 1 1 300px;
+  max-width: 440px;
+  min-width: min(100%, 230px);
+  .form-control {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+}
+.page-content .form-select,
+.page-content select.form-control {
+  max-width: 100%;
+  min-width: 0;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+}
+.page-content .form-label,
+.page-content label {
+  overflow-wrap: break-word;
+}
+.page-content .input-group {
+  min-width: 0;
+  .form-control {
+    min-width: 0;
+  }
+}
+
+// 6) Header: profile name/email ellipsize with room instead of pushing
+//    the topbar wider; header search shrinks before icons wrap.
+#page-topbar {
+  .user-name-text,
+  .user-name-sub-text {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  .app-search {
+    min-width: 0;
+    flex: 0 1 320px;
+  }
+  .navbar-header {
+    min-width: 0;
+    gap: 0.5rem;
+  }
+}
+
+// 7) No floating theme customizer: the gear button + RightSidebar panel
+//    were removed (one fixed MER theme), so nothing floats over content.
+
+// 8) Modals / dropdowns: long labels wrap, footer buttons wrap with gap,
+//    dialog keeps a viewport margin on small screens.
+.modal-dialog {
+  max-width: min(100vw - 1.5rem, var(--bs-modal-width, 500px));
+  margin-left: auto;
+  margin-right: auto;
+}
+.modal-body {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.modal-footer {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dropdown-menu {
+  max-width: min(92vw, 360px);
+  .dropdown-item {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+// 9) Page title / breadcrumb wrap instead of colliding on narrow screens.
+.page-title-box {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  h4 {
+    overflow-wrap: anywhere;
+  }
+  .breadcrumb {
+    flex-wrap: wrap;
+  }
+}
+
+// 10) Small screens: tighter gutters, KPI icon keeps its size, toolbar
+//     controls stack full-width instead of clipping placeholders.
+@media (max-width: 575.98px) {
+  .main-content > .page-content {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  .page-content .search-box {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+  .page-content .card .card-body {
+    padding: 1rem;
+  }
 }

@@ -133,7 +133,7 @@ Nền tảng SEO dùng chung cho toàn bộ dự án theo chuẩn Google: mọi 
 ## Phụ thuộc
 
 - Phụ thuộc: [product-seo](product-seo.md), [audit-activity](audit-activity.md)
-- Module khác phụ thuộc vào module này: không có
+- Module khác phụ thuộc vào module này: [mer-platform](mer-platform.md)
 
 ## Vị trí code & test
 

@@ -369,3 +369,43 @@ test("admin auto-search filters orders/shifts/buy-backs newest-first", () => {
 	// Search never widens tenant scope.
 	assert.equal(pos.listOrders(TENANT_B, { search: "iphone" }).total, 0);
 });
+
+test("orders carry a DH-###### business code; legacy orders derive one on read", () => {
+	const store = new InMemoryPosStore();
+	const pos = new PosSalesService(store);
+	const shift = pos.openShift(TENANT_A, {
+		cashierId: "cashier-1",
+		openingCash: 0,
+	});
+	const input = {
+		shiftId: shift.id,
+		customerId: "walk-in",
+		warehouseId: "wh-1",
+		lines: [{ sku: "SKU-1", quantity: 1, unitPrice: 100_000 }],
+		vatRate: 0.1,
+		paymentMethod: "cash" as const,
+		correlationId: "corr-code",
+	};
+	const first = pos.recordCompletedOrder(TENANT_A, input);
+	const second = pos.recordCompletedOrder(TENANT_A, input);
+	assert.equal(first.code, "DH-000001");
+	assert.equal(second.code, "DH-000002");
+	// Search by the business code finds the order.
+	assert.equal(
+		pos.listOrders(TENANT_A, { search: "dh-000002" }).items[0]?.id,
+		second.id,
+	);
+	// A legacy row without a code (pre-DH data) still displays one,
+	// derived from chronological rank, in list and detail alike.
+	store.insertOrder({
+		...first,
+		id: "legacy-order-id",
+		code: undefined,
+		createdAt: first.createdAt - 60_000,
+	});
+	assert.equal(pos.getOrder(TENANT_A, "legacy-order-id").code, "DH-000003");
+	const listed = pos.listOrders(TENANT_A, {}).items;
+	assert.ok(listed.every((order) => /^DH-\d{6}$/.test(order.code ?? "")));
+	// The next real checkout never reuses a sequence already taken.
+	assert.equal(pos.recordCompletedOrder(TENANT_A, input).code, "DH-000004");
+});

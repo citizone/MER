@@ -130,7 +130,13 @@ export const getStoredSession = (): any | null => {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.sessionStorage.getItem("authUser");
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // A corrupt/legacy shape must read as "no session", never crash
+    // a screen or loop the route guard between /login and /dashboard.
+    if (!parsed || typeof parsed !== "object") return null;
+    if (!parsed.token && !parsed.sessionId && !parsed.id) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -144,10 +150,23 @@ export const getAccessToken = (): string | null => {
 
 export const clearSessionAndRedirectToLogin = () => {
   if (typeof window === "undefined") return;
+  // Remember whether the dead session was the public demo BEFORE
+  // clearing it: a demo visitor lands on the login screen with the
+  // one-touch demo button ready (?demo=expired), an owner/staff
+  // session lands on the plain login form. No auto-retry loop: the
+  // visitor taps once, deliberately.
+  const dead = getStoredSession();
+  const wasDemo =
+    dead?.orgId ===
+      (process.env.NEXT_PUBLIC_MER_DEMO_ORG_ID ||
+        "457d18c5-f962-5c77-b6c7-cc075302f3d8") ||
+    (typeof dead?.email === "string" &&
+      dead.email.trim().toLowerCase() ===
+        (process.env.NEXT_PUBLIC_MER_DEMO_EMAIL || "demo@mercms.shop").toLowerCase());
   window.sessionStorage.removeItem("authUser");
-  Cookies.remove("authUser");
+  Cookies.remove("authUser", { path: "/" });
   if (!window.location.pathname.startsWith("/login")) {
-    window.location.assign("/login");
+    window.location.assign(wasDemo ? "/login?demo=expired" : "/login");
   }
 };
 
@@ -165,6 +184,8 @@ const newCorrelationId = (): string => {
 
 export interface MerRequestConfig extends AxiosRequestConfig {
   idempotencyKey?: string;
+  /** Pre-auth calls (demo ticket/session) handle their own errors. */
+  merSkipAuthRedirect?: boolean;
 }
 
 export const merApi: AxiosInstance = axios.create({
@@ -208,9 +229,13 @@ merApi.interceptors.response.use(
         error.message ||
         "Could not connect to the MER server.",
     };
-    if (status === 401) {
+    if (
+      status === 401 &&
+      !(error.config as MerRequestConfig | undefined)?.merSkipAuthRedirect
+    ) {
       // Session expired or revoked — the route guard sends the user back
-      // to the login screen (FE-04).
+      // to the login screen (FE-04). Pre-auth demo-entry calls opt
+      // out above so their failure shows inline instead of bouncing.
       clearSessionAndRedirectToLogin();
     }
     return Promise.reject(new MerApiError(status, shape));

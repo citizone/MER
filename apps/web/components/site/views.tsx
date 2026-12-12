@@ -6,7 +6,7 @@
  * free search + sort) + detail, example blueprints + detail,
  * articles + article categories + detail, contact with query
  * prefill, and the friendly 404. Data comes from ./content and
- * ./products (59 real modules from docs/modules); UI strings from
+ * ./products (60 real modules from docs/modules); UI strings from
  * the landing dictionary.
  */
 import React, { useEffect, useMemo, useState } from "react";
@@ -35,15 +35,19 @@ import {
 	imageRealEstate,
 	lookupImage,
 	productImage,
+	imageFit,
 } from "./images";
 import { PRODUCTS, type SiteProduct } from "./products";
 import { PROJECTS } from "./projects";
 import {
 	JsonLd,
 	articleJsonLd,
+	collectionJsonLd,
 	faqJsonLd,
 	itemListJsonLd,
-	softwareJsonLd,
+	productJsonLd,
+	serviceJsonLd,
+	PROJECT_BUDGET_VND,
 } from "./jsonld";
 import { tagBySlug, tagsFor } from "./tags";
 import {
@@ -76,8 +80,22 @@ import {
 	SectionHead,
 	productName,
 	tierLabelKey,
+	ZALO_URL,
 } from "./ui";
 import ContactForm, { type ContactPrefill } from "./ContactForm";
+import {
+	CategoryPillar,
+	JourneyStrip,
+	RelatedEnd,
+	RelatedInline,
+} from "./RelatedArticles";
+import {
+	adjacentArticleCategories,
+	articleJourneyLinks,
+	pillarArticles,
+	relatedPlan,
+} from "./related-articles";
+import { DemoEnterButton } from "./demo-enter";
 import { CONTACT_EMAIL } from "./SiteShell";
 
 const categoryBySlug = (slug: string) =>
@@ -169,6 +187,7 @@ export function AboutView() {
 <Link href="/portfolio" className={site.imgLink} aria-label={row.title}>
 								<Image
 									src={row.img.src}
+									data-fit={imageFit(row.img.src)}
 									alt={t(row.img.altKey)}
 									width={800}
 									height={600}
@@ -226,6 +245,16 @@ export function SolutionsView() {
 	}));
 	return (
 		<>
+			<JsonLd
+				data={collectionJsonLd({
+					name: t("mer.landing.solutionsTitle"),
+					path: "/giai-phap",
+					items: CATEGORIES.map((item) => ({
+						name: item.name.vi,
+						path: `/giai-phap/${item.slug}`,
+					})),
+				})}
+			/>
 			<PageHero
 				kicker={t("mer.landing.solutionsKicker")}
 				title={t("mer.landing.solutionsTitle")}
@@ -291,11 +320,11 @@ export function SolutionsView() {
 						}}
 					/>
 					<div className={site.resultLine}>
-						<span role="status">
+						<h2 role="status">
 							{t("mer.landing.resultsCount", {
 								v0: results.length,
 							})}
-						</span>
+						</h2>
 					</div>
 					{results.length === 0 ? (
 						<div className={site.emptyState}>
@@ -355,6 +384,22 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 		.slice(0, 3);
 	return (
 		<>
+			<JsonLd
+				data={serviceJsonLd({
+					name: category.name.vi,
+					description: category.description.vi,
+					path: `/giai-phap/${category.slug}`,
+				})}
+			/>
+			<JsonLd
+				data={itemListJsonLd(
+					`Module MER cho ${category.name.vi}`,
+					products.map((product) => ({
+						name: product.nameVi,
+						path: `/san-pham/${product.slug}`,
+					})),
+				)}
+			/>
 			<PageHero
 				kicker={t("mer.landing.solutionsKicker")}
 				title={pick(category.name)}
@@ -411,6 +456,9 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 								lookupImage(categorySecondaryImage, category.slug)
 									.src
 							}
+							data-fit={imageFit(
+								lookupImage(categorySecondaryImage, category.slug).src,
+							)}
 							alt={t(
 								lookupImage(categorySecondaryImage, category.slug)
 									.altKey,
@@ -423,7 +471,7 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 </div>
 				</div>
 			</section>
-			<section className={`${styles.section} ${styles.sectionTint}`}>
+			<section className={styles.section}>
 				<div className={styles.container}>
 					<SectionHead
 						kicker={t("mer.landing.navProducts")}
@@ -494,6 +542,31 @@ export function CategoryDetailView({ slug }: { slug: string }) {
 							/>
 						))}
 					</div>
+				</div>
+			</section>
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<SectionHead
+						kicker={t("mer.landing.moduleArticlesKicker")}
+						title={t("mer.landing.categoryModuleArticles")}
+						action={
+							<Link href="/bai-viet/module" className={styles.btnBrown}>
+								{t("mer.landing.viewAll")}
+							</Link>
+						}
+					/>
+					<ul className={site.chipRow}>
+						{products.map((product) => (
+							<li key={product.slug}>
+								<Link
+									className={site.chip}
+									href={`/bai-viet/module/${product.slug}`}
+								>
+									{language === "vi" ? product.nameVi : product.nameEn}
+								</Link>
+							</li>
+						))}
+					</ul>
 				</div>
 			</section>
 			<CtaBand href={`/lien-he?danh-muc=${category.slug}`} />
@@ -604,6 +677,13 @@ export function ProductsView() {
 
 	return (
 		<>
+			<JsonLd
+				data={collectionJsonLd({
+					name: t("mer.landing.productsTitle"),
+					path: "/san-pham",
+					items: PRODUCTS.map((item) => ({ name: item.nameVi, path: `/san-pham/${item.slug}` })),
+				})}
+			/>
 			<PageHero
 				kicker={t("mer.landing.productsKicker")}
 				title={t("mer.landing.productsTitle")}
@@ -788,11 +868,11 @@ export function ProductsView() {
 						onClearAll={clearAll}
 					/>
 					<div className={site.resultLine}>
-						<span role="status">
+						<h2 role="status">
 							{t("mer.landing.resultsCount", {
 								v0: results.length,
 							})}
-						</span>
+						</h2>
 					</div>
 					{results.length === 0 ? (
 						<div className={site.emptyState}>
@@ -869,10 +949,13 @@ export function ProductDetailView({ slug }: { slug: string }) {
 	return (
 		<>
 			<JsonLd
-				data={softwareJsonLd({
+				data={productJsonLd({
 					name: product.nameVi,
 					description: product.descVi,
 					path: `/san-pham/${product.slug}`,
+					sku: product.slug,
+					category: product.groupVi,
+					features: product.featuresVi,
 				})}
 			/>
 			<PageHero
@@ -937,6 +1020,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
 <Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 									<Image
 										src={image.src}
+										data-fit={imageFit(image.src)}
 										alt={t(image.altKey)}
 										width={440}
 										height={330}
@@ -990,6 +1074,16 @@ export function ProductDetailView({ slug }: { slug: string }) {
 							<div>
 								<dt>{t("mer.landing.infoStatus")}</dt>
 								<dd>{t("mer.landing.statusLive")}</dd>
+							</div>
+							<div>
+								<dt>{t("mer.landing.infoBudget")}</dt>
+								<dd>
+									<Link href="/bang-gia">
+										{language === "vi"
+											? `${PROJECT_BUDGET_VND.low / 1_000_000} triệu – ${PROJECT_BUDGET_VND.high / 1_000_000_000} tỷ đồng tùy quy mô dự án`
+											: `VND ${PROJECT_BUDGET_VND.low / 1_000_000} million – ${PROJECT_BUDGET_VND.high / 1_000_000_000} billion depending on project scale`}
+									</Link>
+								</dd>
 							</div>
 						</dl>
 						<Link
@@ -1054,6 +1148,13 @@ export function ExamplesView() {
 		useLoadMore(results);
 	return (
 		<>
+			<JsonLd
+				data={collectionJsonLd({
+					name: t("mer.landing.examplesTitle"),
+					path: "/vi-du",
+					items: EXAMPLES.map((item) => ({ name: item.name.vi, path: `/vi-du/${item.slug}` })),
+				})}
+			/>
 			<PageHero
 				kicker={t("mer.landing.examplesKicker")}
 				title={t("mer.landing.examplesTitle")}
@@ -1128,11 +1229,11 @@ export function ExamplesView() {
 						}}
 					/>
 					<div className={site.resultLine}>
-						<span role="status">
+						<h2 role="status">
 							{t("mer.landing.resultsCount", {
 								v0: results.length,
 							})}
-						</span>
+						</h2>
 					</div>
 					{results.length === 0 ? (
 						<div className={site.emptyState}>
@@ -1189,6 +1290,22 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 	const image = lookupImage(categoryImage, example.categorySlug);
 	return (
 		<>
+			<JsonLd
+				data={serviceJsonLd({
+					name: example.name.vi,
+					description: example.summary.vi,
+					path: `/vi-du/${example.slug}`,
+				})}
+			/>
+			<JsonLd
+				data={itemListJsonLd(
+					`Module MER trong ${example.name.vi}`,
+					modules.map((product) => ({
+						name: product.nameVi,
+						path: `/san-pham/${product.slug}`,
+					})),
+				)}
+			/>
 			<PageHero
 				kicker={
 					category
@@ -1226,6 +1343,7 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 <Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 							<Image
 								src={image.src}
+								data-fit={imageFit(image.src)}
 								alt={t(image.altKey)}
 								width={1100}
 								height={550}
@@ -1328,16 +1446,30 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 				? pick(a.title).localeCompare(pick(b.title), language)
 				: b.date.localeCompare(a.date),
 	);
+	// Unfiltered grid view leads with a featured block (1 large +
+	// 4 compact rows, per the redesign sample); those five are then
+	// excluded from the grid below so nothing repeats on the page.
+	const showFeatured = !query && !tag && view === "grid" && articles.length > 5;
+	const featuredArticles = showFeatured ? articles.slice(0, 5) : [];
+	const gridArticles = showFeatured ? articles.slice(5) : articles;
 	const {
 		visible: visibleArticles,
 		hasMore: articlesHasMore,
 		loadMore: loadMoreArticles,
 		shown: articlesShown,
 		total: articlesTotal,
-	} = useLoadMore(articles);
+	} = useLoadMore(gridArticles);
 	return (
-		<>
+		<div className={site.darkPage}>
+			<JsonLd
+				data={collectionJsonLd({
+					name: activeCategory ? activeCategory.name.vi : t("mer.landing.articlesTitle2"),
+					path: activeCategory ? `/bai-viet/danh-muc/${activeCategory.slug}` : "/bai-viet",
+					items: articles.map((item) => ({ name: item.title.vi, path: `/bai-viet/${item.slug}` })),
+				})}
+			/>
 			<PageHero
+				compact
 				kicker={t("mer.landing.articlesKicker2")}
 				title={
 					activeCategory
@@ -1388,7 +1520,7 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 						</li>
 						<li>
 							<Link href="/bai-viet/module" className={site.chip}>
-								{t("mer.landing.moduleArticlesKicker")} (59)
+								{t("mer.landing.moduleArticlesKicker")} ({PRODUCTS.length})
 							</Link>
 						</li>
 						{ARTICLE_CATEGORIES.map((category) => (
@@ -1402,6 +1534,12 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 							</li>
 						))}
 					</ul>
+					{activeCategory ? (
+						<CategoryPillar
+							pillars={pillarArticles(activeCategory.slug)}
+							adjacent={adjacentArticleCategories(activeCategory.slug)}
+						/>
+					) : null}
 					<div className={site.toolbarRow}>
 						<SearchBox
 							value={query}
@@ -1462,6 +1600,50 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 							setTag("");
 						}}
 					/>
+					{showFeatured ? (
+						<div className={site.featuredGrid}>
+							{featuredArticles.slice(0, 1).map((article) => {
+								const image = lookupImage(articleImage, article.slug);
+								return (
+									<article key={article.slug} className={site.featuredCard}>
+										<div className={site.cardVisual}>
+											<Link href={`/bai-viet/${article.slug}`} className={site.cardVisualLink} aria-label={pick(article.title)}>
+												<Image src={article.image ?? image.src} data-fit={imageFit(article.image ?? image.src)} alt={article.imageAlt ? pick(article.imageAlt) : t(image.altKey)} width={960} height={540} sizes="(max-width: 900px) 92vw, 700px" priority />
+											</Link>
+											<span className={site.featuredBadge}>{t("mer.landing.featuredArticle")}</span>
+										</div>
+										<div className={site.cardBody}>
+											<p className={site.metaLine}>
+												<strong>{articleCategoryName(article.categorySlug, language)}</strong>
+												<span>{t("mer.landing.readingTime", { v0: article.readingMinutes })}</span>
+											</p>
+											<h3><Link href={`/bai-viet/${article.slug}`}>{pick(article.title)}</Link></h3>
+											<p>{pick(article.excerpt)}</p>
+											<div className={site.cardFoot}>
+												<Link href={`/bai-viet/${article.slug}`}>{t("mer.landing.readMore")} →</Link>
+											</div>
+										</div>
+									</article>
+								);
+							})}
+							<div className={site.featuredList}>
+								{featuredArticles.slice(1).map((article) => {
+									const image = lookupImage(articleImage, article.slug);
+									return (
+										<article key={article.slug} className={site.featuredRow}>
+											<Link href={`/bai-viet/${article.slug}`} aria-label={pick(article.title)} tabIndex={-1} aria-hidden="true">
+												<Image src={article.image ?? image.src} data-fit={imageFit(article.image ?? image.src)} alt="" width={236} height={164} sizes="118px" />
+											</Link>
+											<div>
+												<p className={site.metaLine}><strong>{articleCategoryName(article.categorySlug, language)}</strong></p>
+												<h3><Link href={`/bai-viet/${article.slug}`}>{pick(article.title)}</Link></h3>
+											</div>
+										</article>
+									);
+								})}
+							</div>
+						</div>
+					) : null}
 					{articles.length === 0 ? (
 						<div className={site.emptyState}>
 							<p>{t("mer.landing.noResults")}</p>
@@ -1493,7 +1675,7 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 				</div>
 			</section>
 			<CtaBand />
-		</>
+		</div>
 	);
 }
 
@@ -1525,32 +1707,45 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 				]
 			: []),
 	];
-	const related = ARTICLES.filter(
-		(item) =>
-			item.slug !== article.slug &&
-			item.categorySlug === article.categorySlug,
-	)
-		.concat(
-			ARTICLES.filter(
-				(item) =>
-					item.slug !== article.slug &&
-					item.categorySlug !== article.categorySlug,
-			),
-		)
-		.slice(0, 3);
+	// Intentional internal linking (luong L): scored same/adjacent
+	// category + tag/module/industry plan, interleaved in the body
+	// and closed with same + adjacent grids. See related-articles.ts.
+	const plan = relatedPlan("article", article.slug);
+	const headingTotal = article.blocks.filter(
+		(block) => block.type === "heading",
+	).length;
+	// Inline slots land before heading #2 (after the opening/pain),
+	// before the mid-body heading, and before the last heading
+	// (checklist); short articles degrade to fewer, still-spaced slots.
+	const inlineOrdinals =
+		headingTotal >= 5
+			? [2, Math.ceil(headingTotal / 2) + 1, headingTotal]
+			: headingTotal === 4
+				? [2, 3, 4]
+				: headingTotal === 3
+					? [2, 3]
+					: [];
+	const inlineBeforeHeading = new Map(
+		inlineOrdinals.map((ordinal, index) => [
+			ordinal,
+			plan.inline[headingTotal === 3 && index === 1 ? 2 : index] ?? [],
+		]),
+	);
 	const inlineImage = lookupImage(articleInlineImage, article.slug);
 	const date = new Intl.DateTimeFormat(
 		language === "vi" ? "vi-VN" : "en-GB",
 		{ day: "2-digit", month: "2-digit", year: "numeric" },
 	).format(new Date(`${article.date}T00:00:00`));
 	return (
-		<>
+		<div className={site.darkPage}>
 			<JsonLd
 				data={articleJsonLd({
 					headline: article.title.vi,
 					description: article.excerpt.vi,
 					path: `/bai-viet/${article.slug}`,
 					datePublished: article.date,
+					dateModified: article.updatedDate ?? article.date,
+					section: articleCategoryName(article.categorySlug, "vi"),
 					image: article.image ?? lookupImage(articleImage, article.slug).src,
 				})}
 			/>
@@ -1566,6 +1761,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 			) : null}
 			<ReadingProgress />
 			<PageHero
+				compact
 				kicker={articleCategoryName(article.categorySlug, language)}
 				title={pick(article.title)}
 				lead={pick(article.excerpt)}
@@ -1589,7 +1785,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 				visualAlt={article.imageAlt ? pick(article.imageAlt) : undefined}
 			>
 				<p className={site.metaLine} style={{ marginTop: 18 }}>
-					<span>{date}</span>
+					<span>
+						{t("mer.landing.publishedOn")}{" "}
+						<time dateTime={article.date}>{date}</time>
+					</span>
 					<span>
 						{t("mer.landing.readingTime", {
 							v0: article.readingMinutes,
@@ -1603,6 +1802,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 <Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
 						<Image
 							src={article.image ?? inlineImage.src}
+							data-fit={imageFit(article.image ?? inlineImage.src)}
 							alt={
 								article.imageAlt
 									? pick(article.imageAlt)
@@ -1620,9 +1820,24 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 							<TagChips kind="article" slug={article.slug} />
 						{article.blocks.map((block, index) => {
 							if (block.type === "heading") {
+								const headingCount = article.blocks
+									.slice(0, index + 1)
+									.filter((item) => item.type === "heading").length;
 								return (
 									<React.Fragment key={index}>
+										{inlineBeforeHeading.has(headingCount) ? (
+											<RelatedInline
+												items={inlineBeforeHeading.get(headingCount) ?? []}
+											/>
+										) : null}
 										<h2 id={`muc-${index}`}>{pick(block.text)}</h2>
+										{headingCount === 2 ? (
+											<figure className={site.articleInlineImg}>
+												<Link href="/thu-vien-hinh-anh" className={site.imgLink} aria-label={t("mer.landing.imgCtaGallery")}>
+													<Image src={inlineImage.src} data-fit={imageFit(inlineImage.src)} alt={t(inlineImage.altKey)} width={960} height={540} sizes="(max-width: 900px) 92vw, 760px" />
+												</Link>
+											</figure>
+										) : null}
 										</React.Fragment>
 								);
 							}
@@ -1677,7 +1892,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 											return product ? (
 												<li key={moduleSlug}>
 													<Link href={`/san-pham/${moduleSlug}`}>
-														{productName(product, language)} —{" "}
+														{productName(product, language)}
+													</Link>
+													{" · "}
+													<Link href={`/bai-viet/module/${moduleSlug}`}>
 														{t("mer.landing.viewModuleArticle")}
 													</Link>
 												</li>
@@ -1704,9 +1922,15 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 												{t("mer.landing.estimateLinkText")}
 												</Link>
 										</li>
+										<li>
+											<DemoEnterButton className={site.articleDemoBtn}>
+												{t("mer.landing.navDemo")} — {t("mer.landing.heroCtaDemo")}
+											</DemoEnterButton>
+										</li>
 									</ul>
 								</div>
 							) : null}
+							<JourneyStrip links={articleJourneyLinks(article.slug)} />
 							<ShareButtons title={pick(article.title)} />
 							<p>
 								<Link href="/bai-viet">
@@ -1719,32 +1943,23 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 			</section>
 			<section className={`${styles.section} ${styles.sectionTint}`}>
 				<div className={styles.container}>
-					<SectionHead
-						kicker={t("mer.landing.navArticles")}
-						title={t("mer.landing.relatedArticles")}
-						action={
-							<Link href="/bai-viet" className={styles.btnBrown}>
-								{t("mer.landing.viewAll")}
-							</Link>
-						}
-					/>
-					<div className={site.cardGrid}>
-						{related.map((item) => (
-							<ArticleCard
-								key={item.slug}
-								article={item}
-								categoryName={articleCategoryName(
-									item.categorySlug,
-									language,
-								)}
-							/>
-						))}
-					</div>
+					<RelatedEnd endSame={plan.endSame} endNext={plan.endNext} />
+					<p style={{ marginTop: 24 }}>
+						<Link
+							href={`/bai-viet/danh-muc/${article.categorySlug}`}
+							className={styles.btnBrown}
+						>
+							{articleCategoryName(article.categorySlug, language)} →
+						</Link>{" "}
+						<Link href="/bai-viet" className={styles.btnBrown}>
+							{t("mer.landing.viewAll")}
+						</Link>
+					</p>
 				</div>
 			</section>
 			<RecentlyViewed excludeSlug={slug} />
 			<CtaBand />
-		</>
+		</div>
 	);
 }
 
@@ -1834,8 +2049,9 @@ export function ContactView() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [params]);
 	return (
-		<>
+		<div className={site.darkPage}>
 			<PageHero
+				compact
 				kicker={t("mer.landing.contactPageKicker")}
 				title={t("mer.landing.contactPageTitle")}
 				lead={t("mer.landing.contactLead")}
@@ -1846,7 +2062,7 @@ export function ContactView() {
 				visualSlug="lien-he"
 			/>
 			<section className={styles.section}>
-				<div className={`${styles.container} ${styles.contactGrid}`}>
+				<div className={`${styles.container} ${styles.contactGrid} ${site.contactDark}`}>
 					<div>
 						<p className={styles.kickerDark}>
 							{t("mer.landing.contactKicker")}
@@ -1857,16 +2073,19 @@ export function ContactView() {
 						<p className={styles.lead}>
 							{t("mer.landing.contactInfoText")}
 						</p>
-						<ContactForm
-							key={`${prefill.subject ?? ""}-${prefill.typeSlug ?? ""}`}
-							prefill={prefill}
-						/>
+						<div className={site.contactFormWrap}>
+							<ContactForm
+								key={`${prefill.subject ?? ""}-${prefill.typeSlug ?? ""}`}
+								prefill={prefill}
+							/>
+						</div>
 					</div>
 					<div>
 						<figure className={styles.contactPhoto}>
 <Link href="/portfolio" className={styles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
 							<Image
 								src={contactImage.src}
+								data-fit={imageFit(contactImage.src)}
 								alt={t(contactImage.altKey)}
 								width={800}
 								height={600}
@@ -1891,7 +2110,8 @@ export function ContactView() {
 					</div>
 				</div>
 			</section>
-		</>
+			<CtaBand />
+		</div>
 	);
 }
 
@@ -1911,6 +2131,25 @@ export function NotFoundView() {
 				<Link href="/" className={styles.btnGold}>
 					{t("mer.landing.navHome")}
 				</Link>
+				<DemoEnterButton className={styles.btnBrown}>
+					{t("mer.landing.heroCtaDemo")}
+				</DemoEnterButton>
+				<Link href="/bang-gia" className={styles.btnBrown}>
+					{t("mer.landing.navPricing")}
+				</Link>
+				<a
+					href={ZALO_URL}
+					target="_blank"
+					rel="noopener noreferrer"
+					className={styles.btnBrown}
+				>
+					{t("mer.landing.contactZalo")}
+				</a>
+			</div>
+			<div
+				className={site.heroActions}
+				style={{ justifyContent: "center" }}
+			>
 				<Link href="/giai-phap" className={styles.btnBrown}>
 					{t("mer.landing.navPacks")}
 				</Link>

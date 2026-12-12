@@ -107,6 +107,9 @@ function useDebounced(value: string, ms = 350): string {
 }
 
 const shortId = (id?: string) => (id ? `${id.slice(0, 8)}…` : "—");
+/** Business order code (DH-000123); truncated UUID only as a last resort. */
+const orderCode = (order: { id: string; code?: string }) =>
+  order.code ?? shortId(order.id);
 
 // ── Velzon KPI card (dashboard pattern) ────────────────────────────────────
 function KpiCard({
@@ -516,7 +519,7 @@ function PosDashboard({
         },
         legend: { show: true, horizontalAlign: "center" },
         plotOptions: { bar: { columnWidth: "45%" } },
-        colors: ["#405189", "#0ab39c"],
+        colors: ["#5a3418", "#2e7d4f"],
         tooltip: {
           shared: true,
           y: [
@@ -1016,8 +1019,11 @@ function OrdersSection() {
             key: "id",
             header: t("mer.pos.order2"),
             render: o => (
-              <span className="fw-medium font-monospace fs-12">
-                {shortId(o.id)}
+              <span
+                className="fw-medium font-monospace fs-12 text-nowrap"
+                title={o.id}
+              >
+                {orderCode(o)}
               </span>
             ),
           },
@@ -1081,8 +1087,11 @@ function OrdersSection() {
             <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
               <h5 className="card-title mb-0 flex-grow-1">
                 {t("mer.pos.orderDetail")}{" "}
-                <span className="font-monospace fs-13">
-                  {shortId(selectedId)}
+                <span
+                  className="font-monospace fs-13 text-nowrap"
+                  title={selectedId}
+                >
+                  {receipt ? orderCode(receipt.order) : shortId(selectedId)}
                 </span>
               </h5>
               {receipt && receipt.order.status !== "returned" && (

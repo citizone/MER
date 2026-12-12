@@ -99,20 +99,43 @@ MER_SEED_ORG_ID=<bootstrap org uuid> MER_SEED_PROFILE=large pnpm db:seed
 
 Generated counts at a fixed anchor are:
 
-| Entity | `small` | `large` |
-| --- | ---: | ---: |
-| Categories / brands | 82 / 50 | 82 / 50 |
-| Companies / warehouses / zones | 4 / 4 / 16 | 7 / 8 / 32 |
-| Products / variants | 80 / 181 | 380 / 837 |
-| Variants intentionally missing cost | 10 | 43 |
-| Customers / suppliers | 160 / 12 | 1,150 / 12 |
-| Orders | 280 | 2,400 |
-| Stock-plan entries | 526 | 3,574 |
-| Purchase orders / lines | 15 / 181 | 38 / 734 |
+| Entity                              |    `small` |     `large` |
+| ----------------------------------- | ---------: | ----------: |
+| Demo industries                     |         10 |          10 |
+| Categories / brands                 |   198 / 58 |    198 / 58 |
+| Companies / warehouses / zones      | 4 / 4 / 16 |  7 / 8 / 32 |
+| Products / variants                 |  158 / 373 | 536 / 1,221 |
+| of which industry-demo products     |         78 |         156 |
+| Variants intentionally missing cost |         10 |          43 |
+| Customers / suppliers               |   216 / 28 |  1,262 / 28 |
+| Orders                              |        420 |       2,820 |
+| of which industry-demo orders       |        140 |         420 |
+| Stock-plan entries                  |      1,002 |       4,724 |
+| Purchase orders / lines             |   24 / 312 |    51 / 967 |
 
-The taxonomy covers phones, laptops/computers, appliances, home
-goods, audio/wearables, food, drinks, personal care, mother/baby,
-fashion, sports, health, stationery and pets. Product names and
+The taxonomy covers ten demo industries so prospects can picture each
+operating flow in admin: general retail (phones, laptops/computers,
+home goods, audio/wearables, food, drinks, personal care, mother/baby,
+sports, health, stationery, pets), fashion, appliances, cosmetics &
+beauty, furniture, F&B (restaurant/café menu), real estate, services &
+booking, auto care, and construction materials. Categories are
+multi-level (root → group → leaf) in every industry. The industry
+demo pack is additive and clearly labelled (`[Demo]` product names,
+`demo-nganh-hang` tag, `MER-DEMO-*` SKUs, `cus-demo-*` customers,
+`seed-demo-*` orders/purchase orders): re-running the seeder on an
+already-seeded org only adds the new industries, core natural keys
+never change, and demo records must never be presented as real
+customers, products or achievements. Real-estate rows are deposit
+packages (giá đặt chỗ), not property sale prices, and service rows
+stock bookable slots/packages, so demo revenue/profit reports stay
+comparable with retail (gross margin ≈21–22% at the test anchor).
+Demo orders guarantee every lifecycle state
+(pending/confirmed/shipping/delivered/completed/cancelled/returned/
+refunded/partially-returned/invoiced) and payment state
+(paid/unpaid/partial/overdue) in both profiles; the seed summary
+reports `categoriesByIndustry`, `productsByIndustry`,
+`demoProductsByIndustry`, `demoOrdersByChannel` and
+`demoOrdersByStatus` in `countsByState`. Product names and
 descriptions are original/generated; brand names are factual
 identifiers only. No retailer copy, reviews or hotlinked images are
 used. Variants carry attributes, barcodes, units/conversions,
