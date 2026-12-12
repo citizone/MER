@@ -119,10 +119,10 @@ export function KpiStatCard({
     <CardBody>
       <div className="d-flex align-items-center">
         <div className="flex-grow-1 overflow-hidden">
-          <p className="text-uppercase fw-medium text-muted text-truncate mb-0 fs-12">
+          <p className="text-uppercase fw-medium text-muted text-truncate mb-0 fs-12" title={label}>
             {label}
           </p>
-          <h4 className="fs-22 fw-semibold mb-0 mt-2">{value}</h4>
+          <h4 className="fs-22 fw-semibold mb-0 mt-2" title={value}>{value}</h4>
           {(delta || hint) && (
             <p className="text-muted mb-0 fs-12 mt-1 text-truncate">
               {delta && (

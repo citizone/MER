@@ -23,6 +23,7 @@ import {
     LogisticsFulfilmentModule,
     ManufacturingQualityModule,
     MarketingAutomationModule,
+    MerPlatformModule,
     MultiCompanyModule,
     NotificationsModule,
     OmnichannelModule,
@@ -98,6 +99,7 @@ test("group folders match the catalog classification", () => {
             "headless-api",
             "industry-packs",
             "media-publishing",
+            "mer-platform",
             "multi-company",
             "notifications",
             "platform-admin",
@@ -216,6 +218,7 @@ test("group barrels export the module classes of their group", () => {
     // Batch-3 modules are exported by their own group barrels.
     assert.equal(systemGroup.MultiCompanyModule, MultiCompanyModule)
     assert.equal(systemGroup.NotificationsModule, NotificationsModule)
+    assert.equal(systemGroup.MerPlatformModule, MerPlatformModule)
     assert.equal(peopleGroup.HrmPayrollModule, HrmPayrollModule)
     assert.equal(peopleGroup.PerformanceModule, PerformanceModule)
     assert.equal(operationsGroup.ProjectsTasksModule, ProjectsTasksModule)
@@ -640,6 +643,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route(
             "POST",
             "/orgs/:orgId/user-accounts/auth/verify-credentials",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/demo-ticket",
+            "user-accounts.manage",
+            "phase-2",
+        ),
+        route(
+            "POST",
+            "/orgs/:orgId/user-accounts/auth/demo-session",
             "user-accounts.manage",
             "phase-2",
         ),
@@ -4911,6 +4926,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/notifications/:id", "notifications.read", "NOTIF"),
         route("PATCH", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
         route("DELETE", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
+    ],
+    "mer-platform": [
+        route("GET", "/orgs/:orgId/mer-platform/dashboard", "mer-platform.read", "PLAT"),
+        route("GET", "/orgs/:orgId/mer-platform/settings", "mer-platform.read", "PLAT"),
+        route("PUT", "/orgs/:orgId/mer-platform/settings", "mer-platform.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/settings/publish", "mer-platform.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/settings/unpublish", "mer-platform.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/items", "mer-platform.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/mer-platform/items", "mer-platform.read", "PLAT"),
+        route("GET", "/orgs/:orgId/mer-platform/items/:itemId", "mer-platform.read", "PLAT"),
+        route("PATCH", "/orgs/:orgId/mer-platform/items/:itemId", "mer-platform.manage", "PLAT"),
+        route("DELETE", "/orgs/:orgId/mer-platform/items/:itemId", "mer-platform.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/items/:itemId/transition", "mer-platform.manage", "PLAT"),
+        route("GET", "/orgs/:orgId/mer-platform/history", "mer-platform.read", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/seed-defaults", "mer-platform.manage", "PLAT"),
+        route("GET", "/public/mer-platform/:siteKey/content", "public", "PLAT"),
+        route("GET", "/public/mer-platform/:siteKey/items/:kind", "public", "PLAT"),
+        route("GET", "/public/mer-platform/:siteKey/seo", "public", "PLAT"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

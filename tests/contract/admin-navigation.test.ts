@@ -218,7 +218,16 @@ test("navigation: profile page, not-found page and MER branding exist", () => {
 
 	const notFound = read("frontend/src/app/not-found.tsx");
 	assert.ok(notFound.includes("mer.notFound.title"), "404 not localised");
-	assert.ok(notFound.includes("/dashboard"), "404 has no way back");
+	// Anti-trap exits live in the shared EscapeActions component
+	// (dashboard + frontend home + one-touch demo + Zalo).
+	assert.ok(
+		notFound.includes("EscapeActions") && notFound.includes("showDashboard"),
+		"404 has no way back",
+	);
+	const escape = read("frontend/src/components/mer/EscapeActions.tsx");
+	for (const marker of ["/dashboard", "https://mercms.shop", "/login?demo=1", "zalo.me"]) {
+		assert.ok(escape.includes(marker), `404 escape missing ${marker}`);
+	}
 
 	const footer = read("frontend/src/layouts/Layouts/Footer.tsx");
 	assert.ok(footer.includes("MER"), "footer not MER-branded");

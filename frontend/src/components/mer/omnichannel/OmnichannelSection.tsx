@@ -511,7 +511,7 @@ function OmniDashboard({
         },
         legend: { show: true, horizontalAlign: "center" },
         plotOptions: { bar: { columnWidth: "45%" } },
-        colors: ["#405189", "#0ab39c"],
+        colors: ["#5a3418", "#2e7d4f"],
         tooltip: {
           shared: true,
           y: [

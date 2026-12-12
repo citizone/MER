@@ -36,19 +36,19 @@ hàng của MER tham chiếu hàng hóa theo SKU.
 
 ## Các file và module tiêu thụ
 
-| File | Nội dung | Module MER tiêu thụ chính |
-| --- | --- | --- |
-| `categories.json` | Cây danh mục 33 nút (điện thoại, laptop, tablet, âm thanh, đồng hồ, phụ kiện, gia dụng, PC/màn hình, tivi, điện máy, hàng cũ...) kèm ghi chú facet lọc | catalog, product-seo |
-| `brands.json` | 28 hãng (Apple, Samsung, Xiaomi, OPPO, ASUS, JBL...) | catalog, product-seo |
-| `products.json` | 50 model, 67 SKU biến thể: giá bán + giá gốc, thuộc tính (chip, RAM, màn hình, pin...), số tháng bảo hành, điều kiện trả góp, tình trạng mới/cũ | catalog, product-pim (tương lai), product-seo |
-| `customers.json` | 10 khách mẫu; hạng `standard / silver / gold / diamond` mô phỏng cơ chế hạng theo tổng chi tiêu tích lũy năm nay + năm trước (silver từ 3tr, gold từ 15tr, diamond từ 50tr), điểm tích lũy, cờ học sinh | customer-crm |
-| `inventory.json` | 3 kho/cửa hàng (TP.HCM, Hà Nội, Đà Nẵng) × tồn theo SKU (`onHand` / `reserved`), gồm cả SKU hết hàng tại một số cửa hàng | catalog-inventory, advanced-warehouse, omnichannel |
-| `orders.json` | 8 đơn đa kênh (POS, web, sàn TMĐT) với trạng thái: hoàn thành, đang giao COD, trả góp đang hoạt động, trả hàng, đổi hàng bù chênh, đặt trước có cọc + thu cũ, nhận tại cửa hàng | pos-sales, omnichannel, finance-receivables, delivery-cod |
-| `promotions.json` | 11 cơ chế khuyến mãi dạng quy tắc: giảm %, voucher số tiền, ưu đãi theo phương thức thanh toán, quà tặng, trả góp 0%, trợ giá thu cũ theo model, giảm thêm theo hạng, ưu đãi học sinh/giáo viên, flash sale, đặt trước, cam kết thu lại | pos-sales, omnichannel, customer-crm, marketing-automation (tương lai) |
-| `employees.json` | 8 phòng ban / 9 chức danh / 14 nhân viên mẫu theo cơ cấu cửa hàng bán lẻ (cửa hàng trưởng, tư vấn bán hàng, thu ngân, kỹ thuật, kho, giao nhận, kỹ thuật viên trung tâm bảo hành, kế toán, mua hàng); lương cơ bản + phụ cấp cơm + thưởng KPI; hai mô hình staffing (chuyên trách / đa nhiệm) | hrm-payroll, performance |
-| `cashflow.json` | 16 dòng tiền điển hình của cửa hàng/chuỗi (bán tiền mặt/điện tử, VAT đầu ra, giải ngân trả góp & BNPL, nộp COD, cọc đặt trước, thu hộ tiện ích, phí dịch vụ, hoàn tiền, trả nhà cung cấp, lương, bảo hiểm/thuế, chi phí vận hành, phí kênh) ánh xạ tài khoản kế toán MER | accounting, finance-receivables |
-| `company.json` | Doanh nghiệp mẫu: hội sở + kho trung tâm, 3 cửa hàng, 1 trung tâm bảo hành/dịch vụ, văn phòng; 3 dòng liên đơn vị (điều chuyển hàng, định tuyến bảo hành, điểm xuyên cửa hàng) | multi-company |
-| `GAP-ANALYSIS.md` | Đối chiếu luồng thực tế với năng lực MER-ERP hiện tại và danh sách việc còn thiếu/sai (ARCH-26) | architecture-operations (theo dõi) |
+| File              | Nội dung                                                                                                                                                                                                                                                                                      | Module MER tiêu thụ chính                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `categories.json` | Cây danh mục 33 nút (điện thoại, laptop, tablet, âm thanh, đồng hồ, phụ kiện, gia dụng, PC/màn hình, tivi, điện máy, hàng cũ...) kèm ghi chú facet lọc                                                                                                                                        | catalog, product-seo                                                   |
+| `brands.json`     | 28 hãng (Apple, Samsung, Xiaomi, OPPO, ASUS, JBL...)                                                                                                                                                                                                                                          | catalog, product-seo                                                   |
+| `products.json`   | 50 model, 67 SKU biến thể: giá bán + giá gốc, thuộc tính (chip, RAM, màn hình, pin...), số tháng bảo hành, điều kiện trả góp, tình trạng mới/cũ                                                                                                                                               | catalog, product-pim (tương lai), product-seo                          |
+| `customers.json`  | 10 khách mẫu; hạng `standard / silver / gold / diamond` mô phỏng cơ chế hạng theo tổng chi tiêu tích lũy năm nay + năm trước (silver từ 3tr, gold từ 15tr, diamond từ 50tr), điểm tích lũy, cờ học sinh                                                                                       | customer-crm                                                           |
+| `inventory.json`  | 3 kho/cửa hàng (TP.HCM, Hà Nội, Đà Nẵng) × tồn theo SKU (`onHand` / `reserved`), gồm cả SKU hết hàng tại một số cửa hàng                                                                                                                                                                      | catalog-inventory, advanced-warehouse, omnichannel                     |
+| `orders.json`     | 8 đơn đa kênh (POS, web, sàn TMĐT) với trạng thái: hoàn thành, đang giao COD, trả góp đang hoạt động, trả hàng, đổi hàng bù chênh, đặt trước có cọc + thu cũ, nhận tại cửa hàng                                                                                                               | pos-sales, omnichannel, finance-receivables, delivery-cod              |
+| `promotions.json` | 11 cơ chế khuyến mãi dạng quy tắc: giảm %, voucher số tiền, ưu đãi theo phương thức thanh toán, quà tặng, trả góp 0%, trợ giá thu cũ theo model, giảm thêm theo hạng, ưu đãi học sinh/giáo viên, flash sale, đặt trước, cam kết thu lại                                                       | pos-sales, omnichannel, customer-crm, marketing-automation (tương lai) |
+| `employees.json`  | 8 phòng ban / 9 chức danh / 14 nhân viên mẫu theo cơ cấu cửa hàng bán lẻ (cửa hàng trưởng, tư vấn bán hàng, thu ngân, kỹ thuật, kho, giao nhận, kỹ thuật viên trung tâm bảo hành, kế toán, mua hàng); lương cơ bản + phụ cấp cơm + thưởng KPI; hai mô hình staffing (chuyên trách / đa nhiệm) | hrm-payroll, performance                                               |
+| `cashflow.json`   | 16 dòng tiền điển hình của cửa hàng/chuỗi (bán tiền mặt/điện tử, VAT đầu ra, giải ngân trả góp & BNPL, nộp COD, cọc đặt trước, thu hộ tiện ích, phí dịch vụ, hoàn tiền, trả nhà cung cấp, lương, bảo hiểm/thuế, chi phí vận hành, phí kênh) ánh xạ tài khoản kế toán MER                      | accounting, finance-receivables                                        |
+| `company.json`    | Doanh nghiệp mẫu: hội sở + kho trung tâm, 3 cửa hàng, 1 trung tâm bảo hành/dịch vụ, văn phòng; 3 dòng liên đơn vị (điều chuyển hàng, định tuyến bảo hành, điểm xuyên cửa hàng)                                                                                                                | multi-company                                                          |
+| `GAP-ANALYSIS.md` | Đối chiếu luồng thực tế với năng lực MER-ERP hiện tại và danh sách việc còn thiếu/sai (ARCH-26)                                                                                                                                                                                               | architecture-operations (theo dõi)                                     |
 
 ## Cách dùng để kiểm thử luồng
 
@@ -64,7 +64,6 @@ hàng của MER tham chiếu hàng hóa theo SKU.
 4. Đối chiếu kết quả với `GAP-ANALYSIS.md`: các luồng chưa chạy được
    chính là các gap cần bổ sung task.
 
-
 ## Rich seed generated dataset
 
 The dashboard rich seed is **not** stored as JSON in this directory.
@@ -73,14 +72,20 @@ It is generated deterministically by
 by `apps/api/src/seed/seed-demo-data.ts` when
 `MER_SEED_PROFILE=small|large` is used (CLI default: `small`).
 
-- `small`: 80 products / 181 variants, 160 customers, 280 orders,
+- `small`: 158 products / 373 variants, 216 customers, 420 orders,
   4 companies and 4 warehouses.
-- `large`: 380 products / 837 variants, 1,150 customers, 2,400
+- `large`: 536 products / 1,221 variants, 1,262 customers, 2,820
   orders, 7 companies and 8 warehouses.
-- Both profiles use the same 82-category taxonomy and 50 factual
-  brand identifiers, with original generated product names,
-  descriptions, customers and transactions. No copied retailer
-  text, reviews or hotlinked images are used.
+- Both profiles use the same 198-category, 10-industry taxonomy
+  (bán lẻ, thời trang, điện máy, mỹ phẩm, nội thất, F&B, bất động
+  sản, dịch vụ, ô tô/xe máy, xây dựng) and 58 brand identifiers,
+  with original generated product names, descriptions, customers
+  and transactions. The industry demo pack (78/156 products,
+  140/420 orders) is labelled demo (`[Demo]`, `MER-DEMO-*`,
+  `seed-demo-*`) and additive: re-seeding an existing org only adds
+  the new industries. No copied retailer text, reviews or hotlinked
+  images are used, and demo data is never presented as real
+  customers or achievements.
 - The legacy JSON files above remain the small hand-authored demo
   dataset and reference taxonomy; they are seeded first, then the
   rich generated dataset is added on top.

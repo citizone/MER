@@ -128,7 +128,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
         chart: { type: "bar" as const, toolbar: { show: false } },
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
-        colors: ["#0ab39c", "#f06548"],
+        colors: ["#2e7d4f", "#c2410c"],
         xaxis: {
           categories: AGING_BUCKETS.map(b => t(BUCKET_LABEL[b])),
         },
@@ -161,7 +161,7 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
         chart: { type: "bar" as const, toolbar: { show: false } },
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
-        colors: ["#405189", "#f7b84b"],
+        colors: ["#5a3418", "#d6a94f"],
         xaxis: {
           categories: (forecast?.weeks ?? []).map(
             w =>

@@ -45,7 +45,7 @@ import { useTranslation } from "react-i18next";
 // MER CEO dashboard (admin home) — dark CEO ecommerce multichannel
 // layout built from Velzon views/components (template_admin
 // DashboardEcommerce card-animate stat widgets, ApexCharts cards,
-// progress-list widgets) with CEO accent colors. Every number comes
+// progress-list widgets) with MER espresso/wood/gold accent colors. Every number comes
 // from GET /executive/ceo-dashboard for the selected range/channel/
 // branch; loading shows skeletons, failures a Vietnamese error with
 // retry, and an empty range an honest empty state. No ids, codes or
@@ -171,6 +171,9 @@ interface KpiSpec {
 }
 
 function KpiCard({ kpi }: { kpi: KpiSpec }) {
+  // Gold is a graphic accent; the icon glyph itself uses bronze so it
+  // stays readable on the pale gold tint (contrast >= 4.5:1).
+  const iconColor = kpi.color === CEO_COLORS.gold ? CEO_COLORS.bronze : kpi.color;
   const deltaValue = kpi.delta ? parseFloat(kpi.delta.replace(",", ".")) : 0;
   const good = kpi.invertDelta ? deltaValue <= 0 : deltaValue >= 0;
   return (
@@ -189,7 +192,7 @@ function KpiCard({ kpi }: { kpi: KpiSpec }) {
             <div className="avatar-sm flex-shrink-0">
               <span
                 className="avatar-title rounded fs-3"
-                style={{ backgroundColor: `${kpi.color}22`, color: kpi.color }}
+                style={{ backgroundColor: `${kpi.color}22`, color: iconColor }}
               >
                 <i className={kpi.icon}></i>
               </span>
@@ -232,11 +235,11 @@ function ProgressRows({
   const { t } = useTranslation();
   if (rows.length === 0) return <EmptyState message={emptyMessage} />;
   const palette = [
-    CEO_COLORS.blue,
-    CEO_COLORS.orange,
+    CEO_COLORS.wood,
+    CEO_COLORS.gold,
     CEO_COLORS.green,
-    CEO_COLORS.purple,
-    CEO_COLORS.teal,
+    CEO_COLORS.clay,
+    CEO_COLORS.bronze,
     CEO_COLORS.red,
   ];
   return (
@@ -334,7 +337,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.grossRevenue"),
         icon: "bx bx-dollar-circle",
-        color: CEO_COLORS.blue,
+        color: CEO_COLORS.wood,
         value: fmtVndCompact(k.grossRevenue),
         title: fmtVndFull(k.grossRevenue),
         delta: fmtDeltaPct(k.deltas.grossRevenuePct),
@@ -352,7 +355,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.grossProfit"),
         icon: "bx bx-trending-up",
-        color: CEO_COLORS.teal,
+        color: CEO_COLORS.bronze,
         value: fmtVndCompact(k.grossProfit),
         title: fmtVndFull(k.grossProfit),
         delta: fmtDeltaPct(k.deltas.grossProfitPct),
@@ -361,7 +364,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.expenses"),
         icon: "bx bx-receipt",
-        color: CEO_COLORS.orange,
+        color: CEO_COLORS.gold,
         value: fmtVndCompact(k.expenses),
         title: fmtVndFull(k.expenses),
         delta: fmtDeltaPct(k.deltas.expensesPct),
@@ -371,7 +374,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.totalOrders"),
         icon: "bx bx-shopping-bag",
-        color: CEO_COLORS.purple,
+        color: CEO_COLORS.clay,
         value: fmtNum(k.totalOrders),
         delta: null,
         sub: t("mer.ceo.actualOrdersSub", { value: fmtNum(k.actualOrders) }),
@@ -404,7 +407,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.aov"),
         icon: "bx bx-cart",
-        color: CEO_COLORS.blue,
+        color: CEO_COLORS.wood,
         value: fmtVndCompact(k.aov),
         title: fmtVndFull(k.aov),
         delta: null,
@@ -422,17 +425,17 @@ export default function CeoDashboard() {
         {
           label: t("mer.ceo.cost.cogs"),
           value: data.costStructure.cogs,
-          color: CEO_COLORS.blue,
+          color: CEO_COLORS.wood,
         },
         {
           label: t("mer.ceo.cost.platformFees"),
           value: data.costStructure.platformFees,
-          color: CEO_COLORS.orange,
+          color: CEO_COLORS.gold,
         },
         {
           label: t("mer.ceo.cost.affiliate"),
           value: data.costStructure.affiliateCommission,
-          color: CEO_COLORS.purple,
+          color: CEO_COLORS.clay,
         },
         {
           label: t("mer.ceo.cost.ads"),
@@ -442,7 +445,7 @@ export default function CeoDashboard() {
         {
           label: t("mer.ceo.cost.shipping"),
           value: data.costStructure.shippingCost,
-          color: CEO_COLORS.teal,
+          color: CEO_COLORS.bronze,
         },
       ]
     : [];
@@ -469,7 +472,7 @@ export default function CeoDashboard() {
           title: undefined,
           raw: data.actionQueue.unsettledOrders,
           icon: "ri-scales-3-line",
-          color: CEO_COLORS.orange,
+          color: CEO_COLORS.gold,
           href: "/modules/finance-receivables/omnichannel",
           linkLabel: t("mer.ceo.action.reconcileOmnichannel"),
         },
@@ -479,7 +482,7 @@ export default function CeoDashboard() {
           title: undefined,
           raw: data.actionQueue.skuMissingCost,
           icon: "ri-price-tag-3-line",
-          color: CEO_COLORS.purple,
+          color: CEO_COLORS.clay,
           href: "/modules/catalog/products",
           linkLabel: t("mer.ceo.action.addCost"),
         },
@@ -489,7 +492,7 @@ export default function CeoDashboard() {
           title: fmtVndFull(data.actionQueue.refundAmount),
           raw: data.actionQueue.refundAmount,
           icon: "ri-refund-2-line",
-          color: CEO_COLORS.blue,
+          color: CEO_COLORS.wood,
           href: "/modules/finance-receivables/payments",
           linkLabel: t("mer.ceo.action.processRefunds"),
         },
@@ -499,7 +502,7 @@ export default function CeoDashboard() {
           title: fmtVndFull(data.actionQueue.adsUnassigned),
           raw: data.actionQueue.adsUnassigned,
           icon: "ri-advertisement-line",
-          color: CEO_COLORS.teal,
+          color: CEO_COLORS.bronze,
           href: "/modules/marketing-automation/campaigns",
           linkLabel: t("mer.ceo.action.linkCampaign"),
         },
@@ -516,12 +519,12 @@ export default function CeoDashboard() {
         {
           label: t("mer.ceo.ratio.expensesOnNet"),
           value: data.ratios.expensesOnNetPct,
-          color: CEO_COLORS.orange,
+          color: CEO_COLORS.gold,
         },
         {
           label: t("mer.ceo.ratio.platformFee"),
           value: data.ratios.platformFeePct,
-          color: CEO_COLORS.purple,
+          color: CEO_COLORS.clay,
         },
         {
           label: t("mer.ceo.kpi.cancelRefundRate"),
@@ -531,12 +534,12 @@ export default function CeoDashboard() {
         {
           label: t("mer.ceo.ratio.affiliate"),
           value: data.ratios.affiliatePct,
-          color: CEO_COLORS.blue,
+          color: CEO_COLORS.wood,
         },
         {
           label: t("mer.ceo.ratio.cogs"),
           value: data.ratios.cogsPct,
-          color: CEO_COLORS.teal,
+          color: CEO_COLORS.bronze,
         },
       ]
     : [];
@@ -548,7 +551,7 @@ export default function CeoDashboard() {
         className="mb-3 border-0"
         style={{
           background:
-            "linear-gradient(120deg, #0f1e3d 0%, #173a6b 55%, #1d4e89 100%)",
+            "linear-gradient(120deg, #17100a 0%, #3b2416 55%, #5a3418 100%)",
           color: "#fff",
         }}
       >
@@ -559,7 +562,7 @@ export default function CeoDashboard() {
                 <i className="ri-dashboard-3-line me-2 align-middle"></i>
                 {t("mer.dashboard.title")}
               </h4>
-              <p className="mb-0 fs-13" style={{ color: "#b9cbe8" }}>
+              <p className="mb-0 fs-13" style={{ color: "#f3e3c2" }}>
                 {t("mer.ceo.subtitle", {
                   from: fmtDateVN(range.from),
                   to: fmtDateVN(range.to),
@@ -574,7 +577,7 @@ export default function CeoDashboard() {
             <Col xl={8} lg={12}>
               <div className="d-flex flex-wrap gap-2 justify-content-xl-end align-items-end">
                 <div>
-                  <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
+                  <Label className="fs-12 mb-1" style={{ color: "#f3e3c2" }}>
                     {t("mer.ceo.dateRange")}
                   </Label>
                   <div>
@@ -602,7 +605,7 @@ export default function CeoDashboard() {
                     <div>
                       <Label
                         className="fs-12 mb-1"
-                        style={{ color: "#b9cbe8" }}
+                        style={{ color: "#f3e3c2" }}
                       >
                         {t("mer.ceo.fromDate")}
                       </Label>
@@ -620,7 +623,7 @@ export default function CeoDashboard() {
                     <div>
                       <Label
                         className="fs-12 mb-1"
-                        style={{ color: "#b9cbe8" }}
+                        style={{ color: "#f3e3c2" }}
                       >
                         {t("mer.ceo.toDate")}
                       </Label>
@@ -638,7 +641,7 @@ export default function CeoDashboard() {
                   </React.Fragment>
                 )}
                 <div>
-                  <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
+                  <Label className="fs-12 mb-1" style={{ color: "#f3e3c2" }}>
                     {t("mer.ceo.salesChannel")}
                   </Label>
                   <Input
@@ -657,7 +660,7 @@ export default function CeoDashboard() {
                   </Input>
                 </div>
                 <div>
-                  <Label className="fs-12 mb-1" style={{ color: "#b9cbe8" }}>
+                  <Label className="fs-12 mb-1" style={{ color: "#f3e3c2" }}>
                     {t("mer.ceo.branchStore")}
                   </Label>
                   <Input
@@ -692,7 +695,7 @@ export default function CeoDashboard() {
               {preset === "custom" && rangeError && (
                 <p
                   className="fs-12 mb-0 mt-2 text-end"
-                  style={{ color: "#ffb4a2" }}
+                  style={{ color: "#f3d894" }}
                 >
                   <i className="ri-error-warning-line me-1 align-middle"></i>
                   {rangeError}

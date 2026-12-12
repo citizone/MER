@@ -204,6 +204,7 @@ const VerticalLayout = (props: any) => {
                   onClick={item.click}
                   className="nav-link menu-link"
                   href={item.link ? item.link : "/#"}
+                  title={typeof item.label === "string" ? item.label : undefined}
                   data-bs-toggle="collapse"
                   aria-expanded={item.stateVariables}
                 >
@@ -233,6 +234,7 @@ const VerticalLayout = (props: any) => {
                               <Link
                                 href={subItem.link ? subItem.link : "/#"}
                                 className="nav-link"
+                                title={typeof subItem.label === "string" ? subItem.label : undefined}
                               >
                                 {subItem.label}
                                 {subItem.badgeName ? (
@@ -359,6 +361,7 @@ const VerticalLayout = (props: any) => {
                 <Link
                   className="nav-link menu-link"
                   href={item.link ? item.link : "/#"}
+                  title={typeof item.label === "string" ? item.label : undefined}
                 >
                   <i className={item.icon}></i> <span>{item.label}</span>
                   {item.badgeName ? (

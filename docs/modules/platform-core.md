@@ -62,7 +62,7 @@ Kernel của MER Platform: quản lý registry module và trạng thái bật/t�
 ## Phụ thuộc
 
 - Phụ thuộc: không có
-- Module khác phụ thuộc vào module này: [site-builder](site-builder.md), [content-cms](content-cms.md), [headless-api](headless-api.md), [website-packs](website-packs.md), [customization-engine](customization-engine.md), [site-operations](site-operations.md), [media-publishing](media-publishing.md), [real-estate](real-estate.md), [classifieds](classifieds.md), [extension-sdk](extension-sdk.md)
+- Module khác phụ thuộc vào module này: [site-builder](site-builder.md), [content-cms](content-cms.md), [headless-api](headless-api.md), [website-packs](website-packs.md), [customization-engine](customization-engine.md), [site-operations](site-operations.md), [media-publishing](media-publishing.md), [real-estate](real-estate.md), [classifieds](classifieds.md), [extension-sdk](extension-sdk.md), [mer-platform](mer-platform.md)
 
 ## Vị trí code & test
 

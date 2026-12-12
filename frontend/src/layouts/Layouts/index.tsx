@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 
 //import Components
 import BrandingProvider from "@/components/mer/branding/BrandingProvider";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import Footer from "./Footer";
-import RightSidebar from "@common/RightSidebar";
 
 //import actions
 import {
@@ -30,93 +28,73 @@ import {
 import { useSelector, useDispatch } from "react-redux";
 import { createSelector } from "reselect";
 
+// ─────────────────────────────────────────────────────────────────────────────
+// One fixed MER admin theme (2026-12-12): espresso sidebar, cream header
+// and content, wood/gold accents — the same palette as the public MER
+// Platform frontend (assets/scss/custom.scss). The Velzon theme/layout/
+// font-size customizer (floating gear + RightSidebar panel) was removed
+// so demo visitors are never confused by theme choices; business
+// settings remain in each module's Settings screen. The shell therefore
+// pins every layout attribute to the MER defaults on mount, ignoring
+// whatever a previous session may have left in the store, and clears
+// the old font-size preference. Only the sidebar collapse (hamburger)
+// stays interactive.
+// ─────────────────────────────────────────────────────────────────────────────
+const MER_LAYOUT = {
+  layoutType: "vertical",
+  leftSidebarType: "dark",
+  layoutModeType: "light",
+  layoutThemeColorType: "default",
+  layoutThemeType: "default",
+  layoutWidthType: "lg", // LAYOUT_WIDTH_TYPES.FLUID
+  layoutPositionType: "fixed",
+  topbarThemeType: "light",
+  leftSidebarViewType: "default",
+  leftSidebarImageType: "none",
+} as const;
+
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const [headerClass, setHeaderClass] = useState("");
   const dispatch = useDispatch<any>();
-  const pathname = usePathname();
 
   const selectLayoutState = (state: any) => state.Layout;
   const selectLayoutProperties = createSelector(selectLayoutState, layout => ({
-    layoutType: layout.layoutType,
-    leftSidebarType: layout.leftSidebarType,
-    layoutModeType: layout.layoutModeType,
-    layoutThemeColorType: layout.layoutThemeColorType,
-    layoutThemeType: layout.layoutThemeType,
-    layoutWidthType: layout.layoutWidthType,
-    layoutPositionType: layout.layoutPositionType,
-    topbarThemeType: layout.topbarThemeType,
     leftsidbarSizeType: layout.leftsidbarSizeType,
-    leftSidebarViewType: layout.leftSidebarViewType,
-    leftSidebarImageType: layout.leftSidebarImageType,
-    preloader: layout.preloader,
     sidebarVisibilitytype: layout.sidebarVisibilitytype,
   }));
 
-  const {
-    layoutType,
-    leftSidebarType,
-    layoutModeType,
-    layoutThemeColorType,
-    layoutThemeType,
-    layoutWidthType,
-    layoutPositionType,
-    topbarThemeType,
-    leftsidbarSizeType,
-    leftSidebarViewType,
-    leftSidebarImageType,
-    sidebarVisibilitytype,
-  } = useSelector(selectLayoutProperties);
+  const { leftsidbarSizeType, sidebarVisibilitytype } = useSelector(
+    selectLayoutProperties
+  );
 
   useEffect(() => {
-    if (
-      layoutType ||
-      leftSidebarType ||
-      layoutModeType ||
-      layoutThemeType ||
-      layoutThemeColorType ||
-      layoutWidthType ||
-      layoutPositionType ||
-      topbarThemeType ||
-      leftsidbarSizeType ||
-      leftSidebarViewType ||
-      leftSidebarImageType ||
-      sidebarVisibilitytype
-    ) {
-      window.dispatchEvent(new Event("resize"));
-      dispatch(changeLeftsidebarViewType(leftSidebarViewType));
-      dispatch(changeLeftsidebarSizeType(leftsidbarSizeType));
-      dispatch(changeSidebarTheme(leftSidebarType));
-      dispatch(changeLayoutThemeColor(layoutThemeColorType));
-      dispatch(changeLayoutTheme(layoutThemeType));
-      dispatch(changeLayoutMode(layoutModeType));
-      dispatch(changeLayoutWidth(layoutWidthType));
-      dispatch(changeLayoutPosition(layoutPositionType));
-      dispatch(changeTopbarTheme(topbarThemeType));
-      dispatch(changeLayout(layoutType));
-      dispatch(changeSidebarImageType(leftSidebarImageType));
-      dispatch(changeSidebarVisibility(sidebarVisibilitytype));
+    window.dispatchEvent(new Event("resize"));
+    dispatch(changeLayout(MER_LAYOUT.layoutType));
+    dispatch(changeSidebarTheme(MER_LAYOUT.leftSidebarType));
+    dispatch(changeLayoutMode(MER_LAYOUT.layoutModeType));
+    dispatch(changeLayoutThemeColor(MER_LAYOUT.layoutThemeColorType));
+    dispatch(changeLayoutTheme(MER_LAYOUT.layoutThemeType));
+    dispatch(changeLayoutWidth(MER_LAYOUT.layoutWidthType));
+    dispatch(changeLayoutPosition(MER_LAYOUT.layoutPositionType));
+    dispatch(changeTopbarTheme(MER_LAYOUT.topbarThemeType));
+    dispatch(changeLeftsidebarViewType(MER_LAYOUT.leftSidebarViewType));
+    dispatch(changeSidebarImageType(MER_LAYOUT.leftSidebarImageType));
+    // Drop the removed font-size customizer's persisted choice.
+    document.documentElement.classList.remove(
+      "mer-font-large",
+      "mer-font-xlarge"
+    );
+    try {
+      window.localStorage.removeItem("mer-font-size");
+    } catch {
+      // Storage unavailable (private mode): nothing persisted to clear.
     }
-  }, [
-    layoutType,
-    leftSidebarType,
-    layoutModeType,
-    layoutThemeType,
-    layoutThemeColorType,
-    layoutWidthType,
-    layoutPositionType,
-    topbarThemeType,
-    leftsidbarSizeType,
-    leftSidebarViewType,
-    leftSidebarImageType,
-    sidebarVisibilitytype,
-    dispatch,
-  ]);
+  }, [dispatch]);
 
-  const onChangeLayoutMode = (value: any) => {
-    if (changeLayoutMode) {
-      dispatch(changeLayoutMode(value));
-    }
-  };
+  useEffect(() => {
+    dispatch(changeLeftsidebarSizeType(leftsidbarSizeType));
+    dispatch(changeSidebarVisibility(sidebarVisibilitytype));
+  }, [leftsidbarSizeType, sidebarVisibilitytype, dispatch]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -134,32 +112,32 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const humberIcon = document.querySelector(".hamburger-icon") as HTMLElement;
-    if (
-      sidebarVisibilitytype === "show" ||
-      layoutType === "vertical" ||
-      layoutType === "twocolumn"
-    ) {
+    if (sidebarVisibilitytype === "show") {
       humberIcon?.classList.remove("open");
     } else {
       humberIcon?.classList.add("open");
     }
-  }, [sidebarVisibilitytype, layoutType]);
+  }, [sidebarVisibilitytype]);
 
   return (
     <BrandingProvider>
       <div id="layout-wrapper">
-        <Header
-          headerClass={headerClass}
-          layoutModeType={layoutModeType}
-          onChangeLayoutMode={onChangeLayoutMode}
-        />
-        <Sidebar layoutType={layoutType} />
+        <Header headerClass={headerClass} />
+        <Sidebar layoutType={MER_LAYOUT.layoutType} />
         <div className="main-content">
-          {children}
+          {/* Velzon shell contract: every screen lives inside
+              .page-content > .container-fluid, whose top padding clears
+              the fixed topbar. Screens that render their own
+              .page-content wrapper are neutralised by the nested-reset
+              rules in custom.scss, so the offset applies exactly once
+              for every module (POS/CRM/inventory/… used to render bare
+              fragments and slid under the header, clipping KPI cards). */}
+          <div className="page-content">
+            <div className="container-fluid">{children}</div>
+          </div>
           <Footer />
         </div>
       </div>
-      <RightSidebar />
     </BrandingProvider>
   );
 };

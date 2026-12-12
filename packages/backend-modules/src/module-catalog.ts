@@ -115,6 +115,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"wallet-payments": "finance",
 	"bank-qr-payments": "finance",
 	notifications: "system",
+	"mer-platform": "system",
 };
 
 export interface ModuleClassification {
@@ -691,6 +692,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["payment-gateways"],
 		folder: "finance",
+	},
+	{
+		slug: "mer-platform",
+		name: "MER Platform",
+		group: "H",
+		tier: "core",
+		packageTiers: ALL_PACKAGE_TIERS,
+		dependencies: ["platform-core", "content-cms", "platform-seo"],
+		folder: "system",
 	},
 	{
 		slug: "notifications",

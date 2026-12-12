@@ -1499,3 +1499,126 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
     },
   },
 });
+
+// ── mer-platform (site administration) ─────────────────────────────────────
+// Items/history reuse the Velzon PlatformCrudView shell; dashboard and
+// settings are dedicated screens in MerPlatformSection.tsx.
+
+const merPlatformKinds = (): [string, string][] => [
+  ["page", t("mer.merPlatform.kindPage")],
+  ["article", t("mer.merPlatform.kindArticle")],
+  ["project", t("mer.merPlatform.kindProject")],
+  ["pricing-plan", t("mer.merPlatform.kindPricing")],
+  ["faq", t("mer.merPlatform.kindFaq")],
+  ["menu-item", t("mer.merPlatform.kindMenu")],
+  ["seo", t("mer.merPlatform.kindSeo")],
+];
+
+const merPlatformItemFields = (withKind: boolean): PlatformField[] => [
+  ...(withKind
+    ? [select("kind", t("mer.merPlatform.kind"), merPlatformKinds(), { required: true })]
+    : []),
+  text("title", t("mer.merPlatform.itemTitle"), { required: true }),
+  slugField("slug", t("mer.merPlatform.slug")),
+  localeField(),
+  {
+    name: "sortOrder",
+    label: t("mer.merPlatform.sortOrder"),
+    type: "number",
+    col: 6,
+    min: -10000,
+    max: 10000,
+  },
+  text("summary", t("mer.merPlatform.summary"), { type: "textarea", col: 12 }),
+  text("body", t("mer.merPlatform.body"), { type: "textarea", col: 12 }),
+  platformJsonField("data", t("mer.merPlatform.data"), {
+    col: 12,
+    helpText: t("mer.merPlatform.dataHelp"),
+  }),
+];
+
+export const merPlatformSections = (): Record<string, PlatformSectionConfig> => ({
+  items: {
+    moduleSlug: "mer-platform",
+    moduleTitle: t("mer.merPlatform.title"),
+    title: t("mer.merPlatform.items"),
+    listPath: "/items?pageSize=200",
+    groupBy: "kind",
+    columns: [
+      { key: "title", header: t("mer.merPlatform.itemTitle"), kind: "strong" },
+      { key: "kind", header: t("mer.merPlatform.kind") },
+      { key: "slug", header: t("mer.merPlatform.slug") },
+      { key: "locale", header: t("mer.platform.language") },
+      { key: "status", header: t("mer.platform.status"), kind: "status" },
+      { key: "sortOrder", header: t("mer.merPlatform.sortOrder") },
+      { key: "updatedAt", header: t("mer.platform.updated"), kind: "time" },
+    ],
+    create: {
+      label: t("mer.merPlatform.addItem"),
+      path: "/items",
+      fields: merPlatformItemFields(true),
+      success: t("mer.merPlatform.itemCreated"),
+    },
+    edit: {
+      path: row => `/items/${row.id}`,
+      fields: merPlatformItemFields(false),
+      success: t("mer.merPlatform.itemUpdated"),
+    },
+    remove: {
+      path: row => `/items/${row.id}`,
+      label: row => String(row.title ?? row.slug ?? ""),
+      success: t("mer.merPlatform.itemDeleted"),
+    },
+    actions: [
+      {
+        label: t("mer.platform.publish"),
+        icon: "ri-send-plane-line",
+        when: row => row.status === "draft",
+        path: row => `/items/${row.id}/transition`,
+        body: () => ({ to: "published" }),
+        success: t("mer.merPlatform.publishedOk"),
+      },
+      {
+        label: t("mer.merPlatform.backToDraft"),
+        icon: "ri-arrow-go-back-line",
+        when: row => row.status === "published" || row.status === "archived",
+        path: row => `/items/${row.id}/transition`,
+        body: () => ({ to: "draft" }),
+        success: t("mer.merPlatform.itemUpdated"),
+      },
+      {
+        label: t("mer.merPlatform.archive"),
+        icon: "ri-archive-line",
+        color: "warning",
+        when: row => row.status !== "archived",
+        path: row => `/items/${row.id}/transition`,
+        body: () => ({ to: "archived" }),
+        success: t("mer.merPlatform.itemUpdated"),
+      },
+    ],
+    headerActions: [
+      {
+        label: t("mer.merPlatform.seedDefaults"),
+        icon: "ri-download-cloud-line",
+        fields: [],
+        path: "/seed-defaults",
+        body: () => ({}),
+        success: t("mer.merPlatform.seededOk"),
+      },
+    ],
+    emptyHint: t("mer.merPlatform.emptyItems"),
+  },
+  history: {
+    moduleSlug: "mer-platform",
+    moduleTitle: t("mer.merPlatform.title"),
+    title: t("mer.merPlatform.history"),
+    listPath: "/history",
+    groupBy: "objectType",
+    columns: [
+      { key: "summary", header: t("mer.merPlatform.historySummary"), kind: "strong" },
+      { key: "action", header: t("mer.merPlatform.historyAction") },
+      { key: "createdAt", header: t("mer.merPlatform.historyTime"), kind: "time" },
+    ],
+    emptyHint: t("mer.merPlatform.emptyHistory"),
+  },
+});
