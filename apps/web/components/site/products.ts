@@ -1,5 +1,5 @@
 // Danh mục sản phẩm/module MER hiển thị trên website giới thiệu (apps/web).
-// NGUỒN THẬT: docs/modules/*.md trong repo MER (59 module có code). Mỗi phần tử
+// NGUỒN THẬT: docs/modules/*.md trong repo MER (60 module có code). Mỗi phần tử
 // lấy slug/nameVi/nameEn/groupVi/tier/routes từ tiêu đề, bảng Slug/Nhóm/Tier và
 // mục API của file docs tương ứng; descVi rút gọn từ mục "Nhiệm vụ", featuresVi
 // là 4 bullet đầu của mục "Chức năng chính" (rút gọn nếu quá dài). descEn/
@@ -381,6 +381,30 @@ export const PRODUCTS: SiteProduct[] = [
 		tier: "core",
 		routes: 8,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien", "bat-dong-san", "sach-van-phong-pham"],
+	},
+	{
+		slug: "mer-platform",
+		nameVi: "MER Platform — Quản trị website",
+		nameEn: "MER Platform — Website administration",
+		descVi: "Quản trị toàn bộ frontend và admin MER trong một module: giao diện/theme, text trang chủ và trang tĩnh, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO từng trang, thông tin liên hệ Zalo/Messenger và cấu hình vận hành, với nháp/xuất bản và lịch sử thay đổi.",
+		descEn: "Administers the whole MER frontend and admin in one module: interface/theme, home and static-page copy, articles, projects, pricing, FAQ, menu/footer, per-page SEO, Zalo/Messenger contact channels and operations settings, with draft/publish and change history.",
+		featuresVi: [
+			"Cài đặt theme (màu/logo/banner/hero), liên hệ, text trang chủ, footer, SEO mặc định và vận hành theo bản nháp rồi xuất bản",
+			"Mục nội dung theo loại trang/bài viết/dự án/gói giá/FAQ/menu/SEO với quy trình nháp → xuất bản → lưu trữ",
+			"API công khai chỉ đọc nội dung đã xuất bản cho frontend, kèm fallback nội dung hiện tại khi API chưa sẵn sàng",
+			"Lịch sử thay đổi và audit cho mọi thao tác quản trị, phân quyền đọc/quản trị riêng",
+		],
+		featuresEn: [
+			"Theme (colours/logo/banner/hero), contact, home copy, footer, default SEO and operations settings edited as a draft, then published",
+			"Content items by kind — page/article/project/pricing/FAQ/menu/SEO — with a draft to published to archived workflow",
+			"Public read-only API of published content for the frontend, with built-in fallback while the API is unavailable",
+			"Change history and audit for every admin action, with separate read/manage permissions",
+		],
+		groupVi: "Nhóm H — MER Platform & Website",
+		groupEn: "Group H — MER Platform & websites",
+		tier: "core",
+		routes: 16,
+		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien"],
 	},
 	{
 		slug: "customer-crm",

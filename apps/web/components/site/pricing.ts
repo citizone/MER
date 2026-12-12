@@ -248,7 +248,7 @@ export const PRICING_COMPARISON: ComparisonRow[] = [
 			starter: L("3–45 triệu VNĐ", "VND 3–45 million"),
 			business: L("30–150 triệu VNĐ", "VND 30–150 million"),
 			platform: L("150 triệu – 1,2 tỷ VNĐ", "VND 150 million – 1.2 billion"),
-			erp: L("80 triệu – vài tỷ VNĐ", "VND 80 million – several billion"),
+			erp: L("80 triệu – 2 tỷ VNĐ", "VND 80 million – 2 billion"),
 		},
 	},
 	{
@@ -574,7 +574,7 @@ export const PRICING_FAQ: { question: Localized; answer: Localized }[] = [
 
 /** Page-level copy for the pricing view (kept out of the locales file). */
 export const PRICING_COPY = {
-	seoTitle: "Bảng giá tham khảo website, TMĐT, ERP & nền tảng MER | MER Platform",
+	seoTitle: "Bảng giá tham khảo website, TMĐT, ERP | MER Platform",
 	seoDescription:
 		"Khoảng ngân sách tham khảo gói Starter, Business, Platform và ERP doanh nghiệp của MER: code tay theo Figma, không WordPress, Design/Dev/QA, bảo trì dài hạn. Báo giá chính xác sau khảo sát.",
 	heroKicker: L("Bảng giá tham khảo", "Reference pricing"),

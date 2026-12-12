@@ -7,6 +7,9 @@ import { PAIN_ARTICLES_1, PAIN_CATEGORIES_1 } from "./pain-articles-1";
 import { PAIN_ARTICLES_2, PAIN_CATEGORIES_2 } from "./pain-articles-2";
 import { PAIN_ARTICLES_3, PAIN_CATEGORIES_3 } from "./pain-articles-3";
 import { PAIN_ARTICLES_4 } from "./pain-articles-4";
+import { PAIN_ARTICLES_5 } from "./pain-articles-5";
+import { PAIN_ARTICLES_6, PAIN_CATEGORIES_6 } from "./pain-articles-6";
+import { PAIN_ARTICLES_7 } from "./pain-articles-7";
 import type { PainArticle } from "./pain-types";
 
 export interface SiteCategory {
@@ -226,13 +229,13 @@ export const CATEGORIES: SiteCategory[] = [
 				"CORE + pack ngành + module chọn thêm + tùy biến riêng",
 				"Frontend riêng theo Figma, backend và admin dùng chung",
 				"Bật, tắt, nâng cấp module theo từng website, không fork lõi",
-				"59 module và 1.371 route API sẵn sàng để lắp ráp",
+				"60 module và 1.389 route API sẵn sàng để lắp ráp",
 			],
 			en: [
 				"CORE + industry pack + optional modules + custom layer",
 				"A bespoke Figma frontend over a shared backend and admin",
 				"Enable, disable and upgrade modules per site, no core fork",
-				"59 modules and 1,371 API routes ready to assemble",
+				"60 modules and 1,389 API routes ready to assemble",
 			],
 		},
 	},
@@ -1451,6 +1454,7 @@ export interface SiteArticle {
 	title: Localized;
 	excerpt: Localized;
 	date: string;
+	updatedDate?: string;
 	readingMinutes: number;
 	blocks: ArticleBlock[];
 	image?: string;
@@ -1524,8 +1528,8 @@ const BASE_ARTICLES: SiteArticle[] = [
 			{
 				type: "paragraph",
 				text: {
-					vi: "Một backend kỷ luật tự nhiên sinh ra tốc độ: dữ liệu được tổ chức gọn nên truy vấn ít và trúng, module tái sử dụng service chung nên không có đoạn mã vòng vo, và mỗi route API đều được kiểm thử hiệu năng trong bộ test hợp đồng. MER hiện có 59 module và 1.371 route API cùng tuân một chuẩn như vậy.",
-					en: "A disciplined backend naturally produces speed: tidy data means fewer, more precise queries; modules reuse shared services so there is no convoluted code; and every API route is exercised by contract tests. MER currently runs 59 modules and 1,371 API routes held to that same standard.",
+					vi: "Một backend kỷ luật tự nhiên sinh ra tốc độ: dữ liệu được tổ chức gọn nên truy vấn ít và trúng, module tái sử dụng service chung nên không có đoạn mã vòng vo, và mỗi route API đều được kiểm thử hiệu năng trong bộ test hợp đồng. MER hiện có 60 module và 1.389 route API cùng tuân một chuẩn như vậy.",
+					en: "A disciplined backend naturally produces speed: tidy data means fewer, more precise queries; modules reuse shared services so there is no convoluted code; and every API route is exercised by contract tests. MER currently runs 60 modules and 1,389 API routes held to that same standard.",
 				},
 			},
 			{
@@ -1613,8 +1617,8 @@ const BASE_ARTICLES: SiteArticle[] = [
 			{
 				type: "paragraph",
 				text: {
-					vi: "Code tay không có nghĩa là làm lại từ đầu cho mỗi khách. Nền tảng MER đã có sẵn lõi CORE, các pack ngành và 59 module được kiểm chứng; phần viết riêng chỉ là frontend theo Figma và lớp tùy biến nghiệp vụ của từng doanh nghiệp. Nhờ vậy dự án vẫn nhanh, mà chất lượng và bảo mật nằm trong tay một đội duy nhất.",
-					en: "Hand-coding does not mean starting from scratch for each client. The MER platform already provides the CORE, industry packs and 59 proven modules; what is written bespoke is the Figma frontend and each business's custom workflow layer. Projects stay fast, while quality and security remain in one team's hands.",
+					vi: "Code tay không có nghĩa là làm lại từ đầu cho mỗi khách. Nền tảng MER đã có sẵn lõi CORE, các pack ngành và 60 module được kiểm chứng; phần viết riêng chỉ là frontend theo Figma và lớp tùy biến nghiệp vụ của từng doanh nghiệp. Nhờ vậy dự án vẫn nhanh, mà chất lượng và bảo mật nằm trong tay một đội duy nhất.",
+					en: "Hand-coding does not mean starting from scratch for each client. The MER platform already provides the CORE, industry packs and 60 proven modules; what is written bespoke is the Figma frontend and each business's custom workflow layer. Projects stay fast, while quality and security remain in one team's hands.",
 				},
 			},
 			{
@@ -2044,8 +2048,8 @@ const BASE_ARTICLES: SiteArticle[] = [
 			en: "Long-term maintenance after launch, and MER Platform updates",
 		},
 		excerpt: {
-			vi: "Ra mắt chỉ là điểm bắt đầu. MER Platform hiện có 59 module và 1.371 route API, và mỗi website khách hàng được bảo trì, nâng cấp theo đợt.",
-			en: "Launch is only the starting point. MER Platform now has 59 modules and 1,371 API routes, and every client website is maintained and upgraded in waves.",
+			vi: "Ra mắt chỉ là điểm bắt đầu. MER Platform hiện có 60 module và 1.389 route API, và mỗi website khách hàng được bảo trì, nâng cấp theo đợt.",
+			en: "Launch is only the starting point. MER Platform now has 60 modules and 1,389 API routes, and every client website is maintained and upgraded in waves.",
 		},
 		date: "2026-12-10",
 		readingMinutes: 5,
@@ -2067,8 +2071,8 @@ const BASE_ARTICLES: SiteArticle[] = [
 			{
 				type: "paragraph",
 				text: {
-					vi: "MER Platform hiện gồm 59 module và 1.371 route API, bao phủ bán lẻ, thương mại điện tử, nội dung, bất động sản, đăng tin, F&B, thanh toán và vận hành nền tảng. Mỗi đợt phát triển của MER — module mới, cải tiến bảo mật, tối ưu tốc độ — được đóng gói thành đợt nâng cấp để các website khách hàng nhận về, thay vì chỉ phục vụ dự án mới.",
-					en: "MER Platform currently comprises 59 modules and 1,371 API routes, covering retail, e-commerce, content, real estate, classifieds, F&B, payments and platform operations. Each round of MER development — new modules, security improvements, speed optimisation — is packaged as an upgrade wave that client websites receive, instead of only serving new projects.",
+					vi: "MER Platform hiện gồm 60 module và 1.389 route API, bao phủ bán lẻ, thương mại điện tử, nội dung, bất động sản, đăng tin, F&B, thanh toán và vận hành nền tảng. Mỗi đợt phát triển của MER — module mới, cải tiến bảo mật, tối ưu tốc độ — được đóng gói thành đợt nâng cấp để các website khách hàng nhận về, thay vì chỉ phục vụ dự án mới.",
+					en: "MER Platform currently comprises 60 modules and 1,389 API routes, covering retail, e-commerce, content, real estate, classifieds, F&B, payments and platform operations. Each round of MER development — new modules, security improvements, speed optimisation — is packaged as an upgrade wave that client websites receive, instead of only serving new projects.",
 				},
 			},
 			{
@@ -2619,6 +2623,7 @@ export const PAIN_CATEGORIES = [
 	...PAIN_CATEGORIES_1,
 	...PAIN_CATEGORIES_2,
 	...PAIN_CATEGORIES_3,
+	...PAIN_CATEGORIES_6,
 ];
 
 export const PAIN_ARTICLES: PainArticle[] = [
@@ -2626,6 +2631,9 @@ export const PAIN_ARTICLES: PainArticle[] = [
 	...PAIN_ARTICLES_2,
 	...PAIN_ARTICLES_3,
 	...PAIN_ARTICLES_4,
+	...PAIN_ARTICLES_5,
+	...PAIN_ARTICLES_6,
+	...PAIN_ARTICLES_7,
 ];
 
 function painToSiteArticle(article: PainArticle): SiteArticle {
@@ -2643,6 +2651,7 @@ function painToSiteArticle(article: PainArticle): SiteArticle {
 		title: article.title,
 		excerpt: article.excerpt,
 		date: article.date,
+		updatedDate: article.updatedDate,
 		readingMinutes: article.readingMinutes,
 		image: article.image,
 		imageAlt: article.imageAlt,
@@ -2677,6 +2686,22 @@ function painToSiteArticle(article: PainArticle): SiteArticle {
 			paragraph(article.cheapTrap),
 			heading("Checklist hành động", "Action checklist"),
 			{ type: "list", items: article.checklist },
+			...(article.fanpageSection
+				? [
+						{
+							type: "heading" as const,
+							text: article.fanpageSection.heading,
+						},
+						...article.fanpageSection.paragraphs.map((text) => ({
+							type: "paragraph" as const,
+							text,
+						})),
+						{
+							type: "list" as const,
+							items: article.fanpageSection.bullets,
+						},
+					]
+				: []),
 		],
 	};
 }

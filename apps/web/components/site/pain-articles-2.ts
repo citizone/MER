@@ -275,11 +275,12 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 			en: "The second branch is usually when spreadsheets and single-store software start to crack. The right platform replicates operations while keeping one shared data core.",
 		},
 		date: "2026-12-09",
+		updatedDate: "2026-12-12",
 		readingMinutes: 8,
-		image: "/images/mer-pain-branch-expansion.svg",
+		image: "/images/mer-fanpage-mo-chi-nhanh.svg",
 		imageAlt: {
-			vi: "Mở thêm chi nhánh mới kết nối về cùng một hệ thống quản trị",
-			en: "A new branch connecting back to one management system",
+			vi: "Hình fanpage MER: mở chi nhánh thứ 2, quy trình rối gấp đôi nếu chưa chuẩn hoá hệ thống",
+			en: "MER fanpage artwork: opening a second branch doubles the process chaos without a standardised system",
 		},
 		tags: ["pos-ban-hang", "kho-ton-kho", "bao-cao"],
 		moduleSlugs: ["multi-company", "platform-admin", "catalog-inventory", "pos-sales"],
@@ -334,6 +335,36 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 				"Train the new branch team on the same process as the first branch",
 			],
 		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: mở chi nhánh 2, quy trình rối gấp đôi?",
+				en: "From the MER fanpage: a second branch, double the chaos?",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform mô tả đúng bước ngoặt: một cửa hàng quản lý bằng trí nhớ và Excel còn tạm ổn, mở thêm chi nhánh thứ hai thì mọi thứ bắt đầu rối — mỗi chi nhánh một cách bán hàng, một cách báo cáo, không biết chi nhánh nào lãi, chi nhánh nào lỗ, hàng điều chuyển qua lại không ai theo dõi rõ.",
+					en: "The original MER Platform fanpage post describes the turning point exactly: one store managed by memory and Excel is tolerable, but a second branch makes everything tangle — each branch sells and reports differently, nobody knows which branch profits or loses, and stock transfers go untracked.",
+				},
+				{
+					vi: "Bí quyết mở rộng bền vững là chuẩn hoá quy trình và hệ thống trước khi mở thêm điểm bán: một phần mềm duy nhất cho mọi chi nhánh, phân quyền rõ ràng, báo cáo theo từng chi nhánh theo thời gian thực. Doanh nghiệp bạn đang có mấy chi nhánh? Nhắn Zalo 093.878.8091, team MER tư vấn lộ trình chuẩn hoá trước khi mở rộng.",
+					en: "Sustainable expansion means standardising process and system before adding locations: one software for every branch, clear permissions, real-time reporting per branch. How many branches does your business run? Message Zalo 093.878.8091 and the MER team will advise on a standardisation roadmap before you expand.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Mỗi chi nhánh một cách bán hàng, một cách báo cáo",
+					"Không biết chi nhánh nào đang lãi, chi nhánh nào đang lỗ",
+					"Hàng hóa điều chuyển qua lại không ai theo dõi rõ",
+					"Chủ doanh nghiệp phải chạy đi chạy lại để kiểm soát",
+				],
+				en: [
+					"Each branch sells and reports its own way",
+					"No visibility into which branch profits or loses",
+					"Stock transfers between branches go untracked",
+					"The owner must run back and forth to stay in control",
+				],
+			},
+		},
 		faq: [
 			{
 				question: {
@@ -379,11 +410,12 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 			en: "Discovering missing stock at period-end counts is too late to trace. Real inventory control means every movement has a document and every variance has a reason.",
 		},
 		date: "2026-12-08",
+		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-pain-warehouse-loss.svg",
+		image: "/images/mer-fanpage-kho-lech-that-thoat.svg",
 		imageAlt: {
-			vi: "Kiểm kê kho phát hiện chênh lệch tồn kho và thất thoát hàng hóa",
-			en: "A warehouse count revealing stock discrepancies and shrinkage",
+			vi: "Hình fanpage MER: kho lệch, hàng thất thoát mà không biết nguyên nhân, kiểm soát bằng hệ thống không bằng trí nhớ",
+			en: "MER fanpage artwork: stock discrepancies and shrinkage with no known cause — control by system, not memory",
 		},
 		tags: ["kho-ton-kho", "bao-cao"],
 		moduleSlugs: ["advanced-warehouse", "catalog-inventory", "audit-activity"],
@@ -438,6 +470,36 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 				"Review variance reports by item and shift every week",
 			],
 		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: kiểm soát bằng hệ thống, không bằng trí nhớ",
+				en: "From the MER fanpage: control by system, not by memory",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform mở đầu bằng cảnh rất quen: cuối tháng kiểm kho mới phát hiện thiếu hàng, hỏi nhân viên thì không ai nhớ, xem lại sổ sách, Excel, tin nhắn Zalo thì mỗi nơi một số liệu khác nhau. Đây là nỗi lo của rất nhiều chủ shop và doanh nghiệp khi bán hàng đa kênh, nhiều chi nhánh, nhiều nhân viên cùng thao tác.",
+					en: "The original MER Platform fanpage post opens with a familiar scene: month-end stocktaking reveals missing goods, staff remember nothing, and ledgers, Excel and Zalo chats each show different numbers. This worries many shop owners and businesses selling across channels, branches and many staff hands.",
+				},
+				{
+					vi: "Giải pháp là kiểm soát bằng hệ thống: mọi phiếu nhập, xuất, điều chỉnh kho đều có người tạo, thời gian, lý do; tồn kho cập nhật theo thời gian thực cho từng chi nhánh; phân quyền theo vai trò, việc nhạy cảm phải qua phê duyệt. Doanh nghiệp của bạn đang quản lý kho bằng Excel hay phần mềm rời rạc? Nhắn Zalo 093.878.8091, team MER tư vấn giải pháp phù hợp quy mô của bạn.",
+					en: "The fix is control by system: every stock-in, stock-out and adjustment carries its creator, time and reason; inventory updates in real time per branch; roles govern permissions and sensitive actions need approval. Is your business managing stock with Excel or disconnected software? Message Zalo 093.878.8091 and the MER team will advise on a solution for your scale.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Nhập/xuất kho ghi tay, quên ghi hoặc ghi trùng",
+					"Bán online, tại quầy, qua sàn nhưng tồn kho không đồng bộ",
+					"Không phân quyền rõ: ai được sửa tồn, hủy đơn, xuất kho",
+					"Không có lịch sử thao tác để truy vết khi chênh lệch",
+				],
+				en: [
+					"Manual stock entries, forgotten or duplicated",
+					"Online, counter and marketplace sales with unsynchronised stock",
+					"Unclear permissions: who may edit stock, cancel orders, issue goods",
+					"No activity history to trace when discrepancies appear",
+				],
+			},
+		},
 		faq: [
 			{
 				question: {
@@ -479,15 +541,16 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 			en: "Slow reports, losses revealed at month-end: driving by the rear-view mirror",
 		},
 		excerpt: {
-			vi: "Doanh thu hôm nay mà tuần sau mới thấy thì mọi quyết định đều đến muộn. Dashboard thời gian thực trên dữ liệu thật biến báo cáo từ việc tổng kết thành công cụ điều hành.",
+			vi: "Doanh thu hôm nay mà tuần sau mới thấy thì mọi quyết định đều muộn. Dashboard thời gian thực biến báo cáo từ tổng kết thành công cụ điều hành.",
 			en: "If today's revenue only appears next week, every decision arrives late. Real-time dashboards on real data turn reporting from bookkeeping into a management tool.",
 		},
 		date: "2026-12-07",
+		updatedDate: "2026-12-12",
 		readingMinutes: 6,
-		image: "/images/mer-pain-finance-report.svg",
+		image: "/images/mer-fanpage-cuoi-thang-moi-biet-lo.svg",
 		imageAlt: {
-			vi: "Báo cáo tài chính và dashboard doanh thu cập nhật theo thời gian thực",
-			en: "Financial reports and a revenue dashboard updating in real time",
+			vi: "Hình fanpage MER: cuối tháng mới biết doanh nghiệp lỗ thì đã quá muộn, cần báo cáo theo thời gian thực",
+			en: "MER fanpage artwork: learning the business lost money at month-end is too late — real-time reporting needed",
 		},
 		tags: ["bao-cao", "ke-toan-cong-no"],
 		moduleSlugs: ["executive-workspace", "reporting-alerts", "accounting", "bi-budgeting"],
@@ -541,6 +604,36 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 				"Require same-day document entry, never period-end pile-ups",
 				"Run the weekly management meeting from the real dashboard, not hand-gathered reports",
 			],
+		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: cuối tháng mới biết lỗ là đã quá muộn",
+				en: "From the MER fanpage: month-end losses are learned too late",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform gọi thẳng vấn đề: cuối tháng mới biết doanh nghiệp lỗ thì đã quá muộn để sửa. Khi doanh thu, chi phí, kho và công nợ nằm rời rạc, chủ doanh nghiệp chỉ nhìn thấy kết quả sau khi mọi quyết định trong tháng đã trôi qua.",
+					en: "The original MER Platform fanpage post names it directly: learning at month-end that the business lost money is too late to fix. When revenue, costs, stock and receivables sit apart, the owner sees results only after every decision that month has passed.",
+				},
+				{
+					vi: "MER Platform đưa doanh thu, chi phí, kho, công nợ lên một hệ thống với dashboard điều hành và cảnh báo sớm, để lỗ được nhìn thấy ngay khi nó bắt đầu hình thành chứ không phải cuối tháng. Nhắn Zalo 093.878.8091 để team MER tư vấn, hoặc ước tính chi phí ngay trên website này.",
+					en: "MER Platform puts revenue, costs, stock and receivables in one system with an executive dashboard and early alerts, so losses are seen as they form, not at month-end. Message Zalo 093.878.8091 for advice from the MER team, or estimate your cost right on this website.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Doanh thu, chi phí, kho, công nợ nằm ở nhiều nơi rời rạc",
+					"Báo cáo tổng hợp thủ công nên luôn chậm hơn thực tế",
+					"Không có cảnh báo sớm khi chi phí vượt ngưỡng",
+					"Quyết định trong tháng dựa trên cảm giác thay vì số liệu",
+				],
+				en: [
+					"Revenue, costs, stock and receivables scattered in many places",
+					"Manual report consolidation always lags reality",
+					"No early alert when costs cross thresholds",
+					"In-month decisions made on gut feeling instead of numbers",
+				],
+			},
 		},
 		faq: [
 			{
@@ -692,7 +785,7 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 		},
 		date: "2026-12-05",
 		readingMinutes: 6,
-		image: "/images/mer-pain-staff-kpi.svg",
+		image: "/images/mer-fanpage-kpi-cam-tinh.svg",
 		imageAlt: {
 			vi: "Bảng KPI nhân viên dựa trên dữ liệu bán hàng và công việc thật",
 			en: "An employee KPI board based on real sales and task data",
@@ -791,15 +884,16 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 			en: "Performance review with real data, without extreme surveillance",
 		},
 		excerpt: {
-			vi: "Theo dõi từng cú nhấp chuột không làm đội ngũ tốt hơn, nó chỉ làm mất niềm tin. Đo kết quả công việc trong hệ thống vận hành mới là cách đánh giá văn minh và chính xác.",
+			vi: "Theo dõi từng cú nhấp chuột không làm đội ngũ tốt hơn, chỉ làm mất niềm tin. Đo kết quả công việc trong hệ thống mới là đánh giá văn minh, chính xác.",
 			en: "Tracking every mouse click does not improve a team; it only destroys trust. Measuring work outcomes inside the operations system is the civilised, accurate way to review performance.",
 		},
 		date: "2026-12-04",
+		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-pain-automation.svg",
+		image: "/images/mer-fanpage-do-dung-hieu-suat.svg",
 		imageAlt: {
-			vi: "Tự động tổng hợp dữ liệu hiệu suất công việc thay cho giám sát thủ công",
-			en: "Automated performance data aggregation instead of manual surveillance",
+			vi: "Hình fanpage MER: muốn nhân viên làm tốt hơn, trước hết phải đo đúng hiệu suất bằng dữ liệu thật",
+			en: "MER fanpage artwork: to help staff perform better, first measure performance correctly with real data",
 		},
 		tags: ["nhan-su-phan-quyen", "bao-mat-du-lieu", "bao-cao"],
 		moduleSlugs: ["hrm-payroll", "projects-tasks", "executive-workspace"],
@@ -853,6 +947,36 @@ export const PAIN_ARTICLES_2: PainArticle[] = [
 				"Remove any tracking unrelated to work outcomes",
 				"Review indicators periodically with the team to avoid measuring the wrong thing",
 			],
+		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: muốn nhân viên làm tốt hơn, trước hết phải đo đúng",
+				en: "From the MER fanpage: better staff start with correct measurement",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform đặt vấn đề: doanh nghiệp thường chỉ biết nhân viên nào “có vẻ chăm chỉ”, nhưng không biết ai tạo ra doanh thu thật, ai chăm khách tốt nhất, ai xử lý đơn nhanh nhất, khâu nào đang làm chậm cả đội.",
+					en: "The original MER Platform fanpage post frames it well: businesses often only know who “looks hardworking”, not who creates real revenue, who cares for customers best, who processes orders fastest, or which step slows the whole team.",
+				},
+				{
+					vi: "Khi mọi công việc nằm trên hệ thống, hiệu suất không còn là cảm giác — đó là con số rõ ràng để đào tạo đúng người, thưởng đúng người và cải thiện đúng chỗ. MER Platform giúp kiểm soát vận hành, đánh giá nhân viên và ra quyết định bằng dữ liệu thật. Nhắn Zalo 093.878.8091 hoặc ước tính chi phí trên website này.",
+					en: "When all work lives in the system, performance stops being a feeling — it becomes clear numbers to train the right people, reward the right people and improve the right places. MER Platform controls operations, evaluates staff and supports decisions with real data. Message Zalo 093.878.8091 or estimate your cost on this website.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Ai tạo ra doanh thu thật?",
+					"Ai chăm khách tốt nhất?",
+					"Ai xử lý đơn nhanh nhất?",
+					"Khâu nào đang làm chậm cả đội?",
+				],
+				en: [
+					"Who creates real revenue?",
+					"Who cares for customers best?",
+					"Who processes orders fastest?",
+					"Which step is slowing the whole team?",
+				],
+			},
 		},
 		faq: [
 			{

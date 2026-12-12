@@ -9,6 +9,7 @@
  * visual index into the rest of the site.
  */
 import type { Localized } from "./language";
+import { ADMIN_SCREENS } from "./admin-screens";
 
 export type GalleryTopicId =
 	| "crm-erp"
@@ -18,7 +19,8 @@ export type GalleryTopicId =
 	| "bao-mat"
 	| "van-hanh"
 	| "tang-truong"
-	| "dong-hanh";
+	| "dong-hanh"
+	| "admin";
 
 export interface GalleryTopic {
 	id: GalleryTopicId;
@@ -34,6 +36,7 @@ export const GALLERY_TOPICS: GalleryTopic[] = [
 	{ id: "van-hanh", label: { vi: "Vận hành", en: "Operations" } },
 	{ id: "tang-truong", label: { vi: "Tăng trưởng", en: "Growth" } },
 	{ id: "dong-hanh", label: { vi: "Đồng hành & bàn giao", en: "Support & handover" } },
+	{ id: "admin", label: { vi: "Giao diện admin MER", en: "MER admin interface" } },
 ];
 
 export interface GalleryLink {
@@ -796,6 +799,20 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 		alt: { vi: "Minh họa kiểm thử chất lượng phần mềm", en: "Illustration of software quality testing" },
 		links: [moduleLink("release-progress", "Phát hành & tiến độ", "Release & progress")],
 	},
+	/* ---- MER admin interface illustrations (fictional data) ---- */
+	...ADMIN_SCREENS.map((screen): GalleryItem => ({
+		id: screen.id,
+		src: screen.src,
+		isNew: true,
+		topic: "admin",
+		title: screen.title,
+		caption: {
+			vi: `${screen.solution.vi} (Giao diện admin MER — minh họa, dữ liệu giả lập.)`,
+			en: `${screen.solution.en} (MER admin interface — illustration, simulated data.)`,
+		},
+		alt: screen.alt,
+		links: [{ label: screen.hrefLabel, href: screen.href }],
+	})),
 ];
 
 export function galleryTopicLabel(topic: GalleryTopicId): Localized {

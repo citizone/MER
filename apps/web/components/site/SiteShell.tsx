@@ -19,8 +19,16 @@ import { POLICIES } from "./policies";
 import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
 import { ChatAssistant } from "./premium";
+import { DemoEnterButton } from "./demo-enter";
+import { imageFit } from "./images";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
+/** Public read-only demo: guide page on the apex; entry itself is
+ * one-touch and credential-free (demo-enter.tsx mints a single-use
+ * ticket, the admin exchanges it for a read-only session — no demo
+ * password exists in any frontend bundle or URL). */
+export const DEMO_PAGE_URL = "/demo-admin";
+export const DEMO_ADMIN_LOGIN_URL = `${ADMIN_URL}/login?demo=1`;
 export const DOCS_URL = "https://docs.mercms.shop";
 export const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
 
@@ -30,7 +38,7 @@ function MobileCta() {
 		<nav className={site.mobileCta} aria-label={t("mer.landing.contactChannelsTitle")}>
 			<a href={ZALO_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactZaloAria")}>{t("mer.landing.contactZalo")}</a>
 			<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" aria-label={t("mer.landing.contactMessengerAria")}>{t("mer.landing.contactMessenger")}</a>
-			<Link href="/du-an">{t("mer.landing.mobileCtaProjects")}</Link>
+			<DemoEnterButton>{t("mer.landing.navDemo")}</DemoEnterButton>
 		</nav>
 	);
 }
@@ -151,12 +159,14 @@ function Header() {
 				{ heading: t("mer.landing.navAboutMer"), links: [
 					{ href: "/gioi-thieu", label: t("mer.landing.navAbout"), desc: t("mer.landing.menuAboutDesc") },
 					{ href: "/portfolio", label: t("mer.landing.navPortfolio"), desc: t("mer.landing.menuPortfolioDesc") },
+					{ href: "/gia-tri", label: t("mer.landing.navValue") },
 					{ href: "/chinh-sach", label: t("mer.landing.footerPolicies") },
 				] },
 				{ heading: t("mer.landing.navContact"), links: [
 					{ href: "/dat-lich-tu-van", label: t("mer.landing.navBooking"), desc: t("mer.landing.menuBookingDesc") },
 					{ href: "/uoc-tinh-chi-phi", label: t("mer.landing.navEstimator"), desc: t("mer.landing.menuEstimatorDesc") },
 					{ href: "/lien-he", label: t("mer.landing.navContact") },
+					{ href: DEMO_PAGE_URL, label: t("mer.landing.navDemo") },
 					{ href: ADMIN_URL, label: t("mer.landing.navAdmin") },
 				] },
 			],
@@ -231,7 +241,7 @@ function Header() {
 											{item.featured ? (
 												<Link href={item.featured.href} className={site.megaFeatured} onClick={() => { setOpenMenu(null); setIsNavOpen(false); }}>
 													{/* eslint-disable-next-line @next/next/no-img-element */}
-													<img src={item.featured.image} alt={item.featured.title} width={320} height={180} loading="lazy" />
+													<img src={item.featured.image} data-fit={imageFit(item.featured.image)} alt={item.featured.title} width={320} height={180} loading="lazy" />
 													<strong>{item.featured.title}</strong>
 													<span>{item.featured.desc}</span>
 													<em>{item.featured.cta} →</em>
@@ -242,6 +252,11 @@ function Header() {
 								</li>
 							);
 						})}
+						<li className={site.megaItem}>
+							<Link href={DEMO_PAGE_URL} className={isActive(DEMO_PAGE_URL) ? site.navActive : ""} aria-current={pathname === DEMO_PAGE_URL ? "page" : undefined}>
+								{t("mer.landing.navDemo")}
+							</Link>
+						</li>
 						<li className={site.megaItem}>
 							<Link href="/bang-gia" className={isActive("/bang-gia") ? site.navActive : ""} aria-current={isActive("/bang-gia") ? "page" : undefined}>
 								{t("mer.landing.navPricing")}
@@ -254,6 +269,9 @@ function Header() {
 					</ul>
 				</nav>
 				<div className={styles.headerActions}>
+					<DemoEnterButton className={`${styles.btnBrown} ${site.headerDemoBtn}`}>
+						{t("mer.landing.navDemo")}
+					</DemoEnterButton>
 					<PaletteButton />
 					<div className={styles.langSwitch} role="group" aria-label={t("mer.landing.languageLabel")}>
 						<button type="button" className={language === "vi" ? styles.langActive : ""} aria-pressed={language === "vi"} onClick={() => chooseLanguage("vi")}>VI</button>
@@ -295,17 +313,18 @@ function Footer() {
 		return language === "vi" ? sample?.groupVi : sample?.groupEn;
 	};
 	return (
-		<footer className={styles.footer}>
+		<footer className={`${styles.footer} ${site.footerDark}`}>
+			<span className={site.footerMer} aria-hidden="true">MER</span>
 			<div className={`${styles.container} ${site.footerGridNew}`}>
 				<div className={styles.footerBrand}>
-					<Link href="/" aria-label={t("mer.landing.navHome")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} /></Link>
+					<Link href="/" aria-label={t("mer.landing.navHome")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} loading="lazy" decoding="async" className={site.brandLogo} /></Link>
 					<p>{t("mer.landing.footerAbout")}</p>
 					<p>{t("mer.landing.footerSaigon")}</p>
 					<p><a href={ZALO_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactZalo")}</a>{" · "}<a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">{t("mer.landing.contactMessenger")}</a></p>
 					<p>{t("mer.landing.footerEmailLabel")} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
 				</div>
 				<nav aria-label={t("mer.landing.navPacks")}>
-					<h3>{t("mer.landing.navPacks")}</h3>
+					<h2>{t("mer.landing.navPacks")}</h2>
 					<ul>
 						{CATEGORIES.slice(0, 8).map((category) => (
 							<li key={category.slug}><Link href={`/giai-phap/${category.slug}`}>{pick(category.name)}</Link></li>
@@ -315,7 +334,7 @@ function Footer() {
 					</ul>
 				</nav>
 				<nav aria-label={t("mer.landing.footerProducts")}>
-					<h3>{t("mer.landing.footerProducts")}</h3>
+					<h2>{t("mer.landing.footerProducts")}</h2>
 					<ul>
 						{["a","b","c","d","e","f","g","h"].map((letter) => (
 							<li key={letter}><Link href={`/san-pham?nhom=${letter}`}>{groupName(letter)}</Link></li>
@@ -326,7 +345,7 @@ function Footer() {
 					</ul>
 				</nav>
 				<nav aria-label={t("mer.landing.footerProjects")}>
-					<h3>{t("mer.landing.footerProjects")}</h3>
+					<h2>{t("mer.landing.footerProjects")}</h2>
 					<ul>
 						<li><Link href="/du-an?loai=website">{t("mer.landing.menuProjectsWebsite")}</Link></li>
 						<li><Link href="/du-an?loai=app">{t("mer.landing.menuProjectsApp")}</Link></li>
@@ -340,7 +359,7 @@ function Footer() {
 					</ul>
 				</nav>
 				<nav aria-label={t("mer.landing.footerContent")}>
-					<h3>{t("mer.landing.footerContent")}</h3>
+					<h2>{t("mer.landing.footerContent")}</h2>
 					<ul>
 						{PAIN_CATEGORIES.slice(0, 6).map((category) => (
 							<li key={category.slug}><Link href={`/bai-viet/danh-muc/${category.slug}`}>{pick(category.name)}</Link></li>
@@ -353,16 +372,18 @@ function Footer() {
 					</ul>
 				</nav>
 				<nav aria-label={t("mer.landing.footerAboutMer")}>
-					<h3>{t("mer.landing.footerAboutMer")}</h3>
+					<h2>{t("mer.landing.footerAboutMer")}</h2>
 					<ul>
 						<li><Link href="/gioi-thieu">{t("mer.landing.navAbout")}</Link></li>
 						<li><Link href="/portfolio">{t("mer.landing.navPortfolio")}</Link></li>
+						<li><Link href="/gia-tri">{t("mer.landing.navValue")}</Link></li>
 						<li><Link href="/dat-lich-tu-van">{t("mer.landing.navBooking")}</Link></li>
 						<li><Link href="/lien-he">{t("mer.landing.navContact")}</Link></li>
 						{POLICIES.slice(0, 3).map((policy) => (
 							<li key={policy.slug}><Link href={`/chinh-sach/${policy.slug}`}>{pick(policy.name)}</Link></li>
 						))}
 						<li><Link href="/chinh-sach">{t("mer.landing.footerPolicies")}</Link></li>
+						<li><Link href={DEMO_PAGE_URL}>{t("mer.landing.navDemo")}</Link></li>
 						<li><a href={ADMIN_URL} target="_blank" rel="noreferrer">{t("mer.landing.navAdmin")}</a></li>
 						<li><a href={DOCS_URL} target="_blank" rel="noreferrer">{t("mer.landing.navDocs")}</a></li>
 					</ul>

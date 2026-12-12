@@ -51,15 +51,16 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 			en: "Losing customers to slow replies: when customer data is scattered across Excel and Zalo",
 		},
 		excerpt: {
-			vi: "Khách hỏi một câu đơn giản mà nhân viên phải lục ba file Excel và hai đoạn chat mới dám trả lời. Sự chậm chạp đó không phải lỗi của nhân viên — đó là dấu hiệu dữ liệu khách chưa có một nhà chung.",
+			vi: "Khách hỏi một câu đơn giản mà nhân viên phải lục ba file Excel, hai đoạn chat mới dám trả lời. Chậm không phải lỗi nhân viên — dữ liệu khách chưa có nhà chung.",
 			en: "A customer asks a simple question and staff must dig through three Excel files and two chat threads before daring to answer. That slowness is not the staff's fault — it is a sign customer data has no single home yet.",
 		},
 		date: "2026-12-11",
+		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-pain-slow-reply.svg",
+		image: "/images/mer-fanpage-mat-khach-tra-loi-cham.svg",
 		imageAlt: {
-			vi: "Nhân viên lúng túng tìm thông tin khách giữa nhiều file và đoạn chat rời rạc",
-			en: "Staff struggling to find customer information across scattered files and chat threads",
+			vi: "Hình fanpage MER: mất khách không phải vì giá cao mà vì trả lời chậm, dữ liệu khách rải rác nhiều kênh",
+			en: "MER fanpage artwork: customers are lost not to high prices but to slow replies and scattered data",
 		},
 		tags: ["tra-loi-cham", "du-lieu-khach-hang", "crm", "cham-soc-khach-hang", "excel-zalo"],
 		moduleSlugs: ["customer-crm", "omnichannel", "notifications", "marketing-automation"],
@@ -114,6 +115,36 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 				"Train the team to log care notes inside the customer profile, nowhere else",
 			],
 		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: mất khách không phải vì giá cao, mà vì trả lời chậm",
+				en: "From the MER fanpage: lost to slow replies, not high prices",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform vẽ đúng cảnh quen thuộc: khách nhắn Zalo một nhân viên, gọi điện một số khác, đặt hàng trên website, hỏi lại trên fanpage — mỗi nơi một mảnh thông tin, không ai nắm toàn bộ lịch sử khách hàng. Khách phải nhắc lại từ đầu, chờ đợi lâu, rồi lặng lẽ mua của đối thủ.",
+					en: "The original MER Platform fanpage post paints the familiar scene: the customer messages one staff member on Zalo, calls another number, orders on the website, asks again on the fanpage — a fragment of information in each place, nobody holding the full customer history. The customer repeats everything, waits, then quietly buys from a competitor.",
+				},
+				{
+					vi: "CRM đúng nghĩa là mọi tương tác của khách nằm trên một hồ sơ duy nhất: đã hỏi gì, đã mua gì, đang chờ gì, ai đang phụ trách. MER Platform giúp doanh nghiệp chăm khách nhanh hơn, không bỏ sót khách và bán lại hiệu quả hơn. Nhắn Zalo 093.878.8091 để team MER tư vấn.",
+					en: "True CRM means every customer interaction lives on one profile: what they asked, what they bought, what they await, who owns them. MER Platform helps businesses care for customers faster, miss nobody and sell again more effectively. Message Zalo 093.878.8091 for advice from the MER team.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Khách nhắn Zalo một nhân viên, gọi điện một số khác",
+					"Đặt hàng trên website, hỏi lại trên fanpage",
+					"Mỗi nơi một mảnh thông tin, không ai nắm toàn bộ lịch sử",
+					"Khách phải nhắc lại từ đầu, chờ lâu rồi mua của đối thủ",
+				],
+				en: [
+					"The customer messages one person on Zalo, calls another number",
+					"Orders on the website, asks again on the fanpage",
+					"A fragment of information in each place, no full history anywhere",
+					"The customer repeats everything, waits, then buys elsewhere",
+				],
+			},
+		},
 		faq: [
 			{
 				question: {
@@ -160,7 +191,7 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 		},
 		date: "2026-12-10",
 		readingMinutes: 7,
-		image: "/images/mer-pain-handover-training.svg",
+		image: "/images/mer-fanpage-nhan-vien-nghi-viec.svg",
 		imageAlt: {
 			vi: "Bàn giao công việc và đào tạo nhân viên mới trên hệ thống dữ liệu khách chung",
 			en: "Work handover and new-staff training on a shared customer data system",
@@ -259,15 +290,16 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 			en: "Cheap websites rebuilt again and again: the real price of saving at the start",
 		},
 		excerpt: {
-			vi: "Làm website giá rẻ, một năm sau sửa không được, hai năm sau làm lại từ đầu. Cộng các lần “rẻ” đó lại, doanh nghiệp đã trả nhiều hơn một lần đầu tư đúng — mà vẫn không có nền tảng để lớn lên.",
+			vi: "Website giá rẻ: một năm sau sửa không được, hai năm sau làm lại từ đầu. Cộng các lần “rẻ” lại, doanh nghiệp trả nhiều hơn đầu tư đúng mà vẫn không có nền tảng.",
 			en: "A cheap website that cannot be fixed a year later and must be rebuilt from scratch in two. Add those “cheap” rounds together and the business has paid more than one proper investment — without owning a platform to grow on.",
 		},
 		date: "2026-12-09",
+		updatedDate: "2026-12-12",
 		readingMinutes: 7,
-		image: "/images/mer-pain-cheap-trap.svg",
+		image: "/images/mer-fanpage-website-re-dat-nhat.svg",
 		imageAlt: {
-			vi: "Website chắp vá phải đập đi xây lại nhiều lần gây tốn kém cho doanh nghiệp",
-			en: "A patchwork website torn down and rebuilt repeatedly at the business's expense",
+			vi: "Hình fanpage MER: website rẻ nhất thường là website đắt nhất khi phải làm lại nhiều lần",
+			en: "MER fanpage artwork: the cheapest website is usually the most expensive when rebuilt again and again",
 		},
 		tags: ["website-gia-re", "lam-lai-website", "dau-tu-dung", "nen-tang-ben-vung", "bao-tri-dai-han"],
 		moduleSlugs: ["site-builder", "website-packs", "platform-core", "customization-engine"],
@@ -321,6 +353,38 @@ export const PAIN_ARTICLES_1: PainArticle[] = [
 				"Check that expansion happens through modules, not patches into old code",
 				"Put maintenance, backup and post-handover support commitments in clear writing",
 			],
+		},
+		fanpageSection: {
+			heading: {
+				vi: "Từ fanpage MER: website rẻ nhất thường là website đắt nhất",
+				en: "From the MER fanpage: the cheapest website is usually the dearest",
+			},
+			paragraphs: [
+				{
+					vi: "Bài viết gốc trên fanpage MER Platform liệt kê cái giá thật của website giá rẻ: chậm, lỗi, khó sửa; không mở rộng được khi bán hàng tăng; phụ thuộc một người, người đó nghỉ là hệ thống đứng; bảo mật yếu, mất dữ liệu khách hàng; và cuối cùng làm lại từ đầu tốn gấp nhiều lần.",
+					en: "The original MER Platform fanpage post lists the real price of a cheap website: slow, buggy, hard to fix; unable to scale as sales grow; dependent on one person whose departure stalls the system; weak security losing customer data; and finally a rebuild costing many times more.",
+				},
+				{
+					vi: "Rẻ sai chỗ không tiết kiệm được tiền — nó chỉ dời chi phí sang tương lai, kèm theo rủi ro lớn hơn. MER Platform code tay theo Figma, Frontend/Backend rõ ràng, nền tảng mở rộng theo nhu cầu và bảo trì dài hạn. Nhắn Zalo 093.878.8091 hoặc xem bảng giá trên website này để đầu tư đúng ngay từ đầu.",
+					en: "Saving in the wrong place saves nothing — it only moves the cost into the future with bigger risk attached. MER Platform hand-codes from Figma with a clear Frontend/Backend split, scales with demand and is maintained long-term. Message Zalo 093.878.8091 or see pricing on this website to invest right from the start.",
+				},
+			],
+			bullets: {
+				vi: [
+					"Chậm, lỗi, khó sửa",
+					"Không mở rộng được khi bán hàng tăng",
+					"Phụ thuộc một người, người đó nghỉ là hệ thống đứng",
+					"Bảo mật yếu, mất dữ liệu khách hàng",
+					"Làm lại từ đầu tốn gấp nhiều lần",
+				],
+				en: [
+					"Slow, buggy, hard to fix",
+					"Cannot scale as sales grow",
+					"Dependent on one person; they leave and the system stalls",
+					"Weak security, lost customer data",
+					"Rebuilding from scratch costs many times more",
+				],
+			},
 		},
 		faq: [
 			{

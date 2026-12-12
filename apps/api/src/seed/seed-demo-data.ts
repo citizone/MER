@@ -23,6 +23,7 @@ import {
 	OmnichannelService,
 	PLATFORM_PERMISSIONS,
 	PlatformAdminService,
+	UserAccountsService,
 	PosCheckoutService,
 	PosSalesService,
 	PurchasingService,
@@ -30,6 +31,7 @@ import {
 	SocialLiveCommerceService,
 } from "@mer/backend-modules";
 import { AppModule } from "../app.module";
+import { resolveDemoAdminConfig } from "../bootstrap/demo-admin-bootstrap.service";
 import {
 	DAY_MS,
 	computeSeedAggregates,
@@ -1083,7 +1085,7 @@ async function seedRichDataset(
 	const dataset = generateSeedDataset(profile, anchorMs);
 	log.done(
 		"rich generate",
-		`${dataset.products.length} products, ${dataset.customers.length} customers, ${dataset.orders.length} orders, ${dataset.stockPlan.length} stock entries`,
+		`${dataset.industries.length} industries, ${dataset.categories.length} categories, ${dataset.products.length} products, ${dataset.customers.length} customers, ${dataset.orders.length} orders, ${dataset.stockPlan.length} stock entries`,
 	);
 	summary.profile = profile;
 	summary.anchorMs = dataset.anchorMs;
@@ -1092,6 +1094,23 @@ async function seedRichDataset(
 		tallyState(summary, "ordersByChannel", order.channel);
 		tallyState(summary, "ordersByStatus", order.status);
 		tallyState(summary, "ordersByPaymentState", order.paymentState);
+	}
+	// Industry demo pack counts for the seed report (per-industry
+	// categories/products/orders so operators can verify coverage).
+	for (const category of dataset.categories) {
+		tallyState(summary, "categoriesByIndustry", category.industryKey);
+	}
+	for (const product of dataset.products) {
+		tallyState(summary, "productsByIndustry", product.industryKey);
+		if (product.isIndustryDemo) {
+			tallyState(summary, "demoProductsByIndustry", product.industryKey);
+		}
+	}
+	for (const order of dataset.orders) {
+		if (order.key.startsWith("seed-demo-")) {
+			tallyState(summary, "demoOrdersByChannel", order.channel);
+			tallyState(summary, "demoOrdersByStatus", order.status);
+		}
 	}
 	for (const product of dataset.products) {
 		for (const variant of product.variants) {
@@ -1623,7 +1642,11 @@ async function seedRichDataset(
 			paginateAll((page) =>
 				purchasing.listPurchaseOrders(orgId, {}, { page, pageSize: 200 }),
 			)
-				.filter((po) => po.note?.startsWith("seed-rich-po-"))
+				.filter(
+					(po) =>
+						po.note?.startsWith("seed-rich-po-") ||
+						po.note?.startsWith("seed-demo-po-"),
+				)
 				.map((po) => [po.note as string, po]),
 		);
 		// All receipts grouped once, instead of one filtered
@@ -2974,6 +2997,23 @@ async function main(): Promise<void> {
 				},
 			},
 		);
+		// Public read-only demo account: only for the reserved demo
+		// org, never for a real org seeded via MER_SEED_ORG_ID. The
+		// API demo bootstrap re-asserts it on every start; ensuring
+		// it here too means a seed run alone leaves a usable demo.
+		const demoConfig = resolveDemoAdminConfig();
+		if (demoConfig.enabled && summary.orgSlug === demoConfig.orgSlug) {
+			const demo = app
+				.get(UserAccountsService)
+				.ensurePublicDemoAccount(summary.orgId, {
+					email: demoConfig.email,
+					displayName: "Khách xem demo (chỉ xem)",
+					password: demoConfig.password,
+				});
+			console.log(
+				`[seed] Public demo account ${demoConfig.email} ${demo.created ? "created" : demo.changed ? "reset" : "already present"} (read-only).`,
+			);
+		}
 		const written = await flushPersistentStores(db);
 		console.log(
 			`Seed complete for org ${summary.orgId} (slug: ${summary.orgSlug}, profile: ${summary.profile}) in ${summary.runtimeMs}ms; ${written} store snapshots written.`,

@@ -1,0 +1,227 @@
+/*
+ * Related-article blocks (luong L). Self-contained dark/gold cards in
+ * the redesign palette so they read correctly both inside the dark
+ * article page and on the light guide/module pages, without touching
+ * site.module.css (merge surface with the SEO/redesign streams).
+ */
+
+.inline,
+.journey,
+.pillar {
+	margin: 30px 0;
+	padding: 20px;
+	border: 1px solid rgba(214, 169, 79, 0.35);
+	border-radius: 18px;
+	background: linear-gradient(160deg, #241a12, #171210 72%);
+	color: #f3e7cf;
+	box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.inlineTitle {
+	margin: 0 0 6px;
+	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-size: 1.18rem;
+	font-weight: 700;
+	color: #f3d894;
+}
+
+.inlineLead {
+	margin: 0 0 16px;
+	font-size: 0.94rem;
+	line-height: 1.55;
+	color: #d9c8a6;
+}
+
+.inlineGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.endBlock {
+	margin: 36px 0 0;
+}
+
+.endBlock > .endTitle {
+	margin: 0 0 16px;
+	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+	line-height: 1.3;
+	color: #241408;
+}
+
+.pillar .endTitle {
+	color: #fff8ec;
+}
+
+.endGrid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+}
+
+/* Whole card is one link: image, title and excerpt all clickable. */
+.card,
+.cardCompact {
+	display: flex;
+	gap: 14px;
+	padding: 14px;
+	border: 1px solid rgba(214, 169, 79, 0.22);
+	border-radius: 16px;
+	background: #211a14;
+	color: #f3e7cf;
+	text-decoration: none;
+	transition:
+		border-color 0.18s ease,
+		transform 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+.card {
+	flex-direction: column;
+}
+
+.card:hover,
+.cardCompact:hover {
+	border-color: rgba(232, 196, 118, 0.75);
+	transform: translateY(-2px);
+	box-shadow: 0 18px 38px rgba(0, 0, 0, 0.4);
+}
+
+.card:focus-visible,
+.cardCompact:focus-visible {
+	outline: 3px solid #d6a94f;
+	outline-offset: 2px;
+}
+
+.thumb {
+	flex: 0 0 auto;
+	display: block;
+	overflow: hidden;
+	border-radius: 12px;
+}
+
+.card .thumb {
+	width: 100%;
+	aspect-ratio: 16 / 9;
+}
+
+.cardCompact .thumb {
+	width: 112px;
+	aspect-ratio: 4 / 3;
+	align-self: flex-start;
+}
+
+.thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.body {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+
+.meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	font-size: 0.78rem;
+	line-height: 1.4;
+	color: #c9b48c;
+}
+
+.meta strong {
+	color: #e8c476;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.title {
+	font-weight: 700;
+	font-size: 1rem;
+	line-height: 1.45;
+	color: #fff8ec;
+}
+
+.excerpt {
+	font-size: 0.9rem;
+	line-height: 1.55;
+	color: #d9c8a6;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.journeyList {
+	display: grid;
+	gap: 10px;
+	margin: 14px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.journeyList a {
+	display: grid;
+	gap: 3px;
+	padding: 13px 15px;
+	border: 1px solid rgba(214, 169, 79, 0.22);
+	border-radius: 13px;
+	background: rgba(255, 248, 236, 0.04);
+	color: #f3e7cf;
+	text-decoration: none;
+	transition:
+		border-color 0.18s ease,
+		background 0.18s ease;
+}
+
+.journeyList a:hover {
+	border-color: rgba(232, 196, 118, 0.75);
+	background: rgba(255, 248, 236, 0.08);
+}
+
+.journeyList strong {
+	color: #f3d894;
+	line-height: 1.45;
+}
+
+.journeyList span {
+	font-size: 0.9rem;
+	line-height: 1.55;
+	color: #d9c8a6;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+@media (max-width: 900px) {
+	.endGrid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 640px) {
+	.inline,
+	.journey,
+	.pillar {
+		padding: 16px;
+		margin: 24px 0;
+	}
+
+	.inlineGrid,
+	.endGrid {
+		grid-template-columns: 1fr;
+	}
+
+	.cardCompact .thumb {
+		width: 92px;
+	}
+}
+
+.journeyDemoBtn { display: grid; gap: 3px; width: 100%; text-align: left; padding: 13px 15px; border: 1px solid rgba(214, 169, 79, 0.22); border-radius: 13px; background: rgba(255, 248, 236, 0.04); color: #f3e7cf; font: inherit; cursor: pointer; }
+.journeyDemoBtn:hover { border-color: rgba(232, 196, 118, 0.75); background: rgba(255, 248, 236, 0.08); }

@@ -30,6 +30,7 @@ import {
 	imageMaintenance,
 	imageQaTesting,
 	imageTeamLeader,
+	imageFit,
 } from "./images";
 
 /* ------------------------------------------------------------------ */
@@ -228,6 +229,7 @@ export function BentoCapabilities() {
 								<Image
 									className={premium.bentoImg}
 									src={card.image.src}
+									data-fit={imageFit(card.image.src)}
 									alt={card.image.altKey ? t(card.image.altKey) : ""}
 									width={800}
 									height={600}
@@ -247,13 +249,13 @@ export function BentoCapabilities() {
 							</div>
 							<div>
 								<b>
-									<CountUp value={59} />
+									<CountUp value={60} />
 								</b>
 								<span>{t("mer.landing.statModules")}</span>
 							</div>
 							<div>
 								<b>
-									<CountUp value={1371} />
+									<CountUp value={1389} />
 								</b>
 								<span>{t("mer.landing.statRoutes")}</span>
 							</div>
@@ -326,17 +328,23 @@ export function BeforeAfter() {
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
 							src={`/images/mer-ba-${pair.slug}-figma.svg`}
+							data-fit="poster"
 							alt={`${t("mer.landing.beforeLabel")} — ${pair.name}`}
 							width={1200}
 							height={760}
+							loading="lazy"
+							decoding="async"
 						/>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
 							className={premium.baAfter}
 							src={`/images/mer-ba-${pair.slug}-live.svg`}
+							data-fit="poster"
 							alt={`${t("mer.landing.afterLabel")} — ${pair.name}`}
 							width={1200}
 							height={760}
+							loading="lazy"
+							decoding="async"
 						/>
 						<span className={`${premium.baTag} ${premium.baTagBefore}`}>
 							{t("mer.landing.beforeLabel")}
@@ -603,6 +611,11 @@ export function Booking() {
 	const [channel, setChannel] = useState<LandingKey>("mer.landing.bookZalo");
 	const [name, setName] = useState("");
 	const [topic, setTopic] = useState("");
+	// Prefill from the flexible price tool (/bang-gia, /uoc-tinh-chi-phi).
+	useEffect(() => {
+		const preset = new URLSearchParams(window.location.search).get("chu-de");
+		if (preset) setTopic(preset.slice(0, 2000));
+	}, []);
 	const summary = [
 		t("mer.landing.bookSummary"),
 		`${t("mer.landing.bookName")}: ${name || "—"}`,
@@ -652,6 +665,7 @@ export function Booking() {
 <Image
 					className={premium.bentoImg}
 					src={imageTeamLeader.src}
+					data-fit={imageFit(imageTeamLeader.src)}
 					alt={imageTeamLeader.altKey ? t(imageTeamLeader.altKey) : ""}
 					width={800}
 					height={600}
@@ -680,8 +694,47 @@ export function Booking() {
 /* Packages                                                            */
 /* ------------------------------------------------------------------ */
 
-export function Packages() {
+export function Packages({
+	packages: managed,
+}: {
+	/** Admin-managed pricing plans (mer-platform); built-in fallback. */
+	packages?: {
+		name: string;
+		summary: string;
+		features: string[];
+		popular: boolean;
+		ctaHref: string;
+		priceLabel: string;
+	}[];
+} = {}) {
 	const { t } = useLanguage();
+	if (managed && managed.length > 0) {
+		return (
+			<div className={premium.pkgGrid}>
+				{managed.map((pkg) => (
+					<Reveal
+						key={pkg.name}
+						className={`${premium.pkgCard} ${pkg.popular ? premium.pkgPopular : ""}`}
+					>
+						{pkg.popular ? (
+							<span className={premium.pkgBadge}>{t("mer.landing.pkgPopular")}</span>
+						) : null}
+						<h3>{pkg.name}</h3>
+						<p>{pkg.summary}</p>
+						{pkg.priceLabel ? <p>{pkg.priceLabel}</p> : null}
+						<ul>
+							{pkg.features.map((item) => (
+								<li key={item}>{item}</li>
+							))}
+						</ul>
+						<Link className={styles.btnGold} href={pkg.ctaHref}>
+							{t("mer.landing.pkgCta")}
+						</Link>
+					</Reveal>
+				))}
+			</div>
+		);
+	}
 	const packages: { name: LandingKey; forKey: LandingKey; items: LandingKey; popular?: boolean }[] = [
 		{ name: "mer.landing.pkg1Name", forKey: "mer.landing.pkg1For", items: "mer.landing.pkg1Items" },
 		{ name: "mer.landing.pkg2Name", forKey: "mer.landing.pkg2For", items: "mer.landing.pkg2Items", popular: true },

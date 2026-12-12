@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { PricingView } from "../../components/site/pricing-view";
-import { PRICING_COPY, PRICING_FAQ } from "../../components/site/pricing";
+import {
+	PRICING_COPY,
+	PRICING_FAQ,
+	PRICING_PACKAGES,
+} from "../../components/site/pricing";
 import { pageMetadata } from "../../components/site/seo";
 import {
 	JsonLd,
 	breadcrumbJsonLd,
 	faqJsonLd,
+	pricingJsonLd,
 } from "../../components/site/jsonld";
 
 /**
@@ -31,6 +36,14 @@ export default function PricingPage() {
 					PRICING_FAQ.map((item) => ({
 						question: item.question.vi,
 						answer: item.answer.vi,
+					})),
+				)}
+			/>
+			<JsonLd
+				data={pricingJsonLd(
+					PRICING_PACKAGES.map((item) => ({
+						name: item.name.vi,
+						description: item.tagline.vi,
 					})),
 				)}
 			/>

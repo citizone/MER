@@ -45,7 +45,7 @@
 }
 .heroTitle {
 	margin: 0 0 16px;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: clamp(2rem, 4.6vw, 3.4rem);
 	line-height: 1.16;
 	color: var(--espresso-2, #241408);
@@ -137,7 +137,7 @@
 }
 .pkgName {
 	margin: 0 0 6px;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: clamp(1.45rem, 2.4vw, 1.9rem);
 	line-height: 1.2;
 	padding-right: 92px;
@@ -369,7 +369,7 @@
 	vertical-align: top;
 }
 .table thead th {
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: 1.12rem;
 	color: var(--espresso-2, #241408);
 	background: #fdf3df;
@@ -493,7 +493,7 @@
 }
 .factorCol h3 {
 	margin: 0 0 16px;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: 1.35rem;
 	color: var(--espresso-2, #241408);
 }
@@ -656,7 +656,7 @@
 }
 .finalTitle {
 	margin: 0 0 14px;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: clamp(1.7rem, 3.4vw, 2.5rem);
 	line-height: 1.22;
 	color: #fff3d6;

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
-import { buildSeoMetadata } from "@mer/ui";
+import { pageMetadata } from "../components/site/seo";
 import LandingPage from "../components/landing/LandingPage";
 import { landingText } from "../components/landing/locales";
+import {
+	fetchMerPlatformContent,
+	resolveMerPlatformContent,
+} from "../components/site/mer-platform";
 
 /**
  * Apex home (https://mercms.shop/) — public MER Platform landing page
@@ -10,46 +14,47 @@ import { landingText } from "../components/landing/locales";
  * admin app, docs and contact email.
  *
  * SEO follows the domain policy (ARCH-18/PSEO-23): the apex is the indexable
- * public surface, so metadata is built with the shared @mer/ui SEO helper on
- * the "storefront" surface (index,follow + canonical + Open Graph).
+ * public surface; metadata uses the same pageMetadata builder as every
+ * inner page (index,follow + googleBot limits + canonical + PNG share card).
  */
-const seo = buildSeoMetadata({
-    title: landingText.vi["mer.landing.seoTitle"],
-    description: landingText.vi["mer.landing.seoDescription"],
-    canonicalUrl: "https://mercms.shop/",
-    surface: "storefront",
-    locale: "vi_VN",
-});
-
-export const metadata: Metadata = {
-    title: seo.title,
-    description: seo.description,
-    alternates: { canonical: seo.canonicalUrl },
-    robots: seo.robots,
-    openGraph: {
-        title: seo.openGraph.title,
-        description: seo.openGraph.description,
-        url: seo.openGraph.url,
-        type: seo.openGraph.type,
-        locale: seo.openGraph.locale,
-        siteName: "MER Platform",
-        images: [
-            {
-                url: "https://mercms.shop/images/mer-poster-backend.svg",
-                width: 900,
-                height: 1125,
-                alt: landingText.vi["mer.landing.heroPosterAlt"],
-            },
-        ],
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: seo.title,
-        description: seo.description,
-        images: ["https://mercms.shop/images/mer-poster-backend.svg"],
-    },
+const fallback = {
+	heroKicker: landingText.vi["mer.landing.heroKicker"],
+	heroTitle: `${landingText.vi["mer.landing.heroTitleA"]} ${landingText.vi["mer.landing.heroTitleB"]}`,
+	heroLead: landingText.vi["mer.landing.heroLead"],
+	ctaLabel: landingText.vi["mer.landing.heroCtaEstimate"],
+	ctaHref: "/uoc-tinh-chi-phi",
+	zaloUrl: "https://zalo.me/0938788091",
+	zaloLabel: landingText.vi["mer.landing.contactZalo"],
+	messengerUrl: "https://m.me/subin.subin.90",
+	seoTitle: landingText.vi["mer.landing.seoTitle"],
+	seoDescription: landingText.vi["mer.landing.seoDescription"],
+	ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+	faq: [],
+	pricing: [],
 };
 
-export default function Home() {
-    return <LandingPage />;
+/**
+ * SEO meta comes from the MER Platform admin (published settings / SEO
+ * item for "/") when the public API answers, and from the built-in
+ * landing copy otherwise — the page is identical until an admin
+ * publishes a change. Rendered through the shared pageMetadata
+ * builder so canonical/robots/OG match every inner page.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+	const content = await fetchMerPlatformContent("vi");
+	const managed = resolveMerPlatformContent(fallback, content, "vi");
+	return pageMetadata({
+		title: managed.seoTitle,
+		description: managed.seoDescription,
+		path: "/",
+		image: managed.ogImageUrl,
+		imageAlt: landingText.vi["mer.landing.heroPosterAlt"],
+	});
+}
+
+export default async function Home() {
+	// No locale filter: the landing resolves vi/en client-side, so both
+	// languages of FAQ/pricing/menu must arrive in one payload.
+	const platformContent = await fetchMerPlatformContent();
+	return <LandingPage platformContent={platformContent} />;
 }

@@ -30,6 +30,11 @@ import {
  *                             (default 300; 0 disables)
  *   API_RATE_LIMIT_WINDOW_MS  window length (default 60000,
  *                             clamped 1s..1h)
+ *   API_DEMO_RATE_LIMIT_MAX   demo auto-login requests per window
+ *                             per IP (default 20; 0 disables only
+ *                             the demo scope) — much tighter than
+ *                             the auth scope because minting demo
+ *                             sessions needs no credential
  *   API_TRUST_PROXY           "true" to trust X-Forwarded-For/Proto
  *                             (only behind our own reverse proxy)
  *   API_RATE_LIMIT_SHARED_STORE
@@ -43,6 +48,8 @@ import {
 export interface HttpHardeningConfig {
 	bodyLimitBytes: number;
 	rateLimitMax: number;
+	/** Per-IP cap for the credential-free demo auto-login routes. */
+	demoRateLimitMax: number;
 	rateLimitWindowMs: number;
 	trustProxy: boolean;
 	/** undefined = auto (production + https request). */
@@ -55,6 +62,7 @@ export interface HttpHardeningConfig {
 export interface HardeningEnv {
 	API_BODY_LIMIT_BYTES?: string;
 	API_RATE_LIMIT_MAX?: string;
+	API_DEMO_RATE_LIMIT_MAX?: string;
 	API_RATE_LIMIT_WINDOW_MS?: string;
 	API_TRUST_PROXY?: string;
 	API_HSTS?: string;
@@ -65,6 +73,7 @@ export interface HardeningEnv {
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
 const DEFAULT_RATE_LIMIT_MAX = 300;
+const DEFAULT_DEMO_RATE_LIMIT_MAX = 20;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
 
 function parseBoundedInt(
@@ -106,6 +115,15 @@ export function resolveHttpHardeningConfig(
 				: parseBoundedInt(
 						env.API_RATE_LIMIT_MAX,
 						DEFAULT_RATE_LIMIT_MAX,
+						1,
+						100_000,
+					),
+		demoRateLimitMax:
+			env.API_DEMO_RATE_LIMIT_MAX?.trim() === "0"
+				? 0
+				: parseBoundedInt(
+						env.API_DEMO_RATE_LIMIT_MAX,
+						DEFAULT_DEMO_RATE_LIMIT_MAX,
 						1,
 						100_000,
 					),
@@ -423,6 +441,10 @@ const AUTH_SENSITIVE_SEGMENT =
 export function rateLimitScope(url: string | undefined): string | null {
 	const path = (url ?? "").split("?")[0] ?? "";
 	if (path.includes("/public/")) return "public";
+	// Credential-free demo auto-login gets its own, much tighter
+	// per-IP scope (see demoRateLimitMax) instead of the auth scope.
+	if (/\/auth\/demo-(ticket|session)(\/|$)/.test(path))
+		return "demo-auth";
 	if (AUTH_SENSITIVE_SEGMENT.test(path)) return "auth";
 	return null;
 }
@@ -446,17 +468,29 @@ export function createRateLimitMiddleware(
 		config.rateLimitMax,
 		config.rateLimitWindowMs,
 	),
+	demoLimiter: RateLimiterLike = new FixedWindowRateLimiter(
+		config.demoRateLimitMax,
+		config.rateLimitWindowMs,
+	),
 ) {
 	return (
 		req: HardeningRequest,
 		res: HardeningResponse,
 		next: Next,
 	): void => {
-		const scope =
-			config.rateLimitMax > 0
-				? rateLimitScope(req.originalUrl ?? req.url)
-				: null;
-		if (!scope) {
+		const scope = rateLimitScope(req.originalUrl ?? req.url);
+		// Each scope has its own cap: the demo scope stays enforced
+		// even when the general auth limit is switched off, and vice
+		// versa (API_DEMO_RATE_LIMIT_MAX=0 disables only the demo).
+		const scopeLimiter =
+			scope === "demo-auth"
+				? config.demoRateLimitMax > 0
+					? demoLimiter
+					: null
+				: scope && config.rateLimitMax > 0
+					? limiter
+					: null;
+		if (!scope || !scopeLimiter) {
 			next();
 			return;
 		}
@@ -484,7 +518,7 @@ export function createRateLimitMiddleware(
 		};
 		let result: number | null | Promise<number | null>;
 		try {
-			result = limiter.hit(`${scope}:${clientIp(req, config)}`);
+			result = scopeLimiter.hit(`${scope}:${clientIp(req, config)}`);
 		} catch (error) {
 			console.warn(
 				"rate limit: limiter failed, allowing request:",

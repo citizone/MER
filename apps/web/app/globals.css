@@ -24,14 +24,14 @@ body {
 html {
 	/* Espresso, matching --espresso in landing.module.css, so
 	   overscroll never reveals a white canvas. */
-	background-color: #160b04;
+	background-color: #0e0b09;
 	scroll-behavior: smooth;
 }
 
 body {
-	background-color: #160b04;
+	background-color: #0e0b09;
 	font-family:
-		"Be Vietnam Pro",
+		var(--font-be-vietnam),
 		system-ui,
 		-apple-system,
 		"Segoe UI",
@@ -67,4 +67,56 @@ textarea {
 @media (prefers-reduced-motion: no-preference) {
   a img { transition: transform .45s cubic-bezier(.22,.61,.36,1); }
   a:hover img { transform: scale(1.035); }
+}
+
+/*
+ * Poster-with-text images never crop. Fanpage/day-13 article
+ * posters, launch/backend posters and admin/project/Figma
+ * screenshots carry headline or UI text at their edges; the
+ * module styles crop every frame with object-fit: cover, which
+ * cut headline lines off whenever the frame ratio differed from
+ * the artwork (square poster in the wide featured frame, portrait
+ * poster in a 16/9 card, small thumbnails). Poster artwork is
+ * therefore always shown whole and centred: contain, a small
+ * breathing padding so text never touches the frame edge, and an
+ * espresso/gold gradient behind it filling the rest of the frame
+ * so grids keep one even height. Plain photos keep cover.
+ *
+ * Classification lives in components/site/images.ts
+ * (POSTER_IMAGE_PREFIXES + imageFit); render sites tag
+ * data-fit="poster". The src-prefix selectors mirror that registry
+ * as a safety net for any render site without the tag — keep the
+ * two lists in sync. !important is deliberate: this is a
+ * never-crop-text system rule that must beat every module's
+ * cover/hover-zoom rule, present and future.
+ */
+img[data-fit="poster"],
+img[src*="mer-day13-"],
+img[src*="mer-fanpage-"],
+img[src*="mer-poster-"],
+img[src*="mer-admin-"],
+img[src*="mer-shot-"],
+img[src*="mer-figma-"],
+img[src*="mer-ba-"] {
+	object-fit: contain !important;
+	object-position: center !important;
+	padding: clamp(5px, 1.4%, 14px);
+	background:
+		radial-gradient(
+			120% 90% at 50% 0%,
+			rgba(214, 169, 79, 0.3),
+			transparent 55%
+		),
+		linear-gradient(155deg, #2b1d10, #17100a 60%, #241708);
+}
+/* Hover zoom would re-crop the text the contain just saved. */
+:hover img[data-fit="poster"],
+:hover img[src*="mer-day13-"],
+:hover img[src*="mer-fanpage-"],
+:hover img[src*="mer-poster-"],
+:hover img[src*="mer-admin-"],
+:hover img[src*="mer-shot-"],
+:hover img[src*="mer-figma-"],
+:hover img[src*="mer-ba-"] {
+	transform: none !important;
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GuideDetailView } from "../../../components/site/views-extra";
-import { GUIDES } from "../../../components/site/guides";
+import { GUIDE_CATEGORIES, GUIDES } from "../../../components/site/guides";
 import { pageMetadata } from "../../../components/site/seo";
 
 export function generateStaticParams() {
@@ -21,6 +21,9 @@ export async function generateMetadata({
 		description: guide.excerpt.vi,
 		path: `/huong-dan/${guide.slug}`,
 		type: "article",
+		section: GUIDE_CATEGORIES.find(
+			(item) => item.slug === guide.categorySlug,
+		)?.name.vi,
 	});
 }
 

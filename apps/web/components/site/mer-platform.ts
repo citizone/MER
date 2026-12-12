@@ -1,0 +1,319 @@
+/**
+ * MER Platform public-content client (module mer-platform).
+ *
+ * The public site renders admin-managed content from the public,
+ * read-only API (GET /api/v1/public/mer-platform/:siteKey/content)
+ * when it is reachable, and falls back to the copy built into this
+ * app when it is not (API not deployed yet, network failure, nothing
+ * published). The fallback is the site exactly as shipped, so wiring
+ * this in can never blank or break the public pages.
+ *
+ * Only published settings/items are ever returned by that API; drafts
+ * stay in the admin. Locale is vi/en only, matching the platform rule.
+ */
+
+export type MerPlatformLocale = "vi" | "en";
+
+export interface MerPlatformItem {
+	kind: string;
+	slug: string;
+	locale: string;
+	title: string;
+	summary: string;
+	body: string;
+	data: Record<string, unknown>;
+	sortOrder: number;
+}
+
+export interface MerPlatformSettings {
+	siteKey: string;
+	domain: string;
+	siteName: string;
+	theme: {
+		primaryColor: string;
+		accentColor: string;
+		backgroundColor: string;
+		logoUrl: string;
+		bannerUrl: string;
+		heroImageUrl: string;
+	};
+	contact: {
+		zaloPhone: string;
+		zaloUrl: string;
+		messengerUrl: string;
+		facebookUrl: string;
+		email: string;
+		hotline: string;
+		addressVi: string;
+		addressEn: string;
+	};
+	home: {
+		heroKickerVi: string;
+		heroKickerEn: string;
+		heroTitleVi: string;
+		heroTitleEn: string;
+		heroLeadVi: string;
+		heroLeadEn: string;
+		ctaLabelVi: string;
+		ctaLabelEn: string;
+		ctaHref: string;
+	};
+	footer: {
+		textVi: string;
+		textEn: string;
+		copyrightVi: string;
+		copyrightEn: string;
+	};
+	operations: {
+		demoEnabled: boolean;
+		announcementEnabled: boolean;
+		announcementVi: string;
+		announcementEn: string;
+		announcementHref: string;
+		maintenanceEnabled: boolean;
+		maintenanceVi: string;
+		maintenanceEn: string;
+	};
+	seo: {
+		titleVi: string;
+		titleEn: string;
+		descriptionVi: string;
+		descriptionEn: string;
+		ogImageUrl: string;
+	};
+}
+
+export interface MerPlatformPublicContent {
+	siteKey: string;
+	domain: string;
+	siteName: string;
+	version: number;
+	settings: MerPlatformSettings;
+	items: Record<string, MerPlatformItem[]>;
+}
+
+export interface MerPlatformFallback {
+	heroKicker: string;
+	heroTitle: string;
+	heroLead: string;
+	ctaLabel: string;
+	ctaHref: string;
+	zaloUrl: string;
+	zaloLabel: string;
+	messengerUrl: string;
+	seoTitle: string;
+	seoDescription: string;
+	ogImageUrl: string;
+	faq: { question: string; answer: string }[];
+	pricing: {
+		name: string;
+		summary: string;
+		features: string[];
+		popular: boolean;
+		ctaHref: string;
+		priceLabel: string;
+	}[];
+}
+
+export interface MerPlatformResolved extends MerPlatformFallback {
+	announcement: string;
+	announcementHref: string;
+	maintenance: string;
+	footerText: string;
+	theme: { primaryColor: string; accentColor: string; backgroundColor: string };
+	menuItems: { label: string; href: string }[];
+	/** True when at least one value came from the published API content. */
+	fromApi: boolean;
+}
+
+function text(value: unknown): string {
+	return typeof value === "string" ? value.trim() : "";
+}
+
+function pickLocale(
+	settings: MerPlatformSettings,
+	section: "home" | "footer" | "operations" | "seo",
+	viKey: string,
+	enKey: string,
+	locale: MerPlatformLocale,
+): string {
+	const record = settings[section] as unknown as Record<string, unknown>;
+	return text(record[locale === "en" ? enKey : viKey]) || text(record[viKey]);
+}
+
+/**
+ * Merge published API content over the built-in fallback. Pure and
+ * total: null/invalid content returns the fallback unchanged, and any
+ * empty field in the API content keeps its fallback value.
+ */
+export function resolveMerPlatformContent(
+	fallback: MerPlatformFallback,
+	content: MerPlatformPublicContent | null | undefined,
+	locale: MerPlatformLocale,
+): MerPlatformResolved {
+	const base: MerPlatformResolved = {
+		...fallback,
+		announcement: "",
+		announcementHref: "",
+		maintenance: "",
+		footerText: "",
+		theme: { primaryColor: "", accentColor: "", backgroundColor: "" },
+		menuItems: [],
+		fromApi: false,
+	};
+	if (!content || typeof content !== "object" || !content.settings) return base;
+	const settings = content.settings;
+	const items = content.items ?? {};
+	const localItems = (kind: string): MerPlatformItem[] =>
+		(Array.isArray(items[kind]) ? items[kind] : []).filter(
+			(item) => item && (item.locale === locale || !item.locale),
+		);
+
+	const faqItems = localItems("faq").filter((item) => text(item.title) && text(item.body));
+	const pricingItems = localItems("pricing-plan").filter((item) => text(item.title));
+	const seoItem = localItems("seo").find(
+		(item) => text(item.data?.path) === "/",
+	);
+	const zaloPhone = text(settings.contact?.zaloPhone);
+	const resolved: MerPlatformResolved = {
+		...base,
+		fromApi: true,
+		heroKicker:
+			pickLocale(settings, "home", "heroKickerVi", "heroKickerEn", locale) ||
+			fallback.heroKicker,
+		heroTitle:
+			pickLocale(settings, "home", "heroTitleVi", "heroTitleEn", locale) ||
+			fallback.heroTitle,
+		heroLead:
+			pickLocale(settings, "home", "heroLeadVi", "heroLeadEn", locale) ||
+			fallback.heroLead,
+		ctaLabel:
+			pickLocale(settings, "home", "ctaLabelVi", "ctaLabelEn", locale) ||
+			fallback.ctaLabel,
+		ctaHref: text(settings.home?.ctaHref) || fallback.ctaHref,
+		zaloUrl: text(settings.contact?.zaloUrl) || fallback.zaloUrl,
+		zaloLabel: zaloPhone
+			? `Zalo ${text(settings.contact?.hotline) || zaloPhone}`
+			: fallback.zaloLabel,
+		messengerUrl: text(settings.contact?.messengerUrl) || fallback.messengerUrl,
+		seoTitle:
+			text(seoItem?.title) ||
+			pickLocale(settings, "seo", "titleVi", "titleEn", locale) ||
+			fallback.seoTitle,
+		seoDescription:
+			text(seoItem?.summary) ||
+			pickLocale(settings, "seo", "descriptionVi", "descriptionEn", locale) ||
+			fallback.seoDescription,
+		ogImageUrl:
+			text(seoItem?.data?.ogImageUrl) ||
+			text(settings.seo?.ogImageUrl) ||
+			fallback.ogImageUrl,
+		faq:
+			faqItems.length > 0
+				? faqItems.map((item) => ({
+						question: text(item.title),
+						answer: text(item.body),
+					}))
+				: fallback.faq,
+		pricing:
+			pricingItems.length > 0
+				? pricingItems.map((item) => ({
+						name: text(item.title),
+						summary: text(item.summary),
+						features: Array.isArray(item.data?.features)
+							? item.data.features.filter(
+									(feature): feature is string =>
+										typeof feature === "string" && feature.trim().length > 0,
+								)
+							: [],
+						popular: item.data?.popular === true,
+						ctaHref: text(item.data?.ctaHref) || "/lien-he",
+						priceLabel: text(item.data?.priceLabel),
+					}))
+				: fallback.pricing,
+		announcement: settings.operations?.announcementEnabled
+			? pickLocale(
+					settings,
+					"operations",
+					"announcementVi",
+					"announcementEn",
+					locale,
+				)
+			: "",
+		announcementHref: text(settings.operations?.announcementHref),
+		maintenance: settings.operations?.maintenanceEnabled
+			? pickLocale(
+					settings,
+					"operations",
+					"maintenanceVi",
+					"maintenanceEn",
+					locale,
+				)
+			: "",
+		footerText: pickLocale(settings, "footer", "textVi", "textEn", locale),
+		theme: {
+			primaryColor: text(settings.theme?.primaryColor),
+			accentColor: text(settings.theme?.accentColor),
+			backgroundColor: text(settings.theme?.backgroundColor),
+		},
+		menuItems: localItems("menu-item")
+			.filter((item) => text(item.title) && text(item.data?.href))
+			.map((item) => ({
+				label: text(item.title),
+				href: text(item.data?.href),
+			})),
+	};
+	return resolved;
+}
+
+export function merPlatformApiBase(): string {
+	const fromEnv =
+		typeof process !== "undefined"
+			? process.env.MER_API_URL || process.env.NEXT_PUBLIC_MER_API_URL
+			: undefined;
+	return (fromEnv || "https://api.mercms.shop/api/v1").replace(/\/+$/, "");
+}
+
+export function merPlatformSiteKey(): string {
+	const fromEnv =
+		typeof process !== "undefined"
+			? process.env.NEXT_PUBLIC_MER_PLATFORM_SITE_KEY
+			: undefined;
+	return (fromEnv || "mercms").trim().toLowerCase();
+}
+
+/**
+ * Fetch published content; returns null on any failure so callers use
+ * their built-in fallback. Short timeout: the public page must never
+ * wait on the admin API.
+ */
+export async function fetchMerPlatformContent(
+	locale?: MerPlatformLocale,
+	fetchImpl: typeof fetch = fetch,
+): Promise<MerPlatformPublicContent | null> {
+	try {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 2500);
+		try {
+			const response = await fetchImpl(
+				`${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/content${locale ? `?locale=${locale}` : ""}`,
+				{
+					signal: controller.signal,
+					headers: { accept: "application/json" },
+					next: { revalidate: 60 },
+				} as RequestInit,
+			);
+			if (!response.ok) return null;
+			const payload = (await response.json()) as {
+				data?: MerPlatformPublicContent;
+			};
+			const data = payload?.data;
+			if (!data || typeof data !== "object" || !data.settings) return null;
+			return data;
+		} finally {
+			clearTimeout(timer);
+		}
+	} catch {
+		return null;
+	}
+}

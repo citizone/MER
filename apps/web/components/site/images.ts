@@ -29,6 +29,45 @@ export interface SiteImage {
 	altKey: LandingKey;
 }
 
+/* ---------------- Poster (text) vs photo fit ----------------
+ * Some artwork carries baked-in headline text or UI text at its
+ * edges: fanpage/day-13 article posters, the launch/backend
+ * posters, admin-screen and project/Figma screenshots. Cropping
+ * those with object-fit: cover into a frame of another ratio cuts
+ * headline lines off (the square day-13 posters in the wide
+ * featured frame, portrait posters in 16/9 cards, thumbnails).
+ * Those files must always render whole and centred
+ * (object-fit: contain over an espresso/gold gradient that fills
+ * the frame); plain editorial photos keep cover.
+ *
+ * Classification is by file-name family, the single registry
+ * below. Render sites tag the <Image>/<img> with
+ * data-fit={imageFit(src)}; app/globals.css keys the contain
+ * treatment off that attribute (plus the same prefixes in src as
+ * a safety net for any site that forgets the tag). New poster
+ * artwork: keep one of these prefixes, or add its prefix here
+ * AND to the selector list in globals.css. */
+export type ImageFit = "poster" | "photo";
+
+export const POSTER_IMAGE_PREFIXES = [
+	"mer-day13-",
+	"mer-fanpage-",
+	"mer-poster-",
+	"mer-admin-",
+	"mer-shot-",
+	"mer-figma-",
+	"mer-ba-",
+] as const;
+
+export function isPosterImage(src: string): boolean {
+	const file = src.split("/").pop() ?? src;
+	return POSTER_IMAGE_PREFIXES.some((prefix) => file.startsWith(prefix));
+}
+
+export function imageFit(src: string): ImageFit {
+	return isPosterImage(src) ? "poster" : "photo";
+}
+
 /* ---------------- Path constants (apps/web/public/images/) ---------------- */
 
 export const IMG_RETAIL_POS = "/images/mer-img-retail-pos.svg";
@@ -495,7 +534,7 @@ function groupToken(group: string): string {
  * "slug#group" with a Wang-hash avalanche finalizer, rotated over all
  * 18 visuals. The avalanche step decorrelates alphabetically adjacent
  * slugs (platform-*, payment-*, ...) so neighbours in the default
- * product list do not repeat: measured on the current 59 modules,
+ * product list do not repeat: measured on the current 60 modules,
  * 0 of 58 adjacent pairs share an image and all 18 images are used
  * (1-7 modules per image). Pass product.groupVi or product.groupEn;
  * both hash identically.

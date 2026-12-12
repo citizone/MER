@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import Script from "next/script";
 import type { ReactNode } from "react";
 import { landingText } from "../components/landing/locales";
@@ -8,7 +9,27 @@ import {
 	organizationJsonLd,
 	websiteJsonLd,
 } from "../components/site/jsonld";
+import { ogImageUrl } from "../components/site/seo";
 import "./globals.css";
+
+/**
+ * Self-hosted brand fonts via next/font: no render-blocking Google
+ * Fonts stylesheet, no third-party font request, automatic preload
+ * and size-adjusted fallbacks (less CLS). Vietnamese subsets are
+ * required — the canonical page language is vi.
+ */
+const beVietnamPro = Be_Vietnam_Pro({
+	subsets: ["vietnamese", "latin"],
+	weight: ["400", "500", "600", "700", "800"],
+	display: "swap",
+	variable: "--font-be-vietnam",
+});
+const playfairDisplay = Playfair_Display({
+	subsets: ["vietnamese", "latin"],
+	weight: ["700", "800", "900"],
+	display: "swap",
+	variable: "--font-playfair",
+});
 
 /**
  * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
@@ -40,12 +61,20 @@ const GOOGLE_TAG = `(function () {
  * carries no blanket noindex — pages set their own metadata (the landing
  * page builds its SEO via @mer/ui buildSeoMetadata).
  *
- * The Be Vietnam Pro brand font and Playfair Display (display serif
- * with a Vietnamese subset, used for the MER wordmark/headings) are
- * loaded here. Landing styles are a scoped CSS module
+ * Be Vietnam Pro and Playfair Display are self-hosted above.
+ * Landing styles are a scoped CSS module
  * (components/landing/landing.module.css); the old Velzon Bootstrap
  * landing stylesheet is no longer loaded.
  */
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	themeColor: "#1d0f05",
+	colorScheme: "light",
+};
+
+const defaultOgImage = ogImageUrl(landingText.vi["mer.landing.seoTitle"]);
+
 export const metadata: Metadata = {
 	metadataBase: new URL("https://mercms.shop"),
 	title: {
@@ -54,37 +83,63 @@ export const metadata: Metadata = {
 	},
 	description: landingText.vi["mer.landing.seoDescriptionShort"],
 	applicationName: "MER Platform",
-	icons: {
-		icon: "/images/mer-badge.svg",
-		apple: "/images/mer-badge.svg",
-	},
+	authors: [{ name: "MER Team", url: "https://mercms.shop/portfolio" }],
+	creator: "MER Team",
+	publisher: "MER Platform",
+	// Favicon / apple-touch icon come from app/icon.tsx and
+	// app/apple-icon.tsx (raster PNG; Google prefers raster favicons).
 	manifest: "/manifest.webmanifest",
-	robots: { index: true, follow: true },
+	robots: {
+		index: true,
+		follow: true,
+		googleBot: {
+			index: true,
+			follow: true,
+			"max-image-preview": "large",
+			"max-snippet": -1,
+			"max-video-preview": -1,
+		},
+	},
 	openGraph: {
 		siteName: "MER Platform",
 		type: "website",
 		locale: "vi_VN",
+		images: [
+			{
+				url: defaultOgImage,
+				width: 1200,
+				height: 630,
+				alt: landingText.vi["mer.landing.seoTitle"],
+				type: "image/png",
+			},
+		],
 	},
-	twitter: { card: "summary_large_image" },
+	twitter: {
+		card: "summary_large_image",
+		images: [
+			{ url: defaultOgImage, alt: landingText.vi["mer.landing.seoTitle"] },
+		],
+	},
+	// Search-engine ownership verification without a code change:
+	// set GOOGLE_SITE_VERIFICATION / BING_SITE_VERIFICATION in the
+	// VPS .env (values from Search Console / Bing Webmaster Tools).
+	verification: {
+		...(process.env.GOOGLE_SITE_VERIFICATION
+			? { google: process.env.GOOGLE_SITE_VERIFICATION }
+			: {}),
+		...(process.env.BING_SITE_VERIFICATION
+			? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }
+			: {}),
+	},
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
 	return (
-		<html lang="vi">
+		<html lang="vi" className={`${beVietnamPro.variable} ${playfairDisplay.variable}`}>
 			<head>
-				<Script id="google-tag" strategy="beforeInteractive">
+				<Script id="google-tag" strategy="afterInteractive">
 					{GOOGLE_TAG}
 				</Script>
-				<link rel="preconnect" href="https://fonts.googleapis.com" />
-				<link
-					rel="preconnect"
-					href="https://fonts.gstatic.com"
-					crossOrigin="anonymous"
-				/>
-				<link
-					href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap"
-					rel="stylesheet"
-				/>
 			</head>
 			<body>
 				<JsonLd data={organizationJsonLd} />

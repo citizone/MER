@@ -13,6 +13,7 @@ import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { useLanguage } from "./language";
 import type { Localized } from "./content";
+import { imageFit } from "./images";
 
 const L = (vi: string, en: string): Localized => ({ vi, en });
 
@@ -226,6 +227,7 @@ export function EstimatorGuide() {
 <Link href="/bang-gia" className={site.imgLink} aria-label={pick(section.alt)}>
 								<Image
 									src={section.image}
+									data-fit={imageFit(section.image)}
 									alt={pick(section.alt)}
 									width={800}
 									height={600}

@@ -228,7 +228,7 @@ export const PAIN_ARTICLES_4: PainArticle[] = [
 		},
 		date: "2026-12-11",
 		readingMinutes: 8,
-		image: "/images/mer-pain-finance-report.svg",
+		image: "/images/mer-fanpage-tu-3-trieu-toi-vai-ty.svg",
 		imageAlt: {
 			vi: "Báo cáo phân bổ chi phí đầu tư website, app và ERP theo phạm vi",
 			en: "Report allocating website, app and ERP investment cost by scope",

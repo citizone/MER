@@ -48,11 +48,23 @@ async function bootstrap() {
 				hardening.rateLimitMax,
 				hardening.rateLimitWindowMs,
 			);
+	// The credential-free demo auto-login routes count against their
+	// own much tighter per-IP cap, in the same shared store.
+	const demoRateLimiter = hardening.rateLimitSharedStore
+		? new PostgresRateLimiter(
+				db,
+				hardening.demoRateLimitMax,
+				hardening.rateLimitWindowMs,
+			)
+		: new FixedWindowRateLimiter(
+				hardening.demoRateLimitMax,
+				hardening.rateLimitWindowMs,
+			);
 	console.log(
 		`rate limit store: ${hardening.rateLimitSharedStore ? "postgres (shared)" : "in-process"}`,
 	);
 	app.use(createRequestContextMiddleware(hardening));
-	app.use(createRateLimitMiddleware(hardening, rateLimiter));
+	app.use(createRateLimitMiddleware(hardening, rateLimiter, demoRateLimiter));
 	app.use(createJsonBodyMiddleware(hardening));
 	app.setGlobalPrefix("api");
 	// CORS (ARCH-20): env-driven allowlist — apex + admin subdomain by

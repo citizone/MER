@@ -63,6 +63,10 @@
 	border-color: rgba(90, 52, 24, 0.14);
 }
 
+.resultLine h2 {
+	font-size: 1rem;
+	margin: 0;
+}
 .resultLine {
 	display: flex;
 	align-items: center;
@@ -175,7 +179,7 @@
 
 .cardBody h3 {
 	margin: 0;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: 1.22rem;
 	line-height: 1.28;
 	color: var(--espresso-2, #2a1706);
@@ -292,7 +296,7 @@
 
 .lightboxBody h2 {
 	margin: 0;
-	font-family: "Playfair Display", "Be Vietnam Pro", serif;
+	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: 1.5rem;
 	line-height: 1.25;
 	color: var(--espresso-2, #2a1706);

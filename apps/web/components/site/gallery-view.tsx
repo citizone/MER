@@ -18,6 +18,7 @@ import { matchesSearch, useLanguage, type Localized } from "./language";
 import { GALLERY_ITEMS, GALLERY_TOPICS, galleryTopicLabel, type GalleryItem, type GalleryTopicId } from "./gallery";
 import { Breadcrumb, ContactChannels, Squiggle } from "./ui";
 import { useViewMode, ViewToggle } from "./explorer";
+import { imageFit } from "./images";
 
 const UI = {
 	kicker: { vi: "Thư viện hình ảnh MER", en: "MER image gallery" },
@@ -95,6 +96,7 @@ function GalleryCard({
 			>
 				<Image
 					src={item.src}
+					data-fit={imageFit(item.src)}
 					alt={pick(item.alt)}
 					width={800}
 					height={600}
@@ -197,6 +199,7 @@ export function GalleryView() {
 <Link href="/san-pham" className={site.imgLink} aria-label={pick(GALLERY_ITEMS[1]!.alt)}>
 						<Image
 							src="/images/mer-pain-erp-command.svg"
+							data-fit={imageFit("/images/mer-pain-erp-command.svg")}
 							alt={pick(GALLERY_ITEMS[1]!.alt)}
 							width={800}
 							height={600}
@@ -253,9 +256,9 @@ export function GalleryView() {
 					</ul>
 
 					<div className={gallery.resultLine} aria-live="polite">
-						<span>
+						<h2>
 							{items.length} {pick(UI.results)}
-						</span>
+						</h2>
 						{query || topic ? (
 							<button
 								type="button"
@@ -340,6 +343,7 @@ export function GalleryView() {
 							<button type="button" className={gallery.lightboxImgBtn} onClick={() => step(1)} aria-label={pick(UI.next)}>
 								<Image
 									src={openItem.src}
+									data-fit={imageFit(openItem.src)}
 								alt={pick(openItem.alt)}
 								width={800}
 								height={600}

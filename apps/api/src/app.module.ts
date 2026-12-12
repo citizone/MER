@@ -28,6 +28,7 @@ import {
 	ManufacturingQualityModule,
 	MarketingAutomationModule,
 	MultiCompanyModule,
+	MerPlatformModule,
 	NotificationsModule,
 	OmnichannelModule,
 	BankQrPaymentsModule,
@@ -66,6 +67,7 @@ import { DATABASE, createDatabase } from "@mer/backend-platform";
 import { ApiErrorFilter } from "./api-error.filter";
 import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
+import { DemoAdminBootstrapService } from "./bootstrap/demo-admin-bootstrap.service";
 import { SessionGuard } from "./session.guard";
 
 @Global()
@@ -107,6 +109,7 @@ class DatabaseModule {}
 		ExecutiveWorkspaceModule,
 		ReleaseProgressModule,
 		MultiCompanyModule,
+		MerPlatformModule,
 		NotificationsModule,
 		ServicesBookingModule,
 		FnbKitchenModule,
@@ -146,6 +149,9 @@ class DatabaseModule {}
 		{ provide: APP_FILTER, useClass: ApiErrorFilter },
 		{ provide: APP_INTERCEPTOR, useClass: ActorIdentityInterceptor },
 		FirstRunBootstrapService,
+		// After first-run: the real organisation must exist before
+		// the public demo org is ensured (see demo bootstrap docs).
+		DemoAdminBootstrapService,
 	],
 })
 export class AppModule {}

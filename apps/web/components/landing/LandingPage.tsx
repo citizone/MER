@@ -28,17 +28,27 @@ import { ARTICLES as SITE_ARTICLES } from "../site/content";
 import { RecentlyViewed } from "../site/explorer";
 import {
 	BeforeAfter,
-	BentoCapabilities,
 	CountUp,
 	JourneyTimeline,
-	Packages,
 	ProjectMarquee,
 	Reveal,
 } from "../site/premium";
+import { PRICING_PACKAGES } from "../site/pricing";
 import { PROJECTS } from "../site/projects";
-import { ContactChannels, LeaderChips, LeaderMessage, ProjectCard } from "../site/ui";
+import { ContactChannels, LeaderMessage, ProjectCard } from "../site/ui";
+import { AdminShowcase } from "../site/admin-showcase";
+import { DemoEnterButton } from "../site/demo-enter";
+import {
+	ProofSection,
+	ValueCtaSection,
+	WhyWorthItSection,
+} from "../site/value-sections";
 import siteStyles from "../site/site.module.css";
 import { JsonLd, faqJsonLd } from "../site/jsonld";
+import {
+	resolveMerPlatformContent,
+	type MerPlatformPublicContent,
+} from "../site/mer-platform";
 import {
 	articleImage,
 	categoryImage,
@@ -46,11 +56,14 @@ import {
 	galleryImages,
 	heroImage,
 	lookupImage,
+	imageErpDashboard,
 	imageFigmaCode,
+	imageHandover,
 	imageMaintenance,
 	imageQaTesting,
 	imageTeamLeader,
 	processImage,
+	imageFit,
 } from "../site/images";
 
 /** Photos per industry/project live in ../site/images (one image per
@@ -160,6 +173,41 @@ const FAQS: { q: LandingKey; a: LandingKey }[] = [
 	{ q: "mer.landing.faq5Q", a: "mer.landing.faq5A" },
 ];
 
+/** Why MER: six image cards (whole card is a link). */
+const WHY_CARDS: {
+	title: LandingKey;
+	text: LandingKey;
+	image: typeof imageFigmaCode;
+	href: string;
+}[] = [
+	{ title: "mer.landing.why1Title", text: "mer.landing.why1Text", image: imageFigmaCode, href: "/du-an?loai=figma" },
+	{ title: "mer.landing.why2Title", text: "mer.landing.why2Text", image: imageErpDashboard, href: "/san-pham" },
+	{ title: "mer.landing.why3Title", text: "mer.landing.why3Text", image: imageTeamLeader, href: "/portfolio" },
+	{ title: "mer.landing.why4Title", text: "mer.landing.why4Text", image: imageQaTesting, href: "/huong-dan" },
+	{ title: "mer.landing.why5Title", text: "mer.landing.why5Text", image: imageMaintenance, href: "/lien-he" },
+	{ title: "mer.landing.why6Title", text: "mer.landing.why6Text", image: imageHandover, href: "/dat-lich-tu-van" },
+];
+
+/** Technology ecosystem actually used across MER projects. */
+const TECH_STACK: { name: string; href: string }[] = [
+	{ name: "Next.js", href: "/san-pham" },
+	{ name: "React", href: "/san-pham" },
+	{ name: "TypeScript", href: "/san-pham" },
+	{ name: "Node.js", href: "/san-pham" },
+	{ name: "Laravel", href: "/du-an" },
+	{ name: "PHP", href: "/du-an" },
+	{ name: "PostgreSQL", href: "/san-pham" },
+	{ name: "MySQL", href: "/du-an" },
+	{ name: "MongoDB", href: "/du-an" },
+	{ name: "Redis", href: "/san-pham" },
+	{ name: "Docker", href: "/san-pham" },
+	{ name: "REST API", href: "/san-pham" },
+	{ name: "Figma", href: "/du-an?loai=figma" },
+	{ name: "SEO", href: "/bai-viet" },
+	{ name: "Design \u00b7 Dev \u00b7 QA", href: "/portfolio" },
+	{ name: "VI / EN", href: "/giai-phap" },
+];
+
 function Squiggle({ className }: { className?: string }) {
 	return (
 		<svg
@@ -181,8 +229,33 @@ function Squiggle({ className }: { className?: string }) {
 	);
 }
 
-const LandingPage = () => {
-	const { t, pick } = useLanguage();
+const LandingPage = ({
+	platformContent = null,
+}: {
+	/** Published admin-managed content (mer-platform); null = fallback. */
+	platformContent?: MerPlatformPublicContent | null;
+}) => {
+	const { t, pick, language } = useLanguage();
+	const managed = resolveMerPlatformContent(
+		{
+			heroKicker: t("mer.landing.heroKicker"),
+			heroTitle: `${t("mer.landing.heroTitleA")} ${t("mer.landing.heroTitleB")}`,
+			heroLead: t("mer.landing.heroLead"),
+			ctaLabel: t("mer.landing.heroCtaEstimate"),
+			ctaHref: "/uoc-tinh-chi-phi",
+			zaloUrl: "https://zalo.me/0938788091",
+			zaloLabel: t("mer.landing.contactZalo"),
+			messengerUrl: "https://m.me/subin.subin.90",
+			seoTitle: t("mer.landing.seoTitle"),
+			seoDescription: t("mer.landing.seoDescription"),
+			ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+			faq: FAQS.map((faq) => ({ question: t(faq.q), answer: t(faq.a) })),
+			pricing: [],
+		},
+		platformContent,
+		language,
+	);
+	const faqRows = managed.faq;
 	const [openFaq, setOpenFaq] = useState(0);
 	const [selectedPack, setSelectedPack] = useState(PACKS[1]!.id);
 	const [selectedNeed, setSelectedNeed] = useState<LandingKey>(NEEDS[0]!);
@@ -214,6 +287,17 @@ const LandingPage = () => {
 
 	return (
 		<>
+			{managed.announcement || managed.maintenance ? (
+				<p role="status" className={styles.announcementBar}>
+					{managed.maintenance || managed.announcement}
+					{managed.announcementHref ? (
+						<>
+							{" "}
+							<Link href={managed.announcementHref}>{managed.ctaLabel}</Link>
+						</>
+					) : null}
+				</p>
+			) : null}
 			{/* Hero: full-bleed espresso with the MER poster, pill
                 action bar overlapping the lower edge. */}
 			<section className={styles.hero}>
@@ -222,55 +306,60 @@ const LandingPage = () => {
 				/>
 				<div className={styles.heroInner}>
 					<div className={styles.heroCopy}>
-						<p className={styles.kicker}>
-							{t("mer.landing.heroKicker")}
-						</p>
+						<p className={styles.kicker}>{managed.heroKicker}</p>
 						<h1 className={styles.heroTitle}>
-							<span className={styles.heroMer}>MER</span>
-							<span>{t("mer.landing.heroTitleA")}</span>
-							<span className={styles.heroGold}>
-								{t("mer.landing.heroTitleB")}
-							</span>
+							{managed.fromApi ? (
+							<span>{managed.heroTitle}</span>
+						) : (
+							<>
+								<span>{t("mer.landing.heroTitleA")}</span>
+								<span className={styles.heroGold}>
+									{t("mer.landing.heroTitleB")}
+								</span>
+							</>
+						)}
 						</h1>
-						<p className={styles.heroLead}>
-							{t("mer.landing.heroLead")}
-						</p>
+						<p className={styles.heroLead}>{managed.heroLead}</p>
 						<ul className={styles.heroPoints}>
 							<li>{t("mer.landing.heroPoint1")}</li>
 							<li>{t("mer.landing.heroPoint2")}</li>
 							<li>{t("mer.landing.heroPoint3")}</li>
 						</ul>
 						<div className={styles.heroCtas}>
-							<Link href="/uoc-tinh-chi-phi" className={styles.btnGold}>
-								{t("mer.landing.heroCtaEstimate")}
+							<DemoEnterButton className={styles.btnGold}>
+								{t("mer.landing.heroCtaDemo")}
+							</DemoEnterButton>
+							<Link href={managed.ctaHref} className={styles.btnBrown}>
+								{managed.ctaLabel}
 							</Link>
 							<Link href="/du-an" className={styles.btnBrown}>
 								{t("mer.landing.heroCtaProjects")}
 							</Link>
 						</div>
-						<dl className={styles.stats}>
-							<div>
-								<dt><CountUp value={59} /></dt>
-								<dd>{t("mer.landing.statModules")}</dd>
-							</div>
-							<div>
-								<dt><CountUp value={1371} /></dt>
-								<dd>{t("mer.landing.statRoutes")}</dd>
-							</div>
-							<div>
-								<dt>VI/EN</dt>
-								<dd>{t("mer.landing.statLanguages")}</dd>
-							</div>
-							<div>
-								<dt>{t("mer.landing.statTestsValue")}</dt>
-								<dd>{t("mer.landing.statTests")}</dd>
-							</div>
-						</dl>
+					<dl className={styles.stats}>
+						<div>
+							<dt><CountUp value={35} /></dt>
+							<dd>{t("mer.landing.statProjects")}</dd>
+						</div>
+						<div>
+							<dt><CountUp value={60} /></dt>
+							<dd>{t("mer.landing.statModules")}</dd>
+						</div>
+						<div>
+							<dt><CountUp value={1389} /></dt>
+							<dd>{t("mer.landing.statRoutes")}</dd>
+						</div>
+						<div>
+							<dt><CountUp value={18} /></dt>
+							<dd>{t("mer.landing.bentoStatIndustries")}</dd>
+						</div>
+					</dl>
 					</div>
 					<figure className={styles.heroPoster}>
 <Link href="/du-an" className={styles.imgLink} aria-label={t("mer.landing.imgCtaProject")}>
 						<Image
 							src={heroImage.src}
+							data-fit={imageFit(heroImage.src)}
 							alt={t("mer.landing.heroPosterAlt")}
 							width={900}
 							height={1125}
@@ -331,7 +420,6 @@ const LandingPage = () => {
 
 			<ProjectMarquee />
 
-			<BentoCapabilities />
 
 			{/* Intro: alternating image/text with numbered circles. */}
 			<section className={styles.section} id="platform">
@@ -343,6 +431,7 @@ const LandingPage = () => {
 <Link href="/giai-phap" className={styles.imgLink} aria-label={t("mer.landing.menuAllSolutions")}>
 						<Image
 							src={processImage.src}
+							data-fit={imageFit(processImage.src)}
 							alt={t(processImage.altKey)}
 							width={900}
 							height={1125}
@@ -395,66 +484,36 @@ const LandingPage = () => {
 				</div>
 			</section>
 
-			{/* Full-width CTA band in MER wood/gold. */}
-			<section className={styles.ctaBand}>
+			{/* Why MER: six image cards + leader message. */}
+			<section className={`${styles.section} ${styles.sectionTint}`} id="why-mer">
 				<div className={styles.container}>
-					<h2>{t("mer.landing.ctaBandTitle")}</h2>
-					<p>{t("mer.landing.ctaBandText")}</p>
-					<ContactChannels formHref="#contact" />
-				</div>
-			</section>
-
-			{/* Mosaic gallery of project photos. */}
-			<section className={styles.section}>
-				<div className={styles.container}>
-					<p className={styles.kickerDark}>
-						{t("mer.landing.galleryKicker")}
-					</p>
-					<h2 className={styles.h2}>
-						{t("mer.landing.galleryTitle")}
-					</h2>
-					<p className={styles.lead}>
-						{t("mer.landing.galleryLead")}
-					</p>
-					<div className={styles.mosaic}>
-						{galleryImages.map((item, index) => (
-							<Link
-								key={item.src}
-								href={item.href}
-								className={`${styles.mosaicTile} ${
-									index === 1 || index === 4 || index === 7
-										? styles.mosaicTall
-										: ""
-								}`}
-								aria-label={`${t(item.captionKey)} — ${t(item.ctaKey)}`}
-							>
-								<figure>
-									<Image
-										src={item.src}
-										alt={t(item.altKey)}
-										width={800}
-										height={600}
-										sizes="(max-width: 640px) 46vw, (max-width: 1024px) 46vw, 300px"
-									/>
-									<figcaption>
-										<span>{t(item.captionKey)}</span>
-										<em>{t(item.ctaKey)} →</em>
-									</figcaption>
-								</figure>
-							</Link>
+					<p className={styles.kickerDark}>{t("mer.landing.whyMerKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.whyMerTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.whyMerLead")}</p>
+					<div className={styles.whyGrid}>
+						{WHY_CARDS.map((card) => (
+							<article key={card.title} className={styles.whyCard}>
+								<Link href={card.href} className={styles.whyCardLink} aria-label={t(card.title)}>
+									<Image src={card.image.src} data-fit={imageFit(card.image.src)} alt={t(card.image.altKey)} width={640} height={420} sizes="(max-width: 640px) 92vw, 380px" />
+									<span className={styles.whyCardBody}>
+										<strong>{t(card.title)}</strong>
+										<span>{t(card.text)}</span>
+									</span>
+								</Link>
+							</article>
 						))}
 					</div>
-					<p className={styles.mosaicCta}>
-						<Link href="/thu-vien-hinh-anh" className={styles.btnGold}>
-							{t("mer.landing.imgCtaGallery")} →
+					<LeaderMessage />
+					<p>
+						<Link href="/portfolio" className={styles.btnGold}>
+							{t("mer.landing.navPortfolio")} →
 						</Link>
 					</p>
 				</div>
 			</section>
 
-			<BeforeAfter />
-
-			<JourneyTimeline />
+			{/* Why the money is worth it (stream G value story). */}
+			<WhyWorthItSection />
 
 			{/* Industry pack cards: visual top, text below. */}
 			<section
@@ -485,6 +544,7 @@ const LandingPage = () => {
 									<Link href={`/giai-phap/${PACK_CATEGORY[pack.id]}`} className={styles.imgLink} aria-label={t(pack.title)}>
 										<Image
 									src={lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").src}
+									data-fit={imageFit(lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").src)}
 									alt={t(lookupImage(categoryImage, PACK_CATEGORY[pack.id] ?? "").altKey)}
 									width={640}
 									height={360}
@@ -529,6 +589,48 @@ const LandingPage = () => {
 				</div>
 			</section>
 
+			{/* Service packages: 4 columns, real reference ranges. */}
+			<section className={styles.section} id="packages">
+				<div className={styles.container}>
+					<Reveal>
+						<p className={styles.kickerDark}>{t("mer.landing.packagesKicker")}</p>
+						<h2 className={styles.h2}>{t("mer.landing.packagesTitle")}</h2>
+						<p className={styles.lead}>{t("mer.landing.packagesLead")}</p>
+					</Reveal>
+					<div className={styles.pkgGridHome}>
+						{PRICING_PACKAGES.map((pkg) => {
+							const [low, high] = pkg.budgetMillionVnd;
+							const fmt = (value: number) =>
+								value >= 1000
+									? `${(value / 1000).toLocaleString("vi-VN")} ${t("mer.landing.pkgBillionUnit")}`
+									: `${value} ${t("mer.landing.pkgMillionUnit")}`;
+							return (
+								<article key={pkg.id} className={`${styles.pkgCardHome} ${pkg.popular ? styles.pkgPopularHome : ""}`}>
+									{pkg.popular ? <span className={styles.pkgBadgeHome}>{t("mer.landing.pkgPopular")}</span> : null}
+									<h3>{pick(pkg.name)}</h3>
+									<p className={styles.pkgTagline}>{pick(pkg.tagline)}</p>
+									<p className={styles.pkgBudgetLabel}>{t("mer.landing.pkgBudgetLabel")}</p>
+									<p className={styles.pkgBudget}>{fmt(low)} – {fmt(high)}</p>
+									<p className={styles.pkgWeeks}>{t("mer.landing.pkgWeeksLabel")}: {pkg.weeks[0]}–{pkg.weeks[1]} {t("mer.landing.pkgWeeksUnit")}</p>
+									<ul>
+										{pkg.includes.slice(0, 4).map((item) => (
+											<li key={pick(item)}>{pick(item)}</li>
+										))}
+									</ul>
+									<Link className={styles.btnGold} href={`/lien-he?goi=${encodeURIComponent(pick(pkg.name))}`}>
+										{t("mer.landing.pkgCta")}
+									</Link>
+								</article>
+							);
+						})}
+					</div>
+					<p className={styles.pkgNoteHome}>{t("mer.landing.pkgNote")}</p>
+					<p>
+						<Link href="/bang-gia" className={styles.btnBrown}>{t("mer.landing.seePricing")} →</Link>
+					</p>
+				</div>
+			</section>
+
 			{/* Process timeline. */}
 			<section className={styles.section} id="process">
 				<div className={styles.container}>
@@ -544,46 +646,14 @@ const LandingPage = () => {
 					<ol className={styles.process}>
 						{PROCESS.map((step, index) => (
 							<li key={step.title}>
-								<span className={styles.numberCircle}>
-									{index + 1}
+								<span className={styles.processNumber} aria-hidden="true">
+									{String(index + 1).padStart(2, "0")}
 								</span>
 								<h3>{t(step.title)}</h3>
 								<p>{t(step.text)}</p>
 							</li>
 						))}
 					</ol>
-				</div>
-			</section>
-
-			{/* Why MER: visual-first leader message. */}
-			<section className={`${styles.section} ${styles.sectionTint}`} id="why-mer">
-				<div className={styles.container}>
-					<p className={styles.kickerDark}>{t("mer.landing.whyMerKicker")}</p>
-					<h2 className={styles.h2}>{t("mer.landing.whyMerTitle")}</h2>
-					<p className={styles.lead}>{t("mer.landing.whyMerLead")}</p>
-					<LeaderMessage />
-					<p>
-						<Link href="/portfolio" className={styles.btnGold}>
-							{t("mer.landing.navPortfolio")} →
-						</Link>
-					</p>
-					<div className={siteStyles.cardGrid}>
-						{[imageTeamLeader, imageFigmaCode, imageQaTesting, imageMaintenance].map(
-							(image) => (
-								<figure key={image.src} className={siteStyles.heroVisual}>
-<Link href="/portfolio" className={siteStyles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
-									<Image
-										src={image.src}
-										alt={t(image.altKey)}
-										width={800}
-										height={600}
-										sizes="(max-width: 640px) 92vw, 380px"
-									/>
-								</Link>
-</figure>
-							),
-						)}
-					</div>
 				</div>
 			</section>
 
@@ -600,7 +670,7 @@ const LandingPage = () => {
 						{t("mer.landing.homeProjectsLead")}
 					</p>
 					<div className={siteStyles.cardGrid}>
-						{PROJECTS.slice(0, 3).map((project) => (
+						{PROJECTS.slice(0, 6).map((project) => (
 							<ProjectCard key={project.slug} project={project} />
 						))}
 					</div>
@@ -609,6 +679,98 @@ const LandingPage = () => {
 							{t("mer.landing.viewAllProjects")} →
 						</Link>
 					</p>
+				</div>
+			</section>
+
+			{/* Mosaic gallery of project photos. */}
+			<section className={styles.section}>
+				<div className={styles.container}>
+					<p className={styles.kickerDark}>
+						{t("mer.landing.galleryKicker")}
+					</p>
+					<h2 className={styles.h2}>
+						{t("mer.landing.galleryTitle")}
+					</h2>
+					<p className={styles.lead}>
+						{t("mer.landing.galleryLead")}
+					</p>
+					<div className={styles.mosaic}>
+						{galleryImages.map((item, index) => (
+							<Link
+								key={item.src}
+								href={item.href}
+								className={`${styles.mosaicTile} ${
+									index === 1 || index === 4 || index === 7
+										? styles.mosaicTall
+										: ""
+								}`}
+								aria-label={`${t(item.captionKey)} — ${t(item.ctaKey)}`}
+							>
+								<figure>
+									<Image
+										src={item.src}
+										data-fit={imageFit(item.src)}
+										alt={t(item.altKey)}
+										width={800}
+										height={600}
+										sizes="(max-width: 640px) 46vw, (max-width: 1024px) 46vw, 300px"
+									/>
+									<figcaption>
+										<span>{t(item.captionKey)}</span>
+										<em>{t(item.ctaKey)} →</em>
+									</figcaption>
+								</figure>
+							</Link>
+						))}
+					</div>
+					<p className={styles.mosaicCta}>
+						<Link href="/thu-vien-hinh-anh" className={styles.btnGold}>
+							{t("mer.landing.imgCtaGallery")} →
+						</Link>
+					</p>
+				</div>
+			</section>
+
+			{/* Admin interfaces the team builds (illustrations, labelled). */}
+			<AdminShowcase />
+			<BeforeAfter />
+
+			<JourneyTimeline />
+
+			{/* Real evidence: verifiable numbers, no testimonials. */}
+			<section className={styles.section} id="evidence">
+				<div className={styles.container}>
+					<p className={styles.kickerDark}>{t("mer.landing.evidenceKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.evidenceTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.evidenceLead")}</p>
+					<dl className={styles.evidenceGrid}>
+						<div><dt><CountUp value={35} /></dt><dd>{t("mer.landing.statProjects")}</dd></div>
+						<div><dt><CountUp value={60} /></dt><dd>{t("mer.landing.statModules")}</dd></div>
+						<div><dt><CountUp value={1389} /></dt><dd>{t("mer.landing.statRoutes")}</dd></div>
+						<div><dt><CountUp value={18} /></dt><dd>{t("mer.landing.bentoStatIndustries")}</dd></div>
+					</dl>
+					<p className={styles.evidenceCtas}>
+						<Link href="/du-an" className={styles.btnGold}>{t("mer.landing.viewAllProjects")} →</Link>
+						<Link href="/san-pham" className={styles.btnBrown}>{t("mer.landing.menuAllModules")} →</Link>
+					</p>
+				</div>
+			</section>
+
+			<ProofSection />
+
+			{/* Technology ecosystem grid. */}
+			<section className={`${styles.section} ${styles.sectionTint}`} id="technology">
+				<div className={styles.container}>
+					<p className={styles.kickerDark}>{t("mer.landing.techKicker")}</p>
+					<h2 className={styles.h2}>{t("mer.landing.techTitle")}</h2>
+					<p className={styles.lead}>{t("mer.landing.techLead")}</p>
+					<ul className={styles.techGrid}>
+						{TECH_STACK.map((tech) => (
+							<li key={tech.name}>
+								<Link href={tech.href}>{tech.name}</Link>
+							</li>
+						))}
+					</ul>
 				</div>
 			</section>
 
@@ -636,6 +798,7 @@ const LandingPage = () => {
 								<Link href={`/bai-viet/${article.slug}`} className={styles.imgLink} aria-label={pick(article.title)}>
 <Image
 									src={lookupImage(articleImage, article.slug).src}
+									data-fit={imageFit(lookupImage(articleImage, article.slug).src)}
 									alt={t(lookupImage(articleImage, article.slug).altKey)}
 									width={640}
 									height={480}
@@ -664,24 +827,8 @@ const LandingPage = () => {
 				</div>
 			</section>
 
-			<section className={styles.section} id="packages">
-				<div className={styles.container}>
-					<Reveal>
-						<p className={styles.kickerDark}>{t("mer.landing.packagesKicker")}</p>
-						<h2 className={styles.h2}>{t("mer.landing.packagesTitle")}</h2>
-						<p className={styles.lead}>{t("mer.landing.packagesLead")}</p>
-					</Reveal>
-					<Packages />
-				</div>
-			</section>
-
 			<JsonLd
-				data={faqJsonLd(
-					FAQS.map((faq) => ({
-						question: t(faq.q),
-						answer: t(faq.a),
-					})),
-				)}
+				data={faqJsonLd(faqRows)}
 			/>
 
 			{/* FAQ accordion. */}
@@ -702,10 +849,10 @@ const LandingPage = () => {
 						</a>
 					</div>
 					<div className={styles.faqList}>
-						{FAQS.map((faq, index) => {
+						{faqRows.map((faq, index) => {
 							const open = openFaq === index;
 							return (
-								<div key={faq.q} className={styles.faqItem}>
+								<div key={faq.question} className={styles.faqItem}>
 									<h3>
 										<button
 											type="button"
@@ -715,7 +862,7 @@ const LandingPage = () => {
 												setOpenFaq(open ? -1 : index)
 											}
 										>
-											<span>{t(faq.q)}</span>
+											<span>{faq.question}</span>
 											<span aria-hidden="true">
 												{open ? "\u2212" : "+"}
 											</span>
@@ -723,7 +870,7 @@ const LandingPage = () => {
 									</h3>
 									{open ? (
 										<div id={`mer-faq-${index}`}>
-											<p>{t(faq.a)}</p>
+											<p>{faq.answer}</p>
 										</div>
 									) : null}
 								</div>
@@ -761,6 +908,7 @@ const LandingPage = () => {
 <Link href="/portfolio" className={styles.imgLink} aria-label={t("mer.landing.navPortfolio")}>
 						<Image
 							src={contactImage.src}
+							data-fit={imageFit(contactImage.src)}
 							alt={t(contactImage.altKey)}
 							width={800}
 							height={600}
@@ -769,6 +917,16 @@ const LandingPage = () => {
 						<figcaption>{t("mer.landing.footerSaigon")}</figcaption>
 					</Link>
 </figure>
+				</div>
+			</section>
+			<ValueCtaSection />
+
+			{/* Full-width CTA band in MER wood/gold. */}
+			<section className={styles.ctaBand}>
+				<div className={styles.container}>
+					<h2>{t("mer.landing.ctaBandTitle")}</h2>
+					<p>{t("mer.landing.ctaBandText")}</p>
+					<ContactChannels formHref="#contact" zaloUrl={managed.zaloUrl} zaloLabel={managed.zaloLabel} messengerUrl={managed.messengerUrl} />
 				</div>
 			</section>
 		</>

@@ -26,6 +26,7 @@ import {
 	ManufacturingQualityService,
 	MarketingAutomationService,
 	MediaPublishingService,
+	MerPlatformService,
 	MultiCompanyService,
 	PaymentGatewaysService,
 	NotificationsService,
@@ -143,7 +144,10 @@ export const SEED_MODULE_COVERAGE: Readonly<
 		status: "core",
 		note: "core seeder: shifts + POS orders (open shift reused for F&B)",
 	},
-	accounting: { status: "core", note: "core seeder: journals via checkout/payroll" },
+	accounting: {
+		status: "core",
+		note: "core seeder: journals via checkout/payroll",
+	},
 	purchasing: {
 		status: "seeded",
 		note: "suppliers (active/inactive), PO draft/approved/received/cancelled, quotes, supplier invoice match",
@@ -164,7 +168,10 @@ export const SEED_MODULE_COVERAGE: Readonly<
 		status: "core",
 		note: "core seeder: receivables/payables via orders and goods receipts",
 	},
-	omnichannel: { status: "core", note: "core seeder: channels + imported orders" },
+	omnichannel: {
+		status: "core",
+		note: "core seeder: channels + imported orders",
+	},
 	"b2b-sales": {
 		status: "seeded",
 		note: "dealer price list, quotations, orders, invoices, credit terms active/suspended",
@@ -337,6 +344,10 @@ export const SEED_MODULE_COVERAGE: Readonly<
 		status: "seeded",
 		note: "VNPay/VietQR/SePay/payOS sandbox connections + simulator bank transactions and a real offline VietQR pending session with qrPayload",
 	},
+	"mer-platform": {
+		status: "seeded",
+		note: "published site settings (theme/contact/home/footer/SEO/operations) + FAQ, pricing plans, menu items, SEO and home page items in vi/en, idempotent by slug",
+	},
 	notifications: {
 		status: "seeded",
 		note: "messages/alerts feed in unread/read/archived states for the org's active owner/admin accounts, fixed dedupeKeys",
@@ -381,7 +392,12 @@ class SeedRun {
 		departmentId?: string;
 		b2bOrderId?: string;
 		offeringId?: string;
-	} = { sku: "SEED-EXT-SKU-001", employeeIds: [], customerIds: [], companyIds: [] };
+	} = {
+		sku: "SEED-EXT-SKU-001",
+		employeeIds: [],
+		customerIds: [],
+		companyIds: [],
+	};
 
 	constructor(ctx: SeedExtendedContext) {
 		this.org = ctx.orgId;
@@ -420,7 +436,11 @@ class SeedRun {
 		stateOverride?: string,
 	): void {
 		const status = (record as { status?: string } | undefined)?.status;
-		this.tally(module, `${entity}:${stateOverride ?? status ?? "present"}`, created);
+		this.tally(
+			module,
+			`${entity}:${stateOverride ?? status ?? "present"}`,
+			created,
+		);
 	}
 
 	/** Run one module section; contain failures so the seed continues. */
@@ -449,7 +469,11 @@ class SeedRun {
 	}
 
 	/** Created/skipped tallied for one module (async phases). */
-	moduleCounts(module: string): { created: number; skipped: number; error?: number } {
+	moduleCounts(module: string): {
+		created: number;
+		skipped: number;
+		error?: number;
+	} {
 		const bucket = this.counts.get(module) ?? {};
 		return {
 			created: bucket.created ?? 0,
@@ -464,7 +488,10 @@ class SeedRun {
 			else if (coverage.status === "not-seedable")
 				report(module, { notSeedable: 1 });
 			else
-				report(module, this.counts.get(module) ?? { created: 0, skipped: 0 });
+				report(
+					module,
+					this.counts.get(module) ?? { created: 0, skipped: 0 },
+				);
 		}
 	}
 
@@ -577,18 +604,39 @@ export async function seedExtendedModules(
 	// ── user-accounts: invites in every status + job roles + onboarding ──
 	s.section("user-accounts", () => {
 		const accounts = get(UserAccountsService);
-		const existingByEmail = indexBy(accounts.listAccounts(org), (a) => a.email);
+		const existingByEmail = indexBy(
+			accounts.listAccounts(org),
+			(a) => a.email,
+		);
 		const specs = [
-			{ key: "invited", role: "staff" as const, jobRole: "cashier" as const },
-			{ key: "active", role: "admin" as const, jobRole: "store-manager" as const },
-			{ key: "suspended", role: "staff" as const, jobRole: "warehouse" as const },
-			{ key: "closed", role: "staff" as const, jobRole: "salesperson" as const },
+			{
+				key: "invited",
+				role: "staff" as const,
+				jobRole: "cashier" as const,
+			},
+			{
+				key: "active",
+				role: "admin" as const,
+				jobRole: "store-manager" as const,
+			},
+			{
+				key: "suspended",
+				role: "staff" as const,
+				jobRole: "warehouse" as const,
+			},
+			{
+				key: "closed",
+				role: "staff" as const,
+				jobRole: "salesperson" as const,
+			},
 		];
 		let activeAccountId: string | undefined;
 		for (const spec of specs) {
 			const email = `seed-ext-${spec.key}@example.vn`;
 			const found = existingByEmail.get(email);
-			const { record, created } = ensure(found, () =>
+			const { record, created } = ensure(
+				found,
+				() =>
 				// Invite token is dropped: never printed or stored here.
 				accounts.inviteStaff(org, {
 					email,
@@ -599,7 +647,12 @@ export async function seedExtendedModules(
 			);
 			let account = record;
 			if (!account.jobRoles?.includes(spec.jobRole)) {
-				account = accounts.assignJobRole(org, account.id, spec.jobRole, ACTOR);
+				account = accounts.assignJobRole(
+					org,
+					account.id,
+					spec.jobRole,
+					ACTOR,
+				);
 			}
 			if (spec.key === "active" && account.status === "invited")
 				account = accounts.activate(org, account.id, ACTOR);
@@ -646,7 +699,13 @@ export async function seedExtendedModules(
 				}),
 		);
 		s.ref.departmentId = dept.record.id;
-		s.done("hrm-payroll", "departments", dept.record, dept.created, "active");
+		s.done(
+			"hrm-payroll",
+			"departments",
+			dept.record,
+			dept.created,
+			"active",
+		);
 		const pos = ensure(
 			find(hrm.listPositions(org), (p) => p.code === "SEED-EXT-POS"),
 			() =>
@@ -658,32 +717,110 @@ export async function seedExtendedModules(
 		);
 		s.done("hrm-payroll", "positions", pos.record, pos.created, "active");
 
+		// Demo departments per industry so the org chart shows how each
+		// business line is staffed (additive natural keys).
+		const demoDeptSpecs = [
+			["SEED-DEMO-DEPT-BANLE", "Bán lẻ & cửa hàng (demo)"],
+			["SEED-DEMO-DEPT-FNB", "F&B — Nhà hàng & quán (demo)"],
+			["SEED-DEMO-DEPT-BDS", "Bất động sản (demo)"],
+			["SEED-DEMO-DEPT-DICHVU", "Dịch vụ & đặt lịch (demo)"],
+			["SEED-DEMO-DEPT-KHO", "Kho vận & giao nhận (demo)"],
+			["SEED-DEMO-DEPT-CSKH", "Chăm sóc khách hàng (demo)"],
+		] as const;
+		const departments = hrm.listDepartments(org);
+		const demoDeptIds: string[] = [];
+		for (const [code, name] of demoDeptSpecs) {
+			const demoDept = ensure(
+				find(departments, (d) => d.code === code),
+				() => hrm.createDepartment(org, { code, name }),
+			);
+			demoDeptIds.push(demoDept.record.id);
+			s.done(
+				"hrm-payroll",
+				"departments",
+				demoDept.record,
+				demoDept.created,
+				"active",
+			);
+		}
+		const positions = hrm.listPositions(org);
+		const demoPositionSpecs = [
+			["SEED-DEMO-POS-BANHANG", "Nhân viên bán hàng (demo)"],
+			["SEED-DEMO-POS-THUNGAN", "Thu ngân (demo)"],
+			["SEED-DEMO-POS-BEP", "Nhân viên bếp (demo)"],
+			["SEED-DEMO-POS-TUVAN-BDS", "Tư vấn bất động sản (demo)"],
+			["SEED-DEMO-POS-KYTHUAT", "Kỹ thuật viên dịch vụ (demo)"],
+			["SEED-DEMO-POS-KHO", "Nhân viên kho (demo)"],
+			["SEED-DEMO-POS-CSKH", "Chuyên viên CSKH (demo)"],
+			["SEED-DEMO-POS-QUANLY", "Quản lý chi nhánh (demo)"],
+		] as const;
+		const demoPositionIds: string[] = [];
+		demoPositionSpecs.forEach(([code, title], idx) => {
+			const demoPos = ensure(
+				find(positions, (x) => x.code === code),
+				() =>
+					hrm.createPosition(org, {
+						code,
+						title,
+						departmentId:
+							demoDeptIds[idx % demoDeptIds.length] ??
+							dept.record.id,
+					}),
+			);
+			demoPositionIds.push(demoPos.record.id);
+			s.done(
+				"hrm-payroll",
+				"positions",
+				demoPos.record,
+				demoPos.created,
+				"active",
+			);
+		});
+
 		const employeeByCode = indexBy(
 			items(hrm.listEmployees(org, {}, { page: 1, pageSize: 200 })),
 			(e) => e.code,
 		);
-		const employeeCount = 4 * s.scale;
+		const employeeCount = 16 * s.scale;
+		const demoEmployeeNames = [
+			"Nguyễn Văn An",
+			"Trần Thị Bình",
+			"Lê Minh Chi",
+			"Phạm Quốc Dũng",
+			"Hoàng Thu Hà",
+			"Huỳnh Đức Hùng",
+			"Vũ Ngọc Lan",
+			"Đặng Thanh Linh",
+			"Bùi Văn Nam",
+			"Đỗ Phương Phúc",
+			"Hồ Minh Quân",
+			"Ngô Thu Thảo",
+			"Dương Ngọc Trang",
+			"Lý Văn Tuấn",
+			"Nguyễn Thu Vy",
+			"Trần Minh Khang",
+		];
 		for (let i = 1; i <= employeeCount; i++) {
 			const code = `SEED-EXT-NV${String(i).padStart(2, "0")}`;
-			const emp = ensure(
-				employeeByCode.get(code),
-				() =>
+			const emp = ensure(employeeByCode.get(code), () =>
 					hrm.createEmployee(org, {
 						code,
-						fullName: `Nhân viên seed ${i}`,
+					fullName: `${demoEmployeeNames[(i - 1) % demoEmployeeNames.length]} (demo ${i})`,
 						email: `seed-ext-nv${i}@example.vn`,
-						departmentId: dept.record.id,
-						positionId: pos.record.id,
-						hiredAt: s.now - 180 * DAY,
+					departmentId:
+						demoDeptIds[(i - 1) % demoDeptIds.length] ??
+						dept.record.id,
+					positionId:
+						demoPositionIds[(i - 1) % demoPositionIds.length] ??
+						pos.record.id,
+					hiredAt: s.now - (90 + i * 7) * DAY,
 					}),
 			);
 			s.ref.employeeIds.push(emp.record.id);
 			s.done("hrm-payroll", "employees", emp.record, emp.created);
 		}
 		// One terminated employee for the inactive state.
-		const term = ensure(
-			employeeByCode.get("SEED-EXT-NV-TERM"),
-			() =>
+		const term = ensure(employeeByCode.get("SEED-EXT-NV-TERM"), () =>
 				hrm.createEmployee(org, {
 					code: "SEED-EXT-NV-TERM",
 					fullName: "Nhân viên seed đã nghỉ",
@@ -701,7 +838,8 @@ export async function seedExtendedModules(
 
 		// Contracts: active for the first employees, one ended.
 		const contracts = hrm.listContracts(org);
-		s.ref.employeeIds.slice(0, 3).forEach((employeeId, idx) => {
+		s.ref.employeeIds.slice(0, 8 * s.scale).forEach((employeeId, idx) => {
+			if (idx === 3) return; // ended-contract employee below
 			const found = find(contracts, (c) => c.employeeId === employeeId);
 			const contract = ensure(found, () =>
 				hrm.createContract(org, {
@@ -712,7 +850,12 @@ export async function seedExtendedModules(
 					startDate: s.now - 180 * DAY,
 				}),
 			);
-			s.done("hrm-payroll", "contracts", contract.record, contract.created);
+			s.done(
+				"hrm-payroll",
+				"contracts",
+				contract.record,
+				contract.created,
+			);
 		});
 		const endedFor = s.ref.employeeIds[3] ?? s.ref.employeeIds[0];
 		if (endedFor) {
@@ -729,14 +872,19 @@ export async function seedExtendedModules(
 				});
 				return hrm.endContract(org, createdContract.id);
 			});
-			s.done("hrm-payroll", "contracts", contract.record, contract.created);
+			s.done(
+				"hrm-payroll",
+				"contracts",
+				contract.record,
+				contract.created,
+			);
 		}
 
 		// Attendance: recent days, checked-in-only and completed pairs.
 		const attendanceKeys = new Set(
 			hrm.listAttendance(org).map((a) => `${a.employeeId}|${a.date}`),
 		);
-		s.ref.employeeIds.slice(0, 3).forEach((employeeId, idx) => {
+		s.ref.employeeIds.slice(0, 6 * s.scale).forEach((employeeId, idx) => {
 			for (let d = 1; d <= 3; d++) {
 				const date = s.dateStr(-d);
 				const has = attendanceKeys.has(`${employeeId}|${date}`);
@@ -769,11 +917,27 @@ export async function seedExtendedModules(
 		);
 		const leaveSpecs = [
 			{ reason: "seed-ext-leave-pending", decision: undefined },
-			{ reason: "seed-ext-leave-approved", decision: "approved" as const },
-			{ reason: "seed-ext-leave-rejected", decision: "rejected" as const },
+			{
+				reason: "seed-ext-leave-approved",
+				decision: "approved" as const,
+			},
+			{
+				reason: "seed-ext-leave-rejected",
+				decision: "rejected" as const,
+			},
+			{ reason: "seed-demo-leave-pending-2", decision: undefined },
+			{
+				reason: "seed-demo-leave-approved-2",
+				decision: "approved" as const,
+			},
+			{
+				reason: "seed-demo-leave-approved-3",
+				decision: "approved" as const,
+			},
 		];
 		leaveSpecs.forEach((spec, idx) => {
-			const employeeId = s.ref.employeeIds[idx % s.ref.employeeIds.length];
+			const employeeId =
+				s.ref.employeeIds[idx % s.ref.employeeIds.length];
 			if (!employeeId) return;
 			const found = find(leaves, (l) => l.reason === spec.reason);
 			const leave = ensure(found, () =>
@@ -813,9 +977,9 @@ export async function seedExtendedModules(
 			if (spec.target === "paid" && record.status === "posted")
 				record = hrm.payPayrollRun(org, record.id);
 			s.done("hrm-payroll", "payrollRuns", record, run.created);
-			hrm
-				.listPayslips(org, record.id)
-				.forEach(() => s.tally("hrm-payroll", `payslips:${record.status}`));
+			hrm.listPayslips(org, record.id).forEach(() =>
+				s.tally("hrm-payroll", `payslips:${record.status}`),
+			);
 		}
 
 		// Recruitment: open + closed postings, candidates across stages.
@@ -831,7 +995,12 @@ export async function seedExtendedModules(
 					openings: 2,
 				}),
 		);
-		s.done("hrm-payroll", "jobPostings", openPosting.record, openPosting.created);
+		s.done(
+			"hrm-payroll",
+			"jobPostings",
+			openPosting.record,
+			openPosting.created,
+		);
 		const closedPosting = ensure(
 			find(postings, (p) => p.code === "SEED-EXT-JOB-CLOSED"),
 			() => {
@@ -871,9 +1040,17 @@ export async function seedExtendedModules(
 				record = hrm.moveCandidateStage(org, record.id, {
 					stage,
 					rejectionReason:
-						stage === "rejected" ? "Chưa phù hợp (seed)" : undefined,
+						stage === "rejected"
+							? "Chưa phù hợp (seed)"
+							: undefined,
 				});
-			s.done("hrm-payroll", "candidates", record, candidate.created, record.stage);
+			s.done(
+				"hrm-payroll",
+				"candidates",
+				record,
+				candidate.created,
+				record.stage,
+			);
 		});
 	});
 
@@ -908,7 +1085,12 @@ export async function seedExtendedModules(
 				return perf.closeCycle(org, createdCycle.id);
 			},
 		);
-		s.done("performance", "cycles", closedCycle.record, closedCycle.created);
+		s.done(
+			"performance",
+			"cycles",
+			closedCycle.record,
+			closedCycle.created,
+		);
 
 		const goals = perf.listGoals(org, { cycleId: cycleRecord.id });
 		const goal = ensure(
@@ -925,7 +1107,11 @@ export async function seedExtendedModules(
 		s.done("performance", "goals", goal.record, goal.created, "active");
 
 		const reviews = items(
-			perf.listReviews(org, { cycleId: cycleRecord.id }, { page: 1, pageSize: 50 }),
+			perf.listReviews(
+				org,
+				{ cycleId: cycleRecord.id },
+				{ page: 1, pageSize: 50 },
+			),
 		);
 		const review = ensure(
 			find(reviews, (r) => r.employeeId === employeeId),
@@ -960,7 +1146,13 @@ export async function seedExtendedModules(
 					ratePercent: 2,
 				}),
 		);
-		s.done("performance", "commissionRules", rule.record, rule.created, "active");
+		s.done(
+			"performance",
+			"commissionRules",
+			rule.record,
+			rule.created,
+			"active",
+		);
 		const inactiveRule = ensure(
 			find(rules, (r) => r.name === "Seed mở rộng · Hoa hồng cũ"),
 			() => {
@@ -994,6 +1186,98 @@ export async function seedExtendedModules(
 			});
 		s.tally("performance", "commissionAccruals:accrued", !hasAccrual);
 
+		// Demo KPI goals + reviews + commission accruals for a wider team,
+		// so dashboards show a distribution instead of a single person.
+		const demoGoals = perf.listGoals(org, { cycleId: cycleRecord.id });
+		const demoReviews = items(
+			perf.listReviews(
+				org,
+				{ cycleId: cycleRecord.id },
+				{ page: 1, pageSize: 200 },
+			),
+		);
+		const demoAccruals = items(
+			perf.listCommissionAccruals(org, {}, { page: 1, pageSize: 200 }),
+		);
+		s.ref.employeeIds.slice(1, 1 + 7 * s.scale).forEach((empId, idx) => {
+			const title = `Mục tiêu KPI demo ${idx + 1} — doanh số & chăm sóc khách`;
+			const demoGoal = ensure(
+				find(demoGoals, (g) => g.title === title),
+				() =>
+					perf.addGoal(org, {
+						cycleId: cycleRecord.id,
+						employeeId: empId,
+						title,
+						weight: 40 + (idx % 4) * 10,
+						target: `Đạt ${85 + (idx % 4) * 5}% chỉ tiêu demo`,
+					}),
+			);
+			s.done(
+				"performance",
+				"goals",
+				demoGoal.record,
+				demoGoal.created,
+				"active",
+			);
+			const demoReview = ensure(
+				find(demoReviews, (r) => r.employeeId === empId),
+				() =>
+					perf.createReview(org, {
+						cycleId: cycleRecord.id,
+						employeeId: empId,
+						reviewerId: ACTOR,
+					}),
+			);
+			let demoReviewRecord = demoReview.record;
+			if (demoReviewRecord.status === "draft" && idx % 3 !== 2) {
+				demoReviewRecord = perf.submitSelfAssessment(
+					org,
+					demoReviewRecord.id,
+					{
+						score: 3 + (idx % 3),
+						comment: "Tự đánh giá demo",
+					},
+				);
+				if (idx % 3 === 0) {
+					demoReviewRecord = perf.submitManagerReview(
+						org,
+						demoReviewRecord.id,
+						{
+							score: 3 + (idx % 3),
+							comment: "Quản lý đánh giá demo",
+							reviewerId: ACTOR,
+						},
+					);
+					demoReviewRecord = perf.completeReview(
+						org,
+						demoReviewRecord.id,
+					);
+				}
+			}
+			s.done(
+				"performance",
+				"reviews",
+				demoReviewRecord,
+				demoReview.created,
+			);
+			const orderId = `seed-demo-commission-order-${idx + 1}`;
+			const hasDemoAccrual = demoAccruals.some(
+				(a) => a.orderId === orderId,
+			);
+			if (!hasDemoAccrual)
+				perf.accrueCommissionForOrder(org, {
+					orderId,
+					salespersonId: empId,
+					total: 8_000_000 + idx * 2_500_000,
+					occurredAt: s.now - (idx + 2) * DAY,
+				});
+			s.tally(
+				"performance",
+				"commissionAccruals:accrued",
+				!hasDemoAccrual,
+			);
+		});
+
 		const plans = perf.listImprovementPlans(org, { employeeId });
 		const plan = ensure(
 			find(plans, (p) => p.title === "Seed mở rộng · Kế hoạch cải thiện"),
@@ -1002,7 +1286,12 @@ export async function seedExtendedModules(
 					employeeId,
 					title: "Seed mở rộng · Kế hoạch cải thiện",
 					reason: "Nâng cao kỹ năng tư vấn (seed)",
-					actions: [{ title: "Hoàn thành đào tạo sản phẩm", dueAt: s.now + 14 * DAY }],
+					actions: [
+						{
+							title: "Hoàn thành đào tạo sản phẩm",
+							dueAt: s.now + 14 * DAY,
+						},
+					],
 				}),
 		);
 		s.done("performance", "improvementPlans", plan.record, plan.created);
@@ -1015,35 +1304,74 @@ export async function seedExtendedModules(
 			items(crm.listCustomers(org, {}, { page: 1, pageSize: 200 })),
 			(c) => c.phone,
 		);
-		const customerCount = 4 * s.scale;
+		const customerCount = 16 * s.scale;
 		for (let i = 1; i <= customerCount; i++) {
 			const phone = `0901999${String(i).padStart(3, "0")}`;
 			const found = customerByPhone.get(phone);
 			const customer = ensure(found, () =>
 				crm.createCustomer(org, {
 					type: i === 1 ? "business" : "individual",
-					name: `Khách hàng seed ${i}`,
+					name: `Khách hàng demo ${i} (mẫu)`,
 					phone,
 					email: `seed-ext-customer${i}@example.vn`,
 				}),
 			);
 			s.ref.customerIds.push(customer.record.id);
-			s.done("customer-crm", "customers", customer.record, customer.created, "active");
+			s.done(
+				"customer-crm",
+				"customers",
+				customer.record,
+				customer.created,
+				"active",
+			);
 		}
 		const segments = crm.listSegments(org);
-		for (const name of ["Seed mở rộng · Khách VIP", "Seed mở rộng · Khách mới"]) {
-			const segment = ensure(find(segments, (x) => x.name === name), () =>
-				crm.createSegment(org, { name, description: "Phân khúc seed mở rộng" }),
+		for (const name of [
+			"Seed mở rộng · Khách VIP",
+			"Seed mở rộng · Khách mới",
+			"Demo · Mỹ phẩm & làm đẹp",
+			"Demo · Nội thất",
+			"Demo · F&B",
+			"Demo · Bất động sản",
+			"Demo · Dịch vụ & đặt lịch",
+			"Demo · Thời trang",
+			"Demo · Điện máy",
+			"Demo · Khách doanh nghiệp",
+		]) {
+			const segment = ensure(
+				find(segments, (x) => x.name === name),
+				() =>
+					crm.createSegment(org, {
+						name,
+						description: "Phân khúc seed mở rộng",
+					}),
 			);
-			s.done("customer-crm", "segments", segment.record, segment.created, "active");
-			const target = s.ref.customerIds[0];
-			if (target) crm.assignSegment(org, target, segment.record.id);
+			s.done(
+				"customer-crm",
+				"segments",
+				segment.record,
+				segment.created,
+				"active",
+			);
 		}
+		// Care assignment: spread demo customers across industry segments.
+		const allSegments = crm.listSegments(org);
+		const demoSegments = allSegments.filter((x) =>
+			x.name.startsWith("Demo ·"),
+		);
+		s.ref.customerIds.forEach((customerId, idx) => {
+			const segment =
+				demoSegments[idx % Math.max(1, demoSegments.length)];
+			if (segment) crm.assignSegment(org, customerId, segment.id);
+		});
 		// Loyalty: earn via purchase + manual adjust, then spend once.
 		const loyaltyCustomer = s.ref.customerIds[1] ?? s.ref.customerIds[0];
 		if (loyaltyCustomer) {
 			const history = items(
-				crm.getPurchaseHistory(org, loyaltyCustomer, { page: 1, pageSize: 50 }),
+				crm.getPurchaseHistory(org, loyaltyCustomer, {
+					page: 1,
+					pageSize: 50,
+				}),
 			);
 			const hasPurchase = history.some(
 				(h) => h.orderId === "seed-ext-loyalty-order-1",
@@ -1057,9 +1385,14 @@ export async function seedExtendedModules(
 				});
 			s.tally("customer-crm", "loyaltyPurchases:recorded", !hasPurchase);
 			const txns = items(
-				crm.getPointTransactions(org, loyaltyCustomer, { page: 1, pageSize: 100 }),
+				crm.getPointTransactions(org, loyaltyCustomer, {
+					page: 1,
+					pageSize: 100,
+				}),
 			);
-			const hasAdjust = txns.some((t) => t.reference === "seed-ext-points-adjust");
+			const hasAdjust = txns.some(
+				(t) => t.reference === "seed-ext-points-adjust",
+			);
 			if (!hasAdjust)
 				crm.adjustPoints(org, {
 					customerId: loyaltyCustomer,
@@ -1068,7 +1401,9 @@ export async function seedExtendedModules(
 					reason: "Seed mở rộng cộng điểm",
 				});
 			s.tally("customer-crm", "pointAdjustments:recorded", !hasAdjust);
-			const hasSpend = txns.some((t) => t.reference === "seed-ext-points-spend");
+			const hasSpend = txns.some(
+				(t) => t.reference === "seed-ext-points-spend",
+			);
 			if (!hasSpend)
 				crm.spendPoints(org, {
 					customerId: loyaltyCustomer,
@@ -1085,10 +1420,63 @@ export async function seedExtendedModules(
 					name: "Seed mở rộng · Winback",
 					inactiveDays: 60,
 					channel: "sms",
-					messageTemplate: "Chào bạn, cửa hàng có ưu đãi dành riêng cho bạn.",
+					messageTemplate:
+						"Chào bạn, cửa hàng có ưu đãi dành riêng cho bạn.",
 				}),
 		);
-		s.done("customer-crm", "winbackCampaigns", winback.record, winback.created);
+		s.done(
+			"customer-crm",
+			"winbackCampaigns",
+			winback.record,
+			winback.created,
+		);
+		for (const name of [
+			"Demo · Chăm sóc sau mua",
+			"Demo · Nhắc lịch dịch vụ",
+		]) {
+			const extraWinback = ensure(
+				find(campaigns, (c) => c.name === name),
+				() =>
+					crm.createWinbackCampaign(org, {
+						name,
+						inactiveDays: 30,
+						channel: "sms",
+						messageTemplate:
+							"Chào bạn (demo), MER có ưu đãi chăm sóc dành riêng cho bạn.",
+					}),
+			);
+			s.done(
+				"customer-crm",
+				"winbackCampaigns",
+				extraWinback.record,
+				extraWinback.created,
+			);
+		}
+		// Purchase history + points for a wider demo customer set (CRM care).
+		s.ref.customerIds
+			.slice(2, 2 + 6 * s.scale)
+			.forEach((customerId, idx) => {
+				const orderId = `seed-demo-loyalty-order-${idx + 1}`;
+				const history = items(
+					crm.getPurchaseHistory(org, customerId, {
+						page: 1,
+						pageSize: 50,
+					}),
+				);
+				const hasPurchase = history.some((h) => h.orderId === orderId);
+				if (!hasPurchase)
+					crm.recordPurchase(org, {
+						customerId,
+						orderId,
+						total: 1_200_000 + idx * 850_000,
+						occurredAt: s.now - (idx + 3) * DAY,
+					});
+				s.tally(
+					"customer-crm",
+					"loyaltyPurchases:recorded",
+					!hasPurchase,
+				);
+			});
 	});
 
 	// ── purchasing ───────────────────────────────────────────────────────
@@ -1133,12 +1521,24 @@ export async function seedExtendedModules(
 				});
 			},
 		);
-		s.done("purchasing", "suppliers", inactiveSupplier.record, inactiveSupplier.created, "inactive");
+		s.done(
+			"purchasing",
+			"suppliers",
+			inactiveSupplier.record,
+			inactiveSupplier.created,
+			"inactive",
+		);
 
 		const orders = items(
 			purchasing.listPurchaseOrders(org, {}, { page: 1, pageSize: 200 }),
 		);
-		const poSpecs = ["draft", "approved", "partially-received", "received", "cancelled"] as const;
+		const poSpecs = [
+			"draft",
+			"approved",
+			"partially-received",
+			"received",
+			"cancelled",
+		] as const;
 		for (const target of poSpecs) {
 			const note = `seed-ext-po-${target}`;
 			const found = find(orders, (o) => o.note === note);
@@ -1146,20 +1546,29 @@ export async function seedExtendedModules(
 				purchasing.createPurchaseOrder(org, {
 					supplierId: supplier.record.id,
 					warehouseId,
-					lines: [{ sku: s.ref.sku, quantity: 10, unitCost: 1_000_000 }],
+					lines: [
+						{ sku: s.ref.sku, quantity: 10, unitCost: 1_000_000 },
+					],
 					expectedDate: s.now + 7 * DAY,
 					note,
 				}),
 			);
 			let record = po.record;
-			if (target !== "draft" && target !== "cancelled" && record.status === "draft")
+			if (
+				target !== "draft" &&
+				target !== "cancelled" &&
+				record.status === "draft"
+			)
 				record = purchasing.approvePurchaseOrder(org, record.id);
 			if (
 				(target === "partially-received" || target === "received") &&
-				(record.status === "approved" || record.status === "partially-received")
+				(record.status === "approved" ||
+					record.status === "partially-received")
 			) {
 				const qty = target === "received" ? 10 : 4;
-				const already = record.status === "partially-received" && target === "partially-received";
+				const already =
+					record.status === "partially-received" &&
+					target === "partially-received";
 				if (!already) {
 					purchasing.receiveGoods(org, record.id, {
 						lines: [{ sku: s.ref.sku, quantity: qty }],
@@ -1176,12 +1585,20 @@ export async function seedExtendedModules(
 		const receipts = items(
 			purchasing.listReceipts(org, {}, { page: 1, pageSize: 200 }),
 		);
-		receipts.forEach(() => s.tally("purchasing", "goodsReceipts:recorded", false));
+		receipts.forEach(() =>
+			s.tally("purchasing", "goodsReceipts:recorded", false),
+		);
 
 		const planning = get(PurchasingPlanningService);
-		const quotes = items(planning.listQuotes(org, {}, { page: 1, pageSize: 200 }));
+		const quotes = items(
+			planning.listQuotes(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const quote = ensure(
-			find(quotes, (q) => q.supplierId === supplier.record.id && q.sku === s.ref.sku),
+			find(
+				quotes,
+				(q) =>
+					q.supplierId === supplier.record.id && q.sku === s.ref.sku,
+			),
 			() =>
 				planning.createQuote(org, {
 					supplierId: supplier.record.id,
@@ -1192,7 +1609,13 @@ export async function seedExtendedModules(
 					validUntil: s.now + 30 * DAY,
 				}),
 		);
-		s.done("purchasing", "supplierQuotes", quote.record, quote.created, "active");
+		s.done(
+			"purchasing",
+			"supplierQuotes",
+			quote.record,
+			quote.created,
+			"active",
+		);
 		if (receivedPoId) {
 			const invoices = items(
 				planning.listInvoices(org, {}, { page: 1, pageSize: 200 }),
@@ -1205,7 +1628,12 @@ export async function seedExtendedModules(
 						purchaseOrderId: receivedPoId as string,
 						invoiceNumber: "SEED-EXT-INV-001",
 						lines: [
-							{ sku: s.ref.sku, quantity: 10, unitCost: 1_000_000, vatRate: 0.1 },
+							{
+								sku: s.ref.sku,
+								quantity: 10,
+								unitCost: 1_000_000,
+								vatRate: 0.1,
+							},
 						],
 					}).invoice,
 			);
@@ -1228,7 +1656,8 @@ export async function seedExtendedModules(
 	s.section("supplier-portal", () => {
 		const portal = get(SupplierPortalService);
 		const supplierId = s.ref.supplierId;
-		if (!supplierId) throw new Error("no seed supplier for supplier-portal");
+		if (!supplierId)
+			throw new Error("no seed supplier for supplier-portal");
 		const accounts = items(
 			portal.listAccounts(org, { supplierId }, { page: 1, pageSize: 50 }),
 		);
@@ -1260,7 +1689,13 @@ export async function seedExtendedModules(
 				return portal.deactivateAccount(org, createdAccount.id);
 			},
 		);
-		s.done("supplier-portal", "accounts", offAccount.record, offAccount.created, "inactive");
+		s.done(
+			"supplier-portal",
+			"accounts",
+			offAccount.record,
+			offAccount.created,
+			"inactive",
+		);
 
 		if (approvedPoId) {
 			const confirmations = items(
@@ -1272,11 +1707,22 @@ export async function seedExtendedModules(
 				),
 			);
 			const confirmation = ensure(confirmations[0], () =>
-				portal.confirmPurchaseOrder(org, "seed-ext-supplier-user", approvedPoId as string, {
+				portal.confirmPurchaseOrder(
+					org,
+					"seed-ext-supplier-user",
+					approvedPoId as string,
+					{
 					mode: "full",
-				}),
+					},
+				),
 			);
-			s.done("supplier-portal", "poConfirmations", confirmation.record, confirmation.created, "confirmed");
+			s.done(
+				"supplier-portal",
+				"poConfirmations",
+				confirmation.record,
+				confirmation.created,
+				"confirmed",
+			);
 			const asns = items(
 				portal.listOwnAsns(
 					org,
@@ -1296,12 +1742,20 @@ export async function seedExtendedModules(
 			s.done("supplier-portal", "asns", asn.record, asn.created);
 		}
 		const documents = items(
-			portal.listDocuments(org, { supplierId }, {}, { page: 1, pageSize: 100 }),
+			portal.listDocuments(
+				org,
+				{ supplierId },
+				{},
+				{ page: 1, pageSize: 100 },
+			),
 		);
 		const docSpecs = [
 			{ fileName: "seed-ext-invoice.pdf", target: "verified" as const },
 			{ fileName: "seed-ext-quality.pdf", target: "rejected" as const },
-			{ fileName: "seed-ext-delivery-note.pdf", target: "uploaded" as const },
+			{
+				fileName: "seed-ext-delivery-note.pdf",
+				target: "uploaded" as const,
+			},
 		];
 		for (const spec of docSpecs) {
 			const found = find(documents, (d) => d.fileName === spec.fileName);
@@ -1327,32 +1781,64 @@ export async function seedExtendedModules(
 	s.section("advanced-warehouse", () => {
 		const warehouse = get(AdvancedWarehouseService);
 		const warehouseId = s.ref.warehouseId;
-		if (!warehouseId) throw new Error("no warehouse for advanced-warehouse");
+		if (!warehouseId)
+			throw new Error("no warehouse for advanced-warehouse");
 		const zones = warehouse.listZones(org, { warehouseId });
-		const zone = ensure(find(zones, (z) => z.code === "SEED-EXT-ZONE"), () =>
+		const zone = ensure(
+			find(zones, (z) => z.code === "SEED-EXT-ZONE"),
+			() =>
 			warehouse.createZone(org, {
 				warehouseId,
 				code: "SEED-EXT-ZONE",
 				name: "Khu seed mở rộng",
 			}),
 		);
-		s.done("advanced-warehouse", "zones", zone.record, zone.created, "active");
+		s.done(
+			"advanced-warehouse",
+			"zones",
+			zone.record,
+			zone.created,
+			"active",
+		);
 		const bins = warehouse.listBins(org, { zoneId: zone.record.id });
-		const bin = ensure(find(bins, (b) => b.code === "SEED-EXT-BIN-01"), () =>
-			warehouse.createBin(org, { zoneId: zone.record.id, code: "SEED-EXT-BIN-01" }),
+		const bin = ensure(
+			find(bins, (b) => b.code === "SEED-EXT-BIN-01"),
+			() =>
+				warehouse.createBin(org, {
+					zoneId: zone.record.id,
+					code: "SEED-EXT-BIN-01",
+				}),
 		);
 		s.done("advanced-warehouse", "bins", bin.record, bin.created, "active");
 		const assignments = items(
-			warehouse.listAssignments(org, { warehouseId, sku: s.ref.sku }, { page: 1, pageSize: 50 }),
+			warehouse.listAssignments(
+				org,
+				{ warehouseId, sku: s.ref.sku },
+				{ page: 1, pageSize: 50 },
+			),
 		);
 		const assignment = ensure(
 			find(assignments, (a) => a.binId === bin.record.id),
-			() => warehouse.assignBin(org, { binId: bin.record.id, sku: s.ref.sku }),
+			() =>
+				warehouse.assignBin(org, {
+					binId: bin.record.id,
+					sku: s.ref.sku,
+				}),
 		);
-		s.done("advanced-warehouse", "binAssignments", assignment.record, assignment.created, "active");
+		s.done(
+			"advanced-warehouse",
+			"binAssignments",
+			assignment.record,
+			assignment.created,
+			"active",
+		);
 
 		const pickTasks = items(
-			warehouse.listPickTasks(org, { warehouseId }, { page: 1, pageSize: 200 }),
+			warehouse.listPickTasks(
+				org,
+				{ warehouseId },
+				{ page: 1, pageSize: 200 },
+			),
 		);
 		const pickSpecs = ["pending", "picked", "cancelled"] as const;
 		for (const target of pickSpecs) {
@@ -1374,13 +1860,31 @@ export async function seedExtendedModules(
 			s.done("advanced-warehouse", "pickTasks", record, task.created);
 		}
 		const sessions = items(
-			warehouse.listCountSessions(org, { warehouseId }, { page: 1, pageSize: 200 }),
+			warehouse.listCountSessions(
+				org,
+				{ warehouseId },
+				{ page: 1, pageSize: 200 },
+			),
 		);
 		const openSession = ensure(
-			find(sessions, (x) => x.status === "open" && x.lines?.some((l) => l.sku === s.ref.sku)),
-			() => warehouse.createCountSession(org, { warehouseId, skus: [s.ref.sku] }),
+			find(
+				sessions,
+				(x) =>
+					x.status === "open" &&
+					x.lines?.some((l) => l.sku === s.ref.sku),
+			),
+			() =>
+				warehouse.createCountSession(org, {
+					warehouseId,
+					skus: [s.ref.sku],
+				}),
 		);
-		s.done("advanced-warehouse", "countSessions", openSession.record, openSession.created);
+		s.done(
+			"advanced-warehouse",
+			"countSessions",
+			openSession.record,
+			openSession.created,
+		);
 		const closedSession = ensure(
 			find(sessions, (x) => x.status === "closed"),
 			() => {
@@ -1395,42 +1899,76 @@ export async function seedExtendedModules(
 				return warehouse.closeCountSession(org, createdSession.id);
 			},
 		);
-		s.done("advanced-warehouse", "countSessions", closedSession.record, closedSession.created);
+		s.done(
+			"advanced-warehouse",
+			"countSessions",
+			closedSession.record,
+			closedSession.created,
+		);
 	});
 
 	// ── logistics-fulfilment ─────────────────────────────────────────────
 	s.section("logistics-fulfilment", () => {
 		const logistics = get(LogisticsService);
 		const carriers = logistics.listCarriers(org);
-		const carrier = ensure(find(carriers, (c) => c.code.toLowerCase() === "seed-ext-carrier"), () =>
+		const carrier = ensure(
+			find(carriers, (c) => c.code.toLowerCase() === "seed-ext-carrier"),
+			() =>
 			logistics.createCarrier(org, {
 				code: "SEED-EXT-CARRIER",
 				name: "Đơn vị vận chuyển seed",
 			}),
 		);
-		s.done("logistics-fulfilment", "carriers", carrier.record, carrier.created, "active");
+		s.done(
+			"logistics-fulfilment",
+			"carriers",
+			carrier.record,
+			carrier.created,
+			"active",
+		);
 		const inactiveCarrier = ensure(
-			find(carriers, (c) => c.code.toLowerCase() === "seed-ext-carrier-off"),
+			find(
+				carriers,
+				(c) => c.code.toLowerCase() === "seed-ext-carrier-off",
+			),
 			() => {
 				const createdCarrier = logistics.createCarrier(org, {
 					code: "SEED-EXT-CARRIER-OFF",
 					name: "Đơn vị vận chuyển seed (ngưng)",
 				});
-				return logistics.updateCarrier(org, createdCarrier.id, { active: false });
+				return logistics.updateCarrier(org, createdCarrier.id, {
+					active: false,
+				});
 			},
 		);
-		s.done("logistics-fulfilment", "carriers", inactiveCarrier.record, inactiveCarrier.created, "inactive");
+		s.done(
+			"logistics-fulfilment",
+			"carriers",
+			inactiveCarrier.record,
+			inactiveCarrier.created,
+			"inactive",
+		);
 		const services = logistics.listCarrierServices(org, carrier.record.id);
-		const service = ensure(find(services, (x) => x.code.toLowerCase() === "seed-ext-std"), () =>
+		const service = ensure(
+			find(services, (x) => x.code.toLowerCase() === "seed-ext-std"),
+			() =>
 			logistics.createCarrierService(org, carrier.record.id, {
 				code: "SEED-EXT-STD",
 				name: "Giao tiêu chuẩn seed",
 				estimatedTransitHours: 48,
 			}),
 		);
-		s.done("logistics-fulfilment", "carrierServices", service.record, service.created, "active");
+		s.done(
+			"logistics-fulfilment",
+			"carrierServices",
+			service.record,
+			service.created,
+			"active",
+		);
 		const rates = logistics.listRateTables(org, carrier.record.id);
-		const rate = ensure(find(rates, (r) => r.zone === "seed-ext-zone"), () =>
+		const rate = ensure(
+			find(rates, (r) => r.zone === "seed-ext-zone"),
+			() =>
 			logistics.createRateTable(org, {
 				carrierId: carrier.record.id,
 				serviceId: service.record.id,
@@ -1441,7 +1979,13 @@ export async function seedExtendedModules(
 				perKmFee: 1_000,
 			}),
 		);
-		s.done("logistics-fulfilment", "rateTables", rate.record, rate.created, "active");
+		s.done(
+			"logistics-fulfilment",
+			"rateTables",
+			rate.record,
+			rate.created,
+			"active",
+		);
 		if (s.ref.warehouseId) {
 			const rules = logistics.listRoutingRules(org, "seed-ext-zone");
 			const rule = ensure(rules[0], () =>
@@ -1452,7 +1996,13 @@ export async function seedExtendedModules(
 					priority: 1,
 				}),
 			);
-			s.done("logistics-fulfilment", "routingRules", rule.record, rule.created, "active");
+			s.done(
+				"logistics-fulfilment",
+				"routingRules",
+				rule.record,
+				rule.created,
+				"active",
+			);
 		}
 
 		const shipments = items(
@@ -1496,7 +2046,11 @@ export async function seedExtendedModules(
 					logistics.bulkDispatch(org, { shipmentIds: [record.id] });
 					record = logistics.getShipment(org, record.id);
 				}
-				if (target !== "dispatched" && record.status !== target && record.trackingCode) {
+				if (
+					target !== "dispatched" &&
+					record.status !== target &&
+					record.trackingCode
+				) {
 					record = logistics.ingestCarrierWebhook(
 						org,
 						carrier.record.code,
@@ -1509,11 +2063,20 @@ export async function seedExtendedModules(
 				}
 			}
 			if (record.status === "delivered") deliveredIds.push(record.id);
-			s.done("logistics-fulfilment", "shipments", record, shipment.created);
+			s.done(
+				"logistics-fulfilment",
+				"shipments",
+				record,
+				shipment.created,
+			);
 		}
 		if (deliveredIds.length > 0) {
 			const reconciliations = items(
-				logistics.listCodReconciliations(org, { carrierId: carrier.record.id }, { page: 1, pageSize: 100 }),
+				logistics.listCodReconciliations(
+					org,
+					{ carrierId: carrier.record.id },
+					{ page: 1, pageSize: 100 },
+				),
 			);
 			const recon = ensure(reconciliations[0], () =>
 				logistics.createCodReconciliation(org, {
@@ -1522,7 +2085,12 @@ export async function seedExtendedModules(
 					remittedAmount: 500_000,
 				}),
 			);
-			s.done("logistics-fulfilment", "codReconciliations", recon.record, recon.created);
+			s.done(
+				"logistics-fulfilment",
+				"codReconciliations",
+				recon.record,
+				recon.created,
+			);
 		}
 	});
 
@@ -1530,7 +2098,9 @@ export async function seedExtendedModules(
 	s.section("delivery-cod", () => {
 		const delivery = get(DeliveryCodService);
 		const feeTables = delivery.listFeeTables(org, "seed-ext-zone");
-		const fee = ensure(find(feeTables, (f) => f.name === "Seed mở rộng · Phí giao hàng"), () =>
+		const fee = ensure(
+			find(feeTables, (f) => f.name === "Seed mở rộng · Phí giao hàng"),
+			() =>
 			delivery.createFeeTable(org, {
 				name: "Seed mở rộng · Phí giao hàng",
 				zone: "seed-ext-zone",
@@ -1542,7 +2112,9 @@ export async function seedExtendedModules(
 		);
 		s.done("delivery-cod", "feeTables", fee.record, fee.created, "active");
 		const slaWindows = delivery.listSlaWindows(org, "seed-ext-zone");
-		const sla = ensure(find(slaWindows, (x) => x.name === "Seed mở rộng · SLA giao hàng"), () =>
+		const sla = ensure(
+			find(slaWindows, (x) => x.name === "Seed mở rộng · SLA giao hàng"),
+			() =>
 			delivery.createSlaWindow(org, {
 				name: "Seed mở rộng · SLA giao hàng",
 				zone: "seed-ext-zone",
@@ -1557,7 +2129,14 @@ export async function seedExtendedModules(
 		const deliveries = items(
 			delivery.listDeliveries(org, {}, { page: 1, pageSize: 200 }),
 		);
-		const targets = ["created", "picked", "in-transit", "delivered", "failed", "returned"] as const;
+		const targets = [
+			"created",
+			"picked",
+			"in-transit",
+			"delivered",
+			"failed",
+			"returned",
+		] as const;
 		const deliveredIds: string[] = [];
 		for (const target of targets) {
 			const sourceId = `seed-ext-delivery-${target}`;
@@ -1584,22 +2163,36 @@ export async function seedExtendedModules(
 			if (target !== "created" && (rank[record.status] ?? 0) < 1)
 				record = delivery.markPicked(org, record.id);
 			if (
-				(target === "in-transit" || target === "delivered" || target === "failed" || target === "returned") &&
+				(target === "in-transit" ||
+					target === "delivered" ||
+					target === "failed" ||
+					target === "returned") &&
 				record.status === "picked"
 			)
 				record = delivery.markDispatched(org, record.id);
 			if (target === "delivered" && record.status === "in-transit")
-				record = delivery.markDelivered(org, record.id, { receiverName: "Khách seed" });
+				record = delivery.markDelivered(org, record.id, {
+					receiverName: "Khách seed",
+				});
 			if (target === "failed" && record.status === "in-transit")
-				record = delivery.markFailed(org, record.id, { reason: "Khách không nghe máy (seed)" });
-			if (target === "returned" && (record.status === "in-transit" || record.status === "failed"))
+				record = delivery.markFailed(org, record.id, {
+					reason: "Khách không nghe máy (seed)",
+				});
+			if (
+				target === "returned" &&
+				(record.status === "in-transit" || record.status === "failed")
+			)
 				record = delivery.markReturned(org, record.id);
 			if (record.status === "delivered") deliveredIds.push(record.id);
 			s.done("delivery-cod", "deliveries", record, created.created);
 		}
 		if (deliveredIds.length > 0) {
 			const remittances = items(
-				delivery.listRemittances(org, { shipperName: "Shipper seed" }, { page: 1, pageSize: 50 }),
+				delivery.listRemittances(
+					org,
+					{ shipperName: "Shipper seed" },
+					{ page: 1, pageSize: 50 },
+				),
 			);
 			const remittance = ensure(remittances[0], () =>
 				delivery.createRemittance(org, {
@@ -1608,7 +2201,13 @@ export async function seedExtendedModules(
 					remittedAmount: 400_000,
 				}),
 			);
-			s.done("delivery-cod", "codRemittances", remittance.record, remittance.created, "recorded");
+			s.done(
+				"delivery-cod",
+				"codRemittances",
+				remittance.record,
+				remittance.created,
+				"recorded",
+			);
 		}
 	});
 
@@ -1635,13 +2234,21 @@ export async function seedExtendedModules(
 				actorId: ACTOR,
 			});
 		const boms = manufacturing.listBoms(org);
-		const bom = ensure(find(boms, (b) => b.productSku === "SEED-EXT-FINISHED"), () =>
+		const bom = ensure(
+			find(boms, (b) => b.productSku === "SEED-EXT-FINISHED"),
+			() =>
 			manufacturing.createBom(org, {
 				productSku: "SEED-EXT-FINISHED",
 				lines: [{ sku: s.ref.sku, quantity: 2 }],
 			}),
 		);
-		s.done("manufacturing-quality", "boms", bom.record, bom.created, "active");
+		s.done(
+			"manufacturing-quality",
+			"boms",
+			bom.record,
+			bom.created,
+			"active",
+		);
 		const orders = items(
 			manufacturing.listOrders(org, {}, { page: 1, pageSize: 200 }),
 		);
@@ -1657,7 +2264,8 @@ export async function seedExtendedModules(
 		for (const spec of specs) {
 			const found = find(
 				orders,
-				(o) => o.bomId === bom.record.id && o.plannedQuantity === spec.qty,
+				(o) =>
+					o.bomId === bom.record.id && o.plannedQuantity === spec.qty,
 			);
 			const order = ensure(found, () =>
 				manufacturing.createOrder(org, {
@@ -1669,9 +2277,16 @@ export async function seedExtendedModules(
 			let record = order.record;
 			if (spec.target === "cancelled" && record.status === "planned")
 				record = manufacturing.cancelOrder(org, record.id);
-			if (spec.target !== "planned" && spec.target !== "cancelled" && record.status === "planned")
+			if (
+				spec.target !== "planned" &&
+				spec.target !== "cancelled" &&
+				record.status === "planned"
+			)
 				record = manufacturing.startOrder(org, record.id);
-			if (spec.target === "completed" && record.status === "in-progress") {
+			if (
+				spec.target === "completed" &&
+				record.status === "in-progress"
+			) {
 				if (manufacturing.listQcChecks(org, record.id).length === 0)
 					manufacturing.recordQc(org, record.id, {
 						criteria: [{ name: "Ngoại quan", result: "pass" }],
@@ -1681,10 +2296,19 @@ export async function seedExtendedModules(
 					producedQuantity: spec.qty,
 				});
 			}
-			if (spec.target === "quality-hold" && record.status === "in-progress") {
+			if (
+				spec.target === "quality-hold" &&
+				record.status === "in-progress"
+			) {
 				if (manufacturing.listQcChecks(org, record.id).length === 0)
 					manufacturing.recordQc(org, record.id, {
-						criteria: [{ name: "Ngoại quan", result: "fail", notes: "Trầy xước (seed)" }],
+						criteria: [
+							{
+								name: "Ngoại quan",
+								result: "fail",
+								notes: "Trầy xước (seed)",
+							},
+						],
 						checkedBy: ACTOR,
 					});
 				record = manufacturing.getOrder(org, record.id);
@@ -1703,79 +2327,148 @@ export async function seedExtendedModules(
 	s.section("fnb-kitchen", () => {
 		const fnb = get(FnbKitchenService);
 		const areas = fnb.listAreas(org);
-		const area = ensure(find(areas, (a) => a.name === "Seed mở rộng · Khu ăn uống"), () =>
-			fnb.createArea(org, { name: "Seed mở rộng · Khu ăn uống" }),
+		const areaSpecs = [
+			"Seed mở rộng · Khu ăn uống",
+			"Demo F&B · Sân vườn",
+			"Demo F&B · Quầy bar & cà phê",
+		];
+		const areaIds: string[] = [];
+		for (const name of areaSpecs) {
+			const area = ensure(
+				find(areas, (a) => a.name === name),
+				() => fnb.createArea(org, { name }),
 		);
+			areaIds.push(area.record.id);
 		s.done("fnb-kitchen", "areas", area.record, area.created, "active");
-		const tables = items(fnb.listTables(org, { areaId: area.record.id }, { page: 1, pageSize: 100 }));
-		const tableSpecs = ["SEED-EXT-T01", "SEED-EXT-T02", "SEED-EXT-T03"];
+		}
+		const mainAreaId = areaIds[0] as string;
+		const tables = areaIds.flatMap((areaId) =>
+			items(fnb.listTables(org, { areaId }, { page: 1, pageSize: 100 })),
+		);
 		const tableIds: string[] = [];
 		const tableCreated = new Map<string, boolean>();
-		for (const code of tableSpecs) {
-			const table = ensure(find(tables, (t) => t.code === code), () =>
-				fnb.createTable(org, { areaId: area.record.id, code, seats: 4 }),
+		for (let i = 1; i <= 12; i++) {
+			const code = `SEED-EXT-T${String(i).padStart(2, "0")}`;
+			const table = ensure(
+				find(tables, (x) => x.code === code),
+				() =>
+					fnb.createTable(org, {
+						areaId: areaIds[(i - 1) % areaIds.length] ?? mainAreaId,
+						code,
+						seats: i % 4 === 0 ? 8 : i % 2 === 0 ? 4 : 2,
+					}),
 			);
 			tableIds.push(table.record.id);
 			tableCreated.set(table.record.id, table.created);
 		}
 		const recipes = fnb.listRecipes(org);
-		// One ticket per station, so three stations yield three tickets.
-		for (const [dishSku, station] of [
-			["SEED-EXT-DISH", "bep-nong"],
-			["SEED-EXT-DISH-2", "bep-nguoi"],
-			["SEED-EXT-DISH-3", "bar"],
-		] as const) {
-			const recipe = ensure(find(recipes, (r) => r.dishSku === dishSku), () =>
+		// Demo menu across stations (bếp nóng / bếp nguội / bar).
+		const menuSpecs = [
+			["SEED-EXT-DISH", "bep-nong", 120_000],
+			["SEED-EXT-DISH-2", "bep-nguoi", 90_000],
+			["SEED-EXT-DISH-3", "bar", 60_000],
+			["SEED-DEMO-FB-PHO", "bep-nong", 75_000],
+			["SEED-DEMO-FB-COMGA", "bep-nong", 65_000],
+			["SEED-DEMO-FB-LAU", "bep-nong", 289_000],
+			["SEED-DEMO-FB-GOI", "bep-nguoi", 85_000],
+			["SEED-DEMO-FB-SALAD", "bep-nguoi", 79_000],
+			["SEED-DEMO-FB-CAPHE", "bar", 35_000],
+			["SEED-DEMO-FB-TRASUA", "bar", 45_000],
+			["SEED-DEMO-FB-SINHTO", "bar", 55_000],
+			["SEED-DEMO-FB-BANH", "bep-nguoi", 49_000],
+		] as const;
+		for (const [dishSku, station] of menuSpecs) {
+			const recipe = ensure(
+				find(recipes, (r) => r.dishSku === dishSku),
+				() =>
 				fnb.upsertRecipe(org, {
 					dishSku,
 					station,
-					ingredients: [{ sku: s.ref.sku, quantity: 1, unitCost: 50_000 }],
+						ingredients: [
+							{ sku: s.ref.sku, quantity: 1, unitCost: 50_000 },
+						],
 				}),
 			);
-			s.done("fnb-kitchen", "recipes", recipe.record, recipe.created, "active");
+			s.done(
+				"fnb-kitchen",
+				"recipes",
+				recipe.record,
+				recipe.created,
+				"active",
+			);
 		}
 
 		if (s.ref.shiftId && s.ref.warehouseId && tableIds[0]) {
-			const orders = items(fnb.listOrders(org, {}, { page: 1, pageSize: 200 }));
-			const hasSeedOrder = orders.some((o) => o.tableId === tableIds[0]);
+			const orders = items(
+				fnb.listOrders(org, {}, { page: 1, pageSize: 200 }),
+			);
+			// Open demo orders on the first three tables; ticket states
+			// cycle queued/cooking/done/cancelled per table.
+			for (let tIdx = 0; tIdx < 3; tIdx++) {
+				const tableId = tableIds[tIdx] as string;
+				const hasSeedOrder = orders.some((o) => o.tableId === tableId);
 			if (!hasSeedOrder) {
+					const lines = menuSpecs
+						.slice(tIdx * 3, tIdx * 3 + 3)
+						.map(([sku, , unitPrice]) => ({
+							sku,
+							quantity: 1,
+							unitPrice,
+						}));
 				fnb.openOrder(org, {
-					tableId: tableIds[0],
+						tableId,
 					shiftId: s.ref.shiftId,
 					warehouseId: s.ref.warehouseId,
-					customerId: s.ref.customerIds[0],
-					lines: [
-						{ sku: "SEED-EXT-DISH", quantity: 1, unitPrice: 120_000 },
-						{ sku: "SEED-EXT-DISH-2", quantity: 1, unitPrice: 90_000 },
-						{ sku: "SEED-EXT-DISH-3", quantity: 1, unitPrice: 60_000 },
+						customerId:
+							s.ref.customerIds[
+								tIdx % Math.max(1, s.ref.customerIds.length)
 					],
-					paymentMethod: "cash",
+						lines,
+						paymentMethod: tIdx === 1 ? "card" : "cash",
 					vatRate: 0,
 				});
 			}
 			s.tally("fnb-kitchen", "orders:open", !hasSeedOrder);
 			const tickets = items(
-				fnb.listTickets(org, { tableId: tableIds[0] }, { page: 1, pageSize: 50 }),
+					fnb.listTickets(
+						org,
+						{ tableId },
+						{ page: 1, pageSize: 50 },
+					),
 			);
-			// Opening the order occupies its table; tally final states.
-			for (const table of items(
-				fnb.listTables(org, { areaId: area.record.id }, { page: 1, pageSize: 100 }),
-			)) {
-				if (tableCreated.has(table.id))
-					s.done("fnb-kitchen", "tables", table, tableCreated.get(table.id) ?? false);
-			}
 			tickets.forEach((ticket, idx) => {
 				let record = ticket;
-				if (idx === 0 && record.status === "queued")
+					const target = (idx + tIdx) % 4;
+					if (target === 1 && record.status === "queued")
 					record = fnb.startTicket(org, record.id);
-				if (idx === 1 && record.status === "queued") {
+					if (target === 2 && record.status === "queued") {
 					record = fnb.startTicket(org, record.id);
 					record = fnb.completeTicket(org, record.id);
 				}
-				if (idx === 2 && record.status === "queued")
+					if (target === 3 && record.status === "queued")
 					record = fnb.cancelTicket(org, record.id);
-				s.done("fnb-kitchen", "kitchenTickets", record, !hasSeedOrder);
+					s.done(
+						"fnb-kitchen",
+						"kitchenTickets",
+						record,
+						!hasSeedOrder,
+					);
 			});
+			}
+			// Opening orders occupies their tables; tally final states.
+			for (const areaId of areaIds) {
+				for (const table of items(
+					fnb.listTables(org, { areaId }, { page: 1, pageSize: 100 }),
+				)) {
+					if (tableCreated.has(table.id))
+						s.done(
+							"fnb-kitchen",
+							"tables",
+							table,
+							tableCreated.get(table.id) ?? false,
+						);
+				}
+			}
 		}
 	});
 
@@ -1783,10 +2476,16 @@ export async function seedExtendedModules(
 	s.section("services-booking", () => {
 		const booking = get(ServicesBookingService);
 		const employeeId = s.ref.employeeIds[0];
-		if (!employeeId) throw new Error("no seed employee for services-booking");
-		const offerings = items(booking.listOfferings(org, {}, { page: 1, pageSize: 100 }));
+		if (!employeeId)
+			throw new Error("no seed employee for services-booking");
+		const offerings = items(
+			booking.listOfferings(org, {}, { page: 1, pageSize: 100 }),
+		);
 		const offering = ensure(
-			find(offerings, (o) => o.name === "Seed mở rộng · Bảo dưỡng thiết bị"),
+			find(
+				offerings,
+				(o) => o.name === "Seed mở rộng · Bảo dưỡng thiết bị",
+			),
 			() =>
 				booking.createOffering(org, {
 					name: "Seed mở rộng · Bảo dưỡng thiết bị",
@@ -1795,7 +2494,13 @@ export async function seedExtendedModules(
 				}),
 		);
 		s.ref.offeringId = offering.record.id;
-		s.done("services-booking", "offerings", offering.record, offering.created, "active");
+		s.done(
+			"services-booking",
+			"offerings",
+			offering.record,
+			offering.created,
+			"active",
+		);
 		const inactiveOffering = ensure(
 			find(offerings, (o) => o.name === "Seed mở rộng · Dịch vụ cũ"),
 			() => {
@@ -1804,13 +2509,29 @@ export async function seedExtendedModules(
 					durationMinutes: 30,
 					price: 200_000,
 				});
-				return booking.updateOffering(org, createdOffering.id, { active: false });
+				return booking.updateOffering(org, createdOffering.id, {
+					active: false,
+				});
 			},
 		);
-		s.done("services-booking", "offerings", inactiveOffering.record, inactiveOffering.created, "inactive");
+		s.done(
+			"services-booking",
+			"offerings",
+			inactiveOffering.record,
+			inactiveOffering.created,
+			"inactive",
+		);
 
-		const bookings = items(booking.listBookings(org, {}, { page: 1, pageSize: 200 }));
-		const specs = ["booked", "confirmed", "done", "cancelled", "no-show"] as const;
+		const bookings = items(
+			booking.listBookings(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const specs = [
+			"booked",
+			"confirmed",
+			"done",
+			"cancelled",
+			"no-show",
+		] as const;
 		specs.forEach((target, idx) => {
 			const notes = `seed-ext-booking-${target}`;
 			const found = find(bookings, (b) => b.notes === notes);
@@ -1818,16 +2539,24 @@ export async function seedExtendedModules(
 				booking.createBooking(org, {
 					serviceId: offering.record.id,
 					employeeId,
-					customerId: s.ref.customerIds[idx % Math.max(1, s.ref.customerIds.length)],
+					customerId:
+						s.ref.customerIds[
+							idx % Math.max(1, s.ref.customerIds.length)
+						],
 					startsAt: s.now + (idx + 1) * DAY,
 					notes,
 				}),
 			);
 			let record = created.record;
-			if ((target === "confirmed" || target === "done") && record.status === "booked")
+			if (
+				(target === "confirmed" || target === "done") &&
+				record.status === "booked"
+			)
 				record = booking.confirmBooking(org, record.id);
 			if (target === "done" && record.status === "confirmed")
-				record = booking.completeBooking(org, record.id, { paymentMethod: "cash" });
+				record = booking.completeBooking(org, record.id, {
+					paymentMethod: "cash",
+				});
 			if (target === "cancelled" && record.status === "booked")
 				record = booking.cancelBooking(org, record.id);
 			if (target === "no-show" && record.status === "booked")
@@ -1846,25 +2575,131 @@ export async function seedExtendedModules(
 				}
 			}
 		});
+		// Demo service catalogue + booking calendar across industries.
+		const demoOfferingSpecs = [
+			["Demo · Chăm sóc da spa", 60, 499_000],
+			["Demo · Massage thư giãn", 90, 399_000],
+			["Demo · Cắt uốn nhuộm tóc", 120, 699_000],
+			["Demo · Vệ sinh máy lạnh", 60, 250_000],
+			["Demo · Bảo trì điện máy tại nhà", 90, 450_000],
+			["Demo · Rửa xe detailing", 120, 599_000],
+			["Demo · Tư vấn bất động sản", 60, 0],
+			["Demo · Khóa đào tạo bán hàng", 180, 1_990_000],
+		] as const;
+		const demoOfferingIds: string[] = [];
+		for (const [name, durationMinutes, price] of demoOfferingSpecs) {
+			const demoOffering = ensure(
+				find(offerings, (o) => o.name === name),
+				() =>
+					booking.createOffering(org, {
+						name,
+						durationMinutes,
+						price,
+					}),
+			);
+			demoOfferingIds.push(demoOffering.record.id);
+			s.done(
+				"services-booking",
+				"offerings",
+				demoOffering.record,
+				demoOffering.created,
+				"active",
+			);
+		}
+		const allBookings = items(
+			booking.listBookings(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const demoBookingCount = 15 * s.scale;
+		for (let i = 1; i <= demoBookingCount; i++) {
+			const target = specs[
+				(i - 1) % specs.length
+			] as (typeof specs)[number];
+			const notes = `seed-demo-booking-${i}`;
+			const found = find(allBookings, (b) => b.notes === notes);
+			const created = ensure(found, () =>
+				booking.createBooking(org, {
+					serviceId:
+						demoOfferingIds[(i - 1) % demoOfferingIds.length] ??
+						offering.record.id,
+					employeeId:
+						s.ref.employeeIds[
+							(i - 1) % Math.max(1, s.ref.employeeIds.length)
+						] ?? employeeId,
+					customerId:
+						s.ref.customerIds[
+							(i - 1) % Math.max(1, s.ref.customerIds.length)
+						],
+					startsAt:
+						s.now + ((i % 14) + 1) * DAY + (i % 8) * 3_600_000,
+					notes,
+				}),
+			);
+			let record = created.record;
+			if (
+				(target === "confirmed" || target === "done") &&
+				record.status === "booked"
+			)
+				record = booking.confirmBooking(org, record.id);
+			if (target === "done" && record.status === "confirmed")
+				record = booking.completeBooking(org, record.id, {
+					paymentMethod: i % 2 === 0 ? "card" : "cash",
+				});
+			if (target === "cancelled" && record.status === "booked")
+				record = booking.cancelBooking(org, record.id);
+			if (target === "no-show" && record.status === "booked")
+				record = booking.markNoShow(org, record.id);
+			s.done("services-booking", "bookings", record, created.created);
+			if (target === "done") {
+				try {
+					booking.createServiceReview(org, record.id, {
+						score: 4 + (i % 2),
+						comment: "Trải nghiệm dịch vụ demo tốt",
+					});
+					s.tally("services-booking", "reviews:recorded", true);
+				} catch {
+					s.tally("services-booking", "reviews:recorded", false);
+				}
+			}
+		}
 	});
 
 	// ── support-warranty ─────────────────────────────────────────────────
 	s.section("support-warranty", () => {
 		const support = get(SupportWarrantyService);
-		const centers = items(support.listCenters(org, { page: 1, pageSize: 100 }));
+		const centers = items(
+			support.listCenters(org, { page: 1, pageSize: 100 }),
+		);
 		const center = ensure(
-			find(centers, (c) => c.name === "Seed mở rộng · Trung tâm bảo hành"),
+			find(
+				centers,
+				(c) => c.name === "Seed mở rộng · Trung tâm bảo hành",
+			),
 			() =>
 				support.createCenter(org, {
 					name: "Seed mở rộng · Trung tâm bảo hành",
 					address: "Địa chỉ trung tâm seed, TP. Hồ Chí Minh",
 				}),
 		);
-		s.done("support-warranty", "centers", center.record, center.created, "active");
-		const serials = items(support.listSerials(org, {}, { page: 1, pageSize: 200 }));
-		const serialSpecs = ["SEED-EXT-SERIAL-01", "SEED-EXT-SERIAL-02", "SEED-EXT-SERIAL-03", "SEED-EXT-SERIAL-04"];
+		s.done(
+			"support-warranty",
+			"centers",
+			center.record,
+			center.created,
+			"active",
+		);
+		const serials = items(
+			support.listSerials(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const serialSpecs = [
+			"SEED-EXT-SERIAL-01",
+			"SEED-EXT-SERIAL-02",
+			"SEED-EXT-SERIAL-03",
+			"SEED-EXT-SERIAL-04",
+		];
 		for (const serial of serialSpecs) {
-			const record = ensure(find(serials, (x) => x.serial === serial), () =>
+			const record = ensure(
+				find(serials, (x) => x.serial === serial),
+				() =>
 				support.registerSerial(org, {
 					serial,
 					sku: s.ref.sku,
@@ -1873,14 +2708,37 @@ export async function seedExtendedModules(
 					warrantyMonths: 12,
 				}),
 			);
-			s.done("support-warranty", "serials", record.record, record.created);
+			s.done(
+				"support-warranty",
+				"serials",
+				record.record,
+				record.created,
+			);
 		}
-		const claims = items(support.listClaims(org, {}, { page: 1, pageSize: 200 }));
+		const claims = items(
+			support.listClaims(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const claimSpecs = [
-			{ serial: "SEED-EXT-SERIAL-01", issue: "seed-ext-claim-open", target: "open" },
-			{ serial: "SEED-EXT-SERIAL-02", issue: "seed-ext-claim-repairing", target: "repairing" },
-			{ serial: "SEED-EXT-SERIAL-03", issue: "seed-ext-claim-completed", target: "completed" },
-			{ serial: "SEED-EXT-SERIAL-04", issue: "seed-ext-claim-rejected", target: "rejected" },
+			{
+				serial: "SEED-EXT-SERIAL-01",
+				issue: "seed-ext-claim-open",
+				target: "open",
+			},
+			{
+				serial: "SEED-EXT-SERIAL-02",
+				issue: "seed-ext-claim-repairing",
+				target: "repairing",
+			},
+			{
+				serial: "SEED-EXT-SERIAL-03",
+				issue: "seed-ext-claim-completed",
+				target: "completed",
+			},
+			{
+				serial: "SEED-EXT-SERIAL-04",
+				issue: "seed-ext-claim-rejected",
+				target: "rejected",
+			},
 		] as const;
 		for (const spec of claimSpecs) {
 			const found = find(claims, (c) => c.issue === spec.issue);
@@ -1892,7 +2750,11 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = claim.record;
-			if (spec.target !== "open" && spec.target !== "rejected" && record.status === "reported")
+			if (
+				spec.target !== "open" &&
+				spec.target !== "rejected" &&
+				record.status === "reported"
+			)
 				record = support.diagnoseClaim(org, record.id, {
 					diagnosis: "Chẩn đoán seed",
 					estimatedCost: 300_000,
@@ -1903,7 +2765,9 @@ export async function seedExtendedModules(
 			)
 				record = support.startRepair(org, record.id);
 			if (spec.target === "completed" && record.status === "in-repair")
-				record = support.completeClaim(org, record.id, { actualCost: 280_000 });
+				record = support.completeClaim(org, record.id, {
+					actualCost: 280_000,
+				});
 			if (spec.target === "rejected" && record.status === "reported")
 				record = support.rejectClaim(org, record.id, {
 					reason: "Ngoài phạm vi bảo hành (seed)",
@@ -1914,18 +2778,30 @@ export async function seedExtendedModules(
 					.surveySummary(org)
 					.surveys.find((x) => x.claimId === record.id);
 				if (!existingSurvey) {
-					const survey = support.createSatisfactionSurvey(org, record.id);
+					const survey = support.createSatisfactionSurvey(
+						org,
+						record.id,
+					);
 					support.submitSatisfactionSurvey(org, survey.id, {
 						score: 5,
 						comment: "Hài lòng (seed)",
 					});
 				}
-				s.tally("support-warranty", "satisfactionSurveys:submitted", !existingSurvey);
+				s.tally(
+					"support-warranty",
+					"satisfactionSurveys:submitted",
+					!existingSurvey,
+				);
 			}
 		}
-		const tickets = items(support.listTickets(org, {}, { page: 1, pageSize: 200 }));
+		const tickets = items(
+			support.listTickets(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const ticket = ensure(
-			find(tickets, (t) => t.subject === "Seed mở rộng · Hỗ trợ khách hàng"),
+			find(
+				tickets,
+				(t) => t.subject === "Seed mở rộng · Hỗ trợ khách hàng",
+			),
 			() =>
 				support.createTicketFromConversation(org, {
 					conversationId: "seed-ext-conversation-1",
@@ -1940,7 +2816,9 @@ export async function seedExtendedModules(
 	// ── documents-approvals ──────────────────────────────────────────────
 	s.section("documents-approvals", () => {
 		const documents = get(DocumentsApprovalsService);
-		const docs = items(documents.listDocuments(org, {}, { page: 1, pageSize: 200 }));
+		const docs = items(
+			documents.listDocuments(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const specs = [
 			{ title: "Seed mở rộng · Hợp đồng chờ duyệt", target: "pending" },
 			{ title: "Seed mở rộng · Hợp đồng đã duyệt", target: "approved" },
@@ -1957,10 +2835,17 @@ export async function seedExtendedModules(
 				}),
 			);
 			if (spec.target === "draft") {
-				s.done("documents-approvals", "documents", doc.record, doc.created);
+				s.done(
+					"documents-approvals",
+					"documents",
+					doc.record,
+					doc.created,
+				);
 				continue;
 			}
-			const workflows = documents.listWorkflows(org, { documentId: doc.record.id });
+			const workflows = documents.listWorkflows(org, {
+				documentId: doc.record.id,
+			});
 			const workflow = ensure(workflows[0], () =>
 				documents.startApproval(org, doc.record.id, {
 					steps: [{ approverId: ACTOR, role: "admin" }],
@@ -1974,7 +2859,12 @@ export async function seedExtendedModules(
 					{ decision: spec.target, note: "Quyết định seed" },
 					{ actorId: ACTOR },
 				);
-			s.done("documents-approvals", "approvalWorkflows", record, workflow.created);
+			s.done(
+				"documents-approvals",
+				"approvalWorkflows",
+				record,
+				workflow.created,
+			);
 			s.done(
 				"documents-approvals",
 				"documents",
@@ -1988,8 +2878,12 @@ export async function seedExtendedModules(
 	let seedProjectId: string | undefined;
 	s.section("projects-tasks", () => {
 		const projects = get(ProjectsTasksService);
-		const existing = items(projects.listProjects(org, {}, { page: 1, pageSize: 200 }));
-		const project = ensure(find(existing, (p) => p.code === "SEED-EXT-PRJ"), () =>
+		const existing = items(
+			projects.listProjects(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const project = ensure(
+			find(existing, (p) => p.code === "SEED-EXT-PRJ"),
+			() =>
 			projects.createProject(org, {
 				code: "SEED-EXT-PRJ",
 				name: "Dự án seed mở rộng",
@@ -2017,7 +2911,12 @@ export async function seedExtendedModules(
 				return projects.completeProject(org, createdProject.id);
 			},
 		);
-		s.done("projects-tasks", "projects", completedProject.record, completedProject.created);
+		s.done(
+			"projects-tasks",
+			"projects",
+			completedProject.record,
+			completedProject.created,
+		);
 
 		const milestones = projects.listMilestones(org, project.record.id);
 		const milestone = ensure(
@@ -2028,25 +2927,50 @@ export async function seedExtendedModules(
 					dueDate: s.now + 14 * DAY,
 				}),
 		);
-		s.done("projects-tasks", "milestones", milestone.record, milestone.created);
+		s.done(
+			"projects-tasks",
+			"milestones",
+			milestone.record,
+			milestone.created,
+		);
 		const doneMilestone = ensure(
 			find(milestones, (m) => m.name === "Seed mở rộng · Mốc đã xong"),
 			() => {
-				const createdMilestone = projects.createMilestone(org, project.record.id, {
+				const createdMilestone = projects.createMilestone(
+					org,
+					project.record.id,
+					{
 					name: "Seed mở rộng · Mốc đã xong",
 					dueDate: s.now - 7 * DAY,
-				});
-				return projects.completeMilestone(org, project.record.id, createdMilestone.id);
 			},
 		);
-		s.done("projects-tasks", "milestones", doneMilestone.record, doneMilestone.created);
+				return projects.completeMilestone(
+					org,
+					project.record.id,
+					createdMilestone.id,
+				);
+			},
+		);
+		s.done(
+			"projects-tasks",
+			"milestones",
+			doneMilestone.record,
+			doneMilestone.created,
+		);
 
 		const tasks = items(
-			projects.listTasks(org, { projectId: project.record.id }, { page: 1, pageSize: 200 }),
+			projects.listTasks(
+				org,
+				{ projectId: project.record.id },
+				{ page: 1, pageSize: 200 },
+			),
 		);
 		const taskSpecs = [
 			{ title: "Seed mở rộng · Việc cần làm", status: "todo" as const },
-			{ title: "Seed mở rộng · Việc đang làm", status: "in-progress" as const },
+			{
+				title: "Seed mở rộng · Việc đang làm",
+				status: "in-progress" as const,
+			},
 			{ title: "Seed mở rộng · Việc đã xong", status: "done" as const },
 		];
 		for (const spec of taskSpecs) {
@@ -2080,23 +3004,35 @@ export async function seedExtendedModules(
 			s.done("projects-tasks", "tasks", record, task.created);
 		}
 		const templates = projects.listProjectTemplates(org);
-		const template = ensure(find(templates, (t) => t.code === "SEED-EXT-TPL"), () =>
+		const template = ensure(
+			find(templates, (t) => t.code === "SEED-EXT-TPL"),
+			() =>
 			projects.createProjectTemplate(org, {
 				code: "SEED-EXT-TPL",
 				name: "Mẫu dự án seed mở rộng",
 				workType: "implementation",
 				defaultBudget: 200_000_000,
 				milestones: [{ name: "Khởi động", dueOffsetDays: 0 }],
-				tasks: [{ title: "Khảo sát hiện trạng", milestoneIndex: 0 }],
+					tasks: [
+						{ title: "Khảo sát hiện trạng", milestoneIndex: 0 },
+					],
 			}),
 		);
-		s.done("projects-tasks", "projectTemplates", template.record, template.created, "active");
+		s.done(
+			"projects-tasks",
+			"projectTemplates",
+			template.record,
+			template.created,
+			"active",
+		);
 	});
 
 	// ── marketing-automation ─────────────────────────────────────────────
 	s.section("marketing-automation", () => {
 		const marketing = get(MarketingAutomationService);
-		const campaigns = items(marketing.listCampaigns(org, {}, { page: 1, pageSize: 200 }));
+		const campaigns = items(
+			marketing.listCampaigns(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const specs = ["draft", "active", "paused", "ended"] as const;
 		let activeCampaignId: string | undefined;
 		for (const target of specs) {
@@ -2118,12 +3054,22 @@ export async function seedExtendedModules(
 				record = marketing.activateCampaign(org, record.id);
 			if (target === "paused" && record.status === "active")
 				record = marketing.pauseCampaign(org, record.id);
-			if (target === "ended" && (record.status === "active" || record.status === "paused"))
+			if (
+				target === "ended" &&
+				(record.status === "active" || record.status === "paused")
+			)
 				record = marketing.endCampaign(org, record.id);
 			if (target === "active") activeCampaignId = record.id;
-			s.done("marketing-automation", "campaigns", record, campaign.created);
+			s.done(
+				"marketing-automation",
+				"campaigns",
+				record,
+				campaign.created,
+			);
 		}
-		const vouchers = items(marketing.listVouchers(org, {}, { page: 1, pageSize: 200 }));
+		const vouchers = items(
+			marketing.listVouchers(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const voucherSpecs = [
 			{ code: "SEED-EXT-VOUCHER-ACTIVE", target: "active" },
 			{ code: "SEED-EXT-VOUCHER-OFF", target: "disabled" },
@@ -2146,7 +3092,9 @@ export async function seedExtendedModules(
 				record = marketing.disableVoucher(org, record.id);
 			s.done("marketing-automation", "vouchers", record, voucher.created);
 		}
-		const redemptions = items(marketing.listRedemptions(org, {}, { page: 1, pageSize: 200 }));
+		const redemptions = items(
+			marketing.listRedemptions(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const hasRedemption = redemptions.some(
 			(r) => r.orderReference === "seed-ext-voucher-order-1",
 		);
@@ -2157,7 +3105,11 @@ export async function seedExtendedModules(
 				orderReference: "seed-ext-voucher-order-1",
 				discount: 150_000,
 			});
-		s.tally("marketing-automation", "voucherRedemptions:recorded", !hasRedemption);
+		s.tally(
+			"marketing-automation",
+			"voucherRedemptions:recorded",
+			!hasRedemption,
+		);
 
 		{
 			const flashCampaign = ensure(
@@ -2174,12 +3126,26 @@ export async function seedExtendedModules(
 			);
 			let flashCampaignRecord = flashCampaign.record;
 			if (flashCampaignRecord.status === "draft")
-				flashCampaignRecord = marketing.activateCampaign(org, flashCampaignRecord.id);
-			s.done("marketing-automation", "campaigns", flashCampaignRecord, flashCampaign.created);
-			const flashItems = items(
-				marketing.listFlashSaleItems(org, { campaignId: flashCampaignRecord.id }, { page: 1, pageSize: 100 }),
+				flashCampaignRecord = marketing.activateCampaign(
+					org,
+					flashCampaignRecord.id,
+				);
+			s.done(
+				"marketing-automation",
+				"campaigns",
+				flashCampaignRecord,
+				flashCampaign.created,
 			);
-			const flash = ensure(find(flashItems, (f) => f.sku === s.ref.sku), () =>
+			const flashItems = items(
+				marketing.listFlashSaleItems(
+					org,
+					{ campaignId: flashCampaignRecord.id },
+					{ page: 1, pageSize: 100 },
+				),
+			);
+			const flash = ensure(
+				find(flashItems, (f) => f.sku === s.ref.sku),
+				() =>
 				marketing.createFlashSaleItem(org, {
 					campaignId: flashCampaignRecord.id,
 					sku: s.ref.sku,
@@ -2187,9 +3153,17 @@ export async function seedExtendedModules(
 					quota: 20,
 				}),
 			);
-			s.done("marketing-automation", "flashSaleItems", flash.record, flash.created, "active");
+			s.done(
+				"marketing-automation",
+				"flashSaleItems",
+				flash.record,
+				flash.created,
+				"active",
+			);
 		}
-		const carts = items(marketing.listCarts(org, {}, { page: 1, pageSize: 200 }));
+		const carts = items(
+			marketing.listCarts(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const cart = ensure(
 			find(carts, (c) => c.externalCartId === "seed-ext-cart-1"),
 			() =>
@@ -2197,7 +3171,9 @@ export async function seedExtendedModules(
 					customerId: s.ref.customerIds[0],
 					channel: "web",
 					externalCartId: "seed-ext-cart-1",
-					lines: [{ sku: s.ref.sku, quantity: 1, unitPrice: 1_000_000 }],
+					lines: [
+						{ sku: s.ref.sku, quantity: 1, unitPrice: 1_000_000 },
+					],
 				}),
 		);
 		s.done("marketing-automation", "carts", cart.record, cart.created);
@@ -2207,19 +3183,33 @@ export async function seedExtendedModules(
 	s.section("social-live-commerce", () => {
 		const social = get(SocialLiveCommerceService);
 		const channels = social.listChannels(org);
-		const channel = ensure(find(channels, (c) => c.externalId === "seed-ext-page-1"), () =>
+		const channel = ensure(
+			find(channels, (c) => c.externalId === "seed-ext-page-1"),
+			() =>
 			social.createChannel(org, {
 				channelType: "facebook",
 				externalId: "seed-ext-page-1",
 				name: "Trang seed mở rộng",
 			}),
 		);
-		s.done("social-live-commerce", "channels", channel.record, channel.created);
+		s.done(
+			"social-live-commerce",
+			"channels",
+			channel.record,
+			channel.created,
+		);
 		const conversations = items(
-			social.listConversations(org, { channelId: channel.record.id }, { page: 1, pageSize: 200 }),
+			social.listConversations(
+				org,
+				{ channelId: channel.record.id },
+				{ page: 1, pageSize: 200 },
+			),
 		);
 		const openConversation = ensure(
-			find(conversations, (c) => c.externalCustomerId === "seed-ext-social-customer-1"),
+			find(
+				conversations,
+				(c) => c.externalCustomerId === "seed-ext-social-customer-1",
+			),
 			() => {
 				social.ingestWebhook(org, channel.record.id, {
 					eventId: "seed-ext-social-event-1",
@@ -2229,19 +3219,35 @@ export async function seedExtendedModules(
 					text: "Cho mình hỏi giá sản phẩm seed",
 				});
 				const after = items(
-					social.listConversations(org, { channelId: channel.record.id }, { page: 1, pageSize: 200 }),
+					social.listConversations(
+						org,
+						{ channelId: channel.record.id },
+						{ page: 1, pageSize: 200 },
+					),
 				);
 				const createdConversation = find(
 					after,
-					(c) => c.externalCustomerId === "seed-ext-social-customer-1",
+					(c) =>
+						c.externalCustomerId === "seed-ext-social-customer-1",
 				);
-				if (!createdConversation) throw new Error("conversation not created by webhook ingest");
+				if (!createdConversation)
+					throw new Error(
+						"conversation not created by webhook ingest",
+					);
 				return createdConversation;
 			},
 		);
-		s.done("social-live-commerce", "conversations", openConversation.record, openConversation.created);
+		s.done(
+			"social-live-commerce",
+			"conversations",
+			openConversation.record,
+			openConversation.created,
+		);
 		const resolvedConversation = ensure(
-			find(conversations, (c) => c.externalCustomerId === "seed-ext-social-customer-2"),
+			find(
+				conversations,
+				(c) => c.externalCustomerId === "seed-ext-social-customer-2",
+			),
 			() => {
 				social.ingestWebhook(org, channel.record.id, {
 					eventId: "seed-ext-social-event-2",
@@ -2251,17 +3257,30 @@ export async function seedExtendedModules(
 					text: "Mình đã nhận được hàng, cảm ơn shop",
 				});
 				const after = items(
-					social.listConversations(org, { channelId: channel.record.id }, { page: 1, pageSize: 200 }),
+					social.listConversations(
+						org,
+						{ channelId: channel.record.id },
+						{ page: 1, pageSize: 200 },
+					),
 				);
 				const createdConversation = find(
 					after,
-					(c) => c.externalCustomerId === "seed-ext-social-customer-2",
+					(c) =>
+						c.externalCustomerId === "seed-ext-social-customer-2",
 				);
-				if (!createdConversation) throw new Error("conversation not created by webhook ingest");
+				if (!createdConversation)
+					throw new Error(
+						"conversation not created by webhook ingest",
+					);
 				return social.resolveConversation(org, createdConversation.id);
 			},
 		);
-		s.done("social-live-commerce", "conversations", resolvedConversation.record, resolvedConversation.created);
+		s.done(
+			"social-live-commerce",
+			"conversations",
+			resolvedConversation.record,
+			resolvedConversation.created,
+		);
 
 		const drafts = social.listDraftOrders(org, {
 			conversationId: openConversation.record.id,
@@ -2273,18 +3292,37 @@ export async function seedExtendedModules(
 				address: "Địa chỉ khách seed",
 			}),
 		);
-		s.done("social-live-commerce", "draftOrders", draft.record, draft.created);
+		s.done(
+			"social-live-commerce",
+			"draftOrders",
+			draft.record,
+			draft.created,
+		);
 
 		const flows = social.listChatbotFlows(org);
-		const flow = ensure(find(flows, (f) => f.name === "Seed mở rộng · Chatbot"), () =>
+		const flow = ensure(
+			find(flows, (f) => f.name === "Seed mở rộng · Chatbot"),
+			() =>
 			social.createChatbotFlow(org, {
 				name: "Seed mở rộng · Chatbot",
 				channelId: channel.record.id,
-				blocks: [{ id: "seed-ext-block-gia", keywords: ["gia", "giá"], reply: "Giá sản phẩm seed là 1.000.000đ." }],
+					blocks: [
+						{
+							id: "seed-ext-block-gia",
+							keywords: ["gia", "giá"],
+							reply: "Giá sản phẩm seed là 1.000.000đ.",
+						},
+					],
 				fallbackReply: "Nhân viên sẽ phản hồi sớm.",
 			}),
 		);
-		s.done("social-live-commerce", "chatbotFlows", flow.record, flow.created, "active");
+		s.done(
+			"social-live-commerce",
+			"chatbotFlows",
+			flow.record,
+			flow.created,
+			"active",
+		);
 
 		const sessions = social.listLiveSessions(org);
 		const liveSpecs = [
@@ -2302,18 +3340,36 @@ export async function seedExtendedModules(
 			);
 			let record = session.record;
 			if (spec.status === "ended" && record.status !== "ended")
-				record = social.updateLiveSession(org, record.id, { status: "ended" });
-			s.done("social-live-commerce", "liveSessions", record, session.created);
+				record = social.updateLiveSession(org, record.id, {
+					status: "ended",
+				});
+			s.done(
+				"social-live-commerce",
+				"liveSessions",
+				record,
+				session.created,
+			);
 		}
 		const careCampaigns = social.listCareCampaigns(org);
-		const care = ensure(find(careCampaigns, (c) => c.name === "Seed mở rộng · Chăm sóc sau giao"), () =>
+		const care = ensure(
+			find(
+				careCampaigns,
+				(c) => c.name === "Seed mở rộng · Chăm sóc sau giao",
+			),
+			() =>
 			social.createCareCampaign(org, {
 				name: "Seed mở rộng · Chăm sóc sau giao",
 				triggerStatus: "delivered",
 				template: "Cảm ơn bạn đã mua hàng tại cửa hàng seed.",
 			}),
 		);
-		s.done("social-live-commerce", "careCampaigns", care.record, care.created, "active");
+		s.done(
+			"social-live-commerce",
+			"careCampaigns",
+			care.record,
+			care.created,
+			"active",
+		);
 	});
 
 	// ── ai-copilot ───────────────────────────────────────────────────────
@@ -2321,11 +3377,16 @@ export async function seedExtendedModules(
 		const ai = get(AiCopilotService);
 		const drafts = ai.listDrafts(org);
 		const draft = ensure(
-			find(drafts, (d) => JSON.stringify(d.context ?? {}).includes("seed-extended")),
+			find(drafts, (d) =>
+				JSON.stringify(d.context ?? {}).includes("seed-extended"),
+			),
 			() =>
 				ai.createDraft(org, {
 					kind: "product-description",
-					context: { source: "seed-extended", productName: "Sản phẩm seed" },
+					context: {
+						source: "seed-extended",
+						productName: "Sản phẩm seed",
+					},
 				}),
 		);
 		s.done("ai-copilot", "drafts", draft.record, draft.created);
@@ -2339,7 +3400,13 @@ export async function seedExtendedModules(
 						customerId: s.ref.customerIds[0],
 						customerName: "Khách hàng seed",
 						warehouseId: s.ref.warehouseId,
-						lines: [{ sku: s.ref.sku, quantity: 1, unitPrice: 1_000_000 }],
+						lines: [
+							{
+								sku: s.ref.sku,
+								quantity: 1,
+								unitPrice: 1_000_000,
+							},
+						],
 						vatRate: 0,
 					},
 				});
@@ -2347,7 +3414,12 @@ export async function seedExtendedModules(
 				return ai.getDraft(org, createdDraft.id);
 			},
 		);
-		s.done("ai-copilot", "drafts", approvedDraft.record, approvedDraft.created);
+		s.done(
+			"ai-copilot",
+			"drafts",
+			approvedDraft.record,
+			approvedDraft.created,
+		);
 		// Extraction has no list surface and re-extracting duplicates, so
 		// extraction/proposals/forecast run only on the first seed run
 		// (marked by the seed draft not existing yet).
@@ -2376,9 +3448,13 @@ export async function seedExtendedModules(
 					},
 					{ actorId: ACTOR },
 				);
-				const proposal = ai.createAccountingProposal(org, extraction.id, {
+				const proposal = ai.createAccountingProposal(
+					org,
+					extraction.id,
+					{
 					actorId: ACTOR,
-				});
+					},
+				);
 				if (spec.decision === "approved")
 					ai.approveProposal(org, proposal.id, { actorId: ACTOR });
 				if (spec.decision === "rejected")
@@ -2403,7 +3479,9 @@ export async function seedExtendedModules(
 	s.section("growth-ai", () => {
 		const growth = get(GrowthAiService);
 		const models = growth.listModels(org);
-		const model = ensure(find(models, (m) => m.key === "seed-ext-model"), () =>
+		const model = ensure(
+			find(models, (m) => m.key === "seed-ext-model"),
+			() =>
 			growth.registerModel(org, {
 				key: "seed-ext-model",
 				displayName: "Mô hình seed mở rộng",
@@ -2415,18 +3493,25 @@ export async function seedExtendedModules(
 		);
 		s.done("growth-ai", "models", model.record, model.created, "active");
 		const prompts = growth.listPrompts(org);
-		const prompt = ensure(find(prompts, (p) => p.key === "seed-ext-prompt"), () =>
+		const prompt = ensure(
+			find(prompts, (p) => p.key === "seed-ext-prompt"),
+			() =>
 			growth.registerPrompt(org, {
 				key: "seed-ext-prompt",
 				template: "Tóm tắt tình hình kinh doanh seed: {{context}}",
 			}),
 		);
 		s.done("growth-ai", "prompts", prompt.record, prompt.created, "active");
-		const actions = items(growth.listActions(org, {}, { page: 1, pageSize: 200 }));
+		const actions = items(
+			growth.listActions(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const actionSpecs = [
 			{ title: "Seed mở rộng · Hành động chờ duyệt", target: "pending" },
 			{ title: "Seed mở rộng · Hành động đã duyệt", target: "executed" },
-			{ title: "Seed mở rộng · Hành động bị từ chối", target: "rejected" },
+			{
+				title: "Seed mở rộng · Hành động bị từ chối",
+				target: "rejected",
+			},
 		] as const;
 		for (const spec of actionSpecs) {
 			const found = find(actions, (a) => a.title === spec.title);
@@ -2439,7 +3524,13 @@ export async function seedExtendedModules(
 					payload: {
 						supplierId: s.ref.supplierId,
 						warehouseId: s.ref.warehouseId,
-						lines: [{ sku: s.ref.sku, quantity: 10, unitCost: 1_000_000 }],
+						lines: [
+							{
+								sku: s.ref.sku,
+								quantity: 10,
+								unitCost: 1_000_000,
+							},
+						],
 					},
 					confidence: 0.8,
 				}),
@@ -2448,10 +3539,14 @@ export async function seedExtendedModules(
 			if (spec.target === "executed" && record.status === "pending")
 				record = growth.approveAction(org, record.id);
 			if (spec.target === "rejected" && record.status === "pending")
-				record = growth.rejectAction(org, record.id, { note: "Chưa cần (seed)" });
+				record = growth.rejectAction(org, record.id, {
+					note: "Chưa cần (seed)",
+				});
 			s.done("growth-ai", "pendingActions", record, action.created);
 		}
-		const incidents = items(growth.listIncidents(org, { page: 1, pageSize: 200 }));
+		const incidents = items(
+			growth.listIncidents(org, { page: 1, pageSize: 200 }),
+		);
 		const incident = ensure(
 			find(incidents, (i) => i.detail.includes("seed-extended")),
 			() =>
@@ -2460,9 +3555,17 @@ export async function seedExtendedModules(
 					detail: "Sự cố seed-extended: độ tin cậy thấp",
 				}),
 		);
-		s.done("growth-ai", "incidents", incident.record, incident.created, "recorded");
+		s.done(
+			"growth-ai",
+			"incidents",
+			incident.record,
+			incident.created,
+			"recorded",
+		);
 		const seasonal = growth.listSeasonalEvents(org);
-		const event = ensure(find(seasonal, (e) => e.name === "Seed mở rộng · Mùa cao điểm"), () =>
+		const event = ensure(
+			find(seasonal, (e) => e.name === "Seed mở rộng · Mùa cao điểm"),
+			() =>
 			growth.createSeasonalEvent(org, {
 				name: "Seed mở rộng · Mùa cao điểm",
 				startDate: s.dateStr(14),
@@ -2470,8 +3573,16 @@ export async function seedExtendedModules(
 				upliftFactor: 1.4,
 			}),
 		);
-		s.done("growth-ai", "seasonalEvents", event.record, event.created, "active");
-		const inbox = items(growth.listInboxMessages(org, {}, { page: 1, pageSize: 200 }));
+		s.done(
+			"growth-ai",
+			"seasonalEvents",
+			event.record,
+			event.created,
+			"active",
+		);
+		const inbox = items(
+			growth.listInboxMessages(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const message = ensure(
 			find(inbox, (m) => m.conversationId === "seed-ext-growth-inbox-1"),
 			() =>
@@ -2489,8 +3600,12 @@ export async function seedExtendedModules(
 	// ── automation-api ───────────────────────────────────────────────────
 	s.section("automation-api", () => {
 		const automation = get(AutomationApiService);
-		const keys = items(automation.listApiKeys(org, { page: 1, pageSize: 200 }));
-		const key = ensure(find(keys, (k) => k.name === "Seed mở rộng · API key"), () =>
+		const keys = items(
+			automation.listApiKeys(org, { page: 1, pageSize: 200 }),
+		);
+		const key = ensure(
+			find(keys, (k) => k.name === "Seed mở rộng · API key"),
+			() =>
 			// Raw key returned once by the service is dropped here.
 			automation.createApiKey(org, {
 				name: "Seed mở rộng · API key",
@@ -2508,13 +3623,22 @@ export async function seedExtendedModules(
 				return automation.revokeApiKey(org, createdKey.apiKey.id);
 			},
 		);
-		s.done("automation-api", "apiKeys", revokedKey.record, revokedKey.created, "revoked");
+		s.done(
+			"automation-api",
+			"apiKeys",
+			revokedKey.record,
+			revokedKey.created,
+			"revoked",
+		);
 
 		const subscriptions = items(
 			automation.listSubscriptions(org, { page: 1, pageSize: 200 }),
 		);
 		const subscription = ensure(
-			find(subscriptions, (x) => x.url === "https://example.vn/seed-ext-webhook"),
+			find(
+				subscriptions,
+				(x) => x.url === "https://example.vn/seed-ext-webhook",
+			),
 			() =>
 				automation.createSubscription(org, {
 					url: "https://example.vn/seed-ext-webhook",
@@ -2522,26 +3646,49 @@ export async function seedExtendedModules(
 					secret: "seed-ext-webhook-secret-not-printed",
 				}),
 		);
-		s.done("automation-api", "webhookSubscriptions", subscription.record, subscription.created);
+		s.done(
+			"automation-api",
+			"webhookSubscriptions",
+			subscription.record,
+			subscription.created,
+		);
 		const pausedSubscription = ensure(
-			find(subscriptions, (x) => x.url === "https://example.vn/seed-ext-webhook-paused"),
+			find(
+				subscriptions,
+				(x) => x.url === "https://example.vn/seed-ext-webhook-paused",
+			),
 			() => {
 				const createdSubscription = automation.createSubscription(org, {
 					url: "https://example.vn/seed-ext-webhook-paused",
 					eventTypes: ["pos.order-completed"],
 					secret: "seed-ext-webhook-secret-not-printed",
 				});
-				return automation.pauseSubscription(org, createdSubscription.id);
+				return automation.pauseSubscription(
+					org,
+					createdSubscription.id,
+				);
 			},
 		);
-		s.done("automation-api", "webhookSubscriptions", pausedSubscription.record, pausedSubscription.created);
+		s.done(
+			"automation-api",
+			"webhookSubscriptions",
+			pausedSubscription.record,
+			pausedSubscription.created,
+		);
 
-		const rules = items(automation.listRules(org, { page: 1, pageSize: 200 }));
-		const rule = ensure(find(rules, (r) => r.name === "Seed mở rộng · Quy tắc tự động"), () =>
+		const rules = items(
+			automation.listRules(org, { page: 1, pageSize: 200 }),
+		);
+		const rule = ensure(
+			find(rules, (r) => r.name === "Seed mở rộng · Quy tắc tự động"),
+			() =>
 			automation.createRule(org, {
 				name: "Seed mở rộng · Quy tắc tự động",
 				triggerEventType: "pos.order-completed",
-				action: { type: "notification", message: "Đơn hàng mới (seed)" },
+					action: {
+						type: "notification",
+						message: "Đơn hàng mới (seed)",
+					},
 			}),
 		);
 		s.done("automation-api", "rules", rule.record, rule.created);
@@ -2556,7 +3703,12 @@ export async function seedExtendedModules(
 				return automation.pauseRule(org, createdRule.id);
 			},
 		);
-		s.done("automation-api", "rules", pausedRule.record, pausedRule.created);
+		s.done(
+			"automation-api",
+			"rules",
+			pausedRule.record,
+			pausedRule.created,
+		);
 		if (rule.created) {
 			automation.handleEvent(org, {
 				eventId: "seed-ext-automation-event-1",
@@ -2570,7 +3722,9 @@ export async function seedExtendedModules(
 	// ── integrations-invoicing ───────────────────────────────────────────
 	s.section("integrations-invoicing", () => {
 		const integrations = get(IntegrationsInvoicingService);
-		const providers = items(integrations.listProviders(org, {}, { page: 1, pageSize: 100 }));
+		const providers = items(
+			integrations.listProviders(org, {}, { page: 1, pageSize: 100 }),
+		);
 		const provider = ensure(
 			find(providers, (p) => p.provider === "seed-ext-pay"),
 			() =>
@@ -2580,7 +3734,13 @@ export async function seedExtendedModules(
 					displayName: "Cổng thanh toán seed",
 				}),
 		);
-		s.done("integrations-invoicing", "providers", provider.record, provider.created, "active");
+		s.done(
+			"integrations-invoicing",
+			"providers",
+			provider.record,
+			provider.created,
+			"active",
+		);
 		const inactiveProvider = ensure(
 			find(providers, (p) => p.provider === "seed-ext-pay-off"),
 			() => {
@@ -2589,16 +3749,34 @@ export async function seedExtendedModules(
 					provider: "seed-ext-pay-off",
 					displayName: "Cổng thanh toán seed (ngưng)",
 				});
-				return integrations.updateProvider(org, createdProvider.id, { active: false });
+				return integrations.updateProvider(org, createdProvider.id, {
+					active: false,
+				});
 			},
 		);
-		s.done("integrations-invoicing", "providers", inactiveProvider.record, inactiveProvider.created, "inactive");
+		s.done(
+			"integrations-invoicing",
+			"providers",
+			inactiveProvider.record,
+			inactiveProvider.created,
+			"inactive",
+		);
 
-		const payments = items(integrations.listPayments(org, {}, { page: 1, pageSize: 200 }));
-		const paymentSpecs = ["pending", "succeeded", "failed", "refunded"] as const;
+		const payments = items(
+			integrations.listPayments(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const paymentSpecs = [
+			"pending",
+			"succeeded",
+			"failed",
+			"refunded",
+		] as const;
 		for (const target of paymentSpecs) {
 			const reference = `seed-ext-payment-${target}`;
-			const found = find(payments, (p) => p.providerReference === reference);
+			const found = find(
+				payments,
+				(p) => p.providerReference === reference,
+			);
 			const payment = ensure(found, () =>
 				integrations.createPayment(org, {
 					provider: "seed-ext-pay",
@@ -2610,18 +3788,30 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = payment.record;
-			if ((target === "succeeded" || target === "refunded") && record.status === "pending")
+			if (
+				(target === "succeeded" || target === "refunded") &&
+				record.status === "pending"
+			)
 				record = integrations.markPaymentSucceeded(org, record.id);
 			if (target === "refunded" && record.status === "succeeded")
-				record = integrations.refundPayment(org, record.id, { amount: record.amount });
+				record = integrations.refundPayment(org, record.id, {
+					amount: record.amount,
+				});
 			if (target === "failed" && record.status === "pending")
 				record = integrations.markPaymentFailed(org, record.id, {
 					reason: "Thẻ bị từ chối (seed)",
 				});
-			s.done("integrations-invoicing", "payments", record, payment.created);
+			s.done(
+				"integrations-invoicing",
+				"payments",
+				record,
+				payment.created,
+			);
 		}
 
-		const einvoices = items(integrations.listEInvoices(org, {}, { page: 1, pageSize: 200 }));
+		const einvoices = items(
+			integrations.listEInvoices(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const einvoiceSpecs = ["draft", "issued", "cancelled"] as const;
 		for (const target of einvoiceSpecs) {
 			const sourceId = `seed-ext-einvoice-${target}`;
@@ -2637,16 +3827,26 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = einvoice.record;
-			if ((target === "issued" || target === "cancelled") && record.status === "draft")
+			if (
+				(target === "issued" || target === "cancelled") &&
+				record.status === "draft"
+			)
 				record = integrations.issueEInvoice(org, record.id);
 			if (target === "cancelled" && record.status === "issued")
 				record = integrations.cancelEInvoice(org, record.id);
-			s.done("integrations-invoicing", "einvoices", record, einvoice.created);
+			s.done(
+				"integrations-invoicing",
+				"einvoices",
+				record,
+				einvoice.created,
+			);
 		}
 
 		if (s.ref.warehouseId) {
 			const registers = integrations.listCashRegisters(org);
-			const register = ensure(find(registers, (r) => r.code === "SEED-EXT-REG"), () =>
+			const register = ensure(
+				find(registers, (r) => r.code === "SEED-EXT-REG"),
+				() =>
 				integrations.createCashRegister(org, {
 					code: "SEED-EXT-REG",
 					name: "Máy tính tiền seed",
@@ -2654,23 +3854,40 @@ export async function seedExtendedModules(
 					provider: "seed-ext-pay",
 				}),
 			);
-			s.done("integrations-invoicing", "cashRegisters", register.record, register.created);
-			const batches = integrations.listCashRegisterBatches(org, register.record.id);
+			s.done(
+				"integrations-invoicing",
+				"cashRegisters",
+				register.record,
+				register.created,
+			);
+			const batches = integrations.listCashRegisterBatches(
+				org,
+				register.record.id,
+			);
 			const batch = ensure(batches[0], () =>
 				integrations.createCashRegisterBatch(org, register.record.id, {
 					periodStart: s.dateStr(-1),
 					periodEnd: s.dateStr(0),
 				}),
 			);
-			s.done("integrations-invoicing", "cashRegisterBatches", batch.record, batch.created);
+			s.done(
+				"integrations-invoicing",
+				"cashRegisterBatches",
+				batch.record,
+				batch.created,
+			);
 		}
 	});
 
 	// ── assets-maintenance ───────────────────────────────────────────────
 	s.section("assets-maintenance", () => {
 		const assets = get(AssetsMaintenanceService);
-		const existing = items(assets.listAssets(org, {}, { page: 1, pageSize: 200 }));
-		const asset = ensure(find(existing, (a) => a.code === "SEED-EXT-ASSET-01"), () =>
+		const existing = items(
+			assets.listAssets(org, {}, { page: 1, pageSize: 200 }),
+		);
+		const asset = ensure(
+			find(existing, (a) => a.code === "SEED-EXT-ASSET-01"),
+			() =>
 			assets.createAsset(org, {
 				code: "SEED-EXT-ASSET-01",
 				name: "Thiết bị seed mở rộng",
@@ -2683,7 +3900,9 @@ export async function seedExtendedModules(
 			}),
 		);
 		s.done("assets-maintenance", "assets", asset.record, asset.created);
-		const retired = ensure(find(existing, (a) => a.code === "SEED-EXT-ASSET-OFF"), () => {
+		const retired = ensure(
+			find(existing, (a) => a.code === "SEED-EXT-ASSET-OFF"),
+			() => {
 			const createdAsset = assets.createAsset(org, {
 				code: "SEED-EXT-ASSET-OFF",
 				name: "Thiết bị seed đã thanh lý",
@@ -2693,9 +3912,12 @@ export async function seedExtendedModules(
 				depreciationMonths: 36,
 			});
 			return assets.retireAsset(org, createdAsset.id);
-		});
+			},
+		);
 		s.done("assets-maintenance", "assets", retired.record, retired.created);
-		const schedules = assets.listSchedules(org, { assetId: asset.record.id });
+		const schedules = assets.listSchedules(org, {
+			assetId: asset.record.id,
+		});
 		const schedule = ensure(schedules[0], () =>
 			assets.createSchedule(org, {
 				assetId: asset.record.id,
@@ -2703,9 +3925,19 @@ export async function seedExtendedModules(
 				firstDueAt: s.now + 30 * DAY,
 			}),
 		);
-		s.done("assets-maintenance", "maintenanceSchedules", schedule.record, schedule.created, "active");
+		s.done(
+			"assets-maintenance",
+			"maintenanceSchedules",
+			schedule.record,
+			schedule.created,
+			"active",
+		);
 		const tickets = items(
-			assets.listTickets(org, { assetId: asset.record.id }, { page: 1, pageSize: 100 }),
+			assets.listTickets(
+				org,
+				{ assetId: asset.record.id },
+				{ page: 1, pageSize: 100 },
+			),
 		);
 		const ticketSpecs = [
 			{ title: "Seed mở rộng · Bảo trì chờ xử lý", target: "reported" },
@@ -2725,8 +3957,15 @@ export async function seedExtendedModules(
 			if (spec.target !== "reported" && record.status === "reported")
 				record = assets.startTicket(org, record.id);
 			if (spec.target === "done" && record.status === "in-progress")
-				record = assets.completeTicket(org, record.id, { cost: 500_000 });
-			s.done("assets-maintenance", "maintenanceTickets", record, ticket.created);
+				record = assets.completeTicket(org, record.id, {
+					cost: 500_000,
+				});
+			s.done(
+				"assets-maintenance",
+				"maintenanceTickets",
+				record,
+				ticket.created,
+			);
 		}
 	});
 
@@ -2743,7 +3982,9 @@ export async function seedExtendedModules(
 				}),
 		);
 		s.done("trade-in", "subsidyRules", rule.record, rule.created, "active");
-		const valuations = items(tradeIn.listValuations(org, {}, { page: "1", pageSize: "200" }));
+		const valuations = items(
+			tradeIn.listValuations(org, {}, { page: "1", pageSize: "200" }),
+		);
 		const specs = ["quoted", "accepted", "collected", "expired"] as const;
 		for (const target of specs) {
 			const serial = `SEED-EXT-TRADEIN-${target.toUpperCase()}`;
@@ -2761,7 +4002,10 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = valuation.record;
-			if ((target === "accepted" || target === "collected") && record.status === "quoted")
+			if (
+				(target === "accepted" || target === "collected") &&
+				record.status === "quoted"
+			)
 				record = tradeIn.acceptValuation(org, record.id, {
 					orderReference: `seed-ext-tradein-${target}`,
 					salePrice: 20_000_000,
@@ -2785,23 +4029,40 @@ export async function seedExtendedModules(
 			companies.listCompanies(org, {}, { page: 1, pageSize: 200 }),
 		);
 		for (const code of ["SEED-EXT-CO-A", "SEED-EXT-CO-B"]) {
-			const company = ensure(find(existing, (c) => c.code === code), () =>
+			const company = ensure(
+				find(existing, (c) => c.code === code),
+				() =>
 				companies.registerCompany(org, {
 					code,
-					name: code === "SEED-EXT-CO-A" ? "Công ty seed A" : "Công ty seed B",
+						name:
+							code === "SEED-EXT-CO-A"
+								? "Công ty seed A"
+								: "Công ty seed B",
 				}),
 			);
 			s.ref.companyIds.push(company.record.id);
-			s.done("multi-company", "companies", company.record, company.created);
+			s.done(
+				"multi-company",
+				"companies",
+				company.record,
+				company.created,
+			);
 		}
 		const [fromId, toId] = s.ref.companyIds;
 		if (fromId && toId) {
 			const transactions = items(
-				companies.listIntercompanyTransactions(org, {}, { page: 1, pageSize: 200 }),
+				companies.listIntercompanyTransactions(
+					org,
+					{},
+					{ page: 1, pageSize: 200 },
+				),
 			);
 			for (const type of ["sale", "service", "loan"] as const) {
 				const reference = `seed-ext-intercompany-${type}`;
-				const found = find(transactions, (t) => t.reference === reference);
+				const found = find(
+					transactions,
+					(t) => t.reference === reference,
+				);
 				const transaction = ensure(found, () =>
 					companies.recordIntercompanyTransaction(org, {
 						fromCompanyId: fromId,
@@ -2813,7 +4074,13 @@ export async function seedExtendedModules(
 						note: "Giao dịch nội bộ seed mở rộng",
 					}),
 				);
-				s.done("multi-company", "intercompanyTransactions", transaction.record, transaction.created, type);
+				s.done(
+					"multi-company",
+					"intercompanyTransactions",
+					transaction.record,
+					transaction.created,
+					type,
+				);
 			}
 		}
 	});
@@ -2823,8 +4090,15 @@ export async function seedExtendedModules(
 		const b2b = get(B2bSalesService);
 		const customerId = s.ref.customerIds[0];
 		const warehouseId = s.ref.warehouseId;
-		if (!customerId || !warehouseId) throw new Error("no customer/warehouse for b2b");
-		const priceList = items(b2b.listPriceList(org, { sku: s.ref.sku }, { page: 1, pageSize: 100 }));
+		if (!customerId || !warehouseId)
+			throw new Error("no customer/warehouse for b2b");
+		const priceList = items(
+			b2b.listPriceList(
+				org,
+				{ sku: s.ref.sku },
+				{ page: 1, pageSize: 100 },
+			),
+		);
 		const entry = ensure(
 			find(priceList, (e) => e.customerId === customerId),
 			() =>
@@ -2834,9 +4108,17 @@ export async function seedExtendedModules(
 					unitPrice: s.amount(900_000),
 				}),
 		);
-		s.done("b2b-sales", "dealerPriceList", entry.record, entry.created, "active");
+		s.done(
+			"b2b-sales",
+			"dealerPriceList",
+			entry.record,
+			entry.created,
+			"active",
+		);
 
-		const quotations = items(b2b.listQuotations(org, {}, { page: 1, pageSize: 200 }));
+		const quotations = items(
+			b2b.listQuotations(org, {}, { page: 1, pageSize: 200 }),
+		);
 		// Quotations have no marker field; identify seed quotations by
 		// customer + status progression is unsafe, so only create the set
 		// when no seed-sized quotation exists for this customer yet.
@@ -2847,25 +4129,40 @@ export async function seedExtendedModules(
 			const found = quotations.find(
 				(q) =>
 					q.customerId === customerId &&
-					q.lines?.some((l) => l.sku === s.ref.sku && l.quantity === markerQuantity),
+					q.lines?.some(
+						(l) =>
+							l.sku === s.ref.sku &&
+							l.quantity === markerQuantity,
+					),
 			);
 			const quotation = ensure(found, () =>
 				b2b.createQuotation(org, {
 					customerId,
 					warehouseId,
-					lines: [{ sku: s.ref.sku, quantity: markerQuantity, unitPrice: 900_000 }],
+					lines: [
+						{
+							sku: s.ref.sku,
+							quantity: markerQuantity,
+							unitPrice: 900_000,
+						},
+					],
 					validityDays: 14,
 				}),
 			);
 			let record = quotation.record;
-			if ((target === "sent" || target === "accepted") && record.status === "draft")
+			if (
+				(target === "sent" || target === "accepted") &&
+				record.status === "draft"
+			)
 				record = b2b.sendQuotation(org, record.id);
 			if (target === "accepted" && record.status === "sent")
 				record = b2b.acceptQuotation(org, record.id);
 			s.done("b2b-sales", "quotations", record, quotation.created);
 		});
 
-		const orders = items(b2b.listOrders(org, {}, { page: 1, pageSize: 200 }));
+		const orders = items(
+			b2b.listOrders(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const dealerOrder = ensure(
 			find(orders, (o) => o.clientOrderId === "seed-ext-dealer-order-1"),
 			() =>
@@ -2880,14 +4177,21 @@ export async function seedExtendedModules(
 		s.ref.b2bOrderId = orderRecord.id;
 		if (orderRecord.status === "confirmed")
 			orderRecord = b2b.deliverOrder(org, orderRecord.id);
-		const invoices = items(b2b.listInvoices(org, {}, { page: 1, pageSize: 200 }));
+		const invoices = items(
+			b2b.listInvoices(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const invoice = ensure(
 			find(invoices, (i) => i.orderId === orderRecord.id),
 			() => b2b.issueInvoice(org, orderRecord.id, { dueDays: 30 }),
 		);
 		s.done("b2b-sales", "invoices", invoice.record, invoice.created);
 		// Issuing the invoice moves the order to its invoiced state.
-		s.done("b2b-sales", "dealerOrders", b2b.getOrder(org, orderRecord.id), dealerOrder.created);
+		s.done(
+			"b2b-sales",
+			"dealerOrders",
+			b2b.getOrder(org, orderRecord.id),
+			dealerOrder.created,
+		);
 
 		const credit = b2b.setCreditTerms(org, customerId, {
 			creditLimit: 500_000_000,
@@ -2904,7 +4208,11 @@ export async function seedExtendedModules(
 				status: "suspended",
 				note: "Tạm ngưng tín dụng seed",
 			});
-			s.tally("b2b-sales", `creditTerms:${suspended.status ?? "suspended"}`, false);
+			s.tally(
+				"b2b-sales",
+				`creditTerms:${suspended.status ?? "suspended"}`,
+				false,
+			);
 		}
 	});
 
@@ -2912,11 +4220,21 @@ export async function seedExtendedModules(
 	s.section("industry-packs", () => {
 		const packs = get(IndustryPacksService);
 		const available = packs.listPacks();
-		const applications = items(packs.listApplications(org, { page: 1, pageSize: 100 }));
+		const applications = items(
+			packs.listApplications(org, { page: 1, pageSize: 100 }),
+		);
 		for (const pack of available.slice(0, 2)) {
 			const found = find(applications, (a) => a.packCode === pack.code);
-			const application = ensure(found, () => packs.applyPack(org, pack.code));
-			s.done("industry-packs", "packApplications", application.record, application.created, pack.code);
+			const application = ensure(found, () =>
+				packs.applyPack(org, pack.code),
+			);
+			s.done(
+				"industry-packs",
+				"packApplications",
+				application.record,
+				application.created,
+				pack.code,
+			);
 		}
 	});
 
@@ -2927,13 +4245,33 @@ export async function seedExtendedModules(
 			reporting.listDefinitions(org, {}, { page: 1, pageSize: 200 }),
 		);
 		const definitionSpecs = [
-			{ code: "SEED-EXT-SALES", name: "Seed mở rộng · Doanh thu", nameKey: "mer.system.seeded.seedExtRevenue", category: "sales", metric: "sales.total" as const },
-			{ code: "SEED-EXT-LOW-STOCK", name: "Seed mở rộng · Sắp hết hàng", nameKey: "mer.system.seeded.seedExtLowStock", category: "inventory", metric: "inventory.lowStockCount" as const },
-			{ code: "SEED-EXT-OPEN-PO", name: "Seed mở rộng · Đơn mua đang mở", nameKey: "mer.system.seeded.seedExtOpenPurchaseOrders", category: "purchasing", metric: "purchasing.openOrders" as const },
+			{
+				code: "SEED-EXT-SALES",
+				name: "Seed mở rộng · Doanh thu",
+				nameKey: "mer.system.seeded.seedExtRevenue",
+				category: "sales",
+				metric: "sales.total" as const,
+			},
+			{
+				code: "SEED-EXT-LOW-STOCK",
+				name: "Seed mở rộng · Sắp hết hàng",
+				nameKey: "mer.system.seeded.seedExtLowStock",
+				category: "inventory",
+				metric: "inventory.lowStockCount" as const,
+			},
+			{
+				code: "SEED-EXT-OPEN-PO",
+				name: "Seed mở rộng · Đơn mua đang mở",
+				nameKey: "mer.system.seeded.seedExtOpenPurchaseOrders",
+				category: "purchasing",
+				metric: "purchasing.openOrders" as const,
+			},
 		];
 		let firstDefinitionId: string | undefined;
 		for (const spec of definitionSpecs) {
-			const definition = ensure(find(definitions, (d) => d.code === spec.code), () =>
+			const definition = ensure(
+				find(definitions, (d) => d.code === spec.code),
+				() =>
 				reporting.createDefinition(
 					org,
 					{ ...spec, windowDays: 30, dashboard: true },
@@ -2941,17 +4279,40 @@ export async function seedExtendedModules(
 				),
 			);
 			firstDefinitionId ??= definition.record.id;
-			s.done("reporting-alerts", "definitions", definition.record, definition.created, "active");
-			const runs = items(
-				reporting.listRuns(org, { definitionId: definition.record.id }, { page: 1, pageSize: 10 }),
+			s.done(
+				"reporting-alerts",
+				"definitions",
+				definition.record,
+				definition.created,
+				"active",
 			);
-			if (runs.length === 0) reporting.runReport(org, definition.record.id, {}, { actorId: ACTOR });
-			s.tally("reporting-alerts", "reportRuns:completed", runs.length === 0);
+			const runs = items(
+				reporting.listRuns(
+					org,
+					{ definitionId: definition.record.id },
+					{ page: 1, pageSize: 10 },
+				),
+			);
+			if (runs.length === 0)
+				reporting.runReport(
+					org,
+					definition.record.id,
+					{},
+					{ actorId: ACTOR },
+				);
+			s.tally(
+				"reporting-alerts",
+				"reportRuns:completed",
+				runs.length === 0,
+			);
 		}
 		if (firstDefinitionId) {
 			const schedules = reporting.listSchedules(org);
 			const schedule = ensure(
-				find(schedules, (x) => x.name === "Seed mở rộng · Báo cáo tuần"),
+				find(
+					schedules,
+					(x) => x.name === "Seed mở rộng · Báo cáo tuần",
+				),
 				() =>
 					reporting.createSchedule(org, {
 						definitionId: firstDefinitionId as string,
@@ -2963,7 +4324,13 @@ export async function seedExtendedModules(
 						nextRunAt: s.now + 7 * DAY,
 					}),
 			);
-			s.done("reporting-alerts", "schedules", schedule.record, schedule.created, "active");
+			s.done(
+				"reporting-alerts",
+				"schedules",
+				schedule.record,
+				schedule.created,
+				"active",
+			);
 		}
 		const rules = reporting.listRules(org);
 		const ruleIds: string[] = [];
@@ -2972,7 +4339,9 @@ export async function seedExtendedModules(
 			"Seed mở rộng · Cảnh báo tồn kho 2",
 			"Seed mở rộng · Cảnh báo tồn kho 3",
 		]) {
-			const rule = ensure(find(rules, (r) => r.name === name), () =>
+			const rule = ensure(
+				find(rules, (r) => r.name === name),
+				() =>
 				reporting.createRule(
 					org,
 					{
@@ -2980,7 +4349,8 @@ export async function seedExtendedModules(
 						nameKey:
 							name === "Seed mở rộng · Cảnh báo tồn kho"
 								? "mer.system.seeded.seedExtStockAlert"
-								: name === "Seed mở rộng · Cảnh báo tồn kho 2"
+									: name ===
+										  "Seed mở rộng · Cảnh báo tồn kho 2"
 									? "mer.system.seeded.seedExtStockAlert2"
 									: "mer.system.seeded.seedExtStockAlert3",
 						metric: "inventory.lowStockCount",
@@ -2994,32 +4364,49 @@ export async function seedExtendedModules(
 				),
 			);
 			ruleIds.push(rule.record.id);
-			s.done("reporting-alerts", "alertRules", rule.record, rule.created, "active");
+			s.done(
+				"reporting-alerts",
+				"alertRules",
+				rule.record,
+				rule.created,
+				"active",
+			);
 		}
 		reporting.evaluateAlerts(org, { actorId: ACTOR });
 		let instanceCount = 0;
 		ruleIds.forEach((ruleId, idx) => {
 			const instances = items(
-				reporting.listInstances(org, { ruleId }, { page: 1, pageSize: 100 }),
+				reporting.listInstances(
+					org,
+					{ ruleId },
+					{ page: 1, pageSize: 100 },
+				),
 			);
 			const instance = instances[0];
 			if (!instance) return;
 			instanceCount += 1;
 			let record = instance;
 			if (idx === 1 && record.status === "open")
-				record = reporting.acknowledgeInstance(org, record.id, { assigneeId: ACTOR });
+				record = reporting.acknowledgeInstance(org, record.id, {
+					assigneeId: ACTOR,
+				});
 			if (idx === 2 && record.status === "open")
-				record = reporting.escalateInstance(org, record.id, { note: "Leo thang seed" });
+				record = reporting.escalateInstance(org, record.id, {
+					note: "Leo thang seed",
+				});
 			s.done("reporting-alerts", "alertInstances", record, false);
 		});
-		if (instanceCount === 0) s.tally("reporting-alerts", "alertInstances:none-triggered");
+		if (instanceCount === 0)
+			s.tally("reporting-alerts", "alertInstances:none-triggered");
 	});
 
 	// ── bi-budgeting ─────────────────────────────────────────────────────
 	s.section("bi-budgeting", () => {
 		const bi = get(BiBudgetingService);
 		const budgets = bi.listBudgets(org);
-		const budget = ensure(find(budgets, (b) => b.name === "Seed mở rộng · Ngân sách năm"), () =>
+		const budget = ensure(
+			find(budgets, (b) => b.name === "Seed mở rộng · Ngân sách năm"),
+			() =>
 			bi.createBudget(org, {
 				name: "Seed mở rộng · Ngân sách năm",
 				nameKey: "mer.system.seeded.seedExtAnnualBudget",
@@ -3029,9 +4416,24 @@ export async function seedExtendedModules(
 		);
 		const lines = bi.getBudget(org, budget.record.id).lines ?? [];
 		for (const line of [
-			{ accountCode: "511", category: "Doanh thu", categoryKey: "mer.system.seeded.categoryRevenue", amount: 12_000_000_000 },
-			{ accountCode: "632", category: "Giá vốn", categoryKey: "mer.system.seeded.categoryCostOfGoods", amount: 8_000_000_000 },
-			{ accountCode: "642", category: "Chi phí quản lý", categoryKey: "mer.system.seeded.categoryManagementCosts", amount: 1_500_000_000 },
+			{
+				accountCode: "511",
+				category: "Doanh thu",
+				categoryKey: "mer.system.seeded.categoryRevenue",
+				amount: 12_000_000_000,
+			},
+			{
+				accountCode: "632",
+				category: "Giá vốn",
+				categoryKey: "mer.system.seeded.categoryCostOfGoods",
+				amount: 8_000_000_000,
+			},
+			{
+				accountCode: "642",
+				category: "Chi phí quản lý",
+				categoryKey: "mer.system.seeded.categoryManagementCosts",
+				amount: 1_500_000_000,
+			},
 		]) {
 			const has = lines.some((l) => l.accountCode === line.accountCode);
 			if (!has) bi.addBudgetLine(org, budget.record.id, line);
@@ -3039,26 +4441,71 @@ export async function seedExtendedModules(
 		}
 		if (budget.record.status === "draft")
 			bi.updateBudget(org, budget.record.id, { status: "active" });
-		s.done("bi-budgeting", "budgets", bi.getBudget(org, budget.record.id), budget.created);
+		s.done(
+			"bi-budgeting",
+			"budgets",
+			bi.getBudget(org, budget.record.id),
+			budget.created,
+		);
 		const scenarios = bi.listScenarios(org, { budgetId: budget.record.id });
 		for (const spec of [
-			{ name: "Seed mở rộng · Kịch bản tăng trưởng", nameKey: "mer.system.seeded.seedExtGrowthScenario", revenueGrowthPct: 20, costGrowthPct: 10 },
-			{ name: "Seed mở rộng · Kịch bản thận trọng", nameKey: "mer.system.seeded.seedExtCautiousScenario", revenueGrowthPct: -5, costGrowthPct: 5 },
+			{
+				name: "Seed mở rộng · Kịch bản tăng trưởng",
+				nameKey: "mer.system.seeded.seedExtGrowthScenario",
+				revenueGrowthPct: 20,
+				costGrowthPct: 10,
+			},
+			{
+				name: "Seed mở rộng · Kịch bản thận trọng",
+				nameKey: "mer.system.seeded.seedExtCautiousScenario",
+				revenueGrowthPct: -5,
+				costGrowthPct: 5,
+			},
 		]) {
-			const scenario = ensure(find(scenarios, (x) => x.name === spec.name), () =>
-				bi.createScenario(org, { budgetId: budget.record.id, ...spec }),
+			const scenario = ensure(
+				find(scenarios, (x) => x.name === spec.name),
+				() =>
+					bi.createScenario(org, {
+						budgetId: budget.record.id,
+						...spec,
+					}),
 			);
-			s.done("bi-budgeting", "scenarios", scenario.record, scenario.created, "active");
+			s.done(
+				"bi-budgeting",
+				"scenarios",
+				scenario.record,
+				scenario.created,
+				"active",
+			);
 		}
 		const kpis = bi.listKpis(org);
 		for (const kpi of [
-			{ key: "seed-ext-doanh-thu", name: "Seed mở rộng · Doanh thu", nameKey: "mer.system.seeded.seedExtRevenue", kind: "sales.total" as const, target: 1_000_000_000 },
-			{ key: "seed-ext-so-don", name: "Seed mở rộng · Số đơn", nameKey: "mer.system.seeded.seedExtOrderCount", kind: "sales.orders" as const, target: 1000 },
+			{
+				key: "seed-ext-doanh-thu",
+				name: "Seed mở rộng · Doanh thu",
+				nameKey: "mer.system.seeded.seedExtRevenue",
+				kind: "sales.total" as const,
+				target: 1_000_000_000,
+			},
+			{
+				key: "seed-ext-so-don",
+				name: "Seed mở rộng · Số đơn",
+				nameKey: "mer.system.seeded.seedExtOrderCount",
+				kind: "sales.orders" as const,
+				target: 1000,
+			},
 		]) {
-			const record = ensure(find(kpis, (k) => k.key === kpi.key), () =>
-				bi.createKpi(org, kpi, { actorId: ACTOR }),
+			const record = ensure(
+				find(kpis, (k) => k.key === kpi.key),
+				() => bi.createKpi(org, kpi, { actorId: ACTOR }),
 			);
-			s.done("bi-budgeting", "kpis", record.record, record.created, "active");
+			s.done(
+				"bi-budgeting",
+				"kpis",
+				record.record,
+				record.created,
+				"active",
+			);
 		}
 		const widgets = bi.listWidgets(org);
 		const widget = ensure(
@@ -3073,7 +4520,13 @@ export async function seedExtendedModules(
 					position: 1,
 				}),
 		);
-		s.done("bi-budgeting", "widgets", widget.record, widget.created, "active");
+		s.done(
+			"bi-budgeting",
+			"widgets",
+			widget.record,
+			widget.created,
+			"active",
+		);
 	});
 
 	// ── strategy-okr ─────────────────────────────────────────────────────
@@ -3082,7 +4535,10 @@ export async function seedExtendedModules(
 		const cycleId = `seed-ext-${s.period(0).slice(0, 4)}`;
 		const objectives = okr.listObjectives(org, { cycleId });
 		const objective = ensure(
-			find(objectives, (o) => o.title === "Seed mở rộng · Tăng trưởng doanh thu"),
+			find(
+				objectives,
+				(o) => o.title === "Seed mở rộng · Tăng trưởng doanh thu",
+			),
 			() =>
 				okr.createObjective(org, {
 					cycleId,
@@ -3092,7 +4548,12 @@ export async function seedExtendedModules(
 					weight: 50,
 				}),
 		);
-		s.done("strategy-okr", "objectives", objective.record, objective.created);
+		s.done(
+			"strategy-okr",
+			"objectives",
+			objective.record,
+			objective.created,
+		);
 		const draftObjective = ensure(
 			find(objectives, (o) => o.title === "Seed mở rộng · Mục tiêu nháp"),
 			() =>
@@ -3103,7 +4564,12 @@ export async function seedExtendedModules(
 					status: "draft",
 				}),
 		);
-		s.done("strategy-okr", "objectives", draftObjective.record, draftObjective.created);
+		s.done(
+			"strategy-okr",
+			"objectives",
+			draftObjective.record,
+			draftObjective.created,
+		);
 		const keyResults = okr.listKeyResults(org, objective.record.id);
 		const keyResult = ensure(
 			find(keyResults, (k) => k.title === "Seed mở rộng · Doanh thu quý"),
@@ -3117,7 +4583,13 @@ export async function seedExtendedModules(
 					weight: 100,
 				}),
 		);
-		s.done("strategy-okr", "keyResults", keyResult.record, keyResult.created, "active");
+		s.done(
+			"strategy-okr",
+			"keyResults",
+			keyResult.record,
+			keyResult.created,
+			"active",
+		);
 		const checkIns = okr.listCheckIns(org, keyResult.record.id);
 		if (checkIns.length === 0)
 			okr.recordCheckIn(org, keyResult.record.id, {
@@ -3128,7 +4600,10 @@ export async function seedExtendedModules(
 		s.tally("strategy-okr", "checkIns:recorded", checkIns.length === 0);
 		const initiatives = okr.listInitiatives(org, objective.record.id);
 		const initiative = ensure(
-			find(initiatives, (i) => i.title === "Seed mở rộng · Sáng kiến bán hàng"),
+			find(
+				initiatives,
+				(i) => i.title === "Seed mở rộng · Sáng kiến bán hàng",
+			),
 			() =>
 				okr.createInitiative(org, objective.record.id, {
 					title: "Seed mở rộng · Sáng kiến bán hàng",
@@ -3137,10 +4612,18 @@ export async function seedExtendedModules(
 					linkedProjectId: seedProjectId,
 				}),
 		);
-		s.done("strategy-okr", "initiatives", initiative.record, initiative.created);
+		s.done(
+			"strategy-okr",
+			"initiatives",
+			initiative.record,
+			initiative.created,
+		);
 		const decisions = okr.listDecisions(org);
 		const decision = ensure(
-			find(decisions, (d) => d.title === "Seed mở rộng · Quyết định mở rộng kênh"),
+			find(
+				decisions,
+				(d) => d.title === "Seed mở rộng · Quyết định mở rộng kênh",
+			),
 			() =>
 				okr.createDecision(org, {
 					title: "Seed mở rộng · Quyết định mở rộng kênh",
@@ -3159,19 +4642,33 @@ export async function seedExtendedModules(
 		const workspaces = executive.listWorkspaces(org);
 		for (const spec of [
 			{ role: "owner", title: "Seed mở rộng · Không gian điều hành" },
-			{ role: "store-manager", title: "Seed mở rộng · Không gian quản lý cửa hàng" },
+			{
+				role: "store-manager",
+				title: "Seed mở rộng · Không gian quản lý cửa hàng",
+			},
 		]) {
-			const workspace = ensure(find(workspaces, (w) => w.title === spec.title), () =>
+			const workspace = ensure(
+				find(workspaces, (w) => w.title === spec.title),
+				() =>
 				executive.createWorkspace(org, {
 					role: spec.role,
 					title: spec.title,
 					widgetKeys: ["seed-ext-doanh-thu"],
 				}),
 			);
-			s.done("executive-workspace", "workspaces", workspace.record, workspace.created, "active");
+			s.done(
+				"executive-workspace",
+				"workspaces",
+				workspace.record,
+				workspace.created,
+				"active",
+			);
 		}
 		const approvals = executive.listApprovals(org);
-		s.tally("executive-workspace", `approvalInbox:${approvals.length > 0 ? "present" : "empty"}`);
+		s.tally(
+			"executive-workspace",
+			`approvalInbox:${approvals.length > 0 ? "present" : "empty"}`,
+		);
 	});
 
 	// ── release-progress ─────────────────────────────────────────────────
@@ -3179,9 +4676,21 @@ export async function seedExtendedModules(
 		const release = get(ReleaseProgressService);
 		const releases = release.listReleases(org);
 		const specs = [
-			{ version: "seed-ext-1.0.0", title: "Seed mở rộng · Bản phát hành đang kiểm tra", status: "in-gates" as const },
-			{ version: "seed-ext-0.9.0", title: "Seed mở rộng · Bản phát hành đã ra mắt", status: "released" as const },
-			{ version: "seed-ext-1.1.0", title: "Seed mở rộng · Bản phát hành kế hoạch", status: "planning" as const },
+			{
+				version: "seed-ext-1.0.0",
+				title: "Seed mở rộng · Bản phát hành đang kiểm tra",
+				status: "in-gates" as const,
+			},
+			{
+				version: "seed-ext-0.9.0",
+				title: "Seed mở rộng · Bản phát hành đã ra mắt",
+				status: "released" as const,
+			},
+			{
+				version: "seed-ext-1.1.0",
+				title: "Seed mở rộng · Bản phát hành kế hoạch",
+				status: "planning" as const,
+			},
 		];
 		for (const spec of specs) {
 			const found = find(releases, (r) => r.version === spec.version);
@@ -3204,7 +4713,9 @@ export async function seedExtendedModules(
 				}
 			}
 			if (record.status !== spec.status)
-				record = release.updateRelease(org, record.id, { status: spec.status });
+				record = release.updateRelease(org, record.id, {
+					status: spec.status,
+				});
 			s.done("release-progress", "releases", record, created.created);
 			if (spec.status === "released") {
 				for (const gate of release.listGates(org, record.id)) {
@@ -3216,7 +4727,11 @@ export async function seedExtendedModules(
 				}
 				const canaries = release.listCanaries(org, record.id);
 				const promoted = ensure(
-					find(canaries, (c) => c.targetTenantId === org && c.status === "promoted"),
+					find(
+						canaries,
+						(c) =>
+							c.targetTenantId === org && c.status === "promoted",
+					),
 					() => {
 						const canary = release.startCanary(org, record.id, {
 							targetTenantId: org,
@@ -3225,7 +4740,12 @@ export async function seedExtendedModules(
 						return release.promoteCanary(org, record.id, canary.id);
 					},
 				);
-				s.done("release-progress", "canaries", promoted.record, promoted.created);
+				s.done(
+					"release-progress",
+					"canaries",
+					promoted.record,
+					promoted.created,
+				);
 				const rolledBack = ensure(
 					find(canaries, (c) => c.status === "rolled-back"),
 					() => {
@@ -3233,12 +4753,22 @@ export async function seedExtendedModules(
 							targetTenantId: org,
 							percent: 5,
 						});
-						return release.rollbackCanary(org, record.id, canary.id, {
+						return release.rollbackCanary(
+							org,
+							record.id,
+							canary.id,
+							{
 							reason: "Hoàn nguyên seed",
-						});
 					},
 				);
-				s.done("release-progress", "canaries", rolledBack.record, rolledBack.created);
+					},
+				);
+				s.done(
+					"release-progress",
+					"canaries",
+					rolledBack.record,
+					rolledBack.created,
+				);
 			}
 			if (spec.status === "in-gates") {
 				const gates = release.listGates(org, record.id);
@@ -3246,16 +4776,32 @@ export async function seedExtendedModules(
 				gates.slice(0, 3).forEach((gate, idx) => {
 					let gateRecord = gate;
 					if (gateRecord.status === "pending")
-						gateRecord = release.signOffGate(org, record.id, gate.id, {
+						gateRecord = release.signOffGate(
+							org,
+							record.id,
+							gate.id,
+							{
 							decision: decisions[idx] ?? "passed",
 							evidenceRef: "seed-extended",
-							deviationNote: decisions[idx] === "waived" ? "Miễn trừ seed" : undefined,
-						});
-					s.done("release-progress", "gates", gateRecord, created.created);
+								deviationNote:
+									decisions[idx] === "waived"
+										? "Miễn trừ seed"
+										: undefined,
+							},
+						);
+					s.done(
+						"release-progress",
+						"gates",
+						gateRecord,
+						created.created,
+					);
 				});
 				const changes = release.listReleaseChanges(org, record.id);
 				const change = ensure(
-					find(changes, (c) => c.title === "Seed mở rộng · Tính năng mới"),
+					find(
+						changes,
+						(c) => c.title === "Seed mở rộng · Tính năng mới",
+					),
 					() =>
 						release.addReleaseChange(org, record.id, {
 							moduleKey: "seed-extended",
@@ -3264,7 +4810,13 @@ export async function seedExtendedModules(
 							customerVisible: true,
 						}),
 				);
-				s.done("release-progress", "releaseChanges", change.record, change.created, "recorded");
+				s.done(
+					"release-progress",
+					"releaseChanges",
+					change.record,
+					change.created,
+					"recorded",
+				);
 			}
 		}
 	});
@@ -3283,7 +4835,13 @@ export async function seedExtendedModules(
 					nextRunAt: s.now + 7 * DAY,
 				}),
 		);
-		s.done("architecture-operations", "backupSchedules", schedule.record, schedule.created, "enabled");
+		s.done(
+			"architecture-operations",
+			"backupSchedules",
+			schedule.record,
+			schedule.created,
+			"enabled",
+		);
 		const offline = operations.listOfflineOperations(org).operations;
 		const specs = [
 			{ clientOpId: "seed-ext-offline-accepted", target: "accepted" },
@@ -3291,7 +4849,10 @@ export async function seedExtendedModules(
 			{ clientOpId: "seed-ext-offline-failed", target: "failed" },
 		] as const;
 		for (const spec of specs) {
-			const found = find(offline, (o) => o.clientOpId === spec.clientOpId);
+			const found = find(
+				offline,
+				(o) => o.clientOpId === spec.clientOpId,
+			);
 			const operation = ensure(found, () => {
 				operations.submitOfflineBatch(org, {
 					deviceId: "seed-ext-device",
@@ -3305,18 +4866,37 @@ export async function seedExtendedModules(
 					],
 				});
 				const after = operations.listOfflineOperations(org).operations;
-				const createdOperation = find(after, (o) => o.clientOpId === spec.clientOpId);
-				if (!createdOperation) throw new Error("offline operation not recorded");
+				const createdOperation = find(
+					after,
+					(o) => o.clientOpId === spec.clientOpId,
+				);
+				if (!createdOperation)
+					throw new Error("offline operation not recorded");
 				return createdOperation;
 			});
 			let record = operation.record;
 			if (spec.target !== "accepted" && record.status === "accepted")
-				record = operations.completeOfflineOperation(org, spec.clientOpId, {
+				record = operations.completeOfflineOperation(
+					org,
+					spec.clientOpId,
+					{
 					status: spec.target,
-					resultRef: spec.target === "applied" ? "seed-extended" : undefined,
-					error: spec.target === "failed" ? "Lỗi đồng bộ seed" : undefined,
-				});
-			s.done("architecture-operations", "offlineOperations", record, operation.created);
+						resultRef:
+							spec.target === "applied"
+								? "seed-extended"
+								: undefined,
+						error:
+							spec.target === "failed"
+								? "Lỗi đồng bộ seed"
+								: undefined,
+					},
+				);
+			s.done(
+				"architecture-operations",
+				"offlineOperations",
+				record,
+				operation.created,
+			);
 		}
 	});
 
@@ -3324,9 +4904,15 @@ export async function seedExtendedModules(
 	s.section("audit-activity", () => {
 		const audit = get(Up26AuditService);
 		const feed = audit.sensitiveAlertFeed(org, { limit: 10 });
-		s.tally("audit-activity", `sensitiveAlerts:${feed.alerts.length > 0 ? "present" : "none"}`);
+		s.tally(
+			"audit-activity",
+			`sensitiveAlerts:${feed.alerts.length > 0 ? "present" : "none"}`,
+		);
 		const anomalies = audit.listAnomalies(org);
-		s.tally("audit-activity", `anomalies:${anomalies.length > 0 ? "present" : "none"}`);
+		s.tally(
+			"audit-activity",
+			`anomalies:${anomalies.length > 0 ? "present" : "none"}`,
+		);
 	});
 
 	// ── platform-admin: branding + usage + support sessions ─────────────
@@ -3389,7 +4975,12 @@ export async function seedExtendedModules(
 				});
 			},
 		);
-		s.done("platform-admin", "supportSessions", granted.record, granted.created);
+		s.done(
+			"platform-admin",
+			"supportSessions",
+			granted.record,
+			granted.created,
+		);
 		const declined = ensure(
 			find(sessions, (x) => x.reason === "seed-ext-support-declined"),
 			() => {
@@ -3402,7 +4993,12 @@ export async function seedExtendedModules(
 				});
 			},
 		);
-		s.done("platform-admin", "supportSessions", declined.record, declined.created);
+		s.done(
+			"platform-admin",
+			"supportSessions",
+			declined.record,
+			declined.created,
+		);
 	});
 
 	// ── site-builder ─────────────────────────────────────────────────────
@@ -3410,9 +5006,24 @@ export async function seedExtendedModules(
 		const sites = get(SiteBuilderService);
 		const existing = sites.listSites(org);
 		const specs = [
-			{ code: "seed-ext-site", name: "Website seed mở rộng", domain: s.domain("seed-ext"), target: "published" },
-			{ code: "seed-ext-site-draft", name: "Website seed nháp", domain: s.domain("seed-ext-draft"), target: "draft" },
-			{ code: "seed-ext-site-suspended", name: "Website seed tạm ngưng", domain: s.domain("seed-ext-suspended"), target: "suspended" },
+			{
+				code: "seed-ext-site",
+				name: "Website seed mở rộng",
+				domain: s.domain("seed-ext"),
+				target: "published",
+			},
+			{
+				code: "seed-ext-site-draft",
+				name: "Website seed nháp",
+				domain: s.domain("seed-ext-draft"),
+				target: "draft",
+			},
+			{
+				code: "seed-ext-site-suspended",
+				name: "Website seed tạm ngưng",
+				domain: s.domain("seed-ext-suspended"),
+				target: "suspended",
+			},
 		] as const;
 		for (const spec of specs) {
 			const found = find(existing, (x) => x.code === spec.code);
@@ -3432,7 +5043,8 @@ export async function seedExtendedModules(
 			if (spec.target === "published" && record.status === "draft")
 				record = sites.publishSite(org, record.id);
 			if (spec.target === "suspended" && record.status !== "suspended") {
-				if (record.status === "draft") record = sites.publishSite(org, record.id);
+				if (record.status === "draft")
+					record = sites.publishSite(org, record.id);
 				record = sites.suspendSite(org, record.id);
 			}
 			if (spec.code === "seed-ext-site") s.ref.siteId = record.id;
@@ -3451,14 +5063,32 @@ export async function seedExtendedModules(
 		const core = get(PlatformCoreService);
 		const flags = core.listFlags(org);
 		for (const spec of [
-			{ key: "seed-ext-feature-on", description: "Tính năng seed đang bật", defaultEnabled: true, rolloutPercent: 100 },
-			{ key: "seed-ext-feature-off", description: "Tính năng seed đang tắt", defaultEnabled: false, rolloutPercent: 0 },
-			{ key: "seed-ext-feature-rollout", description: "Tính năng seed triển khai dần", defaultEnabled: false, rolloutPercent: 50 },
+			{
+				key: "seed-ext-feature-on",
+				description: "Tính năng seed đang bật",
+				defaultEnabled: true,
+				rolloutPercent: 100,
+			},
+			{
+				key: "seed-ext-feature-off",
+				description: "Tính năng seed đang tắt",
+				defaultEnabled: false,
+				rolloutPercent: 0,
+			},
+			{
+				key: "seed-ext-feature-rollout",
+				description: "Tính năng seed triển khai dần",
+				defaultEnabled: false,
+				rolloutPercent: 50,
+			},
 		]) {
 			const found = find(flags, (f) => f.key === spec.key);
 			const flag = ensure(found, () =>
 				core.createFlag(
-					{ ...spec, tenantOverrides: { [org]: spec.defaultEnabled } },
+					{
+						...spec,
+						tenantOverrides: { [org]: spec.defaultEnabled },
+					},
 					{ actorId: ACTOR },
 				),
 			);
@@ -3491,13 +5121,24 @@ export async function seedExtendedModules(
 	s.section("content-cms", () => {
 		const cms = get(ContentCmsService);
 		const types = cms.listContentTypes(org);
-		const type = ensure(find(types, (t) => t.code === "seed-ext-bai-viet"), () =>
+		const type = ensure(
+			find(types, (t) => t.code === "seed-ext-bai-viet"),
+			() =>
 			cms.createContentType(org, {
 				code: "seed-ext-bai-viet",
 				name: "Bài viết seed mở rộng",
 				fields: [
-					{ key: "tom-tat", label: "Tóm tắt", type: "text", required: true },
-					{ key: "noi-dung", label: "Nội dung", type: "richtext" },
+						{
+							key: "tom-tat",
+							label: "Tóm tắt",
+							type: "text",
+							required: true,
+						},
+						{
+							key: "noi-dung",
+							label: "Nội dung",
+							type: "richtext",
+						},
 					{
 						key: "chuyen-muc",
 						label: "Chuyên mục",
@@ -3508,9 +5149,19 @@ export async function seedExtendedModules(
 				],
 			}),
 		);
-		s.done("content-cms", "contentTypes", type.record, type.created, "active");
+		s.done(
+			"content-cms",
+			"contentTypes",
+			type.record,
+			type.created,
+			"active",
+		);
 		const entries = items(
-			cms.listEntries(org, { typeCode: "seed-ext-bai-viet", page: 1, pageSize: 200 }),
+			cms.listEntries(org, {
+				typeCode: "seed-ext-bai-viet",
+				page: 1,
+				pageSize: 200,
+			}),
 		);
 		const specs = ["draft", "in_review", "published", "archived"] as const;
 		for (const target of specs) {
@@ -3530,7 +5181,10 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = entry.record;
-			if ((target === "in_review" || target === "published") && record.status === "draft")
+			if (
+				(target === "in_review" || target === "published") &&
+				record.status === "draft"
+			)
 				record = cms.transitionEntry(org, record.id, "in_review");
 			if (target === "published" && record.status === "in_review")
 				record = cms.transitionEntry(org, record.id, "published");
@@ -3538,15 +5192,71 @@ export async function seedExtendedModules(
 				record = cms.transitionEntry(org, record.id, "archived");
 			s.done("content-cms", "entries", record, entry.created);
 		}
+		// Demo articles per industry (labelled demo, not real case studies).
+		const demoArticleSpecs = [
+			["Mỹ phẩm", "Quản lý tồn kho mỹ phẩm theo hạn dùng và lô hàng"],
+			["Thời trang", "Bán thời trang đa kênh: size, màu và đổi trả"],
+			["Điện máy", "Bảo hành, lắp đặt và trả góp cho ngành điện máy"],
+			["Nội thất", "Báo giá nội thất, giao hàng và lắp đặt tại nhà"],
+			["F&B", "Vận hành quán: bàn, bếp, bar và thanh toán tại quầy"],
+			["Bất động sản", "Quản lý dự án, tin đăng và lead khách quan tâm"],
+			["Dịch vụ", "Đặt lịch dịch vụ, nhắc hẹn và chăm sóc sau buổi hẹn"],
+			["Bán lẻ", "Đồng bộ tồn kho nhiều chi nhánh cho chuỗi bán lẻ"],
+			["CRM", "Chăm sóc khách hàng và tích điểm không cần bảng tính"],
+			["Kho vận", "Nhập xuất kho, kiểm kê và cảnh báo sắp hết hàng"],
+			["Nhân sự", "Chấm công, lương và KPI cho đội ngũ nhiều chi nhánh"],
+			["Báo cáo", "Đọc báo cáo doanh thu, lợi nhuận và công nợ mỗi ngày"],
+			["Ô tô xe máy", "Đặt lịch gara và quản lý phụ kiện xe"],
+			["Xây dựng", "Báo giá vật liệu và giao hàng theo công trình"],
+		] as const;
+		demoArticleSpecs.forEach(([industry, title], idx) => {
+			const slug = `seed-demo-bai-viet-${String(idx + 1).padStart(2, "0")}`;
+			const target =
+				idx % 7 === 6
+					? "in_review"
+					: idx % 11 === 10
+						? "draft"
+						: "published";
+			const found = find(entries, (e) => e.slug === slug);
+			const entry = ensure(found, () =>
+				cms.createEntry(org, {
+					typeCode: "seed-ext-bai-viet",
+					slug,
+					title: `[Demo ${industry}] ${title}`,
+					locale: "vi-VN",
+					fields: {
+						"tom-tat": `Bài viết demo ngành ${industry} để hình dung nội dung trên admin MER.`,
+						"noi-dung":
+							"Nội dung mẫu (demo): mô tả luồng vận hành, dữ liệu cần quản lý và báo cáo liên quan. Không phải bài viết hay thành tích khách hàng thật.",
+						"chuyen-muc": "kinh-doanh",
+					},
+				}),
+			);
+			let record = entry.record;
+			if (
+				(target === "in_review" || target === "published") &&
+				record.status === "draft"
+			)
+				record = cms.transitionEntry(org, record.id, "in_review");
+			if (target === "published" && record.status === "in_review")
+				record = cms.transitionEntry(org, record.id, "published");
+			s.done("content-cms", "entries", record, entry.created);
+		});
 	});
 
 	// ── website-packs ────────────────────────────────────────────────────
 	s.section("website-packs", () => {
 		const packs = get(WebsitePacksService);
 		const blueprints = packs.listBlueprints();
-		s.tally("website-packs", `blueprints:${blueprints.length > 0 ? "available" : "none"}`);
+		s.tally(
+			"website-packs",
+			`blueprints:${blueprints.length > 0 ? "available" : "none"}`,
+		);
 		const sites = get(SiteBuilderService);
-		const existingSite = find(sites.listSites(org), (x) => x.code === "seed-ext-pack-site");
+		const existingSite = find(
+			sites.listSites(org),
+			(x) => x.code === "seed-ext-pack-site",
+		);
 		if (existingSite) {
 			s.tally("website-packs", "provisionedSites:present", false);
 			return;
@@ -3571,7 +5281,9 @@ export async function seedExtendedModules(
 	s.section("customization-engine", () => {
 		const customization = get(CustomizationEngineService);
 		const fields = customization.listFields(org, "customer");
-		const field = ensure(find(fields, (f) => f.key === "seed-ext-ghi-chu"), () =>
+		const field = ensure(
+			find(fields, (f) => f.key === "seed-ext-ghi-chu"),
+			() =>
 			customization.createField(org, {
 				objectType: "customer",
 				key: "seed-ext-ghi-chu",
@@ -3580,9 +5292,17 @@ export async function seedExtendedModules(
 				showInList: true,
 			}),
 		);
-		s.done("customization-engine", "customFields", field.record, field.created, "active");
+		s.done(
+			"customization-engine",
+			"customFields",
+			field.record,
+			field.created,
+			"active",
+		);
 		const objects = customization.listObjects(org);
-		const object = ensure(find(objects, (o) => o.code === "seed-ext-phieu"), () =>
+		const object = ensure(
+			find(objects, (o) => o.code === "seed-ext-phieu"),
+			() =>
 			customization.defineObject(org, {
 				code: "seed-ext-phieu",
 				name: "Phiếu seed mở rộng",
@@ -3595,15 +5315,36 @@ export async function seedExtendedModules(
 					huy: [],
 				},
 				fields: [
-					{ key: "ten-khach", label: "Tên khách", type: "text", required: true, showInList: true, order: 1 },
-					{ key: "so-dien-thoai", label: "Số điện thoại", type: "text", order: 2 },
+						{
+							key: "ten-khach",
+							label: "Tên khách",
+							type: "text",
+							required: true,
+							showInList: true,
+							order: 1,
+						},
+						{
+							key: "so-dien-thoai",
+							label: "Số điện thoại",
+							type: "text",
+							order: 2,
+						},
 					{ key: "phi", label: "Phí", type: "number", order: 3 },
 				],
 			}),
 		);
-		s.done("customization-engine", "customObjects", object.record, object.created, "active");
+		s.done(
+			"customization-engine",
+			"customObjects",
+			object.record,
+			object.created,
+			"active",
+		);
 		const records = items(
-			customization.listRecords(org, "seed-ext-phieu", { page: "1", pageSize: "200" }),
+			customization.listRecords(org, "seed-ext-phieu", {
+				page: "1",
+				pageSize: "200",
+			}),
 		);
 		const specs = ["moi", "dang-xu-ly", "hoan-thanh", "huy"] as const;
 		for (const target of specs) {
@@ -3611,35 +5352,75 @@ export async function seedExtendedModules(
 			const found = find(records, (r) => r.title === title);
 			const record = ensure(found, () =>
 				customization.createRecord(org, "seed-ext-phieu", {
-					values: { "ten-khach": title, "so-dien-thoai": "0901999002", phi: 100_000 },
+					values: {
+						"ten-khach": title,
+						"so-dien-thoai": "0901999002",
+						phi: 100_000,
+					},
 				}),
 			);
 			let current = record.record;
-			if ((target === "dang-xu-ly" || target === "hoan-thanh") && current.status === "moi")
-				current = customization.updateRecord(org, "seed-ext-phieu", current.id, {
+			if (
+				(target === "dang-xu-ly" || target === "hoan-thanh") &&
+				current.status === "moi"
+			)
+				current = customization.updateRecord(
+					org,
+					"seed-ext-phieu",
+					current.id,
+					{
 					status: "dang-xu-ly",
-				});
+					},
+				);
 			if (target === "hoan-thanh" && current.status === "dang-xu-ly")
-				current = customization.updateRecord(org, "seed-ext-phieu", current.id, {
+				current = customization.updateRecord(
+					org,
+					"seed-ext-phieu",
+					current.id,
+					{
 					status: "hoan-thanh",
-				});
+					},
+				);
 			if (target === "huy" && current.status === "moi")
-				current = customization.updateRecord(org, "seed-ext-phieu", current.id, {
+				current = customization.updateRecord(
+					org,
+					"seed-ext-phieu",
+					current.id,
+					{
 					status: "huy",
-				});
-			s.done("customization-engine", "customRecords", current, record.created);
+					},
+				);
+			s.done(
+				"customization-engine",
+				"customRecords",
+				current,
+				record.created,
+			);
 		}
 		const rules = customization.listRules(org, "seed-ext-phieu");
-		const rule = ensure(find(rules, (r) => r.name === "Seed mở rộng · Phí cao cần số điện thoại"), () =>
+		const rule = ensure(
+			find(
+				rules,
+				(r) => r.name === "Seed mở rộng · Phí cao cần số điện thoại",
+			),
+			() =>
 			customization.defineRule(org, {
 				objectCode: "seed-ext-phieu",
 				name: "Seed mở rộng · Phí cao cần số điện thoại",
 				trigger: "beforeCreate",
-				conditions: [{ field: "phi", operator: "gt", value: 1_000_000 }],
+					conditions: [
+						{ field: "phi", operator: "gt", value: 1_000_000 },
+					],
 				actions: [{ type: "requireField", field: "so-dien-thoai" }],
 			}),
 		);
-		s.done("customization-engine", "rules", rule.record, rule.created, "active");
+		s.done(
+			"customization-engine",
+			"rules",
+			rule.record,
+			rule.created,
+			"active",
+		);
 	});
 
 	// ── headless-api ─────────────────────────────────────────────────────
@@ -3648,11 +5429,23 @@ export async function seedExtendedModules(
 		const siteId = s.ref.siteId;
 		if (!siteId) throw new Error("no seed site for headless-api");
 		const keys = headless.listKeys(org, siteId);
-		const key = ensure(find(keys, (k) => k.name === "Seed mở rộng · Frontend"), () =>
+		const key = ensure(
+			find(keys, (k) => k.name === "Seed mở rộng · Frontend"),
+			() =>
 			// Raw key returned once is dropped; the service stores its hash.
-			headless.createKey(org, { siteId, name: "Seed mở rộng · Frontend", actorId: ACTOR }).key,
+				headless.createKey(org, {
+					siteId,
+					name: "Seed mở rộng · Frontend",
+					actorId: ACTOR,
+				}).key,
 		);
-		s.done("headless-api", "apiKeys", key.record, key.created, key.record.revokedAt ? "revoked" : "active");
+		s.done(
+			"headless-api",
+			"apiKeys",
+			key.record,
+			key.created,
+			key.record.revokedAt ? "revoked" : "active",
+		);
 		const revoked = ensure(
 			find(keys, (k) => k.name === "Seed mở rộng · Frontend đã thu hồi"),
 			() => {
@@ -3661,10 +5454,18 @@ export async function seedExtendedModules(
 					name: "Seed mở rộng · Frontend đã thu hồi",
 					actorId: ACTOR,
 				}).key;
-				return headless.revokeKey(org, createdKey.id, { actorId: ACTOR });
+				return headless.revokeKey(org, createdKey.id, {
+					actorId: ACTOR,
+				});
 			},
 		);
-		s.done("headless-api", "apiKeys", revoked.record, revoked.created, revoked.record.revokedAt ? "revoked" : "active");
+		s.done(
+			"headless-api",
+			"apiKeys",
+			revoked.record,
+			revoked.created,
+			revoked.record.revokedAt ? "revoked" : "active",
+		);
 	});
 
 	// ── extension-sdk ────────────────────────────────────────────────────
@@ -3673,9 +5474,21 @@ export async function seedExtendedModules(
 		const apiVersion = sdk.getPolicy().currentVersion;
 		const plugins = sdk.listPlugins(org);
 		const specs = [
-			{ code: "seed-ext-plugin", name: "Plugin seed mở rộng", target: "enabled" },
-			{ code: "seed-ext-plugin-off", name: "Plugin seed đã tắt", target: "disabled" },
-			{ code: "seed-ext-plugin-registered", name: "Plugin seed chưa cài", target: "registered" },
+			{
+				code: "seed-ext-plugin",
+				name: "Plugin seed mở rộng",
+				target: "enabled",
+			},
+			{
+				code: "seed-ext-plugin-off",
+				name: "Plugin seed đã tắt",
+				target: "disabled",
+			},
+			{
+				code: "seed-ext-plugin-registered",
+				name: "Plugin seed chưa cài",
+				target: "registered",
+			},
 		] as const;
 		for (const spec of specs) {
 			const found = find(plugins, (p) => p.code === spec.code);
@@ -3708,9 +5521,15 @@ export async function seedExtendedModules(
 				const current = sdk
 					.listInstalled(org)
 					.find((i) => i.plugin.code === spec.code);
-				if (spec.target === "disabled" && current?.install.status !== "disabled")
+				if (
+					spec.target === "disabled" &&
+					current?.install.status !== "disabled"
+				)
 					sdk.disablePlugin(org, spec.code);
-				if (spec.target === "enabled" && current?.install.status === "disabled")
+				if (
+					spec.target === "enabled" &&
+					current?.install.status === "disabled"
+				)
 					sdk.enablePlugin(org, spec.code);
 				state = spec.target;
 			}
@@ -3767,10 +5586,20 @@ export async function seedExtendedModules(
 		);
 		let suspendedRecord = suspended.record;
 		if (suspendedRecord.status !== "suspended")
-			suspendedRecord = operations.suspendOperation(org, suspendedRecord.id);
-		s.done("site-operations", "operations", suspendedRecord, suspended.created);
+			suspendedRecord = operations.suspendOperation(
+				org,
+				suspendedRecord.id,
+			);
+		s.done(
+			"site-operations",
+			"operations",
+			suspendedRecord,
+			suspended.created,
+		);
 		const waves = operations.listUpgradeWaves(org);
-		const wave = ensure(find(waves, (w) => w.name === "Seed mở rộng · Đợt nâng cấp"), () =>
+		const wave = ensure(
+			find(waves, (w) => w.name === "Seed mở rộng · Đợt nâng cấp"),
+			() =>
 			operations.createUpgradeWave(org, {
 				name: "Seed mở rộng · Đợt nâng cấp",
 				targetVersion: "1.0.0",
@@ -3784,7 +5613,9 @@ export async function seedExtendedModules(
 	s.section("media-publishing", () => {
 		const media = get(MediaPublishingService);
 		const categories = media.listCategories(org, { includeInactive: true });
-		const category = ensure(find(categories, (c) => c.code === "seed-ext-kinh-doanh"), () =>
+		const category = ensure(
+			find(categories, (c) => c.code === "seed-ext-kinh-doanh"),
+			() =>
 			media.createCategory(org, {
 				code: "seed-ext-kinh-doanh",
 				name: "Kinh doanh seed",
@@ -3792,7 +5623,13 @@ export async function seedExtendedModules(
 				active: true,
 			}),
 		);
-		s.done("media-publishing", "categories", category.record, category.created, "active");
+		s.done(
+			"media-publishing",
+			"categories",
+			category.record,
+			category.created,
+			"active",
+		);
 		const inactiveCategory = ensure(
 			find(categories, (c) => c.code === "seed-ext-tam-ngung"),
 			() =>
@@ -3803,9 +5640,17 @@ export async function seedExtendedModules(
 					active: false,
 				}),
 		);
-		s.done("media-publishing", "categories", inactiveCategory.record, inactiveCategory.created, "inactive");
+		s.done(
+			"media-publishing",
+			"categories",
+			inactiveCategory.record,
+			inactiveCategory.created,
+			"inactive",
+		);
 		const breaking = media.listBreaking(org);
-		const hasBreaking = breaking.some((b) => b.articleRef === "seed-ext-bai-viet-published");
+		const hasBreaking = breaking.some(
+			(b) => b.articleRef === "seed-ext-bai-viet-published",
+		);
 		if (!hasBreaking)
 			media.markBreaking(org, {
 				articleRef: "seed-ext-bai-viet-published",
@@ -3816,7 +5661,14 @@ export async function seedExtendedModules(
 		media.setSlotItems(org, "hero", ["seed-ext-bai-viet-published"]);
 		s.tally("media-publishing", "homepageSlots:configured", false);
 		const assignments = media.listAssignments(org);
-		const specs = ["assigned", "writing", "editing", "approved", "published", "rejected"] as const;
+		const specs = [
+			"assigned",
+			"writing",
+			"editing",
+			"approved",
+			"published",
+			"rejected",
+		] as const;
 		for (const target of specs) {
 			const articleRef = `seed-ext-assignment-${target}`;
 			const found = find(assignments, (a) => a.articleRef === articleRef);
@@ -3841,10 +5693,45 @@ export async function seedExtendedModules(
 				if (record.status === target) break;
 				record = media.transitionAssignment(org, record.id, {
 					to: step,
-					reason: step === "rejected" ? "Chưa đạt yêu cầu (seed)" : undefined,
+					reason:
+						step === "rejected"
+							? "Chưa đạt yêu cầu (seed)"
+							: undefined,
 				});
 			}
-			s.done("media-publishing", "assignments", record, assignment.created);
+			s.done(
+				"media-publishing",
+				"assignments",
+				record,
+				assignment.created,
+			);
+		}
+		for (const [code, name, order] of [
+			["seed-demo-my-pham", "Mỹ phẩm (demo)", 11],
+			["seed-demo-thoi-trang", "Thời trang (demo)", 12],
+			["seed-demo-dien-may", "Điện máy (demo)", 13],
+			["seed-demo-noi-that", "Nội thất (demo)", 14],
+			["seed-demo-fnb", "F&B (demo)", 15],
+			["seed-demo-bat-dong-san", "Bất động sản (demo)", 16],
+			["seed-demo-dich-vu", "Dịch vụ (demo)", 17],
+		] as const) {
+			const demoCategory = ensure(
+				find(categories, (c) => c.code === code),
+				() =>
+					media.createCategory(org, {
+						code,
+						name,
+						order,
+						active: true,
+					}),
+			);
+			s.done(
+				"media-publishing",
+				"categories",
+				demoCategory.record,
+				demoCategory.created,
+				"active",
+			);
 		}
 	});
 
@@ -3852,7 +5739,9 @@ export async function seedExtendedModules(
 	s.section("real-estate", () => {
 		const realEstate = get(RealEstateService);
 		const projects = realEstate.listProjects(org);
-		const project = ensure(find(projects, (p) => p.code === "seed-ext-du-an"), () =>
+		const project = ensure(
+			find(projects, (p) => p.code === "seed-ext-du-an"),
+			() =>
 			realEstate.createProject(org, {
 				code: "seed-ext-du-an",
 				name: "Dự án bất động sản seed",
@@ -3862,9 +5751,19 @@ export async function seedExtendedModules(
 				status: "dang-mo-ban",
 			}),
 		);
-		s.done("real-estate", "projects", project.record, project.created, project.record.status ?? "active");
-		const properties = items(realEstate.listProperties(org, { page: 1, pageSize: 200 }));
-		const property = ensure(find(properties, (p) => p.code === "seed-ext-can-ho-01"), () =>
+		s.done(
+			"real-estate",
+			"projects",
+			project.record,
+			project.created,
+			project.record.status ?? "active",
+		);
+		const properties = items(
+			realEstate.listProperties(org, { page: 1, pageSize: 200 }),
+		);
+		const property = ensure(
+			find(properties, (p) => p.code === "seed-ext-can-ho-01"),
+			() =>
 			realEstate.createProperty(org, {
 				code: "seed-ext-can-ho-01",
 				title: "Căn hộ seed mở rộng",
@@ -3879,15 +5778,31 @@ export async function seedExtendedModules(
 				priceVnd: s.amount(3_500_000_000),
 			}),
 		);
-		s.done("real-estate", "properties", property.record, property.created, "active");
-		const listings = items(realEstate.listListings(org, { page: 1, pageSize: 200 }));
-		const specs = ["draft", "pending", "approved", "rejected", "hidden"] as const;
+		s.done(
+			"real-estate",
+			"properties",
+			property.record,
+			property.created,
+			"active",
+		);
+		const listings = items(
+			realEstate.listListings(org, { page: 1, pageSize: 200 }),
+		);
+		const specs = [
+			"draft",
+			"pending",
+			"approved",
+			"rejected",
+			"hidden",
+		] as const;
 		let approvedListingId: string | undefined;
 		specs.forEach((target, idx) => {
 			const priceVnd = 3_500_000_000 + idx * 1_000_000;
 			const found = find(
 				listings,
-				(l) => l.propertyCode === "seed-ext-can-ho-01" && l.priceVnd === priceVnd,
+				(l) =>
+					l.propertyCode === "seed-ext-can-ho-01" &&
+					l.priceVnd === priceVnd,
 			);
 			const listing = ensure(found, () =>
 				realEstate.createListing(org, {
@@ -3899,7 +5814,10 @@ export async function seedExtendedModules(
 			let record = listing.record;
 			if (target !== "draft" && record.status === "draft")
 				record = realEstate.submitListing(org, record.id);
-			if ((target === "approved" || target === "hidden") && record.status === "pending")
+			if (
+				(target === "approved" || target === "hidden") &&
+				record.status === "pending"
+			)
 				record = realEstate.approveListing(org, record.id);
 			if (target === "rejected" && record.status === "pending")
 				record = realEstate.rejectListing(org, record.id, {
@@ -3910,8 +5828,16 @@ export async function seedExtendedModules(
 			if (target === "approved") approvedListingId = record.id;
 			s.done("real-estate", "listings", record, listing.created);
 		});
-		const leads = items(realEstate.listLeads(org, { page: 1, pageSize: 200 }));
-		const leadSpecs = ["new", "contacted", "viewing", "closed", "lost"] as const;
+		const leads = items(
+			realEstate.listLeads(org, { page: 1, pageSize: 200 }),
+		);
+		const leadSpecs = [
+			"new",
+			"contacted",
+			"viewing",
+			"closed",
+			"lost",
+		] as const;
 		for (const target of leadSpecs) {
 			const phone = `0901888${String(leadSpecs.indexOf(target)).padStart(3, "0")}`;
 			const found = find(leads, (l) => l.phone === phone);
@@ -3938,23 +5864,215 @@ export async function seedExtendedModules(
 			}
 			s.done("real-estate", "leads", record, lead.created);
 		}
+		// Demo property portfolio: several projects/types, listings and
+		// leads in every workflow state (all labelled demo).
+		const demoProjectSpecs = [
+			[
+				"seed-demo-du-an-riverside",
+				"Khu căn hộ demo Riverside",
+				"TP. Hồ Chí Minh",
+				"Quận 7",
+			],
+			[
+				"seed-demo-du-an-garden",
+				"Khu nhà phố demo Garden",
+				"Bình Dương",
+				"Thủ Dầu Một",
+			],
+			[
+				"seed-demo-du-an-lakeview",
+				"Khu đô thị demo Lakeview",
+				"Hà Nội",
+				"Gia Lâm",
+			],
+			[
+				"seed-demo-du-an-seaside",
+				"Khu nghỉ dưỡng demo Seaside",
+				"Đà Nẵng",
+				"Ngũ Hành Sơn",
+			],
+		] as const;
+		for (const [code, name, province, district] of demoProjectSpecs) {
+			const demoProject = ensure(
+				find(projects, (x) => x.code === code),
+				() =>
+					realEstate.createProject(org, {
+						code,
+						name,
+						developer: "Chủ đầu tư demo",
+						province,
+						district,
+						status: "dang-mo-ban",
+					}),
+			);
+			s.done(
+				"real-estate",
+				"projects",
+				demoProject.record,
+				demoProject.created,
+				demoProject.record.status ?? "active",
+			);
+		}
+		const demoPropertyTypes = [
+			"can-ho",
+			"nha-pho",
+			"dat-nen",
+			"biet-thu",
+			"van-phong",
+			"mat-bang",
+		] as const;
+		const demoLegalStatuses = [
+			"so-hong",
+			"so-do",
+			"hop-dong",
+			"dang-cho-so",
+		] as const;
+		const demoPropertyCount = 12 * s.scale;
+		const demoListings: { id: string; propertyCode: string }[] = [];
+		for (let i = 1; i <= demoPropertyCount; i++) {
+			const code = `seed-demo-bds-${String(i).padStart(2, "0")}`;
+			const type = demoPropertyTypes[
+				(i - 1) % demoPropertyTypes.length
+			] as (typeof demoPropertyTypes)[number];
+			const projectSpec = demoProjectSpecs[
+				(i - 1) % demoProjectSpecs.length
+			] as (typeof demoProjectSpecs)[number];
+			const priceVnd = 1_800_000_000 + i * 275_000_000;
+			const demoProperty = ensure(
+				find(properties, (x) => x.code === code),
+				() =>
+					realEstate.createProperty(org, {
+						code,
+						title: `Bất động sản demo ${i} — ${type} tại ${projectSpec[3]}`,
+						projectCode: projectSpec[0],
+						type,
+						province: projectSpec[2],
+						district: projectSpec[3],
+						areaM2: 45 + (i % 8) * 15,
+						bedrooms: 1 + (i % 4),
+						bathrooms: 1 + (i % 3),
+						legalStatus:
+							demoLegalStatuses[
+								(i - 1) % demoLegalStatuses.length
+							],
+						priceVnd,
+					}),
+			);
+			s.done(
+				"real-estate",
+				"properties",
+				demoProperty.record,
+				demoProperty.created,
+				"active",
+			);
+			const target = specs[
+				(i - 1) % specs.length
+			] as (typeof specs)[number];
+			const foundListing = find(listings, (l) => l.propertyCode === code);
+			const demoListing = ensure(foundListing, () =>
+				realEstate.createListing(org, {
+					propertyCode: code,
+					kind: i % 5 === 0 ? "cho-thue" : "ban",
+					priceVnd:
+						i % 5 === 0 ? 12_000_000 + i * 1_000_000 : priceVnd,
+				}),
+			);
+			let listingRecord = demoListing.record;
+			if (target !== "draft" && listingRecord.status === "draft")
+				listingRecord = realEstate.submitListing(org, listingRecord.id);
+			if (
+				(target === "approved" || target === "hidden") &&
+				listingRecord.status === "pending"
+			)
+				listingRecord = realEstate.approveListing(
+					org,
+					listingRecord.id,
+				);
+			if (target === "rejected" && listingRecord.status === "pending")
+				listingRecord = realEstate.rejectListing(
+					org,
+					listingRecord.id,
+					{
+						rejectReason: "Thiếu thông tin pháp lý (demo)",
+					},
+				);
+			if (target === "hidden" && listingRecord.status === "approved")
+				listingRecord = realEstate.hideListing(org, listingRecord.id);
+			if (target === "approved")
+				demoListings.push({ id: listingRecord.id, propertyCode: code });
+			s.done(
+				"real-estate",
+				"listings",
+				listingRecord,
+				demoListing.created,
+			);
+		}
+		const demoLeadCount = 15 * s.scale;
+		for (let i = 1; i <= demoLeadCount; i++) {
+			const target = leadSpecs[
+				(i - 1) % leadSpecs.length
+			] as (typeof leadSpecs)[number];
+			const phone = `0901889${String(i).padStart(3, "0")}`;
+			const found = find(leads, (l) => l.phone === phone);
+			const demoListing =
+				demoListings[(i - 1) % Math.max(1, demoListings.length)];
+			const lead = ensure(found, () =>
+				realEstate.createLead(org, {
+					listingId: demoListing?.id ?? approvedListingId,
+					propertyCode:
+						demoListing?.propertyCode ??
+						`seed-demo-bds-${String(((i - 1) % demoPropertyCount) + 1).padStart(2, "0")}`,
+					name: `Khách quan tâm demo ${i}`,
+					phone,
+					message: "Quan tâm bất động sản demo, cần tư vấn thêm",
+				}),
+			);
+			let record = lead.record;
+			const path: Record<string, string[]> = {
+				new: [],
+				contacted: ["contacted"],
+				viewing: ["contacted", "viewing"],
+				closed: ["contacted", "viewing", "negotiating", "closed"],
+				lost: ["lost"],
+			};
+			for (const step of path[target] ?? []) {
+				if (record.status === target) break;
+				record = realEstate.transitionLead(org, record.id, step);
+			}
+			s.done("real-estate", "leads", record, lead.created);
+		}
 	});
 
 	// ── classifieds ──────────────────────────────────────────────────────
 	s.section("classifieds", () => {
 		const classifieds = get(ClassifiedsService);
 		const categories = classifieds.listCategories(org);
-		const category = ensure(find(categories, (c) => c.code === "seed-ext-dien-tu"), () =>
+		const category = ensure(
+			find(categories, (c) => c.code === "seed-ext-dien-tu"),
+			() =>
 			classifieds.createCategory(org, {
 				code: "seed-ext-dien-tu",
 				name: "Điện tử seed",
 				attributes: [
-					{ key: "tinh-trang", label: "Tình trạng", type: "select", options: ["moi", "cu"] },
+						{
+							key: "tinh-trang",
+							label: "Tình trạng",
+							type: "select",
+							options: ["moi", "cu"],
+						},
 				],
 			}),
 		);
-		s.done("classifieds", "categories", category.record, category.created, "active");
-		const listings = items(classifieds.listListings(org, { page: 1, pageSize: 200 }));
+		s.done(
+			"classifieds",
+			"categories",
+			category.record,
+			category.created,
+			"active",
+		);
+		const listings = items(
+			classifieds.listListings(org, { page: 1, pageSize: 200 }),
+		);
 		const specs = ["pending", "approved", "rejected", "hidden"] as const;
 		let approvedListingId: string | undefined;
 		for (const target of specs) {
@@ -3973,7 +6091,10 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = listing.record;
-			if ((target === "approved" || target === "hidden") && record.status === "pending")
+			if (
+				(target === "approved" || target === "hidden") &&
+				record.status === "pending"
+			)
 				record = classifieds.approveListing(org, record.id);
 			if (target === "rejected" && record.status === "pending")
 				record = classifieds.rejectListing(org, record.id, {
@@ -3985,9 +6106,16 @@ export async function seedExtendedModules(
 			s.done("classifieds", "listings", record, listing.created);
 		}
 		if (approvedListingId) {
-			const reports = items(classifieds.listReports(org, { page: 1, pageSize: 200 }));
+			const reports = items(
+				classifieds.listReports(org, { page: 1, pageSize: 200 }),
+			);
 			const report = ensure(
-				find(reports, (r) => r.listingId === approvedListingId && r.reporterId === "seed-ext-reporter"),
+				find(
+					reports,
+					(r) =>
+						r.listingId === approvedListingId &&
+						r.reporterId === "seed-ext-reporter",
+				),
 				() =>
 					classifieds.createReport(org, {
 						listingId: approvedListingId,
@@ -3997,7 +6125,12 @@ export async function seedExtendedModules(
 			);
 			s.done("classifieds", "reports", report.record, report.created);
 			const resolvedReport = ensure(
-				find(reports, (r) => r.listingId === approvedListingId && r.reporterId === "seed-ext-reporter-2"),
+				find(
+					reports,
+					(r) =>
+						r.listingId === approvedListingId &&
+						r.reporterId === "seed-ext-reporter-2",
+				),
 				() => {
 					const createdReport = classifieds.createReport(org, {
 						listingId: approvedListingId as string,
@@ -4010,9 +6143,17 @@ export async function seedExtendedModules(
 					});
 				},
 			);
-			s.done("classifieds", "reports", resolvedReport.record, resolvedReport.created);
+			s.done(
+				"classifieds",
+				"reports",
+				resolvedReport.record,
+				resolvedReport.created,
+			);
 		}
-		const block = classifieds.getPosterBlock(org, "seed-ext-poster-blocked");
+		const block = classifieds.getPosterBlock(
+			org,
+			"seed-ext-poster-blocked",
+		);
 		if (!block?.blocked)
 			classifieds.blockPoster(org, "seed-ext-poster-blocked", {
 				reason: "Đăng tin vi phạm (seed)",
@@ -4023,18 +6164,39 @@ export async function seedExtendedModules(
 	// ── product-pim ──────────────────────────────────────────────────────
 	s.section("product-pim", () => {
 		const pim = get(ProductPimService);
-		const sets = items(pim.listAttributeSets(org, { page: 1, pageSize: 100 }));
-		const set = ensure(find(sets, (x) => x.name === "Seed mở rộng · Thuộc tính điện tử"), () =>
+		const sets = items(
+			pim.listAttributeSets(org, { page: 1, pageSize: 100 }),
+		);
+		const set = ensure(
+			find(sets, (x) => x.name === "Seed mở rộng · Thuộc tính điện tử"),
+			() =>
 			pim.createAttributeSet(org, {
 				name: "Seed mở rộng · Thuộc tính điện tử",
 				category: "dien-tu",
 				attributes: [
-					{ key: "dung-luong", label: "Dung lượng", type: "select", required: true, options: ["128GB", "256GB"] },
-					{ key: "mau-sac", label: "Màu sắc", type: "text", required: false },
+						{
+							key: "dung-luong",
+							label: "Dung lượng",
+							type: "select",
+							required: true,
+							options: ["128GB", "256GB"],
+						},
+						{
+							key: "mau-sac",
+							label: "Màu sắc",
+							type: "text",
+							required: false,
+						},
 				],
 			}),
 		);
-		s.done("product-pim", "attributeSets", set.record, set.created, "active");
+		s.done(
+			"product-pim",
+			"attributeSets",
+			set.record,
+			set.created,
+			"active",
+		);
 		const specs = ["draft", "in-review", "approved", "rejected"] as const;
 		for (const target of specs) {
 			const productId = `seed-ext-pim-product-${target}`;
@@ -4062,7 +6224,9 @@ export async function seedExtendedModules(
 				});
 			s.done("product-pim", "profiles", record, created);
 		}
-		const priceLists = items(pim.listPriceLists(org, { page: 1, pageSize: 100 }));
+		const priceLists = items(
+			pim.listPriceLists(org, { page: 1, pageSize: 100 }),
+		);
 		const priceList = ensure(
 			find(priceLists, (p) => p.name === "Seed mở rộng · Bảng giá kênh"),
 			() =>
@@ -4071,24 +6235,45 @@ export async function seedExtendedModules(
 					entries: [{ sku: s.ref.sku, unitPrice: s.amount(950_000) }],
 				}),
 		);
-		s.done("product-pim", "priceLists", priceList.record, priceList.created, "active");
+		s.done(
+			"product-pim",
+			"priceLists",
+			priceList.record,
+			priceList.created,
+			"active",
+		);
 		const mappings = items(
-			pim.listChannelSkuMappings(org, { channel: "seed-ext-channel" }, { page: 1, pageSize: 100 }),
+			pim.listChannelSkuMappings(
+				org,
+				{ channel: "seed-ext-channel" },
+				{ page: 1, pageSize: 100 },
+			),
 		);
 		const mapping = ensure(
 			find(mappings, (m) => m.channelSku === "SEED-EXT-CHANNEL-SKU"),
 			() =>
 				pim.setChannelSkuMapping(org, {
-					productId: s.ref.productId ?? "seed-ext-pim-product-approved",
+					productId:
+						s.ref.productId ?? "seed-ext-pim-product-approved",
 					channel: "seed-ext-channel",
 					channelSku: "SEED-EXT-CHANNEL-SKU",
 				}),
 		);
-		s.done("product-pim", "channelSkuMappings", mapping.record, mapping.created, "active");
-		const batches = items(pim.listPublishBatches(org, { page: 1, pageSize: 100 }));
+		s.done(
+			"product-pim",
+			"channelSkuMappings",
+			mapping.record,
+			mapping.created,
+			"active",
+		);
+		const batches = items(
+			pim.listPublishBatches(org, { page: 1, pageSize: 100 }),
+		);
 		const batch = ensure(
 			find(batches, (b) =>
-				b.items?.some((i) => i.productId === "seed-ext-pim-product-approved"),
+				b.items?.some(
+					(i) => i.productId === "seed-ext-pim-product-approved",
+				),
 			),
 			() => {
 				const createdBatch = pim.createPublishBatch(org, {
@@ -4111,8 +6296,13 @@ export async function seedExtendedModules(
 	s.section("product-seo", () => {
 		const seo = get(ProductSeoService);
 		const storefronts = seo.listStorefronts(org);
-		const storefrontSlug = `seed-ext-shop-${org.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}`;
-		const hasStorefront = storefronts.some((x) => x.slug === storefrontSlug);
+		const storefrontSlug = `seed-ext-shop-${org
+			.replace(/[^a-z0-9]/gi, "")
+			.slice(0, 8)
+			.toLowerCase()}`;
+		const hasStorefront = storefronts.some(
+			(x) => x.slug === storefrontSlug,
+		);
 		if (!hasStorefront)
 			seo.registerStorefront({
 				slug: storefrontSlug,
@@ -4125,7 +6315,10 @@ export async function seedExtendedModules(
 		s.tally("product-seo", "storefronts:registered", !hasStorefront);
 		const categoryTree = seo.listCategoryTree(org);
 		const category = ensure(
-			find(categoryTree, (node) => node.category.slug === "seed-ext-dien-thoai")?.category,
+			find(
+				categoryTree,
+				(node) => node.category.slug === "seed-ext-dien-thoai",
+			)?.category,
 			() =>
 				seo.createCategory(org, {
 					slug: "seed-ext-dien-thoai",
@@ -4133,9 +6326,17 @@ export async function seedExtendedModules(
 					description: "Danh mục điện thoại seed mở rộng",
 				}),
 		);
-		s.done("product-seo", "categories", category.record, category.created, "active");
+		s.done(
+			"product-seo",
+			"categories",
+			category.record,
+			category.created,
+			"active",
+		);
 		const tags = seo.listTagsOverview(org);
-		const tag = ensure(find(tags, (t) => t.tag.slug === "seed-ext-khuyen-mai")?.tag, () =>
+		const tag = ensure(
+			find(tags, (t) => t.tag.slug === "seed-ext-khuyen-mai")?.tag,
+			() =>
 			seo.createTag(org, {
 				slug: "seed-ext-khuyen-mai",
 				name: "Khuyến mãi seed",
@@ -4151,7 +6352,8 @@ export async function seedExtendedModules(
 			const found = find(products, (p) => p.slug === slug);
 			const product = ensure(found, () =>
 				seo.createPublishedProduct(org, {
-					catalogProductId: s.ref.productId ?? `seed-ext-catalog-${target}`,
+					catalogProductId:
+						s.ref.productId ?? `seed-ext-catalog-${target}`,
 					slug,
 					name: `Sản phẩm mẫu — ${target === "published" ? "đã xuất bản" : "bản nháp"}`,
 					description: "Mô tả sản phẩm seed mở rộng",
@@ -4171,7 +6373,9 @@ export async function seedExtendedModules(
 			s.done("product-seo", "products", record, product.created);
 		}
 		const landings = seo.listBrandLandings(org);
-		const landing = ensure(find(landings, (l) => l.slug === "seed-ext-brand"), () =>
+		const landing = ensure(
+			find(landings, (l) => l.slug === "seed-ext-brand"),
+			() =>
 			seo.upsertBrandLanding(org, {
 				brand: "Thương hiệu seed",
 				slug: "seed-ext-brand",
@@ -4200,7 +6404,8 @@ export async function seedExtendedModules(
 		} catch {
 			settings = undefined;
 		}
-		const needsSettings = !settings || settings.siteName !== "MER Seed Mở Rộng";
+		const needsSettings =
+			!settings || settings.siteName !== "MER Seed Mở Rộng";
 		if (needsSettings)
 			seo.updateSettings(ACTOR, org, {
 				siteName: "MER Seed Mở Rộng",
@@ -4231,7 +6436,9 @@ export async function seedExtendedModules(
 				descriptionTemplate: "{description}",
 			});
 		s.tally("platform-seo", "metadataTemplates:configured", !hasTemplate);
-		const entities = items(seo.listEntities(org, { page: 1, pageSize: 200 }));
+		const entities = items(
+			seo.listEntities(org, { page: 1, pageSize: 200 }),
+		);
 		const entity = ensure(
 			find(entities, (e) => e.entityId === "seed-ext-entity-1"),
 			() =>
@@ -4244,7 +6451,13 @@ export async function seedExtendedModules(
 					title: "Sản phẩm seed mở rộng",
 				}),
 		);
-		s.done("platform-seo", "entities", entity.record, entity.created, "registered");
+		s.done(
+			"platform-seo",
+			"entities",
+			entity.record,
+			entity.created,
+			"registered",
+		);
 		const slugs = items(seo.listSlugs(org, { page: 1, pageSize: 200 }));
 		const slug = ensure(
 			find(slugs, (x) => x.path === "/seed-ext-cu"),
@@ -4256,10 +6469,18 @@ export async function seedExtendedModules(
 					module: "product-seo",
 				}),
 		);
-		s.done("platform-seo", "slugs", slug.record, slug.created, slug.record.status ?? "active");
+		s.done(
+			"platform-seo",
+			"slugs",
+			slug.record,
+			slug.created,
+			slug.record.status ?? "active",
+		);
 
 		const visibility = get(PlatformSeoVisibilityService);
-		const branches = items(visibility.listBranches(org, { page: 1, pageSize: 100 }));
+		const branches = items(
+			visibility.listBranches(org, { page: 1, pageSize: 100 }),
+		);
 		const branch = ensure(
 			find(branches, (b) => b.branchEntityId === "seed-ext-branch-1"),
 			() =>
@@ -4291,7 +6512,13 @@ export async function seedExtendedModules(
 					status: "active",
 				}).page,
 		);
-		s.done("platform-seo", "regionPages", region.record, region.created, "active");
+		s.done(
+			"platform-seo",
+			"regionPages",
+			region.record,
+			region.created,
+			"active",
+		);
 		const clusters = visibility.listClusters(org);
 		const cluster = ensure(
 			find(clusters, (c) => c.name === "Seed mở rộng · Cụm chủ đề"),
@@ -4299,10 +6526,22 @@ export async function seedExtendedModules(
 				visibility.upsertCluster(ACTOR, org, {
 					name: "Seed mở rộng · Cụm chủ đề",
 					pillarPath: "/seed-ext",
-					members: [{ path: "/seed-ext/bai-viet", role: "satellite", intent: "seed-extended" }],
+					members: [
+						{
+							path: "/seed-ext/bai-viet",
+							role: "satellite",
+							intent: "seed-extended",
+						},
+					],
 				}),
 		);
-		s.done("platform-seo", "topicClusters", cluster.record, cluster.created, "active");
+		s.done(
+			"platform-seo",
+			"topicClusters",
+			cluster.record,
+			cluster.created,
+			"active",
+		);
 	});
 
 	// ── customer-self-service ────────────────────────────────────────────
@@ -4310,7 +6549,9 @@ export async function seedExtendedModules(
 		const selfService = get(CustomerSelfServiceService);
 		const customerId = s.ref.customerIds[0];
 		if (!customerId) throw new Error("no seed customer for self-service");
-		const accounts = items(selfService.listAccounts(org, {}, { page: 1, pageSize: 200 }));
+		const accounts = items(
+			selfService.listAccounts(org, {}, { page: 1, pageSize: 200 }),
+		);
 		const account = ensure(
 			find(accounts, (a) => a.userId === "seed-ext-customer-user"),
 			() =>
@@ -4332,7 +6573,11 @@ export async function seedExtendedModules(
 			order: ["push", "email"],
 			promotion: ["email"],
 		});
-		s.tally("customer-self-service", "notificationPreferences:configured", false);
+		s.tally(
+			"customer-self-service",
+			"notificationPreferences:configured",
+			false,
+		);
 		const offAccount = ensure(
 			find(accounts, (a) => a.userId === "seed-ext-customer-user-off"),
 			() => {
@@ -4344,9 +6589,18 @@ export async function seedExtendedModules(
 				return selfService.deactivateAccount(org, createdAccount.id);
 			},
 		);
-		s.done("customer-self-service", "accounts", offAccount.record, offAccount.created, "inactive");
+		s.done(
+			"customer-self-service",
+			"accounts",
+			offAccount.record,
+			offAccount.created,
+			"inactive",
+		);
 		const returns = items(
-			selfService.listOwnReturnRequests(org, "seed-ext-customer-user", { page: 1, pageSize: 100 }),
+			selfService.listOwnReturnRequests(org, "seed-ext-customer-user", {
+				page: 1,
+				pageSize: 100,
+			}),
 		);
 		const returnRequest = ensure(
 			find(returns, (r) => r.orderId === s.ref.b2bOrderId),
@@ -4354,29 +6608,55 @@ export async function seedExtendedModules(
 				selfService.createReturnRequest(org, "seed-ext-customer-user", {
 					source: "b2b",
 					orderId: s.ref.b2bOrderId as string,
-					lines: [{ sku: s.ref.sku, quantity: 1, unitPrice: 1_000_000, total: 1_000_000 }],
+					lines: [
+						{
+							sku: s.ref.sku,
+							quantity: 1,
+							unitPrice: 1_000_000,
+							total: 1_000_000,
+						},
+					],
 					reason: "Sản phẩm không như mô tả (seed)",
 				}),
 		);
-		s.done("customer-self-service", "returnRequests", returnRequest.record, returnRequest.created);
+		s.done(
+			"customer-self-service",
+			"returnRequests",
+			returnRequest.record,
+			returnRequest.created,
+		);
 		if (s.ref.offeringId && s.ref.employeeIds[0]) {
 			const ownBookings = items(
-				selfService.listOwnBookings(org, "seed-ext-customer-user", { page: 1, pageSize: 100 }),
+				selfService.listOwnBookings(org, "seed-ext-customer-user", {
+					page: 1,
+					pageSize: 100,
+				}),
 			);
 			const ownBooking = ensure(
-				find(ownBookings, (b) => b.notes === "seed-ext-self-service-booking"),
+				find(
+					ownBookings,
+					(b) => b.notes === "seed-ext-self-service-booking",
+				),
 				() =>
-					selfService.createOwnBooking(org, "seed-ext-customer-user", {
+					selfService.createOwnBooking(
+						org,
+						"seed-ext-customer-user",
+						{
 						serviceId: s.ref.offeringId as string,
 						employeeId: s.ref.employeeIds[0] as string,
 						startsAt: s.now + 3 * DAY,
 						notes: "seed-ext-self-service-booking",
-					}),
+						},
+					),
 			);
-			s.done("customer-self-service", "bookings", ownBooking.record, ownBooking.created);
+			s.done(
+				"customer-self-service",
+				"bookings",
+				ownBooking.record,
+				ownBooking.created,
+			);
 		}
 	});
-
 
 	// ── payments: payment-gateways core + wallet/bank facades ──────────
 	// Sandbox connections only, with clearly dummy credentials (never a
@@ -4458,7 +6738,10 @@ export async function seedExtendedModules(
 		try {
 			const settings = payments.getSettings(org);
 			if (settings.simulatorEnabled === false)
-				payments.updateSettings(org, { ...settings, simulatorEnabled: true });
+				payments.updateSettings(org, {
+					...settings,
+					simulatorEnabled: true,
+				});
 		} catch {
 			// Default settings enable the simulator; scenario calls below
 			// surface a real failure if it is disabled.
@@ -4547,8 +6830,10 @@ export async function seedExtendedModules(
 					displayName,
 					credentials: spec.credentials,
 					config: {
-						returnUrl: "https://example.com/mer-seed/payments/return",
-						cancelUrl: "https://example.com/mer-seed/payments/cancel",
+						returnUrl:
+							"https://example.com/mer-seed/payments/return",
+						cancelUrl:
+							"https://example.com/mer-seed/payments/cancel",
 						webhookBaseUrl: "https://example.com/mer-seed/payments",
 						...(spec.config ?? {}),
 					},
@@ -4564,9 +6849,7 @@ export async function seedExtendedModules(
 					pageSize: 200,
 					q: "SEED-PAY",
 				}),
-			).filter(
-				(tx) => tx.reference?.startsWith("SEED-PAY-"),
-			);
+			).filter((tx) => tx.reference?.startsWith("SEED-PAY-"));
 		const evidenceReferences = (): Set<string> => {
 			const references = new Set<string>();
 			for (const list of [
@@ -4605,7 +6888,8 @@ export async function seedExtendedModules(
 			seedTransactions().map((tx) => tx.reference),
 		);
 		for (const reference of evidenceReferences())
-			if (reference.startsWith("SEED-PAY-")) knownReferences.add(reference);
+			if (reference.startsWith("SEED-PAY-"))
+				knownReferences.add(reference);
 		scenarios.forEach(({ scenario, provider }, index) => {
 			const reference = `SEED-PAY-${scenario.toUpperCase()}`;
 			if (knownReferences.has(reference)) {
@@ -4651,7 +6935,10 @@ export async function seedExtendedModules(
 		// Report from the real stored records after seeding.
 		for (const connection of connectionByProvider.values()) {
 			s.tally("payment-gateways", "connections:sandbox");
-			s.tally(paymentModuleOf(connection.provider), "connections:sandbox");
+			s.tally(
+				paymentModuleOf(connection.provider),
+				"connections:sandbox",
+			);
 		}
 		for (const tx of seedTransactions()) {
 			s.tally("payment-gateways", `transactions:${tx.status}`);
@@ -4685,7 +6972,8 @@ export async function seedExtendedModules(
 			.filter(
 				(account) =>
 					account.status === "active" &&
-					(account.roles.includes("owner") || account.roles.includes("admin")),
+					(account.roles.includes("owner") ||
+						account.roles.includes("admin")),
 			)
 			.sort(
 				(a, b) =>
@@ -4696,12 +6984,38 @@ export async function seedExtendedModules(
 			.slice(0, 10)
 			.map((account) => account.id);
 		if (recipients.length === 0) {
-			throw new Error("no active owner/admin account for notifications seed");
+			throw new Error(
+				"no active owner/admin account for notifications seed",
+			);
 		}
 		const { records } = notifications.seedForRecipients(org, recipients);
 		for (const { record, created, state } of records) {
 			s.done("notifications", "notifications", record, created, state);
 			s.tally("notifications", `tab:${record.tab}`);
+		}
+	});
+
+	// ── mer-platform ────────────────────────────────────────────────────
+	// Seed the shipped-site defaults under an org-scoped site key so a
+	// demo org never claims the production "mercms" key; the real owner
+	// org claims it from the admin (seed-defaults) instead.
+	s.section("mer-platform", () => {
+		const platform = get(MerPlatformService);
+		const before = platform.getSettings(org);
+		if (!before.published) {
+			platform.updateSettings(
+				org,
+				{ siteKey: `mer-demo-${org.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}` },
+				{ actorId: ACTOR },
+			);
+		}
+		const result = platform.seedDefaults(org, { actorId: ACTOR });
+		for (let i = 0; i < result.created; i += 1) s.mark("mer-platform", true);
+		for (let i = 0; i < result.skipped; i += 1) s.mark("mer-platform", false);
+		s.tally("mer-platform", "settings:published");
+		const dashboard = platform.dashboard(org);
+		for (const [kind, count] of Object.entries(dashboard.itemCounts)) {
+			if (count > 0) s.tally("mer-platform", `items:${kind}`);
 		}
 	});
 

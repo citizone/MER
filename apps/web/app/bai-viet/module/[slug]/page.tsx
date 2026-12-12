@@ -17,10 +17,11 @@ export async function generateMetadata({
 	const article = MODULE_ARTICLES.find((item) => item.slug === slug);
 	if (!article) return {};
 	return pageMetadata({
-		title: article.title.vi,
+		title: `${article.title.vi} — MER Platform`,
 		description: article.description.vi,
 		path: `/bai-viet/module/${article.slug}`,
 		type: "article",
+		section: article.product.groupVi,
 	});
 }
 

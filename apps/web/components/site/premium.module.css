@@ -41,7 +41,7 @@
 }
 .marqueeTrack span {
 	color: #e8c476;
-	font-family: "Playfair Display", serif;
+	font-family: var(--font-playfair), serif;
 	font-size: clamp(18px, 2.4vw, 26px);
 	font-weight: 700;
 	white-space: nowrap;
@@ -124,7 +124,7 @@
 }
 .bentoStats b {
 	display: block;
-	font-family: "Playfair Display", serif;
+	font-family: var(--font-playfair), serif;
 	font-size: clamp(30px, 5vw, 46px);
 	color: #b97f26;
 	line-height: 1;
@@ -250,7 +250,7 @@
 	box-shadow: 0 14px 36px rgba(58, 32, 10, 0.08);
 }
 .tlYear {
-	font-family: "Playfair Display", serif;
+	font-family: var(--font-playfair), serif;
 	font-size: 24px;
 	font-weight: 800;
 	color: #b97f26;
@@ -349,7 +349,7 @@ textarea.input {
 	resize: vertical;
 }
 .resultBig {
-	font-family: "Playfair Display", serif;
+	font-family: var(--font-playfair), serif;
 	font-size: clamp(34px, 6vw, 52px);
 	font-weight: 800;
 	color: #f3d894;
@@ -415,7 +415,7 @@ textarea.input {
 	border-radius: 999px;
 }
 .pkgCard h3 {
-	font-family: "Playfair Display", serif;
+	font-family: var(--font-playfair), serif;
 	font-size: 32px;
 	margin: 0 0 6px;
 }
@@ -589,3 +589,27 @@ textarea.input {
 .baCaptionLinks a { min-height: 44px; display: inline-flex; align-items: center; color: #7a4a21; font-weight: 850; text-decoration: none; }
 .baCaptionLinks a:hover { text-decoration: underline; }
 @media (max-width: 640px) { .baTag { font-size: 11px; padding: 6px 10px; top: 10px; } .baTagBefore { left: 10px; } .baTagAfter { right: 10px; } }
+
+/* MER redesign 2026 — dark charcoal/espresso + gold (shared system). */
+.marqueeWrap { background: #0c0906; }
+.bentoCard, .tlItem, .panel, .pkgCard {
+	background: #1d150e; color: #f7ead2;
+	box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+.bentoCard:hover { box-shadow: 0 26px 54px rgba(0, 0, 0, 0.55); }
+.bentoCard h3, .tlItem h3, .pkgCard h3 { color: #f7ead2; }
+.bentoCard p, .tlItem p, .pkgCard p, .pkgCard li, .resultNote { color: #cdb894; }
+.tlYear { color: #e8c476; }
+.baTab { background: #251a11; color: #f3d894; }
+.baTabActive { background: linear-gradient(135deg, #f3d894, #d6a94f); color: #2a1706; }
+.baCaption p { color: #cdb894; }
+.baCaptionLinks a { color: #e8c476; }
+.input { background: #17100a; color: #f7ead2; border-color: rgba(214, 169, 79, 0.18); }
+.input option { color: #1a120a; }
+.fieldLabel { color: #e8c476; }
+.chip { background: #251a11; color: #f3d894; }
+.chipActive { background: linear-gradient(135deg, #f3d894, #d6a94f); color: #2a1706; }
+.chatPanel { background: #1a120b; color: #f7ead2; box-shadow: 0 30px 64px rgba(0, 0, 0, 0.6); }
+.chatBot { background: #251a11; color: #f7ead2; }
+.chatForm input { background: #17100a; color: #f7ead2; }
+.pkgPopular { background: linear-gradient(170deg, #2e2011, #1d150e); }

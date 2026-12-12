@@ -16,10 +16,58 @@ import {
 } from "@mer/backend-platform";
 import { HealthController } from "./health.controller";
 import {
+	DEMO_READONLY_PERMISSION,
 	PRODUCT_LIST_PERMISSION,
 	PublicSeoController,
 } from "@mer/backend-modules";
 import { Reflector } from "@nestjs/core";
+
+/**
+ * Deterministic demo-tenant id (same name-based UUID scheme as the
+ * demo seeder, apps/api/src/seed/seed-demo-data.ts): the public demo
+ * organisation is reserved under the `mer-demo` slug, so the guard
+ * can recognise its sessions even for accounts that do not carry the
+ * demo role (e.g. the provisioned demo owner). Operators who seed
+ * the demo into a different org set MER_DEMO_TENANT_ID explicitly.
+ */
+export function demoTenantIdFromEnv(
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	const explicit = env.MER_DEMO_TENANT_ID?.trim().toLowerCase();
+	if (explicit) return explicit;
+	const slug = env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() || "mer-demo";
+	const hash = createHash("sha256")
+		.update(`mer:demo-seed:${slug}`)
+		.digest("hex");
+	const variant = ((parseInt(hash.charAt(16), 16) & 0x3) | 0x8).toString(16);
+	return [
+		hash.slice(0, 8),
+		hash.slice(8, 12),
+		`5${hash.slice(13, 16)}`,
+		`${variant}${hash.slice(17, 20)}`,
+		hash.slice(20, 32),
+	].join("-");
+}
+
+const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * The one write a demo session may perform: revoking its own
+ * session (logout). Everything else — create/update/delete, POS
+ * checkout, approvals, profile edits, even POST "compute" endpoints
+ * declared with a `.read` permission — is refused at the guard.
+ */
+function isOwnSessionLogout(
+	method: string,
+	url: string,
+	accountId: string | null,
+): boolean {
+	if (method !== "DELETE" || !accountId) return false;
+	const path = url.split("?")[0] ?? "";
+	const match =
+		/\/user-accounts\/([0-9a-f-]{36})\/sessions\/[0-9a-f-]{36}$/i.exec(path);
+	return match?.[1]?.toLowerCase() === accountId.toLowerCase();
+}
 
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -44,6 +92,9 @@ export class SessionGuard implements CanActivate {
 		const req = ctx.switchToHttp().getRequest<{
 			headers: { authorization?: string; "x-actor-id"?: string };
 			params: { orgId?: string };
+			method?: string;
+			url?: string;
+			originalUrl?: string;
 		}>();
 		// Never trust a client-supplied actor identity: it is only
 		// set below, from the authenticated session row.
@@ -70,6 +121,45 @@ export class SessionGuard implements CanActivate {
 		);
 		const session = rows[0];
 		if (!session) throw new UnauthorizedException();
+		// Public demo read-only enforcement (backend, not UI hiding):
+		// a session carrying the demo marker permission — or any
+		// session inside the reserved demo tenant — may only read.
+		// This runs before the per-handler permission check so no
+		// module's permission naming can accidentally open a write
+		// path (several POST compute endpoints declare `.read`).
+		const isDemoSession =
+			session.permissions.includes(DEMO_READONLY_PERMISSION) ||
+			session.tenant_id === demoTenantIdFromEnv();
+		if (isDemoSession) {
+			const method = (req.method ?? "GET").toUpperCase();
+			if (
+				!READ_ONLY_METHODS.has(method) &&
+				!isOwnSessionLogout(
+					method,
+					req.originalUrl ?? req.url ?? "",
+					session.account_id,
+				)
+			)
+				throw new ForbiddenException(
+					"Tài khoản demo chỉ xem (read-only): không thể tạo, sửa hoặc xóa dữ liệu. / The demo account is read-only: creating, editing or deleting data is disabled.",
+				);
+		}
+		// Logout: revoking your OWN session needs no module permission
+		// (the route declares user-accounts.manage, which staff/demo
+		// sessions do not hold, so their logout call always failed).
+		// The account id in the path must be the session's own and the
+		// tenant must match; the service re-checks session ownership.
+		if (
+			isOwnSessionLogout(
+				(req.method ?? "").toUpperCase(),
+				req.originalUrl ?? req.url ?? "",
+				session.account_id,
+			) &&
+			session.tenant_id === req.params.orgId?.toLowerCase()
+		) {
+			if (session.account_id) req.headers["x-actor-id"] = session.account_id;
+			return true;
+		}
 		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
 		// Stamp the session's permission set for handlers that re-check
 		// it in the service layer (platform-admin): the value comes

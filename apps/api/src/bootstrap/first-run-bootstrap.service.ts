@@ -114,7 +114,14 @@ export class FirstRunBootstrapService implements OnApplicationBootstrap {
 		adminEmail: string,
 		adminPassword: string,
 	): void {
-		if (this.tenants.listTenants().length > 0) {
+		// The reserved public-demo organisation does not count: it may
+		// already exist (demo bootstrap / seeder) on a deployment whose
+		// real first organisation has not been created yet.
+		const demoSlug =
+			process.env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() || "mer-demo";
+		if (
+			this.tenants.listTenants().some((tenant) => tenant.slug !== demoSlug)
+		) {
 			this.logger.log(
 				"[bootstrap] Skipped — an organisation already exists in this API process.",
 			);

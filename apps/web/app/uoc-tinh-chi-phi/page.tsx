@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { EstimatorView } from "../../components/site/premium-views";
 import { pageMetadata } from "../../components/site/seo";
 import { landingText } from "../../components/landing/locales";
+import { JsonLd, webPageJsonLd } from "../../components/site/jsonld";
 
 export const metadata: Metadata = pageMetadata({
 	title: landingText.vi["mer.landing.estimatorSeoTitle"],
@@ -10,5 +11,17 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function EstimatorPage() {
-	return <EstimatorView />;
+	return (
+		<>
+			<JsonLd
+				data={webPageJsonLd({
+					type: "WebPage",
+					name: landingText.vi["mer.landing.estimatorSeoTitle"],
+					description: landingText.vi["mer.landing.estimatorSeoDesc"],
+					path: "/uoc-tinh-chi-phi",
+				})}
+			/>
+			<EstimatorView />
+		</>
+	);
 }

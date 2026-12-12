@@ -5,7 +5,7 @@ import { JsonLd } from "../../components/site/jsonld";
 import { pageMetadata, SITE_URL } from "../../components/site/seo";
 
 export const metadata: Metadata = pageMetadata({
-	title: "Thư viện hình ảnh MER — Minh họa nỗi đau doanh nghiệp & giải pháp ERP",
+	title: "Thư viện hình ảnh MER — Minh họa ERP & CRM | MER",
 	description:
 		"Thư viện hình minh họa do MER tự sáng tạo về CRM, ERP, kho, nhân sự, bảo mật và tăng trưởng, kèm đường dẫn tới module và giải pháp xử lý từng vấn đề.",
 	path: "/thu-vien-hinh-anh",

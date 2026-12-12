@@ -1,0 +1,313 @@
+/*
+ * Admin showcase (home): tabbed slider of MER admin interface
+ * illustrations. Palette variables come from the landing .page scope
+ * (espresso/wood/gold/cream) with fallbacks so the section also works
+ * on product pages. Depth from shadow/background contrast only.
+ */
+
+.section {
+	padding: clamp(56px, 8vw, 96px) 0;
+	background:
+		radial-gradient(900px 420px at 85% -10%, rgba(214, 169, 79, 0.22), transparent 60%),
+		linear-gradient(180deg, var(--espresso-2, #241408), var(--espresso, #160b04));
+	color: var(--cream, #f7ead2);
+}
+
+.container {
+	width: min(1180px, 94vw);
+	margin: 0 auto;
+}
+
+.kicker {
+	margin: 0 0 10px;
+	font-size: 0.82rem;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--gold-2, #e8c476);
+}
+
+.title {
+	margin: 0;
+	max-width: 820px;
+	font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+	line-height: 1.18;
+	color: #fff6e3;
+}
+
+.lead {
+	margin: 16px 0 0;
+	max-width: 780px;
+	font-size: 1.02rem;
+	line-height: 1.65;
+	color: rgba(247, 234, 210, 0.82);
+}
+
+.tabs {
+	display: flex;
+	gap: 8px;
+	margin: 30px 0 18px;
+	padding-bottom: 6px;
+	overflow-x: auto;
+	scrollbar-width: thin;
+	-webkit-overflow-scrolling: touch;
+}
+
+.tab {
+	flex: 0 0 auto;
+	padding: 9px 16px;
+	border: 1px solid rgba(232, 196, 118, 0.35);
+	border-radius: 999px;
+	background: rgba(247, 234, 210, 0.06);
+	color: rgba(247, 234, 210, 0.85);
+	font: inherit;
+	font-size: 0.92rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.tab:hover {
+	background: rgba(232, 196, 118, 0.16);
+	color: #fff6e3;
+}
+
+.tabActive {
+	background: linear-gradient(135deg, var(--gold-2, #e8c476), var(--gold, #d6a94f));
+	border-color: transparent;
+	color: var(--espresso, #160b04);
+}
+
+.stage {
+	position: relative;
+}
+
+.frame {
+	position: relative;
+	display: block;
+	border-radius: 20px;
+	overflow: hidden;
+	background: #fffdf8;
+	box-shadow: 0 34px 80px rgba(0, 0, 0, 0.5), 0 6px 22px rgba(0, 0, 0, 0.35);
+	text-decoration: none;
+}
+
+.browserBar {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 10px 16px;
+	background: linear-gradient(180deg, #3a2412, #2b1a0c);
+}
+
+.browserBar i {
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: rgba(232, 196, 118, 0.55);
+}
+
+.browserBar i:first-child {
+	background: var(--gold, #d6a94f);
+}
+
+.browserBar em {
+	margin-left: 12px;
+	padding: 3px 14px;
+	border-radius: 999px;
+	background: rgba(247, 234, 210, 0.1);
+	color: rgba(247, 234, 210, 0.75);
+	font-size: 0.8rem;
+	font-style: normal;
+	letter-spacing: 0.04em;
+}
+
+.shot {
+	display: block;
+	width: 100%;
+	height: auto;
+	animation: adminFade 0.45s ease both;
+}
+
+@keyframes adminFade {
+	from {
+		opacity: 0.35;
+		transform: scale(1.006);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.badge {
+	position: absolute;
+	right: 14px;
+	bottom: 14px;
+	padding: 6px 13px;
+	border-radius: 999px;
+	background: rgba(22, 11, 4, 0.82);
+	color: var(--gold-3, #f3d894);
+	font-size: 0.8rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	pointer-events: none;
+}
+
+.arrow {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 46px;
+	height: 46px;
+	border: none;
+	border-radius: 50%;
+	background: rgba(22, 11, 4, 0.72);
+	color: var(--gold-3, #f3d894);
+	font-size: 1.7rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: background 0.2s ease;
+	z-index: 2;
+}
+
+.arrow:hover {
+	background: rgba(90, 52, 24, 0.92);
+}
+
+.arrowPrev {
+	left: 14px;
+}
+
+.arrowNext {
+	right: 14px;
+}
+
+.caption {
+	display: flex;
+	gap: 28px;
+	justify-content: space-between;
+	align-items: flex-start;
+	margin-top: 24px;
+	animation: adminFade 0.45s ease both;
+}
+
+.captionText {
+	max-width: 760px;
+}
+
+.captionText h3 {
+	margin: 0 0 8px;
+	font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+	color: #fff6e3;
+}
+
+.captionText p {
+	margin: 0 0 6px;
+	line-height: 1.65;
+	color: rgba(247, 234, 210, 0.85);
+}
+
+.captionSide {
+	display: grid;
+	gap: 10px;
+	justify-items: end;
+	flex: 0 0 auto;
+}
+
+.cta {
+	display: inline-block;
+	padding: 12px 22px;
+	border-radius: 999px;
+	background: linear-gradient(135deg, var(--gold-2, #e8c476), var(--gold, #d6a94f));
+	color: var(--espresso, #160b04);
+	font-weight: 700;
+	text-decoration: none;
+	white-space: nowrap;
+	box-shadow: 0 10px 26px rgba(214, 169, 79, 0.32);
+}
+
+.counter {
+	font-size: 0.85rem;
+	color: rgba(247, 234, 210, 0.6);
+}
+
+.dots {
+	display: flex;
+	gap: 8px;
+	justify-content: center;
+	margin-top: 20px;
+}
+
+.dot {
+	width: 9px;
+	height: 9px;
+	padding: 0;
+	border: none;
+	border-radius: 999px;
+	background: rgba(232, 196, 118, 0.35);
+	cursor: pointer;
+	transition: width 0.25s ease, background 0.25s ease;
+}
+
+.dotActive {
+	width: 30px;
+	background: var(--gold, #d6a94f);
+}
+
+.note {
+	margin: 18px 0 0;
+	text-align: center;
+	font-size: 0.9rem;
+	color: rgba(247, 234, 210, 0.65);
+}
+
+.note a {
+	color: var(--gold-2, #e8c476);
+	font-weight: 600;
+}
+
+@media (max-width: 720px) {
+	.caption {
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.captionSide {
+		justify-items: start;
+	}
+
+	.cta {
+		white-space: normal;
+		text-align: center;
+	}
+
+	.arrow {
+		width: 38px;
+		height: 38px;
+		font-size: 1.4rem;
+	}
+
+	.arrowPrev {
+		left: 8px;
+	}
+
+	.arrowNext {
+		right: 8px;
+	}
+
+	.badge {
+		right: 8px;
+		bottom: 8px;
+		font-size: 0.72rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.shot,
+	.caption {
+		animation: none;
+	}
+}
+
+.demoBtn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }

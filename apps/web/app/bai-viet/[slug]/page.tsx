@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleDetailView } from "../../../components/site/views";
-import { ARTICLES } from "../../../components/site/content";
+import { ARTICLE_CATEGORIES, ARTICLES } from "../../../components/site/content";
+import { TAGS } from "../../../components/site/tags";
 import { pageMetadata } from "../../../components/site/seo";
 
 export function generateStaticParams() {
@@ -21,6 +22,14 @@ export async function generateMetadata({
 		description: article.excerpt.vi,
 		path: `/bai-viet/${article.slug}`,
 		type: "article",
+		publishedTime: article.date,
+		modifiedTime: article.updatedDate ?? article.date,
+		section: ARTICLE_CATEGORIES.find(
+			(item) => item.slug === article.categorySlug,
+		)?.name.vi,
+		tags: (article.tagSlugs ?? [])
+			.map((tagSlug) => TAGS.find((tag) => tag.slug === tagSlug)?.name.vi)
+			.filter((name): name is string => Boolean(name)),
 		image: article.image,
 		imageAlt: article.imageAlt?.vi,
 	});

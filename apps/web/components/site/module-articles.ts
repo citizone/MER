@@ -1,5 +1,5 @@
 /**
- * One SEO article per MER module (59 modules → 59 articles), built
+ * One SEO article per MER module (60 modules → 60 articles), built
  * from the real module data in ./products (name, description, four
  * features, group, tier, API route count, fitting industries) plus
  * group-specific editorial templates. Every article is bilingual,
