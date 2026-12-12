@@ -38,6 +38,32 @@ const ALLOWLIST = [
 	"apps/web/app/thu-vien-hinh-anh/",
 	"apps/web/components/site/estimator-guide.tsx",
 	"apps/web/components/site/pain-articles-4.ts",
+	"apps/web/components/site/pain-articles-5.ts",
+	"apps/web/components/site/pain-articles-6.ts",
+	"apps/web/components/site/pain-articles-7.ts",
+	// 2026-12-12 streams: bilingual { vi, en } data/views (admin
+	// showcase, demo guide, value story, price tool, related
+	// articles) and Vietnamese server SEO/OG metadata (canonical
+	// surface is vi; en renders client-side from the same pairs).
+	"apps/web/components/site/admin-screens.ts",
+	"apps/web/components/site/admin-showcase.tsx",
+	"apps/web/components/site/demo-admin-view.tsx",
+	"apps/web/components/site/value-content.ts",
+	"apps/web/components/site/price-tool-data.ts",
+	"apps/web/components/site/price-tool.tsx",
+	"apps/web/components/site/related-articles.ts",
+	"apps/web/components/site/RelatedArticles.tsx",
+	"apps/web/components/site/premium-views.tsx",
+	"apps/web/components/site/views.tsx",
+	"apps/web/components/site/seo.ts",
+	"apps/web/components/site/jsonld.tsx",
+	"apps/web/components/site/og-card.tsx",
+	"apps/web/app/demo-admin/",
+	"apps/web/app/gia-tri/",
+	"apps/web/app/manifest.ts",
+	"apps/web/app/og/",
+	"apps/web/app/opengraph-image.tsx",
+	"apps/web/app/twitter-image.tsx",
 	"frontend/src/common/data/",
 	"frontend/src/components/Common/data/country.ts",
 	"frontend/src/components/Common/data/languages.ts",
@@ -48,6 +74,14 @@ const ALLOWLIST = [
 	"frontend/src/lib/mer/api.ts",
 	"frontend/src/lib/mer/text.ts",
 	"frontend/src/lib/mer/systemLabels.ts",
+	// Luong Q: bilingual { vi, en } pairs for the one-touch demo
+	// entry + public error surface, and the standalone global-error
+	// documents (root layout failed: no i18n provider exists there,
+	// so both languages are rendered inline by design).
+	"apps/web/components/site/demo-enter.tsx",
+	"apps/web/app/error.tsx",
+	"apps/web/app/global-error.tsx",
+	"frontend/src/app/global-error.tsx",
 ];
 
 const VIETNAMESE = /[\u00c0-\u00d6\u00d8-\u1ef9]/;

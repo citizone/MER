@@ -412,7 +412,9 @@ export class Up26AccountsService {
 	requestLoginOtp(tenantId: string, email: string): { accepted: true } {
 		const normalized = assertEmail(email);
 		const account = this.store.findAccountByEmail(tenantId, normalized);
-		if (account && account.status === "active") {
+		// No OTP mail for the public demo account: its password is
+		// published, and strangers must not spam its mailbox.
+		if (account && account.status === "active" && !account.publicDemo) {
 			this.issueOtp(tenantId, account.id, "login");
 		}
 		return { accepted: true };

@@ -206,7 +206,7 @@ export default function ProfileSection({
             style={{
               minHeight: 180,
               background:
-                "linear-gradient(135deg, var(--vz-primary) 0%, #405189 100%)",
+                "linear-gradient(135deg, var(--vz-primary) 0%, #5a3418 100%)",
             }}
           ></div>
         </div>

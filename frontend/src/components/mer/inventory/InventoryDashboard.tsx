@@ -142,7 +142,7 @@ export default function InventoryDashboard() {
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
         xaxis: { categories: data?.days.map(d => d.label) ?? [] },
-        colors: ["#0ab39c", "#f06548"],
+        colors: ["#2e7d4f", "#c2410c"],
         grid: { strokeDashArray: 3 },
         legend: { position: "bottom" as const },
       },

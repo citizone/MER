@@ -1,0 +1,66 @@
+# MER Platform — Quản trị website
+
+[← Mục lục tài liệu](../index.md) · Nhóm H — MER Platform & Website
+
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `mer-platform` | H — MER Platform & Website | core | starter, growth, business, enterprise |
+
+## Nhiệm vụ
+
+Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code.
+
+## Chức năng chính
+
+- Cài đặt giao diện/theme (màu, logo, banner, ảnh hero), thông tin liên hệ Zalo/Messenger/Facebook/email, text trang chủ, chân trang, SEO mặc định và cấu hình vận hành (demo, banner thông báo, bảo trì) theo bản nháp rồi xuất bản
+- Mục nội dung theo loại trang tĩnh, bài viết, dự án, gói giá, FAQ, menu/footer và SEO từng trang, song ngữ vi/en, quy trình nháp → xuất bản → lưu trữ, tìm kiếm không dấu
+- API công khai chỉ đọc nội dung đã xuất bản theo mã website cho frontend apps/web, kèm fallback nội dung hiện tại khi API chưa sẵn sàng
+- Dashboard tổng quan, lịch sử thay đổi và audit cho mọi thao tác, phân quyền mer-platform.read/manage, validate toàn bộ đầu vào và chặn markup script
+- Seed nội dung mặc định của MER (FAQ, gói giá, menu, SEO, trang chủ vi/en) idempotent theo slug
+
+## API
+
+**16 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `dashboard` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/dashboard` |
+| `history` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/history` |
+| `items` | 6 | `POST /api/v1/orgs/:orgId/mer-platform/items` |
+| `mer-platform` | 3 | `GET /api/v1/public/mer-platform/:siteKey/content` |
+| `seed-defaults` | 1 | `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults` |
+| `settings` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/settings` |
+
+<details><summary>Toàn bộ 16 route</summary>
+
+- `GET /api/v1/orgs/:orgId/mer-platform/dashboard`
+- `GET /api/v1/orgs/:orgId/mer-platform/settings`
+- `PUT /api/v1/orgs/:orgId/mer-platform/settings`
+- `POST /api/v1/orgs/:orgId/mer-platform/settings/publish`
+- `POST /api/v1/orgs/:orgId/mer-platform/settings/unpublish`
+- `POST /api/v1/orgs/:orgId/mer-platform/items`
+- `GET /api/v1/orgs/:orgId/mer-platform/items`
+- `GET /api/v1/orgs/:orgId/mer-platform/items/:itemId`
+- `PATCH /api/v1/orgs/:orgId/mer-platform/items/:itemId`
+- `DELETE /api/v1/orgs/:orgId/mer-platform/items/:itemId`
+- `POST /api/v1/orgs/:orgId/mer-platform/items/:itemId/transition`
+- `GET /api/v1/orgs/:orgId/mer-platform/history`
+- `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults`
+- `GET /api/v1/public/mer-platform/:siteKey/content`
+- `GET /api/v1/public/mer-platform/:siteKey/items/:kind`
+- `GET /api/v1/public/mer-platform/:siteKey/seo`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [platform-core](platform-core.md), [content-cms](content-cms.md), [platform-seo](platform-seo.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/mer-platform/`
+- Admin: menu `/modules/mer-platform/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/mer-platform/`, `tests/frontend-api/modules/mer-platform/`
+
+[← Mục lục tài liệu](../index.md)

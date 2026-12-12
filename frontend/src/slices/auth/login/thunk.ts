@@ -3,6 +3,7 @@ import i18n from "../../../components/Common/data/i18n";
 import { getFirebaseBackend } from "../../../helpers/firebase_helper";
 import {
   login as merLogin,
+  safeNextPath,
   verifyMfaAndOpenSession,
   logout as merLogout,
 } from "../../../lib/mer/auth";
@@ -63,7 +64,13 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
       return;
     }
     dispatch(loginSuccess(result.session));
-    router.push("/dashboard");
+    router.push(
+      safeNextPath(
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null
+      )
+    );
   } catch (error) {
     dispatch(apiError(toErrorPayload(error)));
   }

@@ -111,7 +111,7 @@ test("onboarding placement is collapsible, dismissible, auto-hides", () => {
 	assert.ok(src.includes("if (complete !== false) return null"));
 });
 
-test("sidebar default is professional Velzon dark, not brand brown", () => {
+test("sidebar default is MER espresso, matching the public frontend", () => {
 	const reducer = read("frontend/src/slices/layouts/reducer.ts");
 	assert.ok(
 		reducer.includes("leftSidebarType: LAYOUT_SIDEBAR_TYPES.DARK"),
@@ -119,12 +119,12 @@ test("sidebar default is professional Velzon dark, not brand brown", () => {
 	);
 	const custom = read("frontend/src/assets/scss/custom.scss");
 	assert.ok(
-		custom.includes('[data-theme="default"][data-sidebar="dark"]'),
-		"dark sidebar override is scoped to the default theme",
+		custom.includes("--vz-vertical-menu-bg: #241408"),
+		"dark sidebar uses MER espresso #241408, not Velzon navy",
 	);
 	assert.ok(
-		custom.includes("--vz-vertical-menu-bg: #405189"),
-		"dark sidebar uses Velzon navy #405189",
+		!custom.includes("#405189"),
+		"no Velzon navy left in the admin palette",
 	);
 });
 

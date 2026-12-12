@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 // mixed bar + line, hidden toolbar, dashed grid, centered legend.
 // Series are real daily aggregates of POS orders computed in
 // lib/mer/dashboardSeries.ts — this component only renders them.
-// Palette matches the Velzon SCSS variables already in the frontend
-// ($indigo #405189 primary, $green #0ab39c success).
+// Palette matches the MER admin tokens (wood #5a3418 primary,
+// success #2e7d4f) defined in assets/scss/custom.scss.
 const numberLocale = () =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 const fmtVnd = (v: number) =>
@@ -76,7 +76,7 @@ export default function RevenueOrdersChart({
         itemMargin: { horizontal: 10, vertical: 0 },
       },
       plotOptions: { bar: { columnWidth: "45%" } },
-      colors: ["#405189", "#0ab39c"],
+      colors: ["#5a3418", "#2e7d4f"],
       tooltip: {
         shared: true,
         y: [

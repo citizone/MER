@@ -59,6 +59,7 @@ const MODULE_META = {
   notifications: { title: "Thông báo", icon: "ri-notification-3-line", group: "system" },
   "multi-company": { title: "Đa công ty", icon: "ri-building-4-line", group: "finance" },
   "platform-admin": { title: "Quản trị nền tảng", icon: "ri-settings-3-line", group: "system" },
+  "mer-platform": { settings: "settings", history: "logs" },
   "platform-seo": { title: "SEO nền tảng & Google", icon: "ri-search-eye-line", group: "website" },
   "industry-packs": { title: "Gói ngành", icon: "ri-stack-line", group: "website" },
   "automation-api": { title: "Tự động hoá & API", icon: "ri-robot-line", group: "system" },
@@ -104,6 +105,7 @@ const MODULE_META = {
   "platform-core": { title: "Lõi nền tảng", icon: "ri-cpu-line", group: "website" },
   "site-builder": { title: "Dựng website", icon: "ri-layout-masonry-line", group: "website" },
   "content-cms": { title: "Quản trị nội dung (CMS)", icon: "ri-article-line", group: "website" },
+  "mer-platform": { title: "MER Platform", icon: "ri-layout-grid-line", group: "website" },
   "headless-api": { title: "API Headless", icon: "ri-code-s-slash-line", group: "website" },
   "website-packs": { title: "Gói website", icon: "ri-window-line", group: "website" },
   "customization-engine": { title: "Động cơ tuỳ biến", icon: "ri-tools-line", group: "website" },
@@ -151,7 +153,7 @@ const MODULE_ORDER = [
   "projects-tasks", "documents-approvals", "services-booking", "fnb-kitchen",
   "manufacturing-quality", "assets-maintenance",
   // Website & Platform
-  "site-builder", "content-cms", "website-packs", "media-publishing", "real-estate",
+  "mer-platform", "site-builder", "content-cms", "website-packs", "media-publishing", "real-estate",
   "classifieds", "product-seo", "platform-seo", "industry-packs", "customization-engine",
   "headless-api", "extension-sdk", "site-operations", "platform-core",
   // Hệ thống
@@ -250,6 +252,9 @@ const RESOURCE_LABELS = {
   "commission-accruals": "Hoa hồng phát sinh",
   "channel-sku-mappings": "Ánh xạ SKU theo kênh",
   settings: "Cài đặt",
+  items: "Nội dung website",
+  history: "Lịch sử thay đổi",
+  "seed-defaults": "Nạp nội dung mặc định",
   metadata: "Metadata dùng chung",
   rendering: "SSR / prerender & trạng thái HTTP",
   entities: "Thực thể & dữ liệu cấu trúc",
@@ -692,9 +697,9 @@ const MENU_ALLOWLIST = {
   accounting: ["journal-entries", "ledger", "trial-balance", "input-invoices", "accounts", "periods"],
   "finance-receivables": ["receivables", "payables", "payments", "aging", "bank-reconciliation", "installments", "cashflow-forecast"],
   "integrations-invoicing": ["einvoices", "payments", "cash-registers", "providers"],
-  "payment-gateways": ["dashboard", "providers", "connections", "transactions", "refunds", "webhook-events", "reconciliation", "settings", "simulator"],
+  "payment-gateways": ["dashboard", "providers", "connections", "transactions", "refunds", "webhook-events", "reconciliation", "settings"],
   "wallet-payments": ["dashboard", "providers", "connections", "sessions", "transactions", "refunds", "settings"],
-  "bank-qr-payments": ["dashboard", "providers", "connections", "banks", "sessions", "transactions", "refunds", "reconciliation", "settings"],
+  "bank-qr-payments": ["dashboard", "providers", "connections", "sessions", "transactions", "refunds", "reconciliation", "settings"],
   "multi-company": ["companies", "intercompany-transactions", "consolidation"],
   // Nhân sự
   "hrm-payroll": ["employees", "contracts", "attendance", "leave-requests", "payroll-runs", "job-postings", "candidates", "departments"],
@@ -714,6 +719,7 @@ const MENU_ALLOWLIST = {
   // Website & Platform
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
+  "mer-platform": ["dashboard", "settings", "items", "history"],
   "website-packs": ["blueprints"],
   "media-publishing": ["homepage", "categories", "breaking", "assignments"],
   "real-estate": ["listings", "properties", "projects", "leads"],
@@ -790,6 +796,9 @@ const MENU_LABEL_OVERRIDES = {
   "notifications:bulk": "Thao tác hàng loạt",
   "notifications:changes": "Cập nhật mới nhất",
   "notifications:notifications": "Hộp thư thông báo",
+  "mer-platform:dashboard": "Tổng quan website",
+  "mer-platform:settings": "Cài đặt giao diện & nội dung",
+  "mer-platform:history": "Lịch sử thay đổi",
 };
 
 const LOG_SEGMENTS = new Set([
@@ -871,6 +880,12 @@ const LABEL_EN = {
   "Chứng từ": "Documents",
   "Core Web Vitals": "Core Web Vitals",
   "Cài đặt": "Settings",
+  "MER Platform": "MER Platform",
+  "Nội dung website": "Website content",
+  "Lịch sử thay đổi": "Change history",
+  "Nạp nội dung mặc định": "Load default content",
+  "Tổng quan website": "Website overview",
+  "Cài đặt giao diện & nội dung": "Interface & content settings",
   "Cổng thanh toán": "Payment Gateways",
   "Ví điện tử": "Wallet Payments",
   "Ngân hàng & VietQR": "Bank & VietQR Payments",

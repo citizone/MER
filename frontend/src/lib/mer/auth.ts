@@ -66,22 +66,89 @@ export type LoginResult =
 
 const accountsBase = (orgId: string) => `/orgs/${orgId}/user-accounts`;
 
-export const getDefaultOrgId = (): string =>
+/** Deployment org from build env (the real tenant). */
+export const getDeploymentOrgId = (): string =>
   process.env.NEXT_PUBLIC_MER_ORG_ID || "";
+
+/**
+ * Org that data views must query: the signed-in session's org wins.
+ * The one-touch demo session belongs to the reserved demo org, NOT
+ * the deployment org — querying the deployment org with a demo
+ * token returned 403/404 and an empty dashboard/POS for guests.
+ * Falls back to the deployment org when nobody is signed in.
+ * (Read locally instead of importing api.ts: that module imports
+ * this one for the demo-expiry redirect, so it would cycle.)
+ */
+export const getDefaultOrgId = (): string => {
+  if (typeof window !== "undefined") {
+    try {
+      const raw =
+        window.sessionStorage.getItem("authUser") ||
+        window.localStorage.getItem("authUser");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { orgId?: unknown };
+        if (typeof parsed?.orgId === "string" && parsed.orgId) {
+          return parsed.orgId;
+        }
+      }
+    } catch {
+      // Corrupt stored session: fall through to the deployment org.
+    }
+  }
+  return getDeploymentOrgId();
+};
+
+// ── Public read-only demo (one-touch auto-login) ─────────────────────────────
+// The demo account lives in its own reserved organisation (slug
+// mer-demo, deterministic id) with only seeded demo data, NOT in the
+// deployment's real org above. Entry is credential-free: the API
+// mints a single-use 90-second ticket (auth/demo-ticket) and the
+// admin origin exchanges it once for a read-only session
+// (auth/demo-session). No demo password exists in this bundle, in
+// any URL, or on the marketing site — the API guard refuses every
+// write from a demo session, and that is the safety boundary.
+// Defaults mirror the API demo bootstrap
+// (apps/api/src/bootstrap/demo-admin-bootstrap.service.ts); override
+// via NEXT_PUBLIC_MER_DEMO_ORG_ID / _EMAIL at build time when the
+// operator changed MER_DEMO_ADMIN_* on the API.
+export const DEMO_ORG_ID =
+  process.env.NEXT_PUBLIC_MER_DEMO_ORG_ID ||
+  "457d18c5-f962-5c77-b6c7-cc075302f3d8";
+export const DEMO_EMAIL =
+  process.env.NEXT_PUBLIC_MER_DEMO_EMAIL || "demo@mercms.shop";
+
+export const isDemoEmail = (email: string): boolean =>
+  email.trim().toLowerCase() === DEMO_EMAIL.toLowerCase();
+
+export const isDemoSession = (
+  session: { orgId?: string; email?: string } | null | undefined
+): boolean =>
+  Boolean(session) &&
+  (session?.orgId === DEMO_ORG_ID ||
+    isDemoEmail(session?.email ?? ""));
 
 const persistSession = (session: MerSession) => {
   if (typeof window !== "undefined") {
     window.sessionStorage.setItem("authUser", JSON.stringify(session));
   }
   // Mirror to the cookie read by middleware.ts (route guard).
-  Cookies.set("authUser", JSON.stringify(session), { expires: 1 });
+  // Host-only (no Domain attribute): the session cookie must never
+  // leak to the apex or sibling subdomains.
+  Cookies.set("authUser", JSON.stringify(session), {
+    expires: 1,
+    path: "/",
+    sameSite: "lax",
+    secure:
+      typeof window !== "undefined" &&
+      window.location.protocol === "https:",
+  });
 };
 
 export const clearPersistedSession = () => {
   if (typeof window !== "undefined") {
     window.sessionStorage.removeItem("authUser");
   }
-  Cookies.remove("authUser");
+  Cookies.remove("authUser", { path: "/" });
 };
 
 const invalidCredentials = () =>
@@ -147,7 +214,14 @@ export async function login(input: {
   password: string;
   orgId?: string;
 }): Promise<LoginResult> {
-  const orgId = input.orgId || getDefaultOrgId();
+  // The published demo account belongs to the demo organisation, not
+  // the real one: route it there automatically so visitors who type
+  // the demo credential on this screen actually get in (previously
+  // every sign-in was checked against the single default org, so a
+  // guest with no account there could never enter the admin).
+  const orgId =
+    input.orgId ||
+    (isDemoEmail(input.email ?? "") ? DEMO_ORG_ID : getDeploymentOrgId());
   if (!orgId) {
     throw new MerApiError(500, {
       code: "MER_ORG_NOT_CONFIGURED",
@@ -251,7 +325,7 @@ export async function registerAccount(input: {
   password: string;
   orgId?: string;
 }): Promise<RegisteredAccount> {
-  const orgId = input.orgId || getDefaultOrgId();
+  const orgId = input.orgId || getDeploymentOrgId();
   if (!orgId) {
     throw orgNotConfigured();
   }
@@ -273,7 +347,7 @@ export async function requestPasswordReset(input: {
   email: string;
   orgId?: string;
 }): Promise<void> {
-  const orgId = input.orgId || getDefaultOrgId();
+  const orgId = input.orgId || getDeploymentOrgId();
   if (!orgId) {
     throw orgNotConfigured();
   }
@@ -296,7 +370,7 @@ export async function confirmPasswordReset(input: {
   password: string;
   orgId?: string;
 }): Promise<void> {
-  const orgId = input.orgId || getDefaultOrgId();
+  const orgId = input.orgId || getDeploymentOrgId();
   if (!orgId) {
     throw orgNotConfigured();
   }
@@ -306,6 +380,94 @@ export async function confirmPasswordReset(input: {
       password: input.password,
     })
     .then(r => r.data);
+}
+
+
+// In-flight demo entry, deduped: React StrictMode double-effects and
+// impatient double-taps must not burn a one-time ticket twice.
+let demoEntryInFlight: Promise<MerSession> | null = null;
+
+async function requestDemoTicket(): Promise<string> {
+  const data: any = await merApi
+    .post(
+      `${accountsBase(DEMO_ORG_ID)}/auth/demo-ticket`,
+      {},
+      // A 401/429 here is a demo-entry failure to show inline, not a
+      // session expiry: never let the interceptor bounce the page.
+      { merSkipAuthRedirect: true } as any
+    )
+    .then(r => r.data);
+  if (typeof data?.ticket !== "string" || !data.ticket) {
+    throw new MerApiError(502, {
+      code: "DEMO_TICKET_MISSING",
+      message: i18n.t("mer.auth.demoFailed"),
+    });
+  }
+  return data.ticket;
+}
+
+async function exchangeDemoTicket(ticket: string): Promise<MerSession> {
+  const data: any = await merApi
+    .post(
+      `${accountsBase(DEMO_ORG_ID)}/auth/demo-session`,
+      { ticket, deviceLabel: "MER Admin demo (one-touch)" },
+      { merSkipAuthRedirect: true } as any
+    )
+    .then(r => r.data);
+  const account = data?.account;
+  const issued = data?.session;
+  if (!account?.id || !issued?.id || !issued?.apiToken) {
+    throw new MerApiError(502, {
+      code: "DEMO_SESSION_MISSING",
+      message: i18n.t("mer.auth.demoFailed"),
+    });
+  }
+  const session: MerSession = {
+    sessionId: issued.id,
+    accountId: account.id,
+    orgId: DEMO_ORG_ID,
+    email: account.email,
+    displayName: account.displayName || account.email,
+    token: issued.apiToken,
+    permissions: Array.isArray(data?.effectivePermissions)
+      ? data.effectivePermissions
+      : account.permissions,
+  };
+  persistSession(session);
+  return session;
+}
+
+/**
+ * One-touch demo entry. With a ticket handed over from the marketing
+ * site (URL fragment) it is exchanged directly; without one (the
+ * login screen's own demo button, an expired-session return, an old
+ * ?demo=1 link) a fresh ticket is minted and exchanged here. Either
+ * way the visitor never sees or types a credential, and an expired
+ * demo session is one tap away from a fresh one.
+ */
+/**
+ * Safe post-login destination from ?next= (set by middleware when a
+ * protected URL bounced to /login): internal absolute paths only,
+ * never protocol-relative or backslash tricks that leave the admin.
+ */
+export function safeNextPath(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return "/dashboard";
+  }
+  if (raw.includes("\\") || raw.startsWith("/login")) return "/dashboard";
+  return raw;
+}
+
+export function enterDemo(ticket?: string): Promise<MerSession> {
+  if (!demoEntryInFlight) {
+    demoEntryInFlight = (async () =>
+      exchangeDemoTicket(ticket || (await requestDemoTicket())))().finally(
+      () => {
+        demoEntryInFlight = null;
+      }
+    );
+  }
+  return demoEntryInFlight;
 }
 
 export async function logout(session: {

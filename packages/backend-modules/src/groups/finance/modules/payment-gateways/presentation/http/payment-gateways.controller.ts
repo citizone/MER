@@ -308,6 +308,7 @@ export class PaymentGatewaysController {
 
 	@Post("webhooks/:provider")
 	@HttpCode(200)
+	@SetMetadata(PAYMENT_GATEWAYS_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)
 	async handleWebhook(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
@@ -320,6 +321,7 @@ export class PaymentGatewaysController {
 	}
 
 	@Get("webhooks/vnpay")
+	@SetMetadata(PAYMENT_GATEWAYS_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)
 	async handleVnpayIpn(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,

@@ -36,7 +36,7 @@ test("manifest covers exactly the module inventory from code/catalog", () => {
 	assert.deepEqual(manifestModules, catalogModules);
 	assert.deepEqual(manifestModules, folderModules);
 	assert.deepEqual(manifestModules, diskModules);
-	assert.equal(manifestModules.length, 59);
+	assert.equal(manifestModules.length, 60);
 
 	for (const [module, coverage] of Object.entries(SEED_MODULE_COVERAGE)) {
 		assert.ok(
@@ -117,8 +117,8 @@ test("seedExtendedModules seeds every seeded module and is idempotent", async ()
 	const orgId = randomUUID();
 	const first = await runSeed(orgId, "small");
 
-	// Report covers all 58 modules exactly once.
-	assert.equal(first.reports.size, 59);
+	// Report covers all 60 modules exactly once.
+	assert.equal(first.reports.size, 60);
 	// Report covers all 56 modules exactly once.
 	for (const [module, coverage] of Object.entries(SEED_MODULE_COVERAGE)) {
 		const counts = first.reports.get(module);

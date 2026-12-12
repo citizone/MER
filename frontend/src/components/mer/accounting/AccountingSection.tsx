@@ -926,7 +926,7 @@ const LedgerView_ = () => {
           type: "gradient",
           gradient: { opacityFrom: 0.35, opacityTo: 0.05 },
         },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         xaxis: { categories: lines.map(l => fmtDate(l.date, locale)) },
         yaxis: {
           labels: {
@@ -1130,7 +1130,7 @@ const TrialBalanceView = () => {
           bar: { horizontal: true, barHeight: "55%", borderRadius: 4 },
         },
         dataLabels: { enabled: false },
-        colors: ["#405189", "#0ab39c"],
+        colors: ["#5a3418", "#2e7d4f"],
         xaxis: {
           categories: top.map(r => `${r.accountCode} ${r.name}`),
           labels: {

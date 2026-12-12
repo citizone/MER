@@ -132,7 +132,7 @@ export default function PerformanceDashboard() {
       options: {
         chart: { type: "donut" as const },
         labels: (data?.reviewsByStatus ?? []).map(d => t(d.label)),
-        colors: ["#f7b84b", "#299cdb", "#405189", "#0ab39c"],
+        colors: ["#d6a94f", "#8a5a2b", "#5a3418", "#2e7d4f"],
         legend: { position: "bottom" as const },
         dataLabels: { enabled: false },
       },
@@ -154,7 +154,7 @@ export default function PerformanceDashboard() {
         yaxis: {
           labels: { formatter: (v: number) => String(Math.round(v)) },
         },
-        colors: ["#6559cc"],
+        colors: ["#7a4a21"],
         grid: { strokeDashArray: 3 },
       },
       series: [
