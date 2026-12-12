@@ -160,7 +160,7 @@ export default function OkrDashboard() {
       options: {
         chart: { type: "donut" as const },
         labels: (data?.objectivesByStatus ?? []).map(d => t(d.label)),
-        colors: ["#878a99", "#0ab39c", "#405189"],
+        colors: ["#6b5a48", "#2e7d4f", "#5a3418"],
         legend: { position: "bottom" as const },
         dataLabels: { enabled: false },
       },
@@ -182,7 +182,7 @@ export default function OkrDashboard() {
           max: 100,
           labels: { formatter: (v: string) => `${v}%` },
         },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         grid: { strokeDashArray: 3 },
         tooltip: {
           y: { formatter: (v: number) => `${v}%` },

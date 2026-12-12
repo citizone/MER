@@ -69,12 +69,20 @@ test("standards: public routes are an explicit, reviewed allowlist", () => {
 		if (count > 0) publicRoutes.push(`${file.split("/modules/")[1]}:${count}`);
 	}
 	// headless (api-key + rate limit), site-builder resolve,
-	// product-seo public storefront, user-accounts pre-auth chain.
+	// product-seo public storefront, user-accounts pre-auth chain
+	// (incl. the one-touch demo ticket + session exchange, luong Q),
+	// payment webhooks/IPN (signature-verified in the service before
+	// any state change), mer-platform published-content delivery
+	// (drafts/tenant identity never exposed).
 	assert.deepEqual(publicRoutes.sort(), [
+		"bank-qr-payments/presentation/http/bank-qr-payments.controller.ts:1",
 		"headless-api/presentation/http/headless-public.controller.ts:3",
+		"mer-platform/presentation/http/mer-platform-public.controller.ts:3",
+		"payment-gateways/presentation/http/payment-gateways.controller.ts:2",
 		"product-seo/presentation/http/public-seo.controller.ts:9",
 		"site-builder/presentation/http/public-site.controller.ts:1",
-		"user-accounts/presentation/http/user-accounts.controller.ts:10",
+		"user-accounts/presentation/http/user-accounts.controller.ts:12",
+		"wallet-payments/presentation/http/wallet-payments.controller.ts:1",
 	]);
 });
 

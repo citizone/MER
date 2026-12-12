@@ -149,7 +149,7 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
                 : v.toLocaleString(locale),
           },
         },
-        colors: ["#405189", "#0ab39c"],
+        colors: ["#5a3418", "#2e7d4f"],
         legend: {
           position: "bottom" as const,
           horizontalAlign: "center" as const,

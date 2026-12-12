@@ -14,7 +14,7 @@ import {
 } from "../../frontend/src/components/mer/shared/dashboard/types";
 
 /**
- * Per-module dashboards (59 modules): the landing page of every module
+ * Per-module dashboards (60 modules): the landing page of every module
  * renders KPI cards, a status donut, a trend, an action queue and
  * recent activity aggregated from real list endpoints curated in
  * moduleDashboardConfig.ts. This gate keeps the registry complete and
@@ -43,7 +43,7 @@ const DENIED_PATH =
 	/\/(search|resolve|health|export|lookup|compare|summary|overview|policy|configuration|settings|blueprint|facets|gate|status|metrics)(\/|$)/;
 
 test("dashboards: every module has a curated dashboard config", () => {
-	assert.equal(MODULE_MENUS.length, 59);
+	assert.equal(MODULE_MENUS.length, 60);
 	for (const mod of MODULE_MENUS) {
 		const config = MODULE_DASHBOARDS[mod.slug];
 		assert.ok(config, `missing dashboard config for ${mod.slug}`);

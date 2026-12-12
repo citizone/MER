@@ -100,13 +100,15 @@ export function CrudDataTable<T>({
           {title && <h5 className="card-title mb-0 flex-grow-1">{title}</h5>}
           {!title && <div className="flex-grow-1" />}
           {onSearchChange && (
-            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
+            <div className="search-box">
               <Input
                 type="text"
                 className="form-control search"
                 placeholder={
                   searchPlaceholder ?? t("mer.common.searchEllipsis")
                 }
+                title={searchPlaceholder ?? t("mer.common.searchEllipsis")}
+                aria-label={searchPlaceholder ?? t("mer.common.searchEllipsis")}
                 value={searchValue ?? ""}
                 onChange={e => onSearchChange(e.target.value)}
               />
@@ -115,7 +117,7 @@ export function CrudDataTable<T>({
           )}
           {toolbar}
           {onAdd && (
-            <Button color="primary" onClick={onAdd}>
+            <Button color="primary" onClick={onAdd} className="text-nowrap flex-shrink-0">
               <i className="ri-add-line align-bottom me-1"></i>
               {addLabel ?? t("mer.common.addNew")}
             </Button>
@@ -137,16 +139,19 @@ export function CrudDataTable<T>({
               {loading && rows.length === 0 && (
                 <tr>
                   <td colSpan={columns.length} className="text-center py-4">
-                    <Spinner size="sm" className="me-2" />
-                    <span className="text-muted">
-                      {t("mer.common.loadingData")}
-                    </span>
+                    <div className="mer-table-empty">
+                      <Spinner size="sm" className="me-2" />
+                      <span className="text-muted">
+                        {t("mer.common.loadingData")}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               )}
               {!loading && rows.length === 0 && (
                 <tr>
                   <td colSpan={columns.length} className="text-center py-5">
+                    <div className="mer-table-empty">
                     <i className="ri-inbox-line display-6 text-muted d-block mb-2"></i>
                     <div className="fw-medium">
                       {emptyTitle ?? t("mer.common.noData")}
@@ -165,6 +170,7 @@ export function CrudDataTable<T>({
                         {addLabel ?? t("mer.common.addNew")}
                       </Button>
                     )}
+                    </div>
                   </td>
                 </tr>
               )}

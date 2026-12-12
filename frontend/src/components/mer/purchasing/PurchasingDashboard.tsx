@@ -163,7 +163,7 @@ export default function PurchasingDashboard() {
               t("mer.purchasing.millionsShort", { v0: (Number(v) / 1_000_000).toLocaleString(en ? "en-US" : "vi-VN") }),
           },
         },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         grid: { strokeDashArray: 3 },
         tooltip: {
           y: {
@@ -274,11 +274,11 @@ export default function PurchasingDashboard() {
                     chart: { type: "donut" as const },
                     labels: data.byStatus.map(s => statusLabel(s.status)),
                     colors: [
-                      "#f7b84b",
-                      "#299cdb",
-                      "#405189",
-                      "#0ab39c",
-                      "#f06548",
+                      "#d6a94f",
+                      "#8a5a2b",
+                      "#5a3418",
+                      "#2e7d4f",
+                      "#c2410c",
                     ],
                     legend: { position: "bottom" as const },
                     dataLabels: { enabled: false },

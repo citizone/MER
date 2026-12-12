@@ -1,0 +1,273 @@
+/**
+ * MER Platform site administration domain.
+ *
+ * One module owns everything the public MER frontend (apps/web) and the
+ * admin shell render but that used to be hard-coded in source: theme
+ * (colours, logo, banner, hero image), home/static-page copy, articles,
+ * projects, pricing plans, FAQs, menu/footer links, per-page SEO meta,
+ * contact channels (Zalo/Messenger/Facebook/email) and the operational
+ * switches that affect the running site (demo mode, announcement
+ * banner, maintenance notice).
+ *
+ * Model: a per-tenant settings document with a draft and a published
+ * snapshot (publishing copies draft -> published, so the public site
+ * never sees half-edited settings), plus typed content items that move
+ * draft -> published -> archived. The public read API only ever returns
+ * the published snapshot and published items, addressed by the site key
+ * the tenant claimed in its settings (unique across tenants), so the
+ * public frontend needs no org id and no session.
+ */
+
+export type MerPlatformLocale = "vi" | "en";
+export const MER_PLATFORM_LOCALES: readonly MerPlatformLocale[] = ["vi", "en"];
+
+export type MerPlatformItemKind =
+	| "page"
+	| "article"
+	| "project"
+	| "pricing-plan"
+	| "faq"
+	| "menu-item"
+	| "seo";
+
+export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
+	"page",
+	"article",
+	"project",
+	"pricing-plan",
+	"faq",
+	"menu-item",
+	"seo",
+];
+
+export type MerPlatformItemStatus = "draft" | "published" | "archived";
+export const MER_PLATFORM_ITEM_STATUSES: readonly MerPlatformItemStatus[] = [
+	"draft",
+	"published",
+	"archived",
+];
+
+/** Allowed editorial transitions; anything else is INVALID_TRANSITION. */
+export const MER_PLATFORM_ITEM_TRANSITIONS: Readonly<
+	Record<MerPlatformItemStatus, readonly MerPlatformItemStatus[]>
+> = {
+	draft: ["published", "archived"],
+	published: ["draft", "archived"],
+	archived: ["draft"],
+};
+
+/**
+ * Per-kind extra fields stored in item.data. Every key is validated at
+ * the service boundary; unknown keys are rejected so a typo can never
+ * silently persist dead configuration.
+ */
+export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
+	Record<MerPlatformItemKind, readonly string[]>
+> = {
+	page: ["heroImageUrl", "ctaLabel", "ctaHref"],
+	article: ["category", "coverImageUrl", "authorLabel", "tags"],
+	project: ["clientLabel", "industry", "coverImageUrl", "liveUrl", "year"],
+	"pricing-plan": [
+		"priceLabel",
+		"budgetMinMillionVnd",
+		"budgetMaxMillionVnd",
+		"weeksMin",
+		"weeksMax",
+		"popular",
+		"features",
+		"ctaLabel",
+		"ctaHref",
+	],
+	faq: ["group"],
+	"menu-item": ["href", "location", "parentSlug"],
+	seo: ["path", "ogImageUrl", "canonicalUrl", "noIndex"],
+};
+
+export interface MerPlatformItem {
+	id: string;
+	tenantId: string;
+	kind: MerPlatformItemKind;
+	/** Unique within tenant + kind + locale. */
+	slug: string;
+	locale: MerPlatformLocale;
+	title: string;
+	summary: string;
+	body: string;
+	data: Record<string, unknown>;
+	status: MerPlatformItemStatus;
+	sortOrder: number;
+	version: number;
+	publishedAt?: number;
+	createdBy?: string;
+	updatedBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface MerPlatformTheme {
+	primaryColor: string;
+	accentColor: string;
+	backgroundColor: string;
+	logoUrl: string;
+	bannerUrl: string;
+	heroImageUrl: string;
+}
+
+export interface MerPlatformContact {
+	zaloPhone: string;
+	zaloUrl: string;
+	messengerUrl: string;
+	facebookUrl: string;
+	email: string;
+	hotline: string;
+	addressVi: string;
+	addressEn: string;
+}
+
+export interface MerPlatformHomeCopy {
+	heroKickerVi: string;
+	heroKickerEn: string;
+	heroTitleVi: string;
+	heroTitleEn: string;
+	heroLeadVi: string;
+	heroLeadEn: string;
+	ctaLabelVi: string;
+	ctaLabelEn: string;
+	ctaHref: string;
+}
+
+export interface MerPlatformFooterCopy {
+	textVi: string;
+	textEn: string;
+	copyrightVi: string;
+	copyrightEn: string;
+}
+
+export interface MerPlatformOperations {
+	demoEnabled: boolean;
+	announcementEnabled: boolean;
+	announcementVi: string;
+	announcementEn: string;
+	announcementHref: string;
+	maintenanceEnabled: boolean;
+	maintenanceVi: string;
+	maintenanceEn: string;
+}
+
+export interface MerPlatformSeoDefaults {
+	titleVi: string;
+	titleEn: string;
+	descriptionVi: string;
+	descriptionEn: string;
+	ogImageUrl: string;
+}
+
+/** The editable site document (one draft + one published snapshot). */
+export interface MerPlatformSettingsDocument {
+	/** Public site key claimed by this tenant, e.g. "mercms". */
+	siteKey: string;
+	domain: string;
+	siteName: string;
+	theme: MerPlatformTheme;
+	contact: MerPlatformContact;
+	home: MerPlatformHomeCopy;
+	footer: MerPlatformFooterCopy;
+	operations: MerPlatformOperations;
+	seo: MerPlatformSeoDefaults;
+}
+
+export interface MerPlatformSettings {
+	tenantId: string;
+	draft: MerPlatformSettingsDocument;
+	published?: MerPlatformSettingsDocument;
+	/** Monotonic publish counter; 0 until first publish. */
+	publishedVersion: number;
+	publishedAt?: number;
+	updatedBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface MerPlatformHistoryEntry {
+	id: string;
+	tenantId: string;
+	action: string;
+	objectType: "settings" | "item";
+	objectId: string;
+	summary: string;
+	actorId?: string;
+	createdAt: number;
+}
+
+export const MER_PLATFORM_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MER_PLATFORM_SITE_KEY_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+export const MER_PLATFORM_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * Default document mirroring the public site as shipped in apps/web, so
+ * seeding a tenant changes nothing visually until an admin edits it.
+ * Contact channels are the public ones the owner supplied for the site.
+ */
+export function defaultMerPlatformSettings(): MerPlatformSettingsDocument {
+	return {
+		siteKey: "mercms",
+		domain: "mercms.shop",
+		siteName: "MER Platform",
+		theme: {
+			primaryColor: "#3b2416",
+			accentColor: "#d6b36a",
+			backgroundColor: "#f7f1e6",
+			logoUrl: "/images/mer-badge.svg",
+			bannerUrl: "",
+			heroImageUrl: "/images/mer-poster-backend.svg",
+		},
+		contact: {
+			zaloPhone: "0938788091",
+			zaloUrl: "https://zalo.me/0938788091",
+			messengerUrl: "https://m.me/subin.subin.90",
+			facebookUrl: "https://www.facebook.com/subin.subin.90",
+			email: "",
+			hotline: "093.878.8091",
+			addressVi: "Sài Gòn — gặp trực tiếp tại đây",
+			addressEn: "Saigon — meet in person here",
+		},
+		home: {
+			heroKickerVi: "MER Platform 2.0 — một nền tảng, hai mục tiêu",
+			heroKickerEn: "MER Platform 2.0 — one platform, two goals",
+			heroTitleVi: "Backend chắc, website nhanh",
+			heroTitleEn: "Strong backend, fast website",
+			heroLeadVi:
+				"MER là nền tảng để dựng mọi loại website cho khách — tin tức, thương mại điện tử, bất động sản, đăng tin, mỹ phẩm, bán lẻ & ERP — trên cùng một lõi CORE, không xây lại admin cho từng dự án.",
+			heroLeadEn:
+				"MER is the platform for building every kind of customer website — news, e-commerce, real estate, classifieds, beauty, retail & ERP — on one CORE, without rebuilding the admin for each project.",
+			ctaLabelVi: "Ước tính chi phí",
+			ctaLabelEn: "Estimate the cost",
+			ctaHref: "/uoc-tinh-chi-phi",
+		},
+		footer: {
+			textVi: "Backend chắc · Website nhanh · Code tay theo Figma",
+			textEn: "Strong backend · Fast website · Hand-coded from Figma",
+			copyrightVi: "MER Platform — Leader team dev MER",
+			copyrightEn: "MER Platform — MER dev team Leader",
+		},
+		operations: {
+			demoEnabled: true,
+			announcementEnabled: false,
+			announcementVi: "",
+			announcementEn: "",
+			announcementHref: "",
+			maintenanceEnabled: false,
+			maintenanceVi: "",
+			maintenanceEn: "",
+		},
+		seo: {
+			titleVi: "MER Platform — Backend chắc, website nhanh",
+			titleEn: "MER Platform — Strong backend, fast website",
+			descriptionVi:
+				"MER Platform: một nền tảng dựng mọi loại website cho khách — CORE bắt buộc, pack ngành, module chọn thêm và frontend riêng theo Figma. Backend chắc, website nhanh, không WordPress, code tay 100%.",
+			descriptionEn:
+				"MER Platform: one platform for every customer website — mandatory CORE, industry packs, optional modules and a bespoke Figma frontend. Strong backend, fast website, no WordPress, 100% hand-coded.",
+			ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+		},
+	};
+}

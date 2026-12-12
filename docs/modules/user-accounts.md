@@ -21,14 +21,14 @@ Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng �
 
 ## API
 
-**48 route**, base `/api/v1/orgs/:orgId/user-accounts` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**50 route**, base `/api/v1/orgs/:orgId/user-accounts` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `:accountId` | 30 | `GET /api/v1/orgs/:orgId/user-accounts/:accountId` |
 | `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/user-accounts` |
 | `accept-invite` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/accept-invite` |
-| `auth` | 6 | `POST /api/v1/orgs/:orgId/user-accounts/auth/verify-credentials` |
+| `auth` | 8 | `POST /api/v1/orgs/:orgId/user-accounts/auth/verify-credentials` |
 | `invite` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/invite` |
 | `job-roles` | 1 | `GET /api/v1/orgs/:orgId/user-accounts/job-roles` |
 | `permissions` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/permissions/simulate` |
@@ -38,7 +38,7 @@ Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng �
 | `roles` | 1 | `GET /api/v1/orgs/:orgId/user-accounts/roles` |
 | `verify-email` | 1 | `POST /api/v1/orgs/:orgId/user-accounts/verify-email` |
 
-<details><summary>Toàn bộ 48 route</summary>
+<details><summary>Toàn bộ 50 route</summary>
 
 - `GET /api/v1/orgs/:orgId/user-accounts`
 - `POST /api/v1/orgs/:orgId/user-accounts/invite`
@@ -62,6 +62,8 @@ Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng �
 - `POST /api/v1/orgs/:orgId/user-accounts/:accountId/mfa/verify`
 - `POST /api/v1/orgs/:orgId/user-accounts/:accountId/mfa/challenge`
 - `POST /api/v1/orgs/:orgId/user-accounts/auth/verify-credentials`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/demo-ticket`
+- `POST /api/v1/orgs/:orgId/user-accounts/auth/demo-session`
 - `POST /api/v1/orgs/:orgId/user-accounts/auth/register`
 - `POST /api/v1/orgs/:orgId/user-accounts/auth/forgot-password`
 - `POST /api/v1/orgs/:orgId/user-accounts/auth/reset-password`

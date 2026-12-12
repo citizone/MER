@@ -1,5 +1,6 @@
 import React from "react";
 import ComingSoon from "@/components/mer/ComingSoon";
+import { notFound } from "next/navigation";
 
 // Placeholder route for every MER business area (FE-02). The sidebar menu
 // (src/layouts/Layouts/LayoutMenuData.tsx) links here; each section gets
@@ -48,6 +49,9 @@ export default async function MerSectionPage({
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
-  const title = TITLES[section] ?? "MER";
+  const title = TITLES[section];
+  // Unknown section: a real 404 with escape actions, not a
+  // "coming soon" soft-404 that looks like a working page.
+  if (!title) notFound();
   return <ComingSoon title={title} section={section} />;
 }

@@ -3,15 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Link from "next/link";
-import {
-  Card,
-  Carousel,
-  CarouselIndicators,
-  CarouselItem,
-  Col,
-  Container,
-  Row,
-} from "reactstrap";
+import { Card, Col, Container, Row } from "reactstrap";
 
 // MER auth cover shell — extracted from the Velzon (template_admin)
 // sign-in cover layout: the page wrapper uses .auth-bg-cover with its
@@ -41,39 +33,20 @@ const quotes = [
 const AuthCover = ({ children }: { children: React.ReactNode }) => {
   const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [animating, setAnimating] = useState(false);
-
-  const goToIndex = (newIndex: number) => {
-    if (animating) return;
-    setActiveIndex(newIndex);
-  };
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!animating) {
-        setActiveIndex(prev => (prev + 1) % quotes.length);
-      }
+      setActiveIndex(prev => (prev + 1) % quotes.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, [animating]);
+  }, []);
 
-  const slides = quotes.map((item, idx) => (
-    <CarouselItem
-      onExiting={() => setAnimating(true)}
-      onExited={() => setAnimating(false)}
-      key={idx}
-    >
-      <p className="text-white-50 fs-15 fst-italic">
-        &ldquo; {t(item.textKey)} &rdquo;
-      </p>
-      <div className="d-flex align-items-center">
-        <div className="flex-grow-1 ms-0">
-          <h6 className="text-white mb-0">{item.author}</h6>
-          <p className="text-white-50 mb-0 fs-13">{t(item.roleKey)}</p>
-        </div>
-      </div>
-    </CarouselItem>
-  ));
+  // NOTE: reactstrap's Carousel/CarouselItem crash on React 19
+  // (react-transition-group calls the removed ReactDOM.findDOMNode),
+  // which took the whole login screen down behind the error boundary
+  // — guests could not sign in at all. The quote rotation below keeps
+  // the template's carousel markup/classes without the Transition.
+  const quote = quotes[activeIndex]!;
 
   return (
     <div className="auth-page-wrapper auth-bg-cover py-5 d-flex justify-content-center align-items-center min-vh-100">
@@ -102,26 +75,44 @@ const AuthCover = ({ children }: { children: React.ReactNode }) => {
                           <div className="mb-3">
                             <i className="ri-double-quotes-l display-4 text-success"></i>
                           </div>
-                          <Carousel
-                            activeIndex={activeIndex}
-                            next={() =>
-                              goToIndex((activeIndex + 1) % quotes.length)
-                            }
-                            previous={() =>
-                              goToIndex(
-                                (activeIndex + quotes.length - 1) %
-                                  quotes.length
-                              )
-                            }
-                            fade={true}
-                          >
-                            {slides}
-                            <CarouselIndicators
-                              items={quotes}
-                              activeIndex={activeIndex}
-                              onClickHandler={goToIndex}
-                            />
-                          </Carousel>
+                          <div className="carousel slide carousel-fade">
+                            <div className="carousel-inner">
+                              <div
+                                className="carousel-item active"
+                                key={activeIndex}
+                              >
+                                <p className="text-white-50 fs-15 fst-italic">
+                                  &ldquo; {t(quote.textKey)} &rdquo;
+                                </p>
+                                <div className="d-flex align-items-center">
+                                  <div className="flex-grow-1 ms-0">
+                                    <h6 className="text-white mb-0">
+                                      {quote.author}
+                                    </h6>
+                                    <p className="text-white-50 mb-0 fs-13">
+                                      {t(quote.roleKey)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="carousel-indicators">
+                              {quotes.map((item, idx) => (
+                                <button
+                                  key={item.textKey}
+                                  type="button"
+                                  className={
+                                    idx === activeIndex ? "active" : ""
+                                  }
+                                  aria-label={t(item.textKey)}
+                                  aria-current={
+                                    idx === activeIndex ? "true" : undefined
+                                  }
+                                  onClick={() => setActiveIndex(idx)}
+                                />
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>

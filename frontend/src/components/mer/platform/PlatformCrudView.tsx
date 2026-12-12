@@ -713,12 +713,12 @@ export default function PlatformCrudView({
                         legend: { position: "bottom" },
                         dataLabels: { enabled: false },
                         colors: [
-                          "#405189",
-                          "#0ab39c",
-                          "#f7b84b",
-                          "#f06548",
-                          "#299cdb",
-                          "#878a99",
+                          "#5a3418",
+                          "#2e7d4f",
+                          "#d6a94f",
+                          "#c2410c",
+                          "#8a5a2b",
+                          "#6b5a48",
                         ],
                       }}
                     />

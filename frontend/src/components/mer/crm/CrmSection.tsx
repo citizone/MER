@@ -1286,7 +1286,7 @@ function WinbackSection() {
                       <tr key={o.id}>
                         <td>{fmtTime(o.sentAt)}</td>
                         <td>
-                          <code>{o.customerId.slice(0, 8)}…</code>
+                          <code title={o.customerId}>{o.customerId.slice(0, 8)}…</code>
                         </td>
                         <td className="text-end">{o.daysSinceLastPurchase}</td>
                         <td>

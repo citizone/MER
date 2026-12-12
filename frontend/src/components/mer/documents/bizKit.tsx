@@ -120,7 +120,7 @@ export function KpiDashboard({
       plotOptions: { bar: { columnWidth: "45%", borderRadius: 4, distributed: true } },
       dataLabels: { enabled: false },
       legend: { show: false },
-      colors: ["#405189", "#0ab39c", "#f7b84b", "#f06548", "#299cdb", "#6559cc", "#878a99"],
+      colors: ["#5a3418", "#2e7d4f", "#d6a94f", "#c2410c", "#8a5a2b", "#7a4a21", "#6b5a48"],
       xaxis: {
         categories: chart.map(p => p.label),
         axisTicks: { show: false },

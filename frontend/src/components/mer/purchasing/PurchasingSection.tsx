@@ -654,7 +654,7 @@ const OrdersView = () => {
         <CardBody>
           <h5 className="card-title">{t("mer.purchasing.purchaseOrder")}</h5>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
-            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
+            <div className="search-box">
               <Input
                 type="text"
                 className="form-control search"
@@ -1137,7 +1137,7 @@ const ReceiptsView = () => {
         <CardBody>
           <h5 className="card-title">{t("mer.purchasing.goodsReceipts")}</h5>
           <div className="d-flex flex-wrap gap-2 mb-3">
-            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
+            <div className="search-box">
               <Input
                 type="text"
                 className="form-control search"
@@ -1279,7 +1279,7 @@ const DraftReceiptsView = () => {
           <p className="text-muted">
             {t("mer.purchasing.whenASupplierSendsADeliveryNotice")}{" "}</p>
           <div className="d-flex flex-wrap gap-2 mb-3">
-            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
+            <div className="search-box">
               <Input
                 type="text"
                 className="form-control search"

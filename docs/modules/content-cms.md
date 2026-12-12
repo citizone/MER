@@ -42,7 +42,7 @@ CMS headless dùng chung cho mọi website khách: định nghĩa loại nội d
 ## Phụ thuộc
 
 - Phụ thuộc: [platform-core](platform-core.md), [site-builder](site-builder.md)
-- Module khác phụ thuộc vào module này: [headless-api](headless-api.md), [website-packs](website-packs.md), [media-publishing](media-publishing.md), [real-estate](real-estate.md), [classifieds](classifieds.md)
+- Module khác phụ thuộc vào module này: [headless-api](headless-api.md), [website-packs](website-packs.md), [media-publishing](media-publishing.md), [real-estate](real-estate.md), [classifieds](classifieds.md), [mer-platform](mer-platform.md)
 
 ## Vị trí code & test
 

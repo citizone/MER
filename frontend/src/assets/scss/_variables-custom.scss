@@ -3,25 +3,29 @@
 //
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MER brand tokens (FE-01) — mapped from the approved MER identity:
-// primary coffee brown #6B3F2D, warm brown accent #8C5E41, cream #F5EFE4,
-// ink #2A211C, energy orange-red #E4572E. Font: Be Vietnam Pro.
+// MER brand tokens — one palette for the admin, matching the public
+// MER Platform frontend: espresso #241408 · wood #5A3418 / #7A4A21 ·
+// gold #D6A94F (graphic accent; bronze #96650F when gold carries text) ·
+// cream #FFF8EC / #F7EAD2 · ink #2A1706. Semantic colours stay warm and
+// readable: success #2E7D4F, warning bronze, danger terracotta #C2410C,
+// info gold-brown #8A5A2B. Font: Be Vietnam Pro.
 // These assignments intentionally come after Velzon's _variables.scss in
-// app.scss, so they win over the template defaults.
+// app.scss, so they win over the template defaults; custom.scss mirrors
+// them as runtime CSS variables (imported last).
 // ─────────────────────────────────────────────────────────────────────────────
-$primary: #6b3f2d;
-$secondary: #8c5e41;
+$primary: #5a3418;
+$secondary: #7a4a21;
 $success: #2e7d4f;
-$warning: #d9930d;
-$danger: #e4572e;
-$info: #4f7fa8;
-$dark: #2a211c;
-$light: #f5efe4;
+$warning: #96650f;
+$danger: #c2410c;
+$info: #8a5a2b;
+$dark: #241408;
+$light: #f7ead2;
 
-$body-bg: #f5efe4;
-$body-color: #2a211c;
-$link-color: #6b3f2d;
-$link-hover-color: #54301f;
+$body-bg: #f7ead2;
+$body-color: #2a1706;
+$link-color: #5a3418;
+$link-hover-color: #3b2416;
 
 $font-family-sans-serif: "Be Vietnam Pro", "Poppins", system-ui, -apple-system,
   "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
