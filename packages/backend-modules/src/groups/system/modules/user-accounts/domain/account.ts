@@ -9,7 +9,7 @@ export type AccountKind = "staff" | "customer";
 
 export type AccountStatus = "invited" | "active" | "suspended" | "closed";
 
-export type RoleName = "owner" | "admin" | "staff" | "customer";
+export type RoleName = "owner" | "admin" | "staff" | "customer" | "demo";
 
 /**
  * Every tenant-scoped module permission declared by the module
@@ -85,6 +85,8 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"logistics.webhook",
 	"manufacturing-quality.manage",
 	"manufacturing-quality.read",
+	"mer-platform.manage",
+	"mer-platform.read",
 	"marketing-automation.manage",
 	"marketing-automation.read",
 	"media-publishing.manage",
@@ -161,9 +163,53 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"website-packs.read",
 ];
 
+/**
+ * Marker permission carried only by the read-only demo role. The API
+ * session guard keys its hard write-block on this string, so a demo
+ * session is refused every non-GET request at the guard — before any
+ * handler runs — regardless of how individual module permissions are
+ * named. It is deliberately NOT part of TENANT_MODULE_PERMISSIONS:
+ * owner/admin must never hold it, or their own writes would block.
+ */
+export const DEMO_READONLY_PERMISSION = "demo.readonly";
+
+/**
+ * Read surfaces withheld from the public demo even though they are
+ * `.read`: account administration (other users' emails), API-key /
+ * extension / platform configuration screens. The demo tenant holds
+ * only seeded demo data, but there is no reason for a public visitor
+ * to enumerate accounts or integration settings.
+ */
+const DEMO_WITHHELD_READ_PERMISSIONS: ReadonlySet<string> = new Set([
+	"user-accounts.read",
+	"automation-api.read",
+	"headless-api.read",
+	"extension-sdk.read",
+	"platform-core.read",
+	"platform-seo.read",
+	"platform-admin.branding.read",
+]);
+
+/**
+ * The demo role: every tenant module `.read` permission (dashboard,
+ * orders, inventory, CRM, reports, …) plus the read-only marker.
+ * No `.manage` / `.act` / `.run` / `.write` / `.approve` permission
+ * is ever included; permissionsForAccount additionally strips any
+ * write permission a job role or second platform role would add.
+ */
+export const DEMO_ROLE_PERMISSIONS: readonly string[] = [
+	...TENANT_MODULE_PERMISSIONS.filter(
+		(permission) =>
+			permission.endsWith(".read") &&
+			!DEMO_WITHHELD_READ_PERMISSIONS.has(permission),
+	),
+	DEMO_READONLY_PERMISSION,
+];
+
 export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 	owner: TENANT_MODULE_PERMISSIONS,
 	admin: TENANT_MODULE_PERMISSIONS,
+	demo: DEMO_ROLE_PERMISSIONS,
 	staff: [
 		// Own notifications: read/manage only the recipient's own rows
 		// (enforced in the notifications service); compose stays
@@ -303,6 +349,11 @@ export function permissionsForAccount(
 	jobRoles: readonly JobRoleName[],
 	activeJobRoles?: readonly JobRoleName[],
 ): string[] {
+	// Read-only demo is fail-safe: holding the demo role caps the
+	// effective set at the demo read catalog, whatever other platform
+	// or job roles the account also holds. A mis-assigned second role
+	// can therefore never turn the public demo account into a writer.
+	if (roles.includes("demo")) return [...DEMO_ROLE_PERMISSIONS].sort();
 	const contributing = activeJobRoles ?? jobRoles;
 	const permissions = new Set<string>([
 		...permissionsForRoles(roles),
@@ -405,6 +456,16 @@ export interface UserAccount {
 	/** Set on the duplicate when two accounts are merged (USR-02). */
 	mergedIntoId?: string;
 	anonymizedAt?: number;
+	/**
+	 * True only for the intentionally public demo account (seeded by
+	 * the demo bootstrap, credentials published on the demo page).
+	 * Its password is public by design, so the account is exempt from
+	 * login lockout (a stranger must not be able to lock the demo for
+	 * everyone), password-reset mail and MFA enrolment, and its roles
+	 * cannot be changed through the API. Read-only enforcement itself
+	 * comes from the demo role + session guard, not from this flag.
+	 */
+	publicDemo?: boolean;
 	createdAt: number;
 	updatedAt: number;
 }

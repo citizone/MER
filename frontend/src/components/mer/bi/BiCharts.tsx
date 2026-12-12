@@ -9,8 +9,8 @@ import type { BudgetVariance, ThreeScenarioForecast } from "@/lib/mer/bi";
 // Velzon ApexCharts patterns (template_admin charts): grouped bars for
 // budget vs actual, smooth lines for the three-scenario forecast.
 // Series are real API figures; this file only renders them. Palette
-// matches the Velzon variables used on the dashboard (#405189 navy,
-// #0ab39c success, #f7b84b warning, #f06548 danger).
+// matches the MER admin palette (wood #5a3418, success #2e7d4f,
+// gold #d6a94f, terracotta #c2410c).
 
 const fmtLocale = (): string =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
@@ -47,7 +47,7 @@ export function BudgetVarianceChart({
         yaxis: { labels: { formatter: fmtAxis } },
         grid: { strokeDashArray: 3 },
         legend: { show: true, horizontalAlign: "center" },
-        colors: ["#405189", "#0ab39c"],
+        colors: ["#5a3418", "#2e7d4f"],
         tooltip: { y: { formatter: (y: number) => fmtVnd(y) } },
       } as any,
       series: [
@@ -95,7 +95,7 @@ export function ForecastChart({
         yaxis: { labels: { formatter: fmtAxis } },
         grid: { strokeDashArray: 3 },
         legend: { show: true, horizontalAlign: "center" },
-        colors: ["#f06548", "#405189", "#0ab39c"],
+        colors: ["#c2410c", "#5a3418", "#2e7d4f"],
         tooltip: {
           shared: true,
           y: { formatter: (y: number) => fmtVnd(y) },

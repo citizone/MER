@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (59 modules,
-// 1371 routes, 445 declared sections). Each
+// One top-level menu per backend module (60 modules,
+// 1387 routes, 451 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (215 curated business functions) appear in the sidebar;
+// (217 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4679,7 +4679,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
         "labelKey": "mer.menu.section.payment-gateways.simulator",
         "kind": "configuration",
         "path": "/modules/payment-gateways/simulator",
-        "inMenu": true,
+        "inMenu": false,
         "endpoints": [
           {
             "method": "POST",
@@ -4916,21 +4916,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "banks",
-        "label": "Banks",
-        "labelKey": "mer.menu.section.bank-qr-payments.banks",
-        "kind": "configuration",
-        "path": "/modules/bank-qr-payments/banks",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bank-qr-payments/banks",
-            "permission": "bank-qr-payments.read"
-          }
-        ]
-      },
-      {
         "id": "sessions",
         "label": "Payment sessions",
         "labelKey": "mer.menu.section.bank-qr-payments.sessions",
@@ -5026,6 +5011,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/bank-qr-payments/settings",
+            "permission": "bank-qr-payments.read"
+          }
+        ]
+      },
+      {
+        "id": "banks",
+        "label": "Banks",
+        "labelKey": "mer.menu.section.bank-qr-payments.banks",
+        "kind": "configuration",
+        "path": "/modules/bank-qr-payments/banks",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bank-qr-payments/banks",
             "permission": "bank-qr-payments.read"
           }
         ]
@@ -7685,6 +7685,157 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/assets/depreciation-journal-proposals",
             "permission": "assets-maintenance.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "mer-platform",
+    "title": "MER Platform",
+    "titleKey": "mer.menu.module.mer-platform",
+    "icon": "ri-layout-grid-line",
+    "group": "website",
+    "apiBase": "/orgs/:orgId/mer-platform",
+    "routeCount": 16,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Website overview",
+        "labelKey": "mer.menu.section.mer-platform.dashboard",
+        "kind": "functions",
+        "path": "/modules/mer-platform/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/dashboard",
+            "permission": "mer-platform.read"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "Interface & content settings",
+        "labelKey": "mer.menu.section.mer-platform.settings",
+        "kind": "functions",
+        "path": "/modules/mer-platform/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/settings",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/mer-platform/settings",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/settings/publish",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/settings/unpublish",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "items",
+        "label": "Website content",
+        "labelKey": "mer.menu.section.mer-platform.items",
+        "kind": "functions",
+        "path": "/modules/mer-platform/items",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "history",
+        "label": "Change history",
+        "labelKey": "mer.menu.section.mer-platform.history",
+        "kind": "functions",
+        "path": "/modules/mer-platform/history",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/history",
+            "permission": "mer-platform.read"
+          }
+        ]
+      },
+      {
+        "id": "seed-defaults",
+        "label": "Load default content",
+        "labelKey": "mer.menu.section.mer-platform.seed-defaults",
+        "kind": "functions",
+        "path": "/modules/mer-platform/seed-defaults",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/seed-defaults",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "root",
+        "label": "Overview",
+        "labelKey": "mer.menu.section.mer-platform.root",
+        "kind": "functions",
+        "path": "/modules/mer-platform/root",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/content",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/items/:kind",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/seo",
+            "permission": "public"
           }
         ]
       }

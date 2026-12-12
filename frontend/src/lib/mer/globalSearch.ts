@@ -231,12 +231,12 @@ export async function searchEntities(term: string): Promise<SearchGroup[]> {
   }
   if (orders.status === "fulfilled") {
     const hits = orders.value.items
-      .filter(o => matchesSearch(q, o.id, o.status, String(o.total)))
+      .filter(o => matchesSearch(q, o.code, o.id, o.status, String(o.total)))
       .slice(0, 5)
       .map(o => ({
-        label: `Order ${o.id.slice(0, 8)}…`,
+        label: `Order ${o.code ?? o.id.slice(0, 8)}`,
         labelKey: "mer.search.order",
-        labelParams: { id: o.id.slice(0, 8) },
+        labelParams: { id: o.code ?? o.id.slice(0, 8) },
         sublabel: [
           o.status
             ? enumLabel(

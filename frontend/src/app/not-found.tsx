@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { Col, Container, Row } from "reactstrap";
+import EscapeActions from "@/components/mer/EscapeActions";
 
 // 404 page — Velzon cover 404 view (template_admin
 // authinner/404/cover) adapted to MER branding and localised copy.
@@ -32,14 +32,7 @@ export default function NotFound() {
                       {t("mer.notFound.title")}
                     </h3>
                     <p className="text-muted mb-4">{t("mer.notFound.body")}</p>
-                    <Link href="/dashboard" className="btn btn-success">
-                      <i className="mdi mdi-home me-1"></i>
-                      {t("mer.notFound.toDashboard")}
-                    </Link>
-                    <Link href="/profile" className="btn btn-light ms-2">
-                      <i className="mdi mdi-account-circle me-1"></i>
-                      {t("mer.shell.profile")}
-                    </Link>
+                    <EscapeActions showDashboard />
                   </div>
                 </div>
               </Col>

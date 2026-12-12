@@ -138,7 +138,7 @@ export default function WarehouseDashboard() {
           categories: data?.binsPerZone.map(z => z.label) ?? [],
           labels: { rotate: -30, trim: true },
         },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         grid: { strokeDashArray: 3 },
       },
       series: [
@@ -227,7 +227,7 @@ export default function WarehouseDashboard() {
                   options={{
                     chart: { type: "donut" as const },
                     labels: data.pickByStatus.map(s => s.label),
-                    colors: ["#f7b84b", "#0ab39c", "#f06548"],
+                    colors: ["#d6a94f", "#2e7d4f", "#c2410c"],
                     legend: { position: "bottom" as const },
                     dataLabels: { enabled: false },
                   }}

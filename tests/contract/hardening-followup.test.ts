@@ -224,8 +224,16 @@ test("high-risk controllers require the session actor (source scan)", () => {
 
 test("public routes stay within the audited allowlist", () => {
 	const root = join(process.cwd(), "packages/backend-modules/src");
+	// Audited public surface: storefront SEO, headless (api-key),
+	// site resolve, pre-auth chain, payment webhooks/IPN
+	// (signature-verified before any state change) and mer-platform
+	// published-content delivery (no drafts/tenant identity).
 	const allowed = new Set([
 		"groups/ecommerce/modules/product-seo/presentation/http/public-seo.controller.ts",
+		"groups/finance/modules/bank-qr-payments/presentation/http/bank-qr-payments.controller.ts",
+		"groups/finance/modules/payment-gateways/presentation/http/payment-gateways.controller.ts",
+		"groups/finance/modules/wallet-payments/presentation/http/wallet-payments.controller.ts",
+		"groups/system/modules/mer-platform/presentation/http/mer-platform-public.controller.ts",
 		"groups/system/modules/headless-api/presentation/http/headless-public.controller.ts",
 		"groups/system/modules/site-builder/presentation/http/public-site.controller.ts",
 		"groups/system/modules/user-accounts/presentation/http/user-accounts.controller.ts",

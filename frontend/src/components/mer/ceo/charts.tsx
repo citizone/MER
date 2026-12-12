@@ -8,16 +8,19 @@ import { useTranslation } from "react-i18next";
 
 // ApexCharts in the Velzon dashboard pattern (template_admin
 // DashboardEcommerce charts: hidden toolbar, dashed grid, centered
-// legend), with the dark-CEO accent palette. Series come only from
+// legend), with the MER espresso/wood/gold palette. Series come only from
 // the CEO dashboard API response.
 
+// MER series palette, shared with the public MER Platform frontend
+// (espresso / wood / gold / cream) plus warm semantic accents.
+// Gold is a graphic accent only; text on gold uses espresso ink.
 export const CEO_COLORS = {
-  blue: "#3b82f6",
-  orange: "#f97316",
-  green: "#22c55e",
-  purple: "#a855f7",
-  red: "#ef4444",
-  teal: "#14b8a6",
+  wood: "#5a3418",
+  gold: "#d6a94f",
+  green: "#2e7d4f",
+  clay: "#a15c48",
+  red: "#c2410c",
+  bronze: "#96650f",
 } as const;
 
 /** Follow the Velzon light/dark mode so axes/legends stay readable. */
@@ -42,7 +45,7 @@ function useChartTheme(): "light" | "dark" {
 }
 
 const foreColor = (mode: "light" | "dark") =>
-  mode === "dark" ? "#adb5bd" : "#74788d";
+  mode === "dark" ? "#d9c8a6" : "#6b5a48";
 
 export function CompositionDonut({
   composition,
@@ -67,7 +70,7 @@ export function CompositionDonut({
     () => ({
       chart: { type: "donut", toolbar: { show: false } },
       labels,
-      colors: [CEO_COLORS.green, CEO_COLORS.orange, CEO_COLORS.purple],
+      colors: [CEO_COLORS.green, CEO_COLORS.red, CEO_COLORS.clay],
       legend: {
         position: "bottom",
         horizontalAlign: "center",
@@ -93,7 +96,7 @@ export function CompositionDonut({
               name: { show: true, color: foreColor(mode), fontSize: "12px" },
               value: {
                 show: true,
-                color: mode === "dark" ? "#e9ecef" : "#212529",
+                color: mode === "dark" ? "#fff8ec" : "#2a1706",
                 fontSize: "17px",
                 fontWeight: 600,
                 formatter: () => fmtVndCompact(total),
@@ -108,7 +111,7 @@ export function CompositionDonut({
           },
         },
       },
-      stroke: { width: 2, colors: [mode === "dark" ? "#212529" : "#fff"] },
+      stroke: { width: 2, colors: [mode === "dark" ? "#241408" : "#fffdf6"] },
       tooltip: {
         theme: mode,
         y: { formatter: (v: number) => fmtVndFull(v) },
@@ -150,7 +153,7 @@ export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
         gradient: {
           shade: mode,
           type: "vertical",
-          gradientToColors: [CEO_COLORS.teal, CEO_COLORS.orange],
+          gradientToColors: [CEO_COLORS.gold, CEO_COLORS.red],
           stops: [0, 100],
         },
       },
@@ -177,7 +180,7 @@ export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
       ],
       grid: {
         show: true,
-        borderColor: mode === "dark" ? "#32383e" : "#e9ecef",
+        borderColor: mode === "dark" ? "#5d4630" : "#eadfc6",
         strokeDashArray: 3,
         xaxis: { lines: { show: true } },
         yaxis: { lines: { show: false } },
@@ -190,7 +193,7 @@ export function RevenueOrdersMixed({ points }: { points: CeoTimePoint[] }) {
         itemMargin: { horizontal: 10, vertical: 0 },
       },
       plotOptions: { bar: { columnWidth: "45%", borderRadius: 3 } },
-      colors: [CEO_COLORS.blue, CEO_COLORS.orange],
+      colors: [CEO_COLORS.wood, CEO_COLORS.gold],
       tooltip: {
         theme: mode,
         shared: true,

@@ -12,6 +12,10 @@ export { AUDIT_READ_PERMISSION } from "./modules/audit-activity/presentation/htt
 export { UserAccountsModule } from "./modules/user-accounts/user-accounts.module";
 export { USER_ACCOUNTS_PERMISSION } from "./modules/user-accounts/presentation/http/permission";
 export { UserAccountsService } from "./modules/user-accounts/application/user-accounts.service";
+export {
+	DEMO_READONLY_PERMISSION,
+	DEMO_ROLE_PERMISSIONS,
+} from "./modules/user-accounts/domain/account";
 export { MultiCompanyModule } from "./modules/multi-company/multi-company.module";
 export { MultiCompanyService } from "./modules/multi-company/application/multi-company.service";
 export { MULTI_COMPANY_PERMISSION } from "./modules/multi-company/presentation/http/permission";
@@ -88,3 +92,7 @@ export { NotificationsModule } from "./modules/notifications/notifications.modul
 export { NOTIFICATIONS_PERMISSION } from "./modules/notifications/presentation/http/permission";
 export { NotificationsService } from "./modules/notifications/application/notifications.service";
 export { InMemoryNotificationsStore } from "./modules/notifications/application/notifications-store";
+export { MerPlatformModule } from "./modules/mer-platform/mer-platform.module";
+export { MER_PLATFORM_PERMISSION } from "./modules/mer-platform/presentation/http/permission";
+export { MerPlatformService } from "./modules/mer-platform/application/mer-platform.service";
+export { InMemoryMerPlatformStore } from "./modules/mer-platform/application/mer-platform-store";

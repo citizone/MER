@@ -129,7 +129,7 @@ function DashboardView({
         chart: { type: "bar" as const, toolbar: { show: false } },
         plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
         dataLabels: { enabled: false },
-        colors: ["#405189"],
+        colors: ["#5a3418"],
         xaxis: {
           categories: days.map(day =>
             fmtDate(day.date ?? day.day ?? null, locale)
@@ -377,7 +377,7 @@ function ProvidersView({
             <h5 className="card-title mb-0 flex-grow-1">
               {t("mer.payments.providersTitle")}
             </h5>
-            <div className="search-box" style={{ width: "min(260px, 100%)" }}>
+            <div className="search-box">
               <Input
                 type="text"
                 className="form-control search"

@@ -119,7 +119,7 @@ export function BarChartCard({
         },
       },
       grid: { strokeDashArray: 3, yaxis: { lines: { show: false } } },
-      colors: ["#405189"],
+      colors: ["#5a3418"],
       tooltip: {
         y: {
           formatter: (v: number) =>

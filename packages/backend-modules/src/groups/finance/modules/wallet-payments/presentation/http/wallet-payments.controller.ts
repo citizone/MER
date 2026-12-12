@@ -130,6 +130,7 @@ export class WalletPaymentsController {
 
 	@Post("webhooks/:provider")
 	@HttpCode(200)
+	@SetMetadata(WALLET_PAYMENTS_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)
 	async handleWebhook(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,

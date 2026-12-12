@@ -233,6 +233,44 @@ export function computeOrderTotals(
  * cross-module sale itself (stock, journal, loyalty) is orchestrated
  * by PosCheckoutService; this service owns POS-local state and rules.
  */
+/** DH-000123 — short business code shown in admin instead of the UUID. */
+export function formatPosOrderCode(sequence: number): string {
+	return `DH-${String(sequence).padStart(6, "0")}`;
+}
+
+function posOrderCodeSequence(code: string | undefined): number {
+	const match = code?.match(/^DH-(\d+)$/);
+	return match ? Number(match[1]) : 0;
+}
+
+/**
+ * Legacy orders predate the code field: derive their display code from
+ * chronological rank within the tenant so list/detail/receipt always
+ * show a stable DH-###### (never a truncated UUID). Orders that carry
+ * a persisted code keep it. Returns copies; stored rows are untouched.
+ */
+export function withPosOrderDisplayCodes(orders: PosOrder[]): PosOrder[] {
+	const chronological = [...orders].sort(
+		(a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+	);
+	const used = new Set(
+		orders.map((order) => posOrderCodeSequence(order.code)).filter(Boolean),
+	);
+	const derived = new Map<string, string>();
+	let sequence = 0;
+	for (const order of chronological) {
+		if (order.code) continue;
+		do {
+			sequence += 1;
+		} while (used.has(sequence));
+		used.add(sequence);
+		derived.set(order.id, formatPosOrderCode(sequence));
+	}
+	return orders.map((order) =>
+		order.code ? order : { ...order, code: derived.get(order.id) },
+	);
+}
+
 export class PosSalesService {
 	constructor(
 		private readonly store: PosStore,
@@ -539,8 +577,15 @@ export class PosSalesService {
 			input.payments,
 			subtotal + vatAmount,
 		);
+		const existingOrders = this.store.listOrders(tenantId);
+		const nextSequence =
+			Math.max(
+				existingOrders.length,
+				...existingOrders.map((entry) => posOrderCodeSequence(entry.code)),
+			) + 1;
 		const order: PosOrder = {
 			id: input.id ?? randomUUID(),
+			code: formatPosOrderCode(nextSequence),
 			tenantId: tenantId.trim().toLowerCase(),
 			shiftId: input.shiftId,
 			customerId: input.customerId,
@@ -773,7 +818,12 @@ export class PosSalesService {
 		const order = this.store.findOrder(tenantId, orderId);
 		if (!order)
 			throw new ApiError("ORDER_NOT_FOUND", "Order not found", 404);
-		return order;
+		if (order.code) return order;
+		return (
+			withPosOrderDisplayCodes(this.store.listOrders(tenantId)).find(
+				(entry) => entry.id === orderId,
+			) ?? order
+		);
 	}
 
 	listOrders(
@@ -787,8 +837,7 @@ export class PosSalesService {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<PosOrder> {
 		const query = parsePageQuery(pageInput ?? {});
-		const matched = this.store
-			.listOrders(tenantId)
+		const matched = withPosOrderDisplayCodes(this.store.listOrders(tenantId))
 			.filter((order) => {
 				if (
 					filter.shiftId !== undefined &&
@@ -806,6 +855,7 @@ export class PosSalesService {
 				)
 					return false;
 				return matchesSearch(filter.search, [
+					order.code,
 					order.id,
 					order.customerId,
 					order.shiftId,

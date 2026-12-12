@@ -55,6 +55,15 @@ import type { AccountMailer } from "./account-mail";
 import type { ApiSessionBridge } from "./api-session-bridge";
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * One-touch public demo entry: a ticket minted on the marketing site
+ * is exchanged once on the admin origin for a read-only demo session.
+ * 90 seconds is long enough for a slow mobile redirect, short enough
+ * that a leaked ticket is worthless almost immediately.
+ */
+export const DEMO_TICKET_TTL_MS = 90 * 1000;
+/** Hard cap on live demo tickets so minting cannot grow memory. */
+const DEMO_TICKET_MAX_LIVE = 10_000;
 /** Password-reset tokens live one hour — long enough to reach the mailbox, short enough to bound exposure. */
 const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const SYSTEM_ACTOR = "system";
@@ -95,6 +104,19 @@ export interface IssuedSession extends AccountSession {
 	apiTokenExpiresAt: number;
 }
 
+/** One-time ticket for the public demo auto-login (raw value shown once). */
+export interface DemoTicket {
+	ticket: string;
+	expiresAt: number;
+}
+
+/** Result of exchanging a demo ticket: account view + issued session. */
+export interface DemoAutoLogin {
+	account: AccountView;
+	session: IssuedSession;
+	effectivePermissions: string[];
+}
+
 /** One platform role with the permission set it resolves to (CORE-10-T1). */
 export interface RolePermissionPreview {
 	role: RoleName;
@@ -121,7 +143,13 @@ function normalizeEmail(email: string): string {
 	return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
-const ROLE_NAMES: readonly RoleName[] = ["owner", "admin", "staff", "customer"];
+const ROLE_NAMES: readonly RoleName[] = [
+	"owner",
+	"admin",
+	"staff",
+	"customer",
+	"demo",
+];
 
 function assertRoleName(role: unknown): asserts role is RoleName {
 	if (!(ROLE_NAMES as readonly unknown[]).includes(role)) {
@@ -147,6 +175,17 @@ function publicSession(session: AccountSession): AccountSession {
 export class UserAccountsService {
 	/** Pending one-time login proofs, keyed by token hash. */
 	private readonly loginProofs = new Map<
+		string,
+		{ tenantId: string; accountId: string; expiresAt: number }
+	>();
+
+	/**
+	 * Pending one-time demo auto-login tickets, keyed by ticket hash
+	 * (the raw ticket never touches storage). In-memory per instance,
+	 * like the login proofs above: a restart simply invalidates
+	 * outstanding 90-second tickets and the visitor taps again.
+	 */
+	private readonly demoTickets = new Map<
 		string,
 		{ tenantId: string; accountId: string; expiresAt: number }
 	>();
@@ -476,6 +515,19 @@ export class UserAccountsService {
 		tenantId: string,
 		input: { email: string; displayName: string; password: string },
 	): AccountView {
+		// The public demo tenant takes no self-registrations: visitors
+		// use the published read-only demo account, and pending
+		// accounts must not pile up in the demo organisation.
+		if (
+			this.store
+				.listAccountsByTenant(tenantId)
+				.some((account) => account.publicDemo)
+		)
+			throw new ApiError(
+				"DEMO_TENANT_READ_ONLY",
+				"This is the public demo organisation; sign in with the demo account instead of registering",
+				403,
+			);
 		this.assertIdentityInput(tenantId, input ?? {});
 		const policy = validatePassword(input?.password, {
 			email: input?.email,
@@ -515,6 +567,230 @@ export class UserAccountsService {
 	}
 
 	/**
+	 * Public demo account (read-only admin demo): create it when
+	 * missing, otherwise re-assert the exact demo state — sole demo
+	 * role, no job roles, active, MFA off, published password, no
+	 * lockout — so every API restart resets the demo credential and
+	 * undoes any tampering. Called by the demo bootstrap (API start)
+	 * and the demo seeder; never reachable through the REST API.
+	 * Returns whether anything changed, so the caller can revoke
+	 * live sessions only when the state actually moved.
+	 */
+	ensurePublicDemoAccount(
+		tenantId: string,
+		input: { email: string; displayName: string; password: string },
+	): { account: AccountView; created: boolean; changed: boolean } {
+		const email = normalizeEmail(input?.email ?? "");
+		assertEmail(email);
+		const policy = validatePassword(input?.password, { email });
+		if (!policy.valid)
+			throw new ApiError(
+				"PASSWORD_POLICY_VIOLATION",
+				policy.errors.join("; "),
+				400,
+				policy.errors,
+			);
+		const existing = this.store.findAccountByEmail(tenantId, email);
+		if (!existing) {
+			const invited = this.inviteStaff(tenantId, {
+				email,
+				displayName: input.displayName,
+				role: "demo",
+				invitedBy: "demo-bootstrap",
+			});
+			const view = this.acceptInvite(
+				tenantId,
+				invited.inviteToken,
+				input.password,
+			);
+			const account = this.requireAccount(tenantId, view.id);
+			account.publicDemo = true;
+			account.updatedAt = this.now();
+			this.store.saveAccount(account);
+			this.emit(account.id, "user-account.public_demo_created", account, {
+				via: "demo-bootstrap",
+			});
+			return { account: toAccountView(account), created: true, changed: true };
+		}
+		const account = existing;
+		const passwordMatches =
+			account.password !== undefined &&
+			verifyPassword(input.password, account.password);
+		const changed =
+			!account.publicDemo ||
+			account.status !== "active" ||
+			account.roles.length !== 1 ||
+			account.roles[0] !== "demo" ||
+			(account.jobRoles ?? []).length > 0 ||
+			account.activeJobRoles !== undefined ||
+			account.mfa.enabled ||
+			!passwordMatches ||
+			account.lockedUntil !== undefined;
+		if (!changed)
+			return { account: toAccountView(account), created: false, changed: false };
+		account.publicDemo = true;
+		account.kind = "staff";
+		account.status = "active";
+		account.roles = ["demo"];
+		account.jobRoles = [];
+		account.activeJobRoles = undefined;
+		account.mfa = { enabled: false, recoveryCodeHashes: [] };
+		account.failedLoginCount = 0;
+		account.lockedUntil = undefined;
+		account.inviteTokenHash = undefined;
+		account.inviteExpiresAt = undefined;
+		account.passwordResetTokenHash = undefined;
+		account.passwordResetExpiresAt = undefined;
+		if (!passwordMatches) {
+			// Bypass password-history: rotating back to the published
+			// demo password is the whole point of the reset.
+			account.password = hashPassword(input.password);
+			account.passwordHistory = [];
+		}
+		this.refreshRoleDerivedFields(account);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(account.id, "user-account.public_demo_reset", account, {
+			via: "demo-bootstrap",
+		});
+		return { account: toAccountView(account), created: false, changed: true };
+	}
+
+	/**
+	 * The tenant's public demo account, but only while it is exactly
+	 * the read-only identity the bootstrap asserts: flagged publicDemo,
+	 * active, sole `demo` role, no job roles, MFA off. Anything else
+	 * (demo disabled, account tampered/suspended, a real tenant with
+	 * no demo account) resolves to undefined so auto-login fails
+	 * closed instead of minting a session for a widened account.
+	 */
+	private publicDemoAccount(tenantId: string): UserAccount | undefined {
+		const account = this.store
+			.listAccountsByTenant(tenantId)
+			.find((candidate) => candidate.publicDemo);
+		if (
+			!account ||
+			account.status !== "active" ||
+			account.roles.length !== 1 ||
+			account.roles[0] !== "demo" ||
+			(account.jobRoles ?? []).length > 0 ||
+			account.mfa.enabled
+		)
+			return undefined;
+		return account;
+	}
+
+	/**
+	 * One-touch demo entry, step 1 (public): mint a single-use,
+	 * 90-second ticket for the tenant's read-only demo account. The
+	 * marketing site calls this when a visitor taps "Vào demo admin"
+	 * and hands the ticket to the admin origin in the URL fragment
+	 * (never sent to a server, never logged); no demo password exists
+	 * in any frontend bundle or URL any more. Per-IP rate limiting
+	 * for this route lives in the API http-hardening layer
+	 * (dedicated demo-auth scope).
+	 */
+	issueDemoTicket(tenantId: string): DemoTicket {
+		const account = this.publicDemoAccount(tenantId);
+		if (!account)
+			throw new ApiError(
+				"DEMO_NOT_AVAILABLE",
+				"The public demo is not available for this organisation",
+				404,
+			);
+		const now = this.now();
+		for (const [hash, pending] of this.demoTickets) {
+			if (pending.expiresAt <= now) this.demoTickets.delete(hash);
+		}
+		if (this.demoTickets.size >= DEMO_TICKET_MAX_LIVE)
+			throw new ApiError(
+				"DEMO_TICKET_LIMIT",
+				"Too many demo entries are in flight; please try again shortly",
+				429,
+			);
+		const { token, tokenHash } = createOneTimeToken();
+		const expiresAt = now + DEMO_TICKET_TTL_MS;
+		this.demoTickets.set(tokenHash, {
+			tenantId: account.tenantId,
+			accountId: account.id,
+			expiresAt,
+		});
+		this.emit(account.id, "user-account.demo_ticket_issued", account, {
+			expiresAt,
+		});
+		return { ticket: token, expiresAt };
+	}
+
+	/**
+	 * One-touch demo entry, step 2 (public): exchange a demo ticket
+	 * for a read-only demo session. The ticket is consumed on ANY
+	 * presentation — replay, expiry and cross-tenant presentation all
+	 * burn it — and the account state is re-checked at exchange time,
+	 * so a ticket minted before the demo was disabled or tampered
+	 * with cannot open a session. The issued session carries only the
+	 * demo role's read permissions; the API session guard refuses
+	 * every write from it exactly as for a password demo sign-in.
+	 */
+	async exchangeDemoTicket(
+		tenantId: string,
+		ticket: string,
+		input: { deviceLabel?: string } = {},
+	): Promise<DemoAutoLogin> {
+		const invalid = () =>
+			new ApiError(
+				"DEMO_TICKET_INVALID",
+				"The demo entry link is invalid, used or expired; tap the demo button again",
+				401,
+			);
+		if (typeof ticket !== "string" || !/^[0-9a-f]{64}$/.test(ticket))
+			throw invalid();
+		const tokenHash = hashToken(ticket);
+		const pending = this.demoTickets.get(tokenHash);
+		// Single use: burn the ticket whatever happens next.
+		this.demoTickets.delete(tokenHash);
+		if (
+			!pending ||
+			pending.expiresAt <= this.now() ||
+			pending.tenantId !== tenantId.toLowerCase()
+		)
+			throw invalid();
+		const account = this.publicDemoAccount(tenantId);
+		if (!account || account.id !== pending.accountId) throw invalid();
+		const session = await this.openSession(tenantId, account.id, {
+			deviceLabel:
+				typeof input?.deviceLabel === "string" && input.deviceLabel.trim()
+					? input.deviceLabel.trim().slice(0, 120)
+					: "MER Admin demo (one-touch)",
+			trustedDevice: false,
+		});
+		account.lastLoginAt = this.now();
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(account.id, "user-account.demo_auto_login", account, {
+			sessionId: session.id,
+		});
+		return {
+			account: toAccountView(account),
+			session,
+			effectivePermissions: permissionsForAccount(
+				account.roles,
+				account.jobRoles ?? [],
+				account.activeJobRoles,
+			),
+		};
+	}
+
+	/** Guard: the public demo account's identity is operator-managed. */
+	private assertNotPublicDemo(account: UserAccount): void {
+		if (account.publicDemo)
+			throw new ApiError(
+				"DEMO_ACCOUNT_READ_ONLY",
+				"The public demo account is read-only and cannot be modified",
+				403,
+			);
+	}
+
+	/**
 	 * Forgot password, step 1: ask for a reset link. The response is
 	 * uniform by design — the caller always reports success — so the
 	 * endpoint never reveals whether the email belongs to an account.
@@ -531,7 +807,11 @@ export class UserAccountsService {
 		if (
 			!account ||
 			account.status !== "active" ||
-			account.password === undefined
+			account.password === undefined ||
+			// The public demo credential is published on purpose and
+			// re-asserted by the demo bootstrap; never mint reset
+			// tokens (or mail) for it.
+			account.publicDemo
 		) {
 			return;
 		}
@@ -625,7 +905,14 @@ export class UserAccountsService {
 				input.password,
 				account?.password ?? this.dummyCredential(),
 			);
-		if (account?.lockedUntil !== undefined && account.lockedUntil > now) {
+		// The public demo account is exempt from lockout: its password
+		// is published, so lockout would only let a stranger deny the
+		// demo to everyone else. Per-IP rate limiting still applies.
+		if (
+			account?.lockedUntil !== undefined &&
+			account.lockedUntil > now &&
+			!account.publicDemo
+		) {
 			this.emit(
 				account.id,
 				"user-account.login_locked_attempt",
@@ -653,7 +940,8 @@ export class UserAccountsService {
 			if (
 				account !== undefined &&
 				account.status === "active" &&
-				account.password !== undefined
+				account.password !== undefined &&
+				!account.publicDemo
 			) {
 				account.failedLoginCount = (account.failedLoginCount ?? 0) + 1;
 				const locked =
@@ -748,6 +1036,7 @@ export class UserAccountsService {
 		actorId: string = SYSTEM_ACTOR,
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
+		this.assertNotPublicDemo(account);
 		if (!isJobRoleName(jobRole)) {
 			throw new ApiError(
 				"INVALID_JOB_ROLE",
@@ -988,6 +1277,8 @@ export class UserAccountsService {
 			);
 		const primary = this.requireAccount(tenantId, primaryId);
 		const duplicate = this.requireAccount(tenantId, duplicateId);
+		this.assertNotPublicDemo(primary);
+		this.assertNotPublicDemo(duplicate);
 		if (primary.status === "closed" || duplicate.status === "closed") {
 			throw new ApiError(
 				"ACCOUNT_CLOSED",
@@ -1019,6 +1310,7 @@ export class UserAccountsService {
 		newPassword: string,
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
+		this.assertNotPublicDemo(account);
 		this.assertPasswordAcceptable(account, newPassword);
 		this.setPassword(account, newPassword);
 		account.updatedAt = this.now();
@@ -1040,6 +1332,7 @@ export class UserAccountsService {
 	): AccountView {
 		assertRoleName(role);
 		const account = this.requireAccount(tenantId, accountId);
+		this.assertNotPublicDemo(account);
 		if (!account.roles.includes(role))
 			account.roles = [...account.roles, role];
 		this.refreshRoleDerivedFields(account);
@@ -1058,6 +1351,7 @@ export class UserAccountsService {
 		accountId: string,
 	): { secret: string; otpauthUrl: string } {
 		const account = this.requireAccount(tenantId, accountId);
+		this.assertNotPublicDemo(account);
 		if (account.mfa.enabled) {
 			throw new ApiError(
 				"MFA_ALREADY_ENABLED",

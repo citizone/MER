@@ -59,6 +59,8 @@ export interface OrderLine {
 
 export interface PosOrder {
   id: string;
+  /** Human-readable order code (DH-000123); UUID stays in detail/tooltip. */
+  code?: string;
   tenantId: string;
   shiftId: string;
   customerId: string;

@@ -171,6 +171,52 @@ export class UserAccountsController {
 	}
 
 	/**
+	 * One-touch public demo entry, step 1 (PUBLIC_ROUTE): mint a
+	 * single-use 90-second ticket for the tenant's read-only demo
+	 * account. Only succeeds when the tenant actually has the public
+	 * demo account in its asserted read-only state; a real tenant
+	 * answers 404. No credential is involved — the demo password is
+	 * never shipped to any frontend. Per-IP rate limiting uses the
+	 * dedicated demo-auth scope in http-hardening.
+	 */
+	@Post("auth/demo-ticket")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async issueDemoTicket(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: this.accounts.issueDemoTicket(orgId) };
+	}
+
+	/**
+	 * One-touch public demo entry, step 2 (PUBLIC_ROUTE): exchange
+	 * the one-time ticket (presented by the admin origin, which read
+	 * it from the URL fragment) for a read-only demo session. The
+	 * ticket is consumed on any presentation; the session guard then
+	 * refuses every write from the issued session.
+	 */
+	@Post("auth/demo-session")
+	@SetMetadata(USER_ACCOUNTS_PERMISSION, "user-accounts.manage")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async exchangeDemoTicket(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { ticket: string; deviceLabel?: string },
+	) {
+		const result = await this.accounts.exchangeDemoTicket(
+			orgId,
+			body?.ticket,
+			{ deviceLabel: body?.deviceLabel },
+		);
+		return {
+			data: {
+				account: result.account,
+				session: publicIssuedSession(result.session),
+				effectivePermissions: result.effectivePermissions,
+			},
+		};
+	}
+
+	/**
 	 * Public self-registration for the admin console's register
 	 * screen (PUBLIC_ROUTE — it runs before any session exists). The
 	 * service creates the account in the pending (`invited`) state:

@@ -99,6 +99,12 @@ export type OrderStatus = "completed" | "partially-returned" | "returned";
 
 export interface PosOrder {
 	id: string;
+	/**
+	 * Human-readable per-tenant order code, e.g. DH-000123. Assigned at
+	 * checkout; absent on legacy orders, whose display code is derived
+	 * from chronological rank on read (see pos-sales.service).
+	 */
+	code?: string;
 	tenantId: string;
 	shiftId: string;
 	customerId: string;

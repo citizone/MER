@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **59 module** thuộc **8 nhóm (A–H)**, tổng **1371 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **60 module** thuộc **8 nhóm (A–H)**, tổng **1389 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -20,8 +20,8 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 11 | 257 |
 | E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 9 | 236 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
-| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 317 |
-| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 11 | 150 |
+| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 319 |
+| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 166 |
 
 ### Nhóm A — Điều hành & chiến lược (3 module)
 
@@ -118,9 +118,9 @@ Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, A
 | [Notifications — Thông báo](modules/notifications.md) | core | 11 | Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng: hộp thư cá nhân theo tenant, cảnh báo và tin nhắn nghiệp vụ, cập nhật gần thời gian thực cho dropdown và trang quản trị. |
 | [Platform Admin — Quản trị nền tảng](modules/platform-admin.md) | core | 22 | Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: tạo tenant, quản trị vòng đời tenant và thương hiệu hiển thị của từng tenant. |
 | [Platform SEO — SEO nền tảng & Google](modules/platform-seo.md) | extended | 76 | Nền tảng SEO dùng chung cho toàn bộ dự án theo chuẩn Google: mọi bề mặt công khai của mọi module phân giải metadata, canonical, redirect, sitemap và dữ liệu cấu trúc qua đây. |
-| [User Accounts — Người dùng & phân quyền](modules/user-accounts.md) | core | 48 | Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng. |
+| [User Accounts — Người dùng & phân quyền](modules/user-accounts.md) | core | 50 | Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng. |
 
-### Nhóm H — MER Platform & Website (11 module)
+### Nhóm H — MER Platform & Website (12 module)
 
 Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK.
 
@@ -132,6 +132,7 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | [Extension SDK — SDK mở rộng (plugin)](modules/extension-sdk.md) | extended | 10 | Cách tùy biến sâu cho một khách khi cấu hình không đủ, bằng plugin đăng ký theo site thay vì fork lõi. Plugin gắn hook sự kiện và điểm mở rộng admin dùng chung, theo chính sách phiên bản API công khai. |
 | [Headless Delivery API — API Headless](modules/headless-api.md) | core | 6 | Cửa ngõ API công khai để frontend riêng của từng khách đọc nội dung đã xuất bản và theme của site. Truy cập được kiểm soát bằng khóa API theo site, scope và giới hạn tần suất. |
 | [Media Publishing — Tòa soạn điện tử](modules/media-publishing.md) | industry | 19 | Nghiệp vụ xuất bản tin tức cho website báo/tạp chí trên nền CMS dùng chung: chuyên mục, tin nóng, bố cục trang chủ và quy trình phân công biên tập. Kèm blueprint gói tin tức tòa soạn để dựng site nhanh. |
+| [MER Platform — Quản trị website](modules/mer-platform.md) | core | 16 | Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code. |
 | [MER Platform Core — Lõi nền tảng](modules/platform-core.md) | core | 19 | Kernel của MER Platform: quản lý registry module và trạng thái bật/tắt theo từng site mà không cần deploy lại hay mất dữ liệu. Đây là lớp CORE bắt buộc để ghép module thành website cho từng khách. |
 | [Real Estate — Bất động sản](modules/real-estate.md) | industry | 23 | Nghiệp vụ website bất động sản: dự án, bất động sản, tin bán/cho thuê có kiểm duyệt và khách quan tâm (lead). Kèm blueprint gói bất động sản để dựng site cho sàn/môi giới. |
 | [Site & Theme Engine — Dựng site](modules/site-builder.md) | core | 10 | Quản lý các site khách trên cùng một nền tảng: domain, thương hiệu, theme và trạng thái xuất bản. Cung cấp hợp đồng bàn giao Figma để frontend riêng của từng khách bám đúng dữ liệu và giao diện đã chốt. |
@@ -209,6 +210,13 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | [adr/0001-foundation.md](adr/0001-foundation.md) | Quyết định nền tảng ban đầu: Next.js + NestJS modular monolith + PostgreSQL, phiên opaque gắn tenant, phạm vi SEO storefront/admin. |
 | [adr/0002-architecture-operations.md](adr/0002-architecture-operations.md) | Quyết định kiến trúc và vận hành tổng thể (frontend, backend, auth, API, bảo mật) kèm lý do và đánh đổi, mở rộng ADR-0001. |
 | [adr/0003-infrastructure-docker-nginx-ssl.md](adr/0003-infrastructure-docker-nginx-ssl.md) | Quyết định hạ tầng một máy chủ: Docker Compose, Nginx, Let's Encrypt và pgAdmin, kèm lý do và đánh đổi. |
+
+### Khác
+
+| Tài liệu | Dùng khi nào |
+| --- | --- |
+| [runbooks/public-demo-admin.md](runbooks/public-demo-admin.md) | Public read-only admin demo — vào 1 chạm, không mật khẩu |
+| [seo-ahrefs-audit.md](seo-ahrefs-audit.md) | Audit SEO theo Ahrefs Site Audit (mercms.shop) |
 
 ### Tài chính & thanh toán
 

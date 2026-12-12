@@ -159,6 +159,7 @@ export class BankQrPaymentsController {
 
 	@Post("webhooks/:provider")
 	@HttpCode(200)
+	@SetMetadata(BANK_QR_PAYMENTS_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)
 	async handleWebhook(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
