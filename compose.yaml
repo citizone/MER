@@ -39,6 +39,15 @@ x-app: &app
     DOMAIN: ${DOMAIN:-}
     CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
+    # Trust X-Forwarded-For/Proto by default: in production the API is
+    # only reachable through the panel gateway + MER nginx, which set
+    # XFF themselves (infra/nginx real_ip + proxy_set_header). Without
+    # this every visitor shares the nginx container IP, so per-IP
+    # guards (public form rate limit, auth limiter) key on ONE bucket
+    # for all customers at once and real submissions get 429s. Set
+    # API_TRUST_PROXY=false in .env only if the API port is ever
+    # exposed directly to untrusted clients.
+    API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
     DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:-mer_dev_password}@db:5432/${POSTGRES_DB:-mer}
     # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
     # only by the api service at startup; empty means disabled. Shared

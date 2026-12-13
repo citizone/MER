@@ -52,14 +52,62 @@ export interface SubmissionInput {
 	honeypot?: string;
 }
 
+export type SubmissionFailure = {
+	ok: false;
+	error: "network" | "timeout" | "http";
+	httpStatus?: number;
+	/** Backend envelope code (error.code), e.g. RATE_LIMITED,
+	 *  VALIDATION_FAILED, INTERNAL_ERROR — when the API sent one. */
+	code?: string;
+	/** Seconds to wait before retrying (429): from
+	 *  error.details.retryAfterSeconds, else the Retry-After header. */
+	retryAfterSeconds?: number;
+	message: string;
+};
+
 export type SubmissionResult =
 	| { ok: true; id: string; status: string; httpStatus: number }
-	| {
-			ok: false;
-			error: "network" | "timeout" | "http";
-			httpStatus?: number;
-			message: string;
-	  };
+	| SubmissionFailure;
+
+/** Locale keys (landing dictionary) for each failure class. */
+export type SubmissionErrorKey =
+	| "mer.landing.submitErrorRateLimited"
+	| "mer.landing.submitErrorRateLimitedWait"
+	| "mer.landing.submitErrorInvalid"
+	| "mer.landing.submitErrorNetwork"
+	| "mer.landing.submitErrorTimeout"
+	| "mer.landing.submitErrorServer";
+
+/**
+ * Map a failed submission to a specific bilingual message via the
+ * caller's translator (useLanguage().t). `fallbackKey` is the form's
+ * generic failure copy (submitFailed / bookFailed) for failures that
+ * do not fit a known class (e.g. 404/403). Never shows the raw
+ * backend (English, technical) message to visitors.
+ */
+export function submissionErrorMessage(
+	failure: SubmissionFailure,
+	t: (key: SubmissionErrorKey, values?: Record<string, unknown>) => string,
+	fallback: string,
+): string {
+	if (failure.error === "timeout") return t("mer.landing.submitErrorTimeout");
+	if (failure.error === "network") return t("mer.landing.submitErrorNetwork");
+	const status = failure.httpStatus ?? 0;
+	if (status === 429 || failure.code === "RATE_LIMITED") {
+		const retry = failure.retryAfterSeconds;
+		if (retry !== undefined && Number.isFinite(retry) && retry > 0) {
+			return t("mer.landing.submitErrorRateLimitedWait", {
+				v0: Math.max(1, Math.ceil(retry / 60)),
+			});
+		}
+		return t("mer.landing.submitErrorRateLimited");
+	}
+	if (status === 400 || status === 413 || status === 422) {
+		return t("mer.landing.submitErrorInvalid");
+	}
+	if (status >= 500) return t("mer.landing.submitErrorServer");
+	return fallback;
+}
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
@@ -160,18 +208,50 @@ export async function submitMerSubmission(
 			parsed = null;
 		}
 		if (!response.ok) {
-			const message =
+			// Backend error envelope: { error: { code, message,
+			// requestId, details } } — details.retryAfterSeconds on
+			// 429, details.fields on validation failures. A bare
+			// { message } body is tolerated as a fallback shape.
+			const envelope =
 				parsed && typeof parsed === "object"
+					? ((parsed as { error?: unknown }).error as
+							| Record<string, unknown>
+							| undefined)
+					: undefined;
+			const details =
+				envelope?.details && typeof envelope.details === "object"
+					? (envelope.details as Record<string, unknown>)
+					: undefined;
+			const code = clean(envelope?.code as string | undefined);
+			const message =
+				clean(envelope?.message as string | undefined) ||
+				(parsed && typeof parsed === "object"
 					? clean(
 							(parsed as { message?: unknown }).message as
 								| string
 								| undefined,
 						)
-					: "";
+					: "");
+			const retryFromDetails =
+				typeof details?.retryAfterSeconds === "number" &&
+				Number.isFinite(details.retryAfterSeconds) &&
+				details.retryAfterSeconds > 0
+					? Math.ceil(details.retryAfterSeconds)
+					: undefined;
+			const retryHeader = Number(response.headers?.get("retry-after"));
+			const retryAfterSeconds =
+				retryFromDetails ??
+				(Number.isFinite(retryHeader) && retryHeader > 0
+					? Math.ceil(retryHeader)
+					: undefined);
 			return {
 				ok: false,
 				error: "http",
 				httpStatus: response.status,
+				...(code ? { code } : {}),
+				...(retryAfterSeconds !== undefined
+					? { retryAfterSeconds }
+					: {}),
 				message: message || `HTTP ${response.status}`,
 			};
 		}

@@ -23,7 +23,11 @@ import premium from "./premium.module.css";
 import { normalizeSearchText, useLanguage, type LandingKey } from "./language";
 import { PROJECTS } from "./projects";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
-import { submitMerSubmission } from "./submissions";
+import {
+	submissionErrorMessage,
+	submitMerSubmission,
+	type SubmissionFailure,
+} from "./submissions";
 import {
 	imageBackendServer,
 	imageDesignFigma,
@@ -615,6 +619,7 @@ export function Booking() {
 	const [topic, setTopic] = useState("");
 	const [honeypot, setHoneypot] = useState("");
 	const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+	const [failure, setFailure] = useState<SubmissionFailure | null>(null);
 	const savingRef = useRef(false);
 	const [estimatePreset, setEstimatePreset] = useState("");
 	// Prefill from the flexible price tool (/bang-gia, /uoc-tinh-chi-phi).
@@ -660,6 +665,7 @@ export function Booking() {
 		if (savingRef.current) return false;
 		savingRef.current = true;
 		setStatus("saving");
+		setFailure(null);
 		try {
 			const result = await submitMerSubmission({
 				kind: "booking",
@@ -685,6 +691,7 @@ export function Booking() {
 				},
 			});
 			setStatus(result.ok ? "saved" : "failed");
+			setFailure(result.ok ? null : result);
 			return result.ok;
 		} finally {
 			savingRef.current = false;
@@ -774,7 +781,7 @@ export function Booking() {
 					<p className={styles.formSent} role="status" style={{ marginTop: 16 }}>{t("mer.landing.bookSaved")}</p>
 				) : null}
 				{status === "failed" ? (
-					<p className={premium.fieldError} role="alert" style={{ marginTop: 16 }}>{t("mer.landing.bookFailed")}</p>
+					<p className={premium.fieldError} role="alert" style={{ marginTop: 16 }}>{failure ? submissionErrorMessage(failure, t, t("mer.landing.bookFailed")) : t("mer.landing.bookFailed")}</p>
 				) : null}
 			</div>
 		</div>

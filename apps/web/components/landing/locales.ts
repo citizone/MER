@@ -239,6 +239,18 @@ export const landingText = {
 			"Đã nhận yêu cầu của bạn, team MER sẽ liên hệ lại sớm. Muốn trao đổi ngay, bạn nhắn Zalo hoặc Messenger bên dưới nhé!",
 		"mer.landing.submitFailed":
 			"Chưa lưu được yêu cầu vào hệ thống. Vui lòng thử lại, hoặc gửi qua Zalo, Messenger hay email bên dưới để team nhận ngay.",
+		"mer.landing.submitErrorRateLimited":
+			"Bạn đã gửi khá nhiều yêu cầu trong thời gian ngắn nên hệ thống tạm dừng nhận thêm để chống spam. Vui lòng chờ ít phút rồi gửi lại, hoặc nhắn Zalo/Messenger bên dưới để team nhận ngay.",
+		"mer.landing.submitErrorRateLimitedWait":
+			"Bạn đã gửi khá nhiều yêu cầu trong thời gian ngắn nên hệ thống tạm dừng nhận thêm để chống spam. Vui lòng chờ khoảng {{v0}} phút rồi gửi lại, hoặc nhắn Zalo/Messenger bên dưới để team nhận ngay.",
+		"mer.landing.submitErrorInvalid":
+			"Một số thông tin chưa hợp lệ nên hệ thống chưa lưu được yêu cầu. Bạn kiểm tra lại họ tên, số điện thoại, email và nội dung rồi gửi lại nhé.",
+		"mer.landing.submitErrorNetwork":
+			"Chưa gửi được do kết nối mạng. Bạn kiểm tra lại mạng rồi bấm gửi lại, hoặc nhắn Zalo/Messenger bên dưới để team nhận ngay.",
+		"mer.landing.submitErrorTimeout":
+			"Gửi yêu cầu quá lâu chưa có phản hồi. Bạn bấm gửi lại giúp MER, hoặc nhắn Zalo/Messenger bên dưới để team nhận ngay.",
+		"mer.landing.submitErrorServer":
+			"Hệ thống đang gặp trục trặc tạm thời nên chưa lưu được yêu cầu. Bạn thử lại sau ít phút, hoặc nhắn Zalo/Messenger bên dưới để team nhận ngay.",
 		"mer.landing.errName": "Vui lòng nhập họ tên (ít nhất 2 ký tự).",
 		"mer.landing.errEmail":
 			"Email chưa đúng định dạng, ví dụ: ban@congty.vn",
@@ -1102,6 +1114,18 @@ export const landingText = {
 			"We have received your request and the MER team will contact you soon. Want to talk right away? Message us on Zalo or Messenger below!",
 		"mer.landing.submitFailed":
 			"Your request could not be saved yet. Please try again, or send it via Zalo, Messenger or email below so the team gets it right away.",
+		"mer.landing.submitErrorRateLimited":
+			"You have sent quite a few requests in a short time, so the system is pausing new ones to prevent spam. Please wait a few minutes and send again, or message us on Zalo/Messenger below so the team gets it right away.",
+		"mer.landing.submitErrorRateLimitedWait":
+			"You have sent quite a few requests in a short time, so the system is pausing new ones to prevent spam. Please wait about {{v0}} minute(s) and send again, or message us on Zalo/Messenger below so the team gets it right away.",
+		"mer.landing.submitErrorInvalid":
+			"Some details are not valid yet, so your request was not saved. Please check your name, phone number, email and message, then send again.",
+		"mer.landing.submitErrorNetwork":
+			"Your request could not be sent due to a network problem. Please check your connection and send again, or message us on Zalo/Messenger below so the team gets it right away.",
+		"mer.landing.submitErrorTimeout":
+			"Sending took too long without a response. Please press send again, or message us on Zalo/Messenger below so the team gets it right away.",
+		"mer.landing.submitErrorServer":
+			"The system hit a temporary problem and could not save your request. Please try again in a few minutes, or message us on Zalo/Messenger below so the team gets it right away.",
 		"mer.landing.errName":
 			"Please enter your full name (at least 2 characters).",
 		"mer.landing.errEmail":

@@ -445,7 +445,7 @@
 	flex-direction: column;
 	gap: 0;
 	padding: 4px 16px;
-	background: #fdf0d8;
+	background: #fff8ec;
 	border-radius: 999px;
 	min-width: 0;
 }
@@ -454,14 +454,15 @@
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: var(--ink-soft);
+	color: #6b5636;
 }
 .pillField select {
 	border: 0;
 	background: transparent;
 	font: inherit;
 	font-weight: 600;
-	color: var(--ink);
+	color: #241408;
+	color-scheme: light;
 	padding: 2px 0;
 	width: 100%;
 	cursor: pointer;
@@ -948,9 +949,10 @@
 .contactForm textarea {
 	font: inherit;
 	font-weight: 500;
-	color: var(--ink);
-	background: #fdf3df;
-	border: 1px solid rgba(90, 52, 24, 0.14);
+	color: #241408;
+	background: #fffdf6;
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
+	color-scheme: light;
 	border-radius: 14px;
 	padding: 12px 15px;
 	width: 100%;
@@ -958,15 +960,25 @@
 .contactForm textarea {
 	resize: vertical;
 }
+.contactForm input::placeholder,
+.contactForm textarea::placeholder {
+	color: #6b5636;
+	opacity: 1;
+}
 .contactForm input:focus,
 .contactForm select:focus,
 .contactForm textarea:focus {
 	outline: none;
-	border-color: rgba(90, 52, 24, 0.14);
-	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.3);
+	border-color: #7a4a21;
+	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.85);
 }
 .contactForm [aria-invalid="true"] {
 	border-color: #b3261e;
+	box-shadow: 0 0 0 1px #b3261e;
+}
+.contactForm [aria-invalid="true"]:focus {
+	border-color: #b3261e;
+	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.85), 0 0 0 1px #b3261e;
 }
 .fieldError {
 	margin: 0;
@@ -1405,10 +1417,12 @@
 .heroPoster, .introPoster, .contactPhoto { border-radius: 20px; transform: none; box-shadow: 0 30px 64px rgba(0, 0, 0, 0.6); }
 .pillBar { background: var(--card-2); color: var(--cream); box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55); }
 .pillLabel { color: var(--gold-2); }
-.pillField { background: #17100a; }
-.pillField span { color: var(--ink-soft); }
-.pillField select { color: var(--cream); }
-.pillField select option { color: #1a120a; }
+.pillField { background: #fff8ec; box-shadow: inset 0 0 0 1.5px rgba(122, 74, 33, 0.45); }
+.pillField span { color: #6b5636; }
+.pillField select { color: #241408; }
+.pillField select option { color: #241408; background: #fffdf6; }
+.pillField:focus-within { box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.9); }
+.pillField select:focus-visible { outline: none; }
 
 /* Dark soft cards everywhere */
 .packCard, .articleRow, .process li, .faqItem {
@@ -1489,13 +1503,23 @@
 }
 .techGrid a:hover { transform: translateY(-3px); color: var(--gold-2); }
 
-/* Contact form dark */
+/* Contact form: dark card, light cream fields with dark text (WCAG AA). */
 .contactForm { background: var(--card); box-shadow: 0 24px 52px rgba(0, 0, 0, 0.5); }
 .contactForm label { color: var(--cream); }
 .contactForm input, .contactForm select, .contactForm textarea {
-	background: #17100a; color: var(--cream); border-color: rgba(214, 169, 79, 0.18);
+	background: #fffdf6; color: #241408; border: 1.5px solid rgba(122, 74, 33, 0.45);
+	color-scheme: light;
 }
-.contactForm input::placeholder, .contactForm textarea::placeholder { color: #9a8560; }
+.contactForm select option { color: #241408; background: #fffdf6; }
+.contactForm input::placeholder, .contactForm textarea::placeholder { color: #6b5636; opacity: 1; }
+.contactForm input:focus, .contactForm select:focus, .contactForm textarea:focus {
+	border-color: #7a4a21; box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.85);
+}
+.contactForm [aria-invalid="true"] { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e; }
+.contactForm [aria-invalid="true"]:focus {
+	border-color: #b3261e;
+	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.85), 0 0 0 1px #b3261e;
+}
 .formNote { color: var(--ink-soft); }
 .formSent { background: #2b1d10; color: var(--gold-3); }
 .fieldError { color: #ff9d94; }

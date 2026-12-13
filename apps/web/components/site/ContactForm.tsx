@@ -22,8 +22,10 @@ import { CATEGORIES } from "./content";
 import { CONTACT_EMAIL } from "./SiteShell";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
 import {
+	submissionErrorMessage,
 	submitMerSubmission,
 	type SubmissionChannel,
+	type SubmissionFailure,
 	type SubmissionKind,
 } from "./submissions";
 
@@ -57,6 +59,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 		prefill?.typeSlug ?? CATEGORIES[1]!.slug,
 	);
 	const [status, setStatus] = useState<SaveStatus>("idle");
+	const [failure, setFailure] = useState<SubmissionFailure | null>(null);
 	const [honeypot, setHoneypot] = useState("");
 	const [touched, setTouched] = useState<Record<string, boolean>>({});
 	const [form, setForm] = useState({
@@ -140,6 +143,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 		if (savingRef.current) return false;
 		savingRef.current = true;
 		setStatus("saving");
+		setFailure(null);
 		try {
 			const result = await submitMerSubmission({
 				kind: prefill?.kind ?? "contact",
@@ -159,6 +163,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 				},
 			});
 			setStatus(result.ok ? "saved" : "failed");
+			setFailure(result.ok ? null : result);
 			return result.ok;
 		} finally {
 			savingRef.current = false;
@@ -210,6 +215,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			setStatus((current) =>
 				current === "saving" ? current : "idle",
 			);
+			setFailure(null);
 		};
 
 	const fieldError = (field: string) =>
@@ -354,7 +360,13 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			) : null}
 			{status === "failed" ? (
 				<p className={styles.fieldError} role="alert">
-					{t("mer.landing.submitFailed")}
+					{failure
+						? submissionErrorMessage(
+								failure,
+								t,
+								t("mer.landing.submitFailed"),
+							)
+						: t("mer.landing.submitFailed")}
 				</p>
 			) : null}
 		</form>

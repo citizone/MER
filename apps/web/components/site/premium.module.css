@@ -336,14 +336,17 @@
 .input {
 	width: 100%;
 	min-height: 48px;
-	border: 0;
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
 	border-radius: 14px;
-	background: #f7ead2;
+	background: #fffdf6;
 	padding: 12px 16px;
 	font: inherit;
 	color: #241408;
 	box-sizing: border-box;
+	color-scheme: light;
 }
+.input::placeholder { color: #6b5636; opacity: 1; }
+.input option { color: #241408; background: #fffdf6; }
 textarea.input {
 	min-height: 96px;
 	resize: vertical;
@@ -548,12 +551,16 @@ textarea.input {
 .chatForm input {
 	flex: 1;
 	min-width: 0;
-	border: 0;
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
 	border-radius: 999px;
 	padding: 12px 16px;
 	font: inherit;
-	background: #fff8ec;
+	background: #fffdf6;
+	color: #241408;
+	color-scheme: light;
 }
+.chatForm input::placeholder { color: #6b5636; opacity: 1; }
+.chatForm input:focus-visible { outline: 3px solid rgba(214, 169, 79, 0.9); outline-offset: 1px; border-color: #7a4a21; }
 .chatForm button {
 	border: 0;
 	border-radius: 999px;
@@ -604,14 +611,15 @@ textarea.input {
 .baTabActive { background: linear-gradient(135deg, #f3d894, #d6a94f); color: #2a1706; }
 .baCaption p { color: #cdb894; }
 .baCaptionLinks a { color: #e8c476; }
-.input { background: #17100a; color: #f7ead2; border-color: rgba(214, 169, 79, 0.18); }
-.input option { color: #1a120a; }
+.input { background: #fffdf6; color: #241408; border-color: rgba(122, 74, 33, 0.45); color-scheme: light; }
+.input option { color: #241408; background: #fffdf6; }
 .fieldLabel { color: #e8c476; }
 .chip { background: #251a11; color: #f3d894; }
 .chipActive { background: linear-gradient(135deg, #f3d894, #d6a94f); color: #2a1706; }
 .chatPanel { background: #1a120b; color: #f7ead2; box-shadow: 0 30px 64px rgba(0, 0, 0, 0.6); }
 .chatBot { background: #251a11; color: #f7ead2; }
-.chatForm input { background: #17100a; color: #f7ead2; }
+.chatForm input { background: #fffdf6; color: #241408; border-color: rgba(122, 74, 33, 0.45); }
+.chatForm input::placeholder { color: #6b5636; opacity: 1; }
 .pkgPopular { background: linear-gradient(170deg, #2e2011, #1d150e); }
 
 /* Before/After: identical frame both sides; design side is the same
@@ -635,9 +643,13 @@ textarea.input {
 	.baTag { font-size: .68rem; padding: 6px 9px; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* Booking form: clear input contrast + inline validation. */
-.input { background: #fffdf6; border: 1.5px solid rgba(122,74,33,.45); color: #241408; }
-.input::placeholder { color: #8a6a45; opacity: 1; }
-.input[aria-invalid="true"] { border-color: #b3261e; }
-.fieldError { color: #b3261e; font-weight: 700; margin: 8px 0 0; font-size: .92rem; }
-.panel { color: #241408; }
+/* Booking form: light fields on the dark panel + inline validation.
+   Error text sits on the dark panel, so it uses light red (AA there);
+   the invalid field itself keeps the dark-red border on cream. */
+.input { background: #fffdf6; border: 1.5px solid rgba(122,74,33,.45); color: #241408; color-scheme: light; }
+.input::placeholder { color: #6b5636; opacity: 1; }
+.input:focus-visible { outline: 3px solid rgba(214,169,79,.9); outline-offset: 1px; border-color: #7a4a21; }
+.input[aria-invalid="true"] { border-color: #b3261e; box-shadow: 0 0 0 1px #b3261e; }
+.fieldError { color: #ff9d94; font-weight: 700; margin: 8px 0 0; font-size: .92rem; }
+.panel { color: #f7ead2; }
+.panelDark .resultLabel { color: #e8c476; opacity: 1; }

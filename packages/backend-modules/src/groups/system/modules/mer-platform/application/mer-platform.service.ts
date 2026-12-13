@@ -1126,8 +1126,12 @@ export class MerPlatformService {
 	): void {
 		const limits = this.deps.submissionRateLimit ?? {};
 		const windowMs = limits.windowMs ?? 10 * 60_000;
-		const maxPerIpPhone = limits.maxPerIpPhone ?? 5;
-		const maxPerIp = limits.maxPerIp ?? 30;
+		// Defaults sized for real visitors behind shared NAT/office
+		// IPs (and a customer retrying a form a few times): 10 per
+		// IP+phone and 60 per IP per 10-minute window still blunt
+		// spam bursts, especially with the honeypot + validation.
+		const maxPerIpPhone = limits.maxPerIpPhone ?? 10;
+		const maxPerIp = limits.maxPerIp ?? 60;
 		const now = this.now();
 		const cutoff = now - windowMs;
 		// Opportunistic prune so the map cannot grow without bound.
@@ -1138,7 +1142,10 @@ export class MerPlatformService {
 				else this.submissionHits.set(key, fresh);
 			}
 		}
-		const check = (key: string, max: number): void => {
+		// Verify BOTH buckets before recording the hit in either:
+		// a request blocked by the per-IP cap must not also burn
+		// the visitor's per-IP+phone allowance.
+		const verify = (key: string, max: number): number[] => {
 			const hits = (this.submissionHits.get(key) ?? []).filter(
 				(at) => at > cutoff,
 			);
@@ -1154,11 +1161,16 @@ export class MerPlatformService {
 					{ retryAfterSeconds },
 				);
 			}
-			hits.push(now);
-			this.submissionHits.set(key, hits);
+			return hits;
 		};
-		check(`${tenant}|ip:${ip}|phone:${phone}`, maxPerIpPhone);
-		check(`${tenant}|ip:${ip}`, maxPerIp);
+		const phoneKey = `${tenant}|ip:${ip}|phone:${phone}`;
+		const ipKey = `${tenant}|ip:${ip}`;
+		const phoneHits = verify(phoneKey, maxPerIpPhone);
+		const ipHits = verify(ipKey, maxPerIp);
+		phoneHits.push(now);
+		this.submissionHits.set(phoneKey, phoneHits);
+		ipHits.push(now);
+		this.submissionHits.set(ipKey, ipHits);
 	}
 
 	// ── Media assets ───────────────────────────────────────────────

@@ -311,7 +311,8 @@ test("public submissions are rate limited per IP + phone", async () => {
 		phone: "0935555666",
 		message: "Cần tư vấn",
 	};
-	for (let i = 0; i < 5; i += 1) {
+	// Default cap: 10 per IP+phone per 10-minute window.
+	for (let i = 0; i < 10; i += 1) {
 		const ok = await req("POST", `/public/mer-platform/${siteKey}/submissions`, body);
 		assert.equal(ok.status, 201, `submission ${i + 1}: ${JSON.stringify(ok.body)}`);
 	}
@@ -322,6 +323,9 @@ test("public submissions are rate limited per IP + phone", async () => {
 	);
 	assert.equal(limited.status, 429, JSON.stringify(limited.body));
 	assert.equal(limited.body.error.code, "RATE_LIMITED");
+	// The frontend reads the wait time from the envelope details.
+	assert.equal(typeof limited.body.error.details.retryAfterSeconds, "number");
+	assert.ok(limited.body.error.details.retryAfterSeconds > 0);
 	// A different phone from the same IP is a different bucket.
 	const otherPhone = await req(
 		"POST",

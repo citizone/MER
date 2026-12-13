@@ -920,6 +920,10 @@
 	accent-color: var(--pt-gold);
 	cursor: pointer;
 }
+.budgetSlider:focus-visible {
+	outline: 3px solid rgba(214, 169, 79, 0.9);
+	outline-offset: 2px;
+}
 .budgetScale {
 	display: flex;
 	justify-content: space-between;

@@ -40,6 +40,13 @@ x-prod-env: &prod-env
   DOMAIN: ${DOMAIN:-}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
   CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
+  # Same wiring as the base x-app anchor: trust X-Forwarded-For/Proto
+  # (panel gateway + MER nginx set XFF; api publishes no host port in
+  # prod). Without it all visitors share the nginx IP and per-IP
+  # rate limits (public form intake, auth) block real customers
+  # collectively. Override with API_TRUST_PROXY=false only if the API
+  # is ever exposed directly.
+  API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
   DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-mer}
   # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
   # only by the api service at startup; empty means disabled.

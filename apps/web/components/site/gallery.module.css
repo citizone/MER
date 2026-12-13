@@ -49,18 +49,26 @@
 	font-weight: 500;
 	letter-spacing: normal;
 	text-transform: none;
-	color: var(--ink);
+	/* Explicit dark text: dark-theme --ink is cream, invisible here. */
+	color: #241408;
 	padding: 12px 16px;
-	border: 1px solid rgba(90, 52, 24, 0.14);
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
 	border-radius: 14px;
-	background: #fdf3df;
+	background: #fff8ec;
 	width: 100%;
 	box-sizing: border-box;
+	color-scheme: light;
+}
+
+.searchBox input::placeholder {
+	color: #6b5636;
+	opacity: 1;
 }
 
 .searchBox input:focus {
-	outline: 3px solid rgba(214, 169, 79, 0.55);
-	border-color: rgba(90, 52, 24, 0.14);
+	outline: 3px solid rgba(214, 169, 79, 0.9);
+	outline-offset: 1px;
+	border-color: #7a4a21;
 }
 
 .resultLine h2 {
