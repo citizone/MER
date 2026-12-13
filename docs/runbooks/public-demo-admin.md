@@ -93,7 +93,10 @@ API khởi động nếu tổ chức demo chưa có đơn nào hoặc đơn mớ
 toàn 0). Auto-seed không chặn khởi động/đăng nhập demo, idempotent
 (chạy lại không nhân đôi, đơn demo được trải lại 90 ngày gần
 nhất). Tắt bằng `MER_DEMO_AUTOSEED=0`, đổi độ giàu bằng
-`MER_DEMO_AUTOSEED_PROFILE=large`.
+`MER_DEMO_AUTOSEED_PROFILE=large`. Seed tay và auto-seed dùng chung
+khóa advisory lock Postgres theo tổ chức: seed tay chờ nếu đang có
+seed chạy, auto-seed thấy seed đang chạy thì bỏ qua lặng (log
+`Auto-seed skipped`, không ERROR trùng SKU).
 
 Đổ/làm mới ngay thủ công (profile large; KHÔNG đặt
 `MER_SEED_ORG_ID` — biến đó seed vào tổ chức thật):

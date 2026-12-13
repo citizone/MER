@@ -6,6 +6,7 @@ import {
 	OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
+import { DATABASE } from "@mer/backend-platform";
 import {
 	InMemoryPlatformTenantStore,
 	PLATFORM_PERMISSIONS,
@@ -279,11 +280,24 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 						orgName: config.orgName,
 						profile,
 						log: (line: string) => this.logger.log(line),
+						// Try mode: a manual seed-demo (or another
+						// replica) already seeding this org wins;
+						// auto-seed skips quietly, no ERROR.
+						lockDatabase: this.moduleRef.get(DATABASE, {
+							strict: false,
+						}) as never,
+						lockMode: "try",
 					},
 				);
-				this.logger.log(
-					`[demo] Auto-seed complete for org ${summary.orgId} in ${summary.runtimeMs}ms; created=${JSON.stringify(summary.created)}`,
-				);
+				if (summary.lockSkipped) {
+					this.logger.log(
+						"[demo] Auto-seed skipped: another seed is already running for the demo org.",
+					);
+				} else {
+					this.logger.log(
+						`[demo] Auto-seed complete for org ${summary.orgId} in ${summary.runtimeMs}ms; created=${JSON.stringify(summary.created)}`,
+					);
+				}
 			} catch (error) {
 				this.logger.error(
 					`[demo] Auto-seed failed (demo login still works; run "bash manage.sh seed-demo"): ${error instanceof Error ? error.message : String(error)}`,

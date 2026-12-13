@@ -31,6 +31,11 @@ import {
 	SocialLiveCommerceService,
 } from "@mer/backend-modules";
 import { AppModule } from "../app.module";
+import {
+	withSeedLock,
+	type SeedLockDatabase,
+	type SeedLockMode,
+} from "./seed-lock";
 import { resolveDemoAdminConfig } from "../bootstrap/demo-admin-bootstrap.service";
 import {
 	DAY_MS,
@@ -240,6 +245,8 @@ export interface SeedSummary {
 	aggregates?: SeedAggregates;
 	/** Result returned by the extended-modules hook, when it ran. */
 	extended?: unknown;
+	/** True when try-mode (auto-seed) found another seed running. */
+	lockSkipped?: boolean;
 }
 
 export interface SeedDemoOptions {
@@ -263,6 +270,14 @@ export interface SeedDemoOptions {
 	 * (tests) or a function to capture/redirect.
 	 */
 	log?: ((line: string) => void) | false;
+	/**
+	 * Postgres handle for the per-org advisory seed lock. Manual
+	 * seed waits ("wait", default); auto-seed passes "try" and
+	 * skips quietly when a seed is already running. Absent only in
+	 * in-memory test harnesses.
+	 */
+	lockDatabase?: SeedLockDatabase;
+	lockMode?: SeedLockMode;
 }
 
 const SEED_ACTOR = "mer-demo-seeder";
@@ -403,6 +418,81 @@ function seedBarcode(sku: string, generated: string, taken: Set<string>): string
 	return seedAlternateBarcode(sku, taken);
 }
 
+/**
+ * SKU race guard: the advisory lock serialises seed-vs-seed, but a
+ * non-seed writer (real merchant, admin import) can still create a
+ * seed SKU between the existence check and the insert. That must
+ * read as "already present", never abort the whole seed on the
+ * tenant SKU unique index.
+ */
+function isSkuTakenError(error: unknown): boolean {
+	const candidate = error as { code?: unknown; message?: unknown };
+	if (
+		candidate.code === "PRODUCT_SKU_TAKEN" ||
+		candidate.code === "VARIANT_SKU_TAKEN"
+	) {
+		return true;
+	}
+	const message =
+		typeof candidate.message === "string" ? candidate.message : "";
+	return (
+		message.includes("catalog_products_tenant_id_sku_key") ||
+		message.includes("catalog_product_variants_tenant_id_sku_key") ||
+		/duplicate key.*sku/i.test(message)
+	);
+}
+
+type SeedProductInput = Parameters<ManageProducts["create"]>[1];
+type SeedVariantInput = Parameters<ManageProducts["createVariant"]>[2];
+
+/** Create, or adopt the record a concurrent writer just created. */
+async function createSeedProduct(
+	services: SeedServices,
+	orgId: string,
+	input: SeedProductInput & { sku: string },
+): Promise<{ id: string; barcode?: string; adopted: boolean }> {
+	try {
+		const created = await services.catalog.create(orgId, input);
+		return { id: created.id, barcode: created.barcode, adopted: false };
+	} catch (error) {
+		if (!isSkuTakenError(error)) throw error;
+		for (let page = 1; ; page += 1) {
+			const result = await services.catalog.list(
+				orgId,
+				{},
+				{ page, pageSize: 200 },
+			);
+			const existing = result.items.find(
+				(product) => product.sku === input.sku,
+			);
+			if (existing) {
+				return {
+					id: existing.id,
+					barcode: existing.barcode,
+					adopted: true,
+				};
+			}
+			if (page >= result.totalPages || result.items.length === 0) break;
+		}
+		throw error;
+	}
+}
+
+/** Create variant; null when a concurrent writer took the SKU. */
+async function createSeedVariant(
+	services: SeedServices,
+	orgId: string,
+	productId: string,
+	input: SeedVariantInput,
+): Promise<{ sku: string; barcode?: string } | null> {
+	try {
+		return await services.catalog.createVariant(orgId, productId, input);
+	} catch (error) {
+		if (!isSkuTakenError(error)) throw error;
+		return null;
+	}
+}
+
 function tally(
 	summary: SeedSummary,
 	bucket: "created" | "skipped",
@@ -478,7 +568,39 @@ async function withSeedStockTopUp<T>(
 	}
 }
 
+/**
+ * Public entry: serialise concurrent seeds of the same org across
+ * processes (API auto-seed vs manual seed-demo) with a Postgres
+ * advisory lock keyed by the target org id — deterministic for the
+ * demo slug, so both sides lock the same key before provisioning.
+ * Try-mode (auto-seed) returns lockSkipped instead of erroring.
+ */
 export async function seedDemoData(
+	services: SeedServices,
+	data: SeedData,
+	options: SeedDemoOptions = {},
+): Promise<SeedSummary> {
+	const orgKey =
+		options.orgId?.trim().toLowerCase() ??
+		deterministicSeedOrgId(options.orgSlug ?? "mer-demo");
+	const outcome = await withSeedLock(
+		options.lockDatabase,
+		orgKey,
+		options.lockMode ?? "wait",
+		() => seedDemoDataLocked(services, data, options),
+	);
+	if (!outcome.skipped) return outcome.result;
+	return {
+		orgId: orgKey,
+		orgSlug: options.orgSlug ?? "mer-demo",
+		created: {},
+		skipped: { seedLock: 1 },
+		lockSkipped: true,
+		runtimeMs: 0,
+	};
+}
+
+async function seedDemoDataLocked(
 	services: SeedServices,
 	data: SeedData,
 	options: SeedDemoOptions = {},
@@ -615,7 +737,7 @@ async function seedIntoOrg(
 					attributeValues[key] = String(value);
 				}
 			}
-			const created = await services.catalog.create(orgId, {
+			const created = await createSeedProduct(services, orgId, {
 				sku: productSku,
 				name: seedProduct.name,
 				brandId: seedProduct.brandId,
@@ -627,7 +749,7 @@ async function seedIntoOrg(
 			});
 			productId = created.id;
 			if (created.barcode) legacyIdentity.barcodes.add(created.barcode);
-			tally(summary, "created", "products");
+			tally(summary, created.adopted ? "skipped" : "created", "products");
 		} else {
 			tally(summary, "skipped", "products");
 		}
@@ -646,7 +768,8 @@ async function seedIntoOrg(
 			const attributes: Record<string, string> = {};
 			if (variant.storage) attributes.storage = variant.storage;
 			if (variant.color) attributes.color = variant.color;
-			const createdVariant = await services.catalog.createVariant(
+			const createdVariant = await createSeedVariant(
+				services,
 				orgId,
 				productId,
 				{
@@ -656,6 +779,11 @@ async function seedIntoOrg(
 					compareAtPrice: variant.originalPrice,
 				},
 			);
+			if (!createdVariant) {
+				legacyIdentity.variantSkus.add(variant.sku.toUpperCase());
+				tally(summary, "skipped", "variants");
+				continue;
+			}
 			legacyIdentity.variantSkus.add(createdVariant.sku);
 			if (createdVariant.barcode) {
 				legacyIdentity.barcodes.add(createdVariant.barcode);
@@ -1395,7 +1523,7 @@ async function seedRichDataset(
 	for (const product of dataset.products) {
 		let productId = existingProductIdBySku.get(product.sku);
 		if (!productId) {
-			const created = await services.catalog.create(orgId, {
+			const created = await createSeedProduct(services, orgId, {
 				sku: product.sku,
 				name: product.name,
 				brandId: product.brandId,
@@ -1410,7 +1538,7 @@ async function seedRichDataset(
 			});
 			productId = created.id;
 			if (created.barcode) richIdentity.barcodes.add(created.barcode);
-			tally(summary, "created", "richProducts");
+			tally(summary, created.adopted ? "skipped" : "created", "richProducts");
 		} else {
 			tally(summary, "skipped", "richProducts");
 		}
@@ -1427,7 +1555,8 @@ async function seedRichDataset(
 				tally(summary, "skipped", "richVariants");
 				continue;
 			}
-			const createdVariant = await services.catalog.createVariant(
+			const createdVariant = await createSeedVariant(
+				services,
 				orgId,
 				productId,
 				{
@@ -1454,6 +1583,11 @@ async function seedRichDataset(
 					warrantyMonths: variant.warrantyMonths,
 				},
 			);
+			if (!createdVariant) {
+				richIdentity.variantSkus.add(variant.sku);
+				tally(summary, "skipped", "richVariants");
+				continue;
+			}
 			richIdentity.variantSkus.add(createdVariant.sku);
 			tally(summary, "created", "richVariants");
 		}
@@ -3089,6 +3223,8 @@ async function main(): Promise<void> {
 					process.env.MER_SEED_OWNER_EMAIL?.trim() || undefined,
 				orgId: process.env.MER_SEED_ORG_ID?.trim() || undefined,
 				profile,
+				lockDatabase: db,
+				lockMode: "wait",
 				onCheckpoint: async () => {
 					await flushPersistentStores(db);
 				},
