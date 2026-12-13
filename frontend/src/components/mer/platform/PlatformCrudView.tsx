@@ -76,8 +76,12 @@ const ReactApexChart = dynamic(() => import("react-apexcharts"), {
 });
 
 export interface PlatformField extends CrudField {
-  /** csv → string[] · json → parsed value · number handled by type. */
-  kind?: "csv" | "json";
+  /** csv → string[] · lines → string[] (one entry per line, for
+   *  textarea list fields) · builder → parsed value from a row
+   *  editor (never raw JSON) · number by type. */
+  kind?: "csv" | "lines" | "builder";
+  /** Serialized empty value for builder fields ("[]" / "{}"). */
+  emptyValue?: string;
   /** Dotted row path the edit form reads its initial value from
    *  (e.g. "data.coverImageUrl") when it differs from the field name. */
   valueFrom?: string;
@@ -342,12 +346,21 @@ function displayValue(
     if (value.length === 0) return "—";
     return (
       value
-        .map(item =>
-          item && typeof item === "object"
-            ? localizeSystemName(t, item as SystemNamedRecord) ||
-              String((item as PlatformRow).code ?? "")
-            : displayValue(item, columnKey)
-        )
+        .map(item => {
+          if (!item || typeof item !== "object")
+            return displayValue(item, columnKey);
+          const row = item as PlatformRow;
+          const named =
+            localizeSystemName(t, item as SystemNamedRecord) ||
+            String(row.label ?? row.name ?? row.key ?? row.field ?? row.code ?? "");
+          const suffix =
+            typeof row.type === "string"
+              ? ` (${enumLabel(t, row.type)})`
+              : typeof row.operator === "string"
+                ? ` (${t(`mer.platform.builder.op.${row.operator}`)})`
+                : "";
+          return named ? `${named}${suffix}` : "";
+        })
         .filter(Boolean)
         .join(", ") || "—"
     );
@@ -356,7 +369,19 @@ function displayValue(
     const named = localizeSystemName(t, value as SystemNamedRecord);
     if (named) return named;
     const code = (value as PlatformRow).code;
-    return typeof code === "string" ? code : "—";
+    if (typeof code === "string") return code;
+    const entries = Object.entries(value as PlatformRow).filter(
+      ([, entryValue]) =>
+        entryValue !== null &&
+        entryValue !== undefined &&
+        entryValue !== "" &&
+        typeof entryValue !== "object"
+    );
+    return (
+      entries
+        .map(([key, entryValue]) => `${key}: ${displayValue(entryValue)}`)
+        .join(" · ") || "—"
+    );
   }
   if (typeof value === "string") {
     if (columnKey && ENUM_VALUE_COLUMNS.has(columnKey))
@@ -378,11 +403,13 @@ function toBody(
       continue;
     }
     const text = typeof raw === "string" ? raw.trim() : "";
-    if (text === "") continue;
-    if (field.kind === "csv") {
+    if (text === "" && field.kind !== "builder") continue;
+    if (field.kind === "builder") {
+      body[field.name] = JSON.parse(text || field.emptyValue || "[]");
+    } else if (field.kind === "csv") {
       body[field.name] = text.split(",").map(s => s.trim()).filter(Boolean);
-    } else if (field.kind === "json") {
-      body[field.name] = JSON.parse(text);
+    } else if (field.kind === "lines") {
+      body[field.name] = text.split("\n").map(s => s.trim()).filter(Boolean);
     } else if (field.type === "number") {
       body[field.name] = Number(text);
     } else if (field.type === "date") {
@@ -403,8 +430,13 @@ function initialValues(
     const value = row ? cellValue(row, field.valueFrom ?? field.name) : undefined;
     if (field.type === "checkbox") {
       values[field.name] = value === true;
+    } else if (field.kind === "builder") {
+      values[field.name] =
+        value === undefined || value === null
+          ? (field.emptyValue ?? "[]")
+          : JSON.stringify(value);
     } else if (Array.isArray(value)) {
-      values[field.name] = value.join(", ");
+      values[field.name] = value.join(field.kind === "lines" ? "\n" : ", ");
     } else if (value && typeof value === "object") {
       values[field.name] = JSON.stringify(value, null, 2);
     } else if (field.type === "date" && typeof value === "number") {
@@ -414,33 +446,6 @@ function initialValues(
     }
   }
   return values;
-}
-
-const jsonField = (label: string) => ({
-  validate: (value: string) => {
-    if (!value.trim()) return null;
-    try {
-      JSON.parse(value);
-      return null;
-    } catch {
-      return t("mer.platform.valueIsNotInAValidData", { v0: label });
-    }
-  },
-});
-
-export function platformJsonField(
-  name: string,
-  label: string,
-  extra: Partial<PlatformField> = {}
-): PlatformField {
-  return {
-    name,
-    label,
-    type: "textarea",
-    kind: "json",
-    ...jsonField(label),
-    ...extra,
-  };
 }
 
 export default function PlatformCrudView({
@@ -916,6 +921,11 @@ export default function PlatformCrudView({
         {activeForm && (
           <CrudFormModal
             isOpen
+            size={
+              activeForm.fields.some(field => field.kind === "builder")
+                ? "lg"
+                : undefined
+            }
             title={activeForm.title}
             fields={activeForm.fields}
             initialValues={activeForm.initial}

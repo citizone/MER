@@ -25,6 +25,7 @@ import {
   fmtVnd,
   useOrgId,
 } from "@/components/mer/shared";
+import { ReadableValue } from "@/components/mer/shared/KeyValue";
 import type { PageResult } from "@/lib/mer/api";
 import {
   createCategory,
@@ -2002,16 +2003,14 @@ const PublicSurfaceView = () => {
                           
                           {t("mer.productSeo.blocks")}
                         </h6>
-                        <pre
-                          className="bg-light p-2 fs-11"
-                          style={{ maxHeight: 300, overflow: "auto" }}
+                        <div
+                          className="border rounded p-3 bg-light"
+                          style={{ maxHeight: 420, overflow: "auto" }}
                         >
-                          {JSON.stringify(
-                            (pageResult.page as PublicProductPage).jsonLd,
-                            null,
-                            2
-                          )}
-                        </pre>
+                          <ReadableValue
+                            value={(pageResult.page as PublicProductPage).jsonLd}
+                          />
+                        </div>
                       </React.Fragment>
                     )}
                 </React.Fragment>
@@ -2036,12 +2035,12 @@ const PublicSurfaceView = () => {
                 {brandPage.jsonLd?.length > 0 && (
                   <React.Fragment>
                     <h6 className="mt-3">JSON-LD ({brandPage.jsonLd.length}  {t("mer.productSeo.blocks")}</h6>
-                    <pre
-                      className="bg-light p-2 fs-11"
-                      style={{ maxHeight: 300, overflow: "auto" }}
+                    <div
+                      className="border rounded p-3 bg-light"
+                      style={{ maxHeight: 420, overflow: "auto" }}
                     >
-                      {JSON.stringify(brandPage.jsonLd, null, 2)}
-                    </pre>
+                      <ReadableValue value={brandPage.jsonLd} />
+                    </div>
                   </React.Fragment>
                 )}
               </React.Fragment>
@@ -2099,12 +2098,12 @@ const PublicSurfaceView = () => {
                     <h6 className="mt-3">
                       JSON-LD ({tradeInPage.jsonLd.length}  {t("mer.productSeo.blocks")}
                     </h6>
-                    <pre
-                      className="bg-light p-2 fs-11"
-                      style={{ maxHeight: 300, overflow: "auto" }}
+                    <div
+                      className="border rounded p-3 bg-light"
+                      style={{ maxHeight: 420, overflow: "auto" }}
                     >
-                      {JSON.stringify(tradeInPage.jsonLd, null, 2)}
-                    </pre>
+                      <ReadableValue value={tradeInPage.jsonLd} />
+                    </div>
                   </React.Fragment>
                 )}
               </React.Fragment>

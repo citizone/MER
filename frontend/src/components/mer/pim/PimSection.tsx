@@ -52,6 +52,8 @@ import {
   type ProductProfile,
   type ProfileVersion,
   type PublishBatch,
+  type AttributeDefinition,
+  type AttributeValueType,
   type PublishItemInput,
   type PublishPreview,
 } from "@/lib/mer/pim";
@@ -65,6 +67,13 @@ import {
   fmtVnd,
 } from "@/components/mer/shared";
 import { useTranslation } from "react-i18next";
+import {
+  KeyValueFieldsEditor,
+  ReadableValue,
+  emptyKeyValueRow,
+  keyValueRowsToObject,
+  type KeyValueRow,
+} from "@/components/mer/shared/KeyValue";
 import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -80,12 +89,294 @@ const PROFILE_STATUS: Record<string, { labelKey: string; color: string }> = {
   rejected: { labelKey: "mer.pim.rejected", color: "danger" },
 };
 
-const parseJson = <T,>(text: string, fallback: T): T => {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return fallback;
-  }
+// ── Repeatable row editors (real fields instead of raw JSON) ────────────────
+interface AttributeDefRow {
+  key: string;
+  label: string;
+  type: AttributeValueType;
+  required: boolean;
+  options: string;
+}
+
+const AttributeDefinitionsEditor = ({
+  rows,
+  onChange,
+}: {
+  rows: AttributeDefRow[];
+  onChange: (rows: AttributeDefRow[]) => void;
+}) => {
+  const { t } = useTranslation();
+  const update = (index: number, patch: Partial<AttributeDefRow>) =>
+    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  const keys = rows.map(row => row.key.trim());
+  return (
+    <div>
+      {rows.map((row, index) => {
+        const duplicate =
+          row.key.trim() !== "" &&
+          keys.filter(k => k === row.key.trim()).length > 1;
+        return (
+          <Row className="g-2 mb-2" key={index}>
+            <Col md={2}>
+              <FormGroup className="mb-0">
+                {index === 0 && <Label>{t("mer.pim.attributeKey")}</Label>}
+                <Input
+                  value={row.key}
+                  invalid={duplicate}
+                  placeholder="brand-code"
+                  onChange={e => update(index, { key: e.target.value })}
+                />
+                {duplicate && (
+                  <div className="invalid-feedback d-block">
+                    {t("mer.common.duplicateFieldName")}
+                  </div>
+                )}
+              </FormGroup>
+            </Col>
+            <Col md={3}>
+              <FormGroup className="mb-0">
+                {index === 0 && <Label>{t("mer.pim.attributeLabel")}</Label>}
+                <Input
+                  value={row.label}
+                  onChange={e => update(index, { label: e.target.value })}
+                />
+              </FormGroup>
+            </Col>
+            <Col md={2}>
+              <FormGroup className="mb-0">
+                {index === 0 && <Label>{t("mer.pim.attributeType")}</Label>}
+                <Input
+                  type="select"
+                  value={row.type}
+                  onChange={e =>
+                    update(index, { type: e.target.value as AttributeValueType })
+                  }
+                >
+                  <option value="text">{t("mer.common.fieldTypeText")}</option>
+                  <option value="number">{t("mer.common.fieldTypeNumber")}</option>
+                  <option value="boolean">{t("mer.common.fieldTypeBoolean")}</option>
+                  <option value="select">{t("mer.pim.attributeTypeSelect")}</option>
+                </Input>
+              </FormGroup>
+            </Col>
+            <Col md={3}>
+              <FormGroup className="mb-0">
+                {index === 0 && <Label>{t("mer.pim.optionsCommaSeparated")}</Label>}
+                <Input
+                  value={row.options}
+                  disabled={row.type !== "select"}
+                  onChange={e => update(index, { options: e.target.value })}
+                />
+              </FormGroup>
+            </Col>
+            <Col md={1}>
+              <FormGroup className="mb-0">
+                {index === 0 && <Label>{t("mer.pim.requiredField")}</Label>}
+                <Input
+                  type="select"
+                  value={row.required ? "yes" : "no"}
+                  onChange={e => update(index, { required: e.target.value === "yes" })}
+                >
+                  <option value="yes">{t("mer.common.yes")}</option>
+                  <option value="no">{t("mer.common.no")}</option>
+                </Input>
+              </FormGroup>
+            </Col>
+            <Col md={1} className="d-flex align-items-end">
+              <Button
+                color="light"
+                size="sm"
+                aria-label={t("mer.common.removeRow")}
+                onClick={() =>
+                  onChange(
+                    rows.length > 1
+                      ? rows.filter((_, i) => i !== index)
+                      : [{ key: "", label: "", type: "text", required: false, options: "" }]
+                  )
+                }
+              >
+                <i className="ri-delete-bin-line"></i>
+              </Button>
+            </Col>
+          </Row>
+        );
+      })}
+      <Button
+        color="light"
+        size="sm"
+        onClick={() =>
+          onChange([
+            ...rows,
+            { key: "", label: "", type: "text", required: false, options: "" },
+          ])
+        }
+      >
+        <i className="ri-add-line align-bottom me-1"></i>
+        {t("mer.common.addRow")}
+      </Button>
+    </div>
+  );
+};
+
+interface PriceEntryRow {
+  sku: string;
+  unitPrice: string;
+  compareAtPrice: string;
+}
+
+const PriceEntriesEditor = ({
+  rows,
+  onChange,
+}: {
+  rows: PriceEntryRow[];
+  onChange: (rows: PriceEntryRow[]) => void;
+}) => {
+  const { t } = useTranslation();
+  const update = (index: number, patch: Partial<PriceEntryRow>) =>
+    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  return (
+    <div>
+      {rows.map((row, index) => (
+        <Row className="g-2 mb-2" key={index}>
+          <Col md={4}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.pim.sku")}</Label>}
+              <Input
+                value={row.sku}
+                placeholder="IP15-128-BLK"
+                onChange={e => update(index, { sku: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={3}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.pim.unitPrice")}</Label>}
+              <Input
+                type="number"
+                min={0}
+                value={row.unitPrice}
+                invalid={row.unitPrice !== "" && Number(row.unitPrice) < 0}
+                onChange={e => update(index, { unitPrice: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={3}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.pim.compareAtPrice")}</Label>}
+              <Input
+                type="number"
+                min={0}
+                value={row.compareAtPrice}
+                invalid={row.compareAtPrice !== "" && Number(row.compareAtPrice) < 0}
+                onChange={e => update(index, { compareAtPrice: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={2} className="d-flex align-items-end">
+            <Button
+              color="light"
+              size="sm"
+              aria-label={t("mer.common.removeRow")}
+              onClick={() =>
+                onChange(
+                  rows.length > 1
+                    ? rows.filter((_, i) => i !== index)
+                    : [{ sku: "", unitPrice: "", compareAtPrice: "" }]
+                )
+              }
+            >
+              <i className="ri-delete-bin-line"></i>
+            </Button>
+          </Col>
+        </Row>
+      ))}
+      <Button
+        color="light"
+        size="sm"
+        onClick={() =>
+          onChange([...rows, { sku: "", unitPrice: "", compareAtPrice: "" }])
+        }
+      >
+        <i className="ri-add-line align-bottom me-1"></i>
+        {t("mer.common.addRow")}
+      </Button>
+    </div>
+  );
+};
+
+const PublishItemsEditor = ({
+  rows,
+  onChange,
+}: {
+  rows: PublishItemInput[];
+  onChange: (rows: PublishItemInput[]) => void;
+}) => {
+  const { t } = useTranslation();
+  const update = (index: number, patch: Partial<PublishItemInput>) =>
+    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  return (
+    <div>
+      {rows.map((row, index) => (
+        <Row className="g-2 mb-2" key={index}>
+          <Col md={4}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.common.productId")}</Label>}
+              <Input
+                value={row.productId}
+                onChange={e => update(index, { productId: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={3}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.pim.sku")}</Label>}
+              <Input
+                value={row.sku}
+                placeholder="IP15-128-BLK"
+                onChange={e => update(index, { sku: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={3}>
+            <FormGroup className="mb-0">
+              {index === 0 && <Label>{t("mer.pim.channel")}</Label>}
+              <Input
+                value={row.channel}
+                placeholder="shopee / lazada / website"
+                onChange={e => update(index, { channel: e.target.value })}
+              />
+            </FormGroup>
+          </Col>
+          <Col md={2} className="d-flex align-items-end">
+            <Button
+              color="light"
+              size="sm"
+              aria-label={t("mer.common.removeRow")}
+              onClick={() =>
+                onChange(
+                  rows.length > 1
+                    ? rows.filter((_, i) => i !== index)
+                    : [{ productId: "", sku: "", channel: "shopee" }]
+                )
+              }
+            >
+              <i className="ri-delete-bin-line"></i>
+            </Button>
+          </Col>
+        </Row>
+      ))}
+      <Button
+        color="light"
+        size="sm"
+        onClick={() =>
+          onChange([...rows, { productId: "", sku: "", channel: "shopee" }])
+        }
+      >
+        <i className="ri-add-line align-bottom me-1"></i>
+        {t("mer.common.addRow")}
+      </Button>
+    </div>
+  );
 };
 
 // ── Attribute sets (configuration) ─────────────────────────────────────────
@@ -98,9 +389,9 @@ const AttributeSetsView = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
-  const [attributesJson, setAttributesJson] = useState(
-    t("mer.pim.keyBrandLabelBrandTypeTextRequired")
-  );
+  const [attributeRows, setAttributeRows] = useState<AttributeDefRow[]>([
+    { key: "brand", label: t("mer.pim.exampleBrandLabel"), type: "text", required: true, options: "" },
+  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,7 +416,24 @@ const AttributeSetsView = () => {
       await createAttributeSet(orgId, {
         name,
         category: category || undefined,
-        attributes: parseJson(attributesJson, []),
+        attributes: attributeRows
+          .filter(row => row.key.trim() && row.label.trim())
+          .map(
+            (row): AttributeDefinition => ({
+              key: row.key.trim(),
+              label: row.label.trim(),
+              type: row.type,
+              required: row.required,
+              ...(row.type === "select"
+                ? {
+                    options: row.options
+                      .split(",")
+                      .map(option => option.trim())
+                      .filter(Boolean),
+                  }
+                : {}),
+            })
+          ),
       });
       setNotice(t("mer.pim.attributeSetCreated"));
       setName("");
@@ -156,17 +464,6 @@ const AttributeSetsView = () => {
                 <Input value={category} onChange={e => setCategory(e.target.value)} />
               </FormGroup>
             </Col>
-            <Col md={5}>
-              <FormGroup className="mb-0">
-                <Label>{t("mer.pim.attributesJsonKeyLabelTypeRequiredOptions")}</Label>
-                <Input
-                  type="textarea"
-                  rows={2}
-                  value={attributesJson}
-                  onChange={e => setAttributesJson(e.target.value)}
-                />
-              </FormGroup>
-            </Col>
             <Col md={2} className="d-flex align-items-end">
               <Button color="primary" onClick={create} disabled={!name}>
                 
@@ -174,6 +471,10 @@ const AttributeSetsView = () => {
               </Button>
             </Col>
           </Row>
+          <FormGroup className="mb-3">
+            <Label>{t("mer.pim.attributeDefinitions")}</Label>
+            <AttributeDefinitionsEditor rows={attributeRows} onChange={setAttributeRows} />
+          </FormGroup>
           {loading ? (
             <Spinner size="sm" />
           ) : (
@@ -231,7 +532,9 @@ const ProfilesView = () => {
   const [attributeSetId, setAttributeSetId] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [longDescription, setLongDescription] = useState("");
-  const [attributesJson, setAttributesJson] = useState("{}");
+  const [attributeValueRows, setAttributeValueRows] = useState<KeyValueRow[]>([
+    emptyKeyValueRow(),
+  ]);
   const [mediaUrl, setMediaUrl] = useState("");
 
   const [selected, setSelected] = useState<ProductProfile | null>(null);
@@ -273,7 +576,7 @@ const ProfilesView = () => {
         attributeSetId: attributeSetId || undefined,
         shortDescription: shortDescription || undefined,
         longDescription: longDescription || undefined,
-        attributes: parseJson<Record<string, unknown>>(attributesJson, {}),
+        attributes: keyValueRowsToObject(attributeValueRows),
         media: mediaUrl ? [{ kind: "image", url: mediaUrl }] : [],
       });
       setNotice(t("mer.pim.profileSavedVersionValueCompletenessValue", { v0: saved.version, v1: saved.completeness }));
@@ -358,12 +661,6 @@ const ProfilesView = () => {
                 <Input value={shortDescription} onChange={e => setShortDescription(e.target.value)} />
               </FormGroup>
             </Col>
-            <Col md={3}>
-              <FormGroup className="mb-0">
-                <Label>{t("mer.pim.attributesJson")}</Label>
-                <Input value={attributesJson} onChange={e => setAttributesJson(e.target.value)} />
-              </FormGroup>
-            </Col>
             <Col md={2}>
               <FormGroup className="mb-0">
                 <Label>{t("mer.pim.mainImageUrl")}</Label>
@@ -377,6 +674,14 @@ const ProfilesView = () => {
               </Button>
             </Col>
           </Row>
+          <FormGroup className="mb-3">
+            <Label>{t("mer.pim.attributeValues")}</Label>
+            <KeyValueFieldsEditor
+              rows={attributeValueRows}
+              onChange={setAttributeValueRows}
+              namePlaceholder="brand-code"
+            />
+          </FormGroup>
           <FormGroup className="mb-3" style={{ maxWidth: 360 }}>
             <Label>{t("mer.pim.longDescription")}</Label>
             <Input
@@ -532,14 +837,14 @@ const ProfilesView = () => {
                   {effective.effective.title ?? t("mer.pim.originalTitle")} —{" "}
                   {effective.effective.shortDescription ?? "—"}
                 </p>
-                <p className="text-muted fs-13 mb-0">
-                  
-                  {t("mer.pim.effectiveAttributes")} {JSON.stringify(effective.effective.attributes)} · Media:{" "}
-                  {effective.effective.media.length}  {t("mer.pim.items")}
+                <p className="text-muted fs-13 mb-1">
+                  {t("mer.pim.effectiveAttributes")} Media:{" "}
+                  {effective.effective.media.length} {t("mer.pim.items")}
                   {effective.channelProfile
                     ? t("mer.pim.hasChannelOverrideVValue", { v0: effective.channelProfile.version })
                     : t("mer.pim.noChannelOverrideYet")}
                 </p>
+                <ReadableValue value={effective.effective.attributes} />
               </div>
             )}
             <h6>{t("mer.pim.versionHistory")}</h6>
@@ -736,9 +1041,9 @@ const PriceListsView = () => {
   const [scopeChannel, setScopeChannel] = useState("");
   const [scopeBranch, setScopeBranch] = useState("");
   const [scopeSegment, setScopeSegment] = useState("");
-  const [entriesJson, setEntriesJson] = useState(
-    '[{"sku":"IP15-128-BLK","unitPrice":20990000,"compareAtPrice":22990000}]'
-  );
+  const [entryRows, setEntryRows] = useState<PriceEntryRow[]>([
+    { sku: "IP15-128-BLK", unitPrice: "20990000", compareAtPrice: "22990000" },
+  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -768,7 +1073,15 @@ const PriceListsView = () => {
           branchId: scopeBranch || undefined,
           segmentId: scopeSegment || undefined,
         },
-        entries: parseJson(entriesJson, []),
+        entries: entryRows
+          .filter(row => row.sku.trim())
+          .map(row => ({
+            sku: row.sku.trim(),
+            unitPrice: Number(row.unitPrice) || 0,
+            ...(row.compareAtPrice.trim()
+              ? { compareAtPrice: Number(row.compareAtPrice) || 0 }
+              : {}),
+          })),
       });
       setNotice(t("mer.pim.priceListCreated"));
       setName("");
@@ -835,13 +1148,8 @@ const PriceListsView = () => {
             </Col>
           </Row>
           <FormGroup className="mb-3">
-            <Label>{t("mer.pim.priceRowsJsonSkuUnitpriceCompareatprice")}</Label>
-            <Input
-              type="textarea"
-              rows={2}
-              value={entriesJson}
-              onChange={e => setEntriesJson(e.target.value)}
-            />
+            <Label>{t("mer.pim.priceRows")}</Label>
+            <PriceEntriesEditor rows={entryRows} onChange={setEntryRows} />
           </FormGroup>
           {loading ? (
             <Spinner size="sm" />
@@ -1125,9 +1433,9 @@ const ChannelRuleSetsView = () => {
 const PublishBatchesView = () => {
   const { t } = useTranslation();
   const orgId = pimOrgId();
-  const [itemsJson, setItemsJson] = useState(
-    '[{"productId":"","sku":"IP15-128-BLK","channel":"shopee"}]'
-  );
+  const [itemRows, setItemRows] = useState<PublishItemInput[]>([
+    { productId: "", sku: "IP15-128-BLK", channel: "shopee" },
+  ]);
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [page, setPage] = useState<PageResult<PublishBatch> | null>(null);
   const [pageNo, setPageNo] = useState(1);
@@ -1152,7 +1460,8 @@ const PublishBatchesView = () => {
     void load();
   }, [load]);
 
-  const items = (): PublishItemInput[] => parseJson<PublishItemInput[]>(itemsJson, []);
+  const items = (): PublishItemInput[] =>
+    itemRows.filter(row => row.productId.trim() || row.sku.trim());
 
   const runPreview = async () => {
     setError(null);
@@ -1209,13 +1518,8 @@ const PublishBatchesView = () => {
             {t("mer.pim.onlyApprovedProfilesCanBePublishedEach")}
           </p>
           <FormGroup className="mb-3">
-            <Label>{t("mer.pim.publishItemsJsonProductidSkuChannel")}</Label>
-            <Input
-              type="textarea"
-              rows={3}
-              value={itemsJson}
-              onChange={e => setItemsJson(e.target.value)}
-            />
+            <Label>{t("mer.pim.publishItems")}</Label>
+            <PublishItemsEditor rows={itemRows} onChange={setItemRows} />
           </FormGroup>
           <div className="d-flex gap-2 mb-3">
             <Button color="info" onClick={() => void runPreview()}>

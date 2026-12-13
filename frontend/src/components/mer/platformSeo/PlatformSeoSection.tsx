@@ -125,6 +125,13 @@ import {
   type UrlIndexRecord,
 } from "@/lib/mer/platformSeo";
 import { useTranslation } from "react-i18next";
+import {
+  KeyValueFieldsEditor,
+  ReadableValue,
+  keyValueRowsToObject,
+  resultSummaryText,
+  type KeyValueRow,
+} from "@/components/mer/shared/KeyValue";
 import { enumLabel } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -148,9 +155,12 @@ const t = (key: string, options?: Record<string, unknown>): string =>
 // ─────────────────────────────────────────────────────────────────────────────
 
 const Json = ({ value }: { value: unknown }) => (
-  <pre className="fs-12 bg-light p-3 rounded mb-0" style={{ maxHeight: 320, overflow: "auto" }}>
-    {JSON.stringify(value, null, 2)}
-  </pre>
+  <div
+    className="border rounded p-3 bg-light"
+    style={{ maxHeight: 420, overflow: "auto" }}
+  >
+    <ReadableValue value={value} />
+  </div>
 );
 
 const useLoad = <T,>(fn: () => Promise<T>, deps: unknown[]) => {
@@ -942,7 +952,15 @@ const SchemaView = () => {
   const orgId = useOrgId(platformSeoOrgId);
   const { data: registry, error, reload } = useLoad(() => listSchemaRegistry(orgId), [orgId]);
   const [form, setForm] = useState({ entityType: "", schemaType: "", requiredFields: "" });
-  const [validateForm, setValidateForm] = useState({ entityType: "product", jsonLd: t("mer.platformSeo.nameXiaomi14Phone") });
+  const [validateForm, setValidateForm] = useState({
+    entityType: "product",
+    schemaType: "Product",
+    name: t("mer.platformSeo.exampleProductName"),
+  });
+  const [validateRows, setValidateRows] = useState<KeyValueRow[]>([
+    { name: "description", type: "text", value: "" },
+    { name: "url", type: "text", value: "" },
+  ]);
   const [renderForm, setRenderForm] = useState({ entityType: "product", entityId: "" });
   const [result, setResult] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -998,19 +1016,81 @@ const SchemaView = () => {
           <Row>
             <Col md={6}>
               <FormGroup>
-                <Label>{t("mer.platformSeo.validateJsonLdType")} {validateForm.entityType})</Label>
-                <Input type="textarea" rows={6} value={validateForm.jsonLd} onChange={e => setValidateForm({ ...validateForm, jsonLd: e.target.value })} />
+                <Label>{t("mer.platformSeo.validateStructuredData")}</Label>
+                <Row className="g-2 mb-2">
+                  <Col md={4}>
+                    <Label>{t("mer.platformSeo.entityType")}</Label>
+                    <Input
+                      value={validateForm.entityType}
+                      onChange={e =>
+                        setValidateForm({ ...validateForm, entityType: e.target.value })
+                      }
+                    />
+                  </Col>
+                  <Col md={4}>
+                    <Label>{t("mer.common.schemaType")}</Label>
+                    <Input
+                      type="select"
+                      value={validateForm.schemaType}
+                      onChange={e =>
+                        setValidateForm({ ...validateForm, schemaType: e.target.value })
+                      }
+                    >
+                      {[
+                        "Product",
+                        "Organization",
+                        "LocalBusiness",
+                        "FAQPage",
+                        "BreadcrumbList",
+                        "WebSite",
+                        "Article",
+                        "ItemList",
+                      ].map(schemaType => (
+                        <option key={schemaType} value={schemaType}>
+                          {schemaType}
+                        </option>
+                      ))}
+                    </Input>
+                  </Col>
+                  <Col md={4}>
+                    <Label>{t("mer.platformSeo.schemaName")}</Label>
+                    <Input
+                      value={validateForm.name}
+                      onChange={e =>
+                        setValidateForm({ ...validateForm, name: e.target.value })
+                      }
+                    />
+                  </Col>
+                </Row>
+                <Label>{t("mer.platformSeo.schemaProperties")}</Label>
+                <KeyValueFieldsEditor
+                  rows={validateRows}
+                  onChange={setValidateRows}
+                  namePlaceholder="description"
+                />
               </FormGroup>
               <Button
                 color="primary"
                 outline
+                disabled={!validateForm.entityType || !validateForm.name}
                 onClick={() =>
                   void (async () => {
-                    try {
-                      setResult(await validateJsonLd(orgId, { entityType: validateForm.entityType, jsonLd: JSON.parse(validateForm.jsonLd) }));
-                    } catch {
-                      setResult({ valid: false, errors: [{ field: "json", message: t("mer.platformSeo.invalidJson") }] });
-                    }
+                    const properties = Object.fromEntries(
+                      Object.entries(keyValueRowsToObject(validateRows)).filter(
+                        ([, value]) => value !== ""
+                      )
+                    );
+                    setResult(
+                      await validateJsonLd(orgId, {
+                        entityType: validateForm.entityType,
+                        jsonLd: {
+                          "@context": "https://schema.org",
+                          "@type": validateForm.schemaType,
+                          name: validateForm.name,
+                          ...properties,
+                        },
+                      })
+                    );
                   })()
                 }
               >
@@ -1351,7 +1431,7 @@ const IndexationView = () => {
               onClick={() =>
                 void (async () => {
                   const r = await runIndexationCrawl(orgId);
-                  setNotice(t("mer.platformSeo.indexCrawlRunValue", { v0: JSON.stringify(r) }));
+                  setNotice(t("mer.platformSeo.indexCrawlRunValue", { v0: resultSummaryText(r, t) }));
                   await load();
                 })()
               }
@@ -1469,7 +1549,7 @@ const SearchConsoleView = () => {
               onClick={() =>
                 void (async () => {
                   const r = await syncSearchConsole(orgId, { domain });
-                  setNotice(t("mer.platformSeo.searchConsoleSyncedValue", { v0: JSON.stringify(r) }));
+                  setNotice(t("mer.platformSeo.searchConsoleSyncedValue", { v0: resultSummaryText(r, t) }));
                 })()
               }
             >
@@ -1482,7 +1562,7 @@ const SearchConsoleView = () => {
               onClick={() =>
                 void (async () => {
                   const r = await syncSerp(orgId, { domain });
-                  setNotice(t("mer.platformSeo.serpSyncedValue", { v0: JSON.stringify(r) }));
+                  setNotice(t("mer.platformSeo.serpSyncedValue", { v0: resultSummaryText(r, t) }));
                 })()
               }
             >
@@ -1495,7 +1575,7 @@ const SearchConsoleView = () => {
               onClick={() =>
                 void (async () => {
                   const r = await evaluateSerpAlerts(orgId, new Date().toISOString().slice(0, 10));
-                  setNotice(t("mer.platformSeo.serpAlertEvaluationValue", { v0: JSON.stringify(r) }));
+                  setNotice(t("mer.platformSeo.serpAlertEvaluationValue", { v0: resultSummaryText(r, t) }));
                 })()
               }
             >
@@ -1900,7 +1980,7 @@ const SearchboxView = () => {
               onClick={() =>
                 void (async () => {
                   const r = await validateSearchbox(orgId);
-                  setNotice(t("mer.platformSeo.searchactionCheckValue", { v0: JSON.stringify(r) }));
+                  setNotice(t("mer.platformSeo.searchactionCheckValue", { v0: resultSummaryText(r, t) }));
                 })()
               }
             >

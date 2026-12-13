@@ -718,7 +718,33 @@ function InboxSection() {
         })
         .join("\n");
     }
-    if (typeof value === "object") return JSON.stringify(value, null, 2);
+    if (typeof value === "object") {
+      // Nested payload (order items, listing fields...) as readable
+      // "Label: value" lines instead of raw JSON.
+      const lines: string[] = [];
+      const walk = (node: unknown, prefix: string) => {
+        if (node === null || node === undefined || node === "") return;
+        if (Array.isArray(node)) {
+          node.forEach((entry, index) =>
+            walk(entry, prefix ? `${prefix} ${index + 1}` : `${index + 1}`)
+          );
+          return;
+        }
+        if (typeof node === "object") {
+          for (const [childKey, child] of Object.entries(
+            node as Record<string, unknown>
+          )) {
+            walk(child, prefix ? `${prefix} · ${detailFieldLabel(childKey)}` : detailFieldLabel(childKey));
+          }
+          return;
+        }
+        lines.push(
+          `${prefix}: ${typeof node === "boolean" ? (node ? t("mer.platform.yes") : t("mer.platform.no")) : String(node)}`
+        );
+      };
+      walk(value, "");
+      return lines.join("\n") || "—";
+    }
     return String(value);
   };
 

@@ -25,6 +25,13 @@ import {
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
 import {
+  KeyValueFieldsEditor,
+  ReadableValue,
+  keyValueRowsToObject,
+  resultSummaryText,
+  type KeyValueRow,
+} from "@/components/mer/shared/KeyValue";
+import {
   automationOrgId,
   createApiKey,
   createRule,
@@ -75,7 +82,7 @@ const ApiKeysView = () => {
   const [form, setForm] = useState({ name: "", scopes: "", rateLimitPerMinute: "60" });
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [verifyValue, setVerifyValue] = useState("");
-  const [verifyResult, setVerifyResult] = useState<string | null>(null);
+  const [verifyResult, setVerifyResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -222,7 +229,7 @@ const ApiKeysView = () => {
                 void (async () => {
                   try {
                     const r = await verifyApiKey(orgId, verifyValue);
-                    setVerifyResult(JSON.stringify(r));
+                    setVerifyResult(r);
                   } catch (e) {
                     setError(errText(e, t("mer.automation.couldNotCheckTheKey")));
                   }
@@ -233,7 +240,7 @@ const ApiKeysView = () => {
               {t("mer.automation.validate")}
             </Button>
           </div>
-          {verifyResult && <p className="fs-13 mt-2 mb-0">{verifyResult}</p>}
+          {verifyResult && (<div className="mt-3"><ReadableValue value={verifyResult} /></div>)}
         </CardBody>
       </Card>
     </React.Fragment>
@@ -530,7 +537,7 @@ const RulesView = () => {
                   <td className="fs-12">{r.triggerEventType}</td>
                   <td className="fs-12">
                     {r.condition
-                      ? `${r.condition.field} ${r.condition.operator} ${JSON.stringify(r.condition.value)}`
+                      ? `${r.condition.field} ${r.condition.operator} ${Array.isArray(r.condition.value) ? r.condition.value.join(", ") : String(r.condition.value ?? "—")}`
                       : "—"}
                   </td>
                   <td>{r.action.type}</td>
@@ -648,7 +655,9 @@ const EventsView = () => {
   const { t } = useTranslation();
   const orgId = useOrgId(automationOrgId);
   const [type, setType] = useState("pos.order.completed");
-  const [payload, setPayload] = useState('{\n  "total": 52000000\n}');
+  const [payloadRows, setPayloadRows] = useState<KeyValueRow[]>([
+    { name: "total", type: "number", value: "52000000" },
+  ]);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -658,9 +667,13 @@ const EventsView = () => {
     setError(null);
     setResult(null);
     try {
-      const parsed = JSON.parse(payload);
-      const r = await handleEvent(orgId, { type, payload: parsed });
-      setResult(t("mer.automation.eventProcessedValue", { v0: JSON.stringify(r) }));
+      const r = await handleEvent(orgId, {
+        type,
+        payload: keyValueRowsToObject(payloadRows),
+      });
+      setResult(
+        t("mer.automation.eventProcessedValue", { v0: resultSummaryText(r, t) })
+      );
     } catch (e) {
       setError(errText(e, t("mer.automation.couldNotProcessTheEventCheckThe")));
     } finally {
@@ -680,8 +693,12 @@ const EventsView = () => {
             <Input value={type} onChange={e => setType(e.target.value)} />
           </FormGroup>
           <FormGroup>
-            <Label>Payload (JSON)</Label>
-            <Input type="textarea" rows={6} value={payload} onChange={e => setPayload(e.target.value)} />
+            <Label>{t("mer.automation.eventData")}</Label>
+            <KeyValueFieldsEditor
+              rows={payloadRows}
+              onChange={setPayloadRows}
+              namePlaceholder="total"
+            />
           </FormGroup>
           <Button color="primary" disabled={busy || !type} onClick={() => void submit()}>
             {busy ? <Spinner size="sm" /> : t("mer.automation.processEvent")}

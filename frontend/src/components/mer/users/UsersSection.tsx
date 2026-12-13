@@ -135,7 +135,7 @@ const AccountsView = () => {
   const [duplicateId, setDuplicateId] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
-  const [mfaEnrollInfo, setMfaEnrollInfo] = useState<string | null>(null);
+  const [mfaEnrollInfo, setMfaEnrollInfo] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editing, setEditing] = useState<AccountView | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -697,7 +697,18 @@ const AccountsView = () => {
                 <hr />
                 <h6>MFA (TOTP)</h6>
                 {mfaEnrollInfo && (
-                  <p className="fs-12 text-break">{mfaEnrollInfo}</p>
+                  <div className="fs-13 mb-2">
+                    <div>
+                      <span className="text-muted">{t("mer.users.mfaSecretKey")}: </span>
+                      <code className="text-break">{mfaEnrollInfo.secret}</code>
+                    </div>
+                    <div>
+                      <span className="text-muted">{t("mer.users.mfaSetupLink")}: </span>
+                      <a href={mfaEnrollInfo.otpauthUrl} className="text-break">
+                        {mfaEnrollInfo.otpauthUrl}
+                      </a>
+                    </div>
+                  </div>
                 )}
                 <div className="d-flex gap-2 flex-wrap align-items-end">
                   <Button
@@ -708,10 +719,7 @@ const AccountsView = () => {
                       void (async () => {
                         setBusy(true);
                         try {
-                          const info = await enrollMfa(orgId, selected.id);
-                          setMfaEnrollInfo(
-                            t("mer.users.mfaEnrolmentInformationValue", { v0: JSON.stringify(info) })
-                          );
+                          setMfaEnrollInfo(await enrollMfa(orgId, selected.id));
                         } catch (e) {
                           setError(errText(e, t("mer.users.couldNotEnrolMfa")));
                         } finally {

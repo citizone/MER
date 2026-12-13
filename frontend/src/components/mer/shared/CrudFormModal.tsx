@@ -39,7 +39,8 @@ export type CrudFieldType =
   | "textarea"
   | "date"
   | "password"
-  | "checkbox";
+  | "checkbox"
+  | "custom";
 
 export interface CrudField {
   name: string;
@@ -59,6 +60,21 @@ export interface CrudField {
   patternMessage?: string;
   /** Extra validation; return a localised message or null when valid. */
   validate?: (value: string, values: CrudFormValues) => string | null;
+  /** Show this field only when the predicate passes for the current
+   *  form values (e.g. fields that depend on a selected kind/type).
+   *  Hidden fields are neither rendered nor validated; their values
+   *  stay in the submitted values object, so body builders must only
+   *  read the fields relevant to the selected kind/type. */
+  visibleWhen?: (values: CrudFormValues) => boolean;
+  /** Custom editor (type "custom"), e.g. a row builder. The value
+   *  stays a string in form state; the editor owns its shape. */
+  render?: (ctx: {
+    value: string;
+    onChange: (value: string) => void;
+    values: CrudFormValues;
+    error?: string;
+    disabled?: boolean;
+  }) => React.ReactNode;
 }
 
 export type CrudFormValues = Record<string, string | boolean>;
@@ -161,6 +177,7 @@ export function CrudFormModal({
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
     for (const field of fields) {
+      if (field.visibleWhen && !field.visibleWhen(values)) continue;
       const message = validateField(field, values);
       if (message) nextErrors[field.name] = message;
     }
@@ -198,7 +215,9 @@ export function CrudFormModal({
             </Alert>
           )}
           <Row>
-            {fields.map(field => {
+            {fields
+              .filter(field => !field.visibleWhen || field.visibleWhen(values))
+              .map(field => {
               const value = values[field.name];
               const error = errors[field.name];
               const inputId = `crud-field-${field.name}`;
@@ -233,7 +252,15 @@ export function CrudFormModal({
                           <span className="text-danger"> *</span>
                         )}
                       </Label>
-                      {field.type === "select" ? (
+                      {field.type === "custom" && field.render ? (
+                        field.render({
+                          value: typeof value === "string" ? value : "",
+                          onChange: next => setValue(field.name, next),
+                          values,
+                          error,
+                          disabled: field.disabled || busy,
+                        })
+                      ) : field.type === "select" ? (
                         <Input
                           type="select"
                           id={inputId}
