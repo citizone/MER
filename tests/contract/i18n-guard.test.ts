@@ -92,6 +92,11 @@ const ALLOWLIST = [
 	// SEO metadata; BlogSection holds the language autonym option.
 	"apps/web/components/site/pillars-data.ts",
 	"apps/web/components/site/pillars.tsx",
+	// MER Tech cart/checkout: bilingual { vi, en } pairs via pick(),
+	// same pattern as pillars.tsx; SEO metadata vi canonical.
+	"apps/web/components/site/tech-cart.tsx",
+	"apps/web/app/mer-tech/gio-hang/",
+	"apps/web/app/mer-tech/thanh-toan/",
 	"apps/web/components/site/pillar-forms.tsx",
 	"apps/web/app/mer-tech/",
 	"apps/web/app/mer-market/",

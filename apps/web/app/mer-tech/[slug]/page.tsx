@@ -21,6 +21,14 @@ const AVAILABILITY: Record<string, string> = {
 	preorder: "https://schema.org/PreOrder",
 };
 
+/* schema.org itemCondition, only for conditions the admin published. */
+const ITEM_CONDITION: Record<string, string> = {
+	new: "https://schema.org/NewCondition",
+	used: "https://schema.org/UsedCondition",
+	refurbished: "https://schema.org/RefurbishedCondition",
+	"like-new": "https://schema.org/UsedCondition",
+};
+
 async function loadProduct(slug: string) {
 	const content = await fetchMerPlatformContent();
 	const products = techProducts(content);
@@ -66,47 +74,98 @@ export default async function MerTechProductPage({
 				item.category === product.category,
 		)
 		.slice(0, 6);
+	const productUrl = `${SITE_URL}/mer-tech/${product.slug}`;
+	const imageUrl = cover.startsWith("http") ? cover : `${SITE_URL}${cover}`;
 	return (
 		<>
-			{product.priceVnd ? (
-				<JsonLd
-					data={{
-						"@context": "https://schema.org",
-						"@type": "Product",
-						name: product.title,
-						description: product.summary || product.title,
-						url: `${SITE_URL}/mer-tech/${product.slug}`,
-						image: cover.startsWith("http")
-							? cover
-							: `${SITE_URL}${cover}`,
-						...(product.brand
-							? {
-									brand: {
-										"@type": "Brand",
-										name: product.brand,
+			{/* Product structured data from published admin fields only:
+			    no price means no offer, and ratings/reviews are never
+			    invented. */}
+			<JsonLd
+				data={{
+					"@context": "https://schema.org",
+					"@type": "Product",
+					name: product.title,
+					description: product.summary || product.title,
+					url: productUrl,
+					image: imageUrl,
+					...(product.brand
+						? {
+								brand: {
+									"@type": "Brand",
+									name: product.brand,
+								},
+							}
+						: {}),
+					...(category ? { category: category.label.vi } : {}),
+					...(product.priceVnd
+						? {
+								offers: {
+									"@type": "Offer",
+									url: productUrl,
+									priceCurrency: "VND",
+									price: product.priceVnd,
+									...(AVAILABILITY[product.stockStatus]
+										? {
+												availability:
+													AVAILABILITY[
+														product.stockStatus
+													],
+											}
+										: {}),
+									...(ITEM_CONDITION[product.condition]
+										? {
+												itemCondition:
+													ITEM_CONDITION[
+														product.condition
+													],
+											}
+										: {}),
+									seller: {
+										"@type": "Organization",
+										name: "MER Tech",
 									},
-								}
-							: {}),
-						...(category ? { category: category.label.vi } : {}),
-						offers: {
-							"@type": "Offer",
-							url: `${SITE_URL}/mer-tech/${product.slug}`,
-							priceCurrency: "VND",
-							price: product.priceVnd,
-							...(AVAILABILITY[product.stockStatus]
-								? {
-										availability:
-											AVAILABILITY[product.stockStatus],
-									}
-								: {}),
-							seller: {
-								"@type": "Organization",
-								name: "MER Tech",
-							},
+								},
+							}
+						: {}),
+				}}
+			/>
+			<JsonLd
+				data={{
+					"@context": "https://schema.org",
+					"@type": "BreadcrumbList",
+					itemListElement: [
+						{
+							"@type": "ListItem",
+							position: 1,
+							name: "Trang chủ",
+							item: SITE_URL,
 						},
-					}}
-				/>
-			) : null}
+						{
+							"@type": "ListItem",
+							position: 2,
+							name: "MER Tech",
+							item: `${SITE_URL}/mer-tech`,
+						},
+						...(category
+							? [
+									{
+										"@type": "ListItem",
+										position: 3,
+										name: category.label.vi,
+										item: `${SITE_URL}/mer-tech?danh-muc=${category.slug}`,
+									},
+								]
+							: []),
+						{
+							"@type": "ListItem",
+							position: category ? 4 : 3,
+							name: product.title,
+							item: productUrl,
+						},
+					],
+				}}
+			/>
 			<TechDetailView
 				product={product}
 				related={related}
