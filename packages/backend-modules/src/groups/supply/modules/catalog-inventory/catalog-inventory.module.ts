@@ -111,6 +111,8 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 					registerCode: (tenantId, sku, code) => {
 						labels.registerBarcode(tenantId, sku, code);
 					},
+					replaceCode: (tenantId, sku, rejectedCode) =>
+						labels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
 					ownerOf: (tenantId, code) =>
 						labels.findSkuByBarcode(tenantId, code),
 				});

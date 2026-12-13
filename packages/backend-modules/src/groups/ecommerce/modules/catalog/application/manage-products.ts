@@ -1740,7 +1740,32 @@ export class ManageProducts {
 			return code
 		}
 		if (this.barcodeRegistry) {
-			return this.barcodeRegistry.ensureCode(tenantId, sku)
+			let code = this.barcodeRegistry.ensureCode(tenantId, sku)
+			// Registry/catalog divergence (partial seed, restore, or a
+			// snapshot flush that missed the registry) can leave the
+			// registry sequence pointing at codes another catalog record
+			// already carries — the DB unique index then kills the
+			// insert (observed seeding MER-REAL-DT-IP17PM). Walk to the
+			// next free code instead of failing the create.
+			for (let attempt = 0; attempt < 100_000; attempt += 1) {
+				const owners = await this.barcodeOwners(tenantId, code)
+				if (owners.every((owner) => owner.sku === sku)) return code
+				if (!this.barcodeRegistry.replaceCode) {
+					throw new ApiError(
+						"BARCODE_TAKEN",
+						`Barcode ${code} already belongs to SKU ${owners[0]?.sku}`,
+						409,
+						{ barcode: code, sku: owners[0]?.sku },
+					)
+				}
+				code = this.barcodeRegistry.replaceCode(tenantId, sku, code)
+			}
+			throw new ApiError(
+				"BARCODE_TAKEN",
+				`No free barcode available for SKU ${sku}`,
+				409,
+				{ sku },
+			)
 		}
 		return undefined
 	}
@@ -1763,6 +1788,42 @@ export class ManageProducts {
 		await this.assertBarcodeFree(tenantId, code, self)
 		this.barcodeRegistry?.registerCode(tenantId, sku, code)
 		return code
+	}
+
+	/** Every catalog record (product or variant) carrying `code`. */
+	private async barcodeOwners(
+		tenantId: string,
+		code: string,
+	): Promise<{ sku: string; productId?: string; variantId?: string }[]> {
+		if (this.products.findBarcodeOwners) {
+			return this.products.findBarcodeOwners(tenantId, code)
+		}
+		const owners: { sku: string; productId?: string; variantId?: string }[] =
+			[]
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{},
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				if (product.barcode === code) {
+					owners.push({ sku: product.sku, productId: product.id })
+				}
+				for (const variant of await this.products.listVariants(
+					tenantId,
+					product.id,
+				)) {
+					if (variant.barcode === code) {
+						owners.push({ sku: variant.sku, variantId: variant.id })
+					}
+				}
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+		return owners
 	}
 
 	/**

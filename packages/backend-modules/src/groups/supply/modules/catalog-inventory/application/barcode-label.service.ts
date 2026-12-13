@@ -224,10 +224,14 @@ export class BarcodeLabelService {
 		const normalized = normalizeSku(sku);
 		const existing = this.store.findAssignment(tenantId, normalized);
 		if (existing) return existing;
+		let barcode = internalBarcode(this.store.nextBarcodeSequence(tenantId));
+		while (this.store.findAssignmentByBarcode(tenantId, barcode)) {
+			barcode = internalBarcode(this.store.nextBarcodeSequence(tenantId));
+		}
 		const assignment: BarcodeAssignment = {
 			tenantId: tenantId.trim().toLowerCase(),
 			sku: normalized,
-			barcode: internalBarcode(this.store.nextBarcodeSequence(tenantId)),
+			barcode,
 			createdAt: Date.now(),
 		};
 		this.store.insertAssignment(assignment);
@@ -274,6 +278,39 @@ export class BarcodeLabelService {
 			createdAt: Date.now(),
 		};
 		this.store.insertAssignment(assignment);
+		return assignment;
+	}
+
+	/**
+	 * PIM-01 recovery: the registry's code for this SKU turned out to
+	 * already sit on another catalog record (a partial seed/restore
+	 * persisted the catalog row but not this registry, so the sequence
+	 * restarted into occupied codes). Mint the next unassigned internal
+	 * code and move this SKU's assignment to it; the catalog record
+	 * that legitimately carries the rejected code is untouched.
+	 */
+	replaceBarcode(
+		tenantId: string,
+		sku: string,
+		rejectedCode: string,
+	): BarcodeAssignment {
+		const normalized = normalizeSku(sku);
+		let barcode = internalBarcode(this.store.nextBarcodeSequence(tenantId));
+		while (
+			barcode === rejectedCode ||
+			this.store.findAssignmentByBarcode(tenantId, barcode)
+		) {
+			barcode = internalBarcode(this.store.nextBarcodeSequence(tenantId));
+		}
+		const assignment: BarcodeAssignment = {
+			tenantId: tenantId.trim().toLowerCase(),
+			sku: normalized,
+			barcode,
+			createdAt:
+				this.store.findAssignment(tenantId, normalized)?.createdAt ??
+				Date.now(),
+		};
+		this.store.updateAssignment(assignment);
 		return assignment;
 	}
 

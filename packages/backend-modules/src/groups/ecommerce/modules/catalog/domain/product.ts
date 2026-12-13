@@ -370,6 +370,12 @@ export interface BarcodeRegistryPort {
 	ensureCode(tenantId: string, sku: string): string
 	/** Records a merchant-supplied code for a SKU. */
 	registerCode(tenantId: string, sku: string, code: string): void
+	/**
+	 * Mints a replacement when the registry's code is already carried
+	 * by another catalog record (registry/catalog divergence after a
+	 * partial seed or restore). Optional for narrow test doubles.
+	 */
+	replaceCode?(tenantId: string, sku: string, rejectedCode: string): string
 	/** The SKU a code belongs to, when assigned. */
 	ownerOf(tenantId: string, code: string): string | undefined
 }

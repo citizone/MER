@@ -323,33 +323,84 @@ function makeSeedLogger(options: SeedDemoOptions): SeedLogger {
 }
 
 /**
- * Existing variant SKUs per product, fetched with bounded concurrency
- * instead of one sequential listVariants round-trip per product.
- * Only products that already exist need the check: a product created
- * by this run cannot have variants yet, so callers skip those.
+ * Existing catalog identity (product/variant SKU + every barcode in
+ * the tenant), fetched with bounded concurrency instead of one
+ * sequential listVariants round-trip per product. The seed checks
+ * all three natural keys before inserting: SKU (skip), slug (the
+ * catalog suffixes a derived slug), and barcode (a generated code
+ * already carried by an older record is swapped for a stable
+ * alternate below instead of dying on the DB unique index).
  */
-async function prefetchVariantSkus(
+interface CatalogIdentity {
+	variantSkusByProductId: Map<string, Set<string>>;
+	variantSkus: Set<string>;
+	barcodes: Set<string>;
+}
+
+async function prefetchCatalogIdentity(
 	services: SeedServices,
 	orgId: string,
-	productIds: string[],
-): Promise<Map<string, Set<string>>> {
-	const byProductId = new Map<string, Set<string>>();
+	products: { id: string; barcode?: string }[],
+): Promise<CatalogIdentity> {
+	const variantSkusByProductId = new Map<string, Set<string>>();
+	const variantSkus = new Set<string>();
+	const barcodes = new Set<string>();
+	for (const product of products) {
+		if (product.barcode) barcodes.add(product.barcode);
+	}
 	const CONCURRENCY = 16;
-	for (let i = 0; i < productIds.length; i += CONCURRENCY) {
-		const batch = productIds.slice(i, i + CONCURRENCY);
+	for (let i = 0; i < products.length; i += CONCURRENCY) {
+		const batch = products.slice(i, i + CONCURRENCY);
 		const results = await Promise.all(
-			batch.map(async (productId) => ({
-				productId,
-				skus: new Set(
-					(await services.catalog.listVariants(orgId, productId)).map(
-						(variant) => variant.sku,
-					),
-				),
+			batch.map(async (product) => ({
+				productId: product.id,
+				variants: await services.catalog.listVariants(orgId, product.id),
 			})),
 		);
-		for (const result of results) byProductId.set(result.productId, result.skus);
+		for (const result of results) {
+			const skus = new Set<string>();
+			for (const variant of result.variants) {
+				skus.add(variant.sku);
+				variantSkus.add(variant.sku);
+				if (variant.barcode) barcodes.add(variant.barcode);
+			}
+			variantSkusByProductId.set(result.productId, skus);
+		}
 	}
-	return byProductId;
+	return { variantSkusByProductId, variantSkus, barcodes };
+}
+
+/**
+ * Stable alternate EAN-13 for a seed SKU whose generated barcode is
+ * already taken in this tenant (older seed generation, partial run,
+ * real merchant data). Hash-derived, so the same SKU always probes
+ * the same candidate sequence; the first free code is reserved in
+ * `taken` so later seed rows in this run cannot reuse it.
+ */
+function seedAlternateBarcode(sku: string, taken: Set<string>): string {
+	const hash = createHash("sha256").update(`mer:seed-barcode:${sku}`).digest("hex");
+	const base = parseInt(hash.slice(0, 8), 16) % 900_000_000;
+	for (let offset = 0; ; offset += 1) {
+		const body = `893${String((base + offset) % 1_000_000_000).padStart(9, "0")}`;
+		let sum = 0;
+		for (let i = 0; i < 12; i += 1) {
+			sum += Number(body[i]) * (i % 2 === 0 ? 1 : 3);
+		}
+		const candidate = `${body}${(10 - (sum % 10)) % 10}`;
+		if (!taken.has(candidate)) {
+			taken.add(candidate);
+			return candidate;
+		}
+	}
+}
+
+/** Generated barcode when free, stable alternate when already taken. */
+function seedBarcode(sku: string, generated: string, taken: Set<string>): string {
+	if (!taken.has(generated)) {
+		taken.add(generated);
+		return generated;
+	}
+	return seedAlternateBarcode(sku, taken);
 }
 
 function tally(
@@ -534,6 +585,7 @@ async function seedIntoOrg(
 	// ── Catalog products + variants (Postgres catalog tables) ────────
 	log.start("legacy catalog", `${data.products.length} products`);
 	const existingProducts = new Map<string, string>(); // sku -> product id
+	const existingProductRecords: { id: string; barcode?: string }[] = [];
 	for (let page = 1; ; page += 1) {
 		const result = await services.catalog.list(
 			orgId,
@@ -542,15 +594,14 @@ async function seedIntoOrg(
 		);
 		for (const product of result.items) {
 			existingProducts.set(product.sku, product.id);
+			existingProductRecords.push(product);
 		}
 		if (page >= result.totalPages || result.items.length === 0) break;
 	}
-	const legacyVariantSkus = await prefetchVariantSkus(
+	const legacyIdentity = await prefetchCatalogIdentity(
 		services,
 		orgId,
-		data.products
-			.map((seedProduct) => existingProducts.get(seedProduct.id.toUpperCase()))
-			.filter((id): id is string => id !== undefined),
+		existingProductRecords,
 	);
 	for (const seedProduct of data.products) {
 		const productSku = seedProduct.id.toUpperCase();
@@ -575,27 +626,40 @@ async function seedIntoOrg(
 				warrantyMonths: seedProduct.warrantyMonths,
 			});
 			productId = created.id;
+			if (created.barcode) legacyIdentity.barcodes.add(created.barcode);
 			tally(summary, "created", "products");
 		} else {
 			tally(summary, "skipped", "products");
 		}
 		// Newly created products have no variants yet: no lookup needed.
 		const existingVariantSkus =
-			legacyVariantSkus.get(productId) ?? new Set<string>();
+			legacyIdentity.variantSkusByProductId.get(productId) ??
+			new Set<string>();
 		for (const variant of seedProduct.variants) {
-			if (existingVariantSkus.has(variant.sku.toUpperCase())) {
+			if (
+				existingVariantSkus.has(variant.sku.toUpperCase()) ||
+				legacyIdentity.variantSkus.has(variant.sku.toUpperCase())
+			) {
 				tally(summary, "skipped", "variants");
 				continue;
 			}
 			const attributes: Record<string, string> = {};
 			if (variant.storage) attributes.storage = variant.storage;
 			if (variant.color) attributes.color = variant.color;
-			await services.catalog.createVariant(orgId, productId, {
-				sku: variant.sku,
-				attributes,
-				price: variant.price,
-				compareAtPrice: variant.originalPrice,
-			});
+			const createdVariant = await services.catalog.createVariant(
+				orgId,
+				productId,
+				{
+					sku: variant.sku,
+					attributes,
+					price: variant.price,
+					compareAtPrice: variant.originalPrice,
+				},
+			);
+			legacyIdentity.variantSkus.add(createdVariant.sku);
+			if (createdVariant.barcode) {
+				legacyIdentity.barcodes.add(createdVariant.barcode);
+			}
 			tally(summary, "created", "variants");
 		}
 	}
@@ -1309,6 +1373,7 @@ async function seedRichDataset(
 		`${dataset.products.length} products, ${dataset.products.reduce((sum, product) => sum + product.variants.length, 0)} variants`,
 	);
 	const existingProductIdBySku = new Map<string, string>();
+	const existingRichProductRecords: { id: string; barcode?: string }[] = [];
 	for (let page = 1; ; page += 1) {
 		const result = await services.catalog.list(
 			orgId,
@@ -1317,15 +1382,14 @@ async function seedRichDataset(
 		);
 		for (const product of result.items) {
 			existingProductIdBySku.set(product.sku, product.id);
+			existingRichProductRecords.push(product);
 		}
 		if (page >= result.totalPages || result.items.length === 0) break;
 	}
-	const richVariantSkus = await prefetchVariantSkus(
+	const richIdentity = await prefetchCatalogIdentity(
 		services,
 		orgId,
-		dataset.products
-			.map((product) => existingProductIdBySku.get(product.sku))
-			.filter((id): id is string => id !== undefined),
+		existingRichProductRecords,
 	);
 	const productIdBySku = new Map<string, string>();
 	for (const product of dataset.products) {
@@ -1345,6 +1409,7 @@ async function seedRichDataset(
 				unitConversions: product.unitConversions,
 			});
 			productId = created.id;
+			if (created.barcode) richIdentity.barcodes.add(created.barcode);
 			tally(summary, "created", "richProducts");
 		} else {
 			tally(summary, "skipped", "richProducts");
@@ -1352,15 +1417,22 @@ async function seedRichDataset(
 		productIdBySku.set(product.sku, productId);
 		// Newly created products have no variants yet: no lookup needed.
 		const existingVariantSkus =
-			richVariantSkus.get(productId) ?? new Set<string>();
+			richIdentity.variantSkusByProductId.get(productId) ??
+			new Set<string>();
 		for (const variant of product.variants) {
-			if (existingVariantSkus.has(variant.sku)) {
+			if (
+				existingVariantSkus.has(variant.sku) ||
+				richIdentity.variantSkus.has(variant.sku)
+			) {
 				tally(summary, "skipped", "richVariants");
 				continue;
 			}
-			await services.catalog.createVariant(orgId, productId, {
-				sku: variant.sku,
-				attributes: {
+			const createdVariant = await services.catalog.createVariant(
+				orgId,
+				productId,
+				{
+					sku: variant.sku,
+					attributes: {
 					...variant.attributes,
 					// Cost lives on the variant attributes + PO unitCost;
 					// missing-cost variants deliberately omit it.
@@ -1370,13 +1442,19 @@ async function seedRichDataset(
 					stockState: variant.stockState,
 					unit: product.baseUnit,
 				},
-				price: variant.price,
-				compareAtPrice: variant.compareAtPrice,
-				barcode: variant.barcode,
-				condition: variant.condition,
-				grading: variant.grading,
-				warrantyMonths: variant.warrantyMonths,
-			});
+					price: variant.price,
+					compareAtPrice: variant.compareAtPrice,
+					barcode: seedBarcode(
+						variant.sku,
+						variant.barcode,
+						richIdentity.barcodes,
+					),
+					condition: variant.condition,
+					grading: variant.grading,
+					warrantyMonths: variant.warrantyMonths,
+				},
+			);
+			richIdentity.variantSkus.add(createdVariant.sku);
 			tally(summary, "created", "richVariants");
 		}
 	}

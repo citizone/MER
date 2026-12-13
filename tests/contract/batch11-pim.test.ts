@@ -67,6 +67,8 @@ function makeStack() {
 		registerCode: (tenantId, sku, code) => {
 			labels.registerBarcode(tenantId, sku, code);
 		},
+		replaceCode: (tenantId, sku, rejectedCode) =>
+			labels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
 		ownerOf: (tenantId, code) => labels.findSkuByBarcode(tenantId, code),
 	});
 	catalog.setSkuTransactionLookup({
@@ -662,4 +664,45 @@ test("PIM-05/NC03: an unreachable channel fails only its own items", () => {
 			),
 		"DUPLICATE_PUBLISH_ITEM",
 	);
+});
+
+test("PIM-01: registry sequence restart skips barcodes already in catalog", async () => {
+	const s = makeStack();
+	const existing = await s.catalog.create(TENANT, {
+		sku: "OLD-SEED",
+		name: "Existing product",
+		barcode: "2000000001180",
+	});
+	assert.equal(existing.barcode, "2000000001180");
+	// Simulate the VPS partial-seed state: catalog rows persisted, but
+	// the label registry snapshot/sequence restarted from zero, so its
+	// sequence walks back into occupied internal codes.
+	const freshLabels = new BarcodeLabelService(new InMemoryLabelStore(), {
+		catalog: s.catalog,
+	});
+	s.catalog.setBarcodeRegistry({
+		ensureCode: (tenantId, sku) =>
+			freshLabels.ensureBarcode(tenantId, sku).barcode,
+		registerCode: (tenantId, sku, code) => {
+			freshLabels.registerBarcode(tenantId, sku, code);
+		},
+		replaceCode: (tenantId, sku, rejectedCode) =>
+			freshLabels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
+		ownerOf: (tenantId, code) => freshLabels.findSkuByBarcode(tenantId, code),
+	});
+	let created;
+	for (let index = 0; index < 130; index += 1) {
+		created = await s.catalog.create(TENANT, {
+			sku: `MER-REAL-TEST-${index}`,
+			name: `Seed product ${index}`,
+		});
+		assert.notEqual(created.barcode, existing.barcode);
+	}
+	assert.ok(created?.barcode);
+	const variant = await s.catalog.createVariant(TENANT, created.id, {
+		sku: "MER-REAL-TEST-VARIANT",
+		price: 100_000,
+	});
+	assert.ok(variant.barcode);
+	assert.notEqual(variant.barcode, existing.barcode);
 });

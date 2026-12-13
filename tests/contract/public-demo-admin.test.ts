@@ -485,6 +485,10 @@ test("empty or stale demo org auto-seeds demo data in the background", () => {
 		"bootstrap checks demo data freshness",
 	);
 	assert.ok(
+		bootstrap.includes("@Inject(ModuleRef)"),
+		"ModuleRef is explicitly injected (auto-seed undefined.get regression)",
+	);
+	assert.ok(
 		bootstrap.includes("MER_DEMO_AUTOSEED"),
 		"auto-seed can be disabled by the operator",
 	);

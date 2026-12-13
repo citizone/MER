@@ -28,6 +28,7 @@ export interface LabelStore {
 		barcode: string,
 	): BarcodeAssignment | undefined;
 	insertAssignment(assignment: BarcodeAssignment): void;
+	updateAssignment(assignment: BarcodeAssignment): void;
 	/** Next per-tenant internal-barcode sequence (1-based). */
 	nextBarcodeSequence(tenantId: string): number;
 	insertPrintJob(job: LabelPrintJob): void;
@@ -108,10 +109,39 @@ export class InMemoryLabelStore implements LabelStore {
 		const list = this.assignments.get(key) ?? [];
 		list.push(assignment);
 		this.assignments.set(key, list);
+		this.observeBarcodeSequence(key, assignment.barcode);
+	}
+
+	updateAssignment(assignment: BarcodeAssignment): void {
+		const key = tenantKey(assignment.tenantId);
+		const list = this.assignments.get(key) ?? [];
+		const index = list.findIndex((entry) => entry.sku === assignment.sku);
+		if (index >= 0) list[index] = assignment;
+		else list.push(assignment);
+		this.assignments.set(key, list);
+		this.observeBarcodeSequence(key, assignment.barcode);
+	}
+
+	/**
+	 * Snapshot restores may carry assignments without the sequence map
+	 * (older snapshots / partial flushes). Derive the floor from the
+	 * assignments themselves so a restored registry never re-mints a
+	 * code it already gave out.
+	 */
+	private observeBarcodeSequence(key: string, barcode: string): void {
+		const match = /^2(\d{11})\d$/.exec(barcode);
+		if (!match) return;
+		const sequence = Number(match[1]);
+		if (sequence > (this.barcodeSequences.get(key) ?? 0)) {
+			this.barcodeSequences.set(key, sequence);
+		}
 	}
 
 	nextBarcodeSequence(tenantId: string): number {
 		const key = tenantKey(tenantId);
+		for (const assignment of this.assignments.get(key) ?? []) {
+			this.observeBarcodeSequence(key, assignment.barcode);
+		}
 		const next = (this.barcodeSequences.get(key) ?? 0) + 1;
 		this.barcodeSequences.set(key, next);
 		return next;

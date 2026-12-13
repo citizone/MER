@@ -160,6 +160,7 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		private readonly tenants: InMemoryPlatformTenantStore,
 		@Inject(PosSalesService)
 		private readonly pos: PosSalesService,
+		@Inject(ModuleRef)
 		private readonly moduleRef: ModuleRef,
 	) {}
 

@@ -37,6 +37,9 @@ import { InMemorySocialLiveCommerceStore } from "../../packages/backend-modules/
 import { AdvancedWarehouseService } from "../../packages/backend-modules/src/groups/supply/modules/advanced-warehouse/application/advanced-warehouse.service";
 import { InMemoryAdvancedWarehouseStore } from "../../packages/backend-modules/src/groups/supply/modules/advanced-warehouse/application/advanced-warehouse-store";
 import { CatalogInventoryService } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/catalog-inventory.service";
+import { BarcodeLabelService } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/barcode-label.service";
+import { InMemoryLabelStore } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/label-store";
+import { internalBarcode } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/domain/barcode";
 import { InMemoryInventoryStore } from "../../packages/backend-modules/src/groups/supply/modules/catalog-inventory/application/inventory-store";
 import { PurchasingService } from "../../packages/backend-modules/src/groups/supply/modules/purchasing/application/purchasing.service";
 import { InMemoryPurchasingStore } from "../../packages/backend-modules/src/groups/supply/modules/purchasing/application/purchasing-store";
@@ -51,6 +54,7 @@ import { InMemoryPlatformTenantStore } from "../../packages/backend-modules/src/
 import { UserAccountsService } from "../../packages/backend-modules/src/groups/system/modules/user-accounts/application/user-accounts.service";
 import { InMemoryAccountStore } from "../../packages/backend-modules/src/groups/system/modules/user-accounts/application/account-store";
 import {
+	deterministicSeedOrgId,
 	seedDemoData,
 	type SeedData,
 	type SeedServices,
@@ -258,6 +262,30 @@ function makeCatalog(): ManageProducts {
 			);
 		},
 		async create(record) {
+			for (const existing of products.values()) {
+				if (existing.tenantId !== record.tenantId) continue;
+				if (record.barcode && existing.barcode === record.barcode) {
+					throw new Error(
+						"duplicate key value violates unique constraint catalog_products_barcode_per_tenant",
+					);
+				}
+				if (record.slug && existing.slug === record.slug) {
+					throw new Error(
+						"duplicate key value violates unique constraint catalog_products_slug_per_tenant",
+					);
+				}
+			}
+			for (const existing of variants.values()) {
+				if (
+					existing.tenantId === record.tenantId &&
+					record.barcode &&
+					existing.barcode === record.barcode
+				) {
+					throw new Error(
+						"duplicate key value violates unique constraint catalog_products_barcode_per_tenant",
+					);
+				}
+			}
 			products.set(record.id, record);
 			return record;
 		},
@@ -280,6 +308,17 @@ function makeCatalog(): ManageProducts {
 			);
 		},
 		async createVariant(record) {
+			for (const existing of [...products.values(), ...variants.values()]) {
+				if (
+					existing.tenantId === record.tenantId &&
+					record.barcode &&
+					existing.barcode === record.barcode
+				) {
+					throw new Error(
+						"duplicate key value violates unique constraint catalog_product_variants_barcode_per_tenant",
+					);
+				}
+			}
 			variants.set(record.id, record);
 			return record;
 		},
@@ -346,6 +385,20 @@ function makeServices(): SeedServices & {
 		accounting,
 		crm,
 	});
+	const catalog = makeCatalog();
+	const labels = new BarcodeLabelService(new InMemoryLabelStore(), {
+		audit,
+		catalog,
+	});
+	catalog.setBarcodeRegistry({
+		ensureCode: (tenantId, sku) => labels.ensureBarcode(tenantId, sku).barcode,
+		registerCode: (tenantId, sku, code) => {
+			labels.registerBarcode(tenantId, sku, code);
+		},
+		replaceCode: (tenantId, sku, rejectedCode) =>
+			labels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
+		ownerOf: (tenantId, code) => labels.findSkuByBarcode(tenantId, code),
+	});
 	return {
 		platform: new PlatformAdminService(
 			new InMemoryPlatformTenantStore(),
@@ -356,7 +409,7 @@ function makeServices(): SeedServices & {
 			audit,
 			accounting,
 		}),
-		catalog: makeCatalog(),
+		catalog,
 		inventory,
 		crm,
 		hrm: new HrmPayrollService(new InMemoryHrmPayrollStore(), {
@@ -607,4 +660,111 @@ test("rich seed: progress logging phases, order ticks, checkpoint hook", async (
 		log: false,
 	});
 	assert.deepEqual(second.created, {});
+});
+
+test("rich seed: pre-existing barcode/slug collisions, run twice, no duplicates", async () => {
+	const services = makeServices();
+	const orgId = deterministicSeedOrgId("mer-demo");
+	const dataset = generateSeedDataset("small", ANCHOR);
+	const realProduct = dataset.products.find(
+		(product) => product.sku === "MER-REAL-DT-IP17PM",
+	);
+	assert.ok(realProduct);
+	const takenVariantBarcode = realProduct.variants[0]?.barcode;
+	assert.ok(takenVariantBarcode);
+	// VPS state from the failed seed: catalog rows already carry the
+	// internal barcode the restarted registry is about to re-mint, the
+	// real product's slug, and its first variant's generated barcode.
+	const existing = await services.catalog.create(orgId, {
+		sku: "OLD-SEED-OWNER",
+		name: "iPhone 17 Pro Max",
+		barcode: internalBarcode(1),
+	});
+	await services.catalog.createVariant(orgId, existing.id, {
+		sku: "OLD-SEED-OWNER-A",
+		price: 1_000_000,
+		barcode: takenVariantBarcode,
+	});
+	// Registry snapshot lost / sequence restarted (partial seed flush).
+	const freshLabels = new BarcodeLabelService(new InMemoryLabelStore(), {
+		catalog: services.catalog,
+	});
+	services.catalog.setBarcodeRegistry({
+		ensureCode: (tenantId, sku) =>
+			freshLabels.ensureBarcode(tenantId, sku).barcode,
+		registerCode: (tenantId, sku, code) => {
+			freshLabels.registerBarcode(tenantId, sku, code);
+		},
+		replaceCode: (tenantId, sku, rejectedCode) =>
+			freshLabels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
+		ownerOf: (tenantId, code) => freshLabels.findSkuByBarcode(tenantId, code),
+	});
+
+	const first = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR,
+		log: false,
+	});
+	assert.equal(first.orgId, orgId);
+	const productsAfterFirst = await services.catalog.list(
+		orgId,
+		{},
+		{ page: 1, pageSize: 1 },
+	);
+	const seededReal = (
+		await services.catalog.list(orgId, {}, { page: 1, pageSize: 200 })
+	).items.find((product) => product.sku === "MER-REAL-DT-IP17PM");
+	// The real product may sit beyond page 1; resolve through variants
+	// of every page instead of assuming list order.
+	let realRecord = seededReal;
+	for (
+		let page = 2;
+		!realRecord && page <= productsAfterFirst.totalPages;
+		page += 1
+	) {
+		realRecord = (
+			await services.catalog.list(orgId, {}, { page, pageSize: 200 })
+		).items.find((product) => product.sku === "MER-REAL-DT-IP17PM");
+	}
+	assert.ok(realRecord, "real product seeded despite barcode/slug collisions");
+	assert.notEqual(realRecord.barcode, internalBarcode(1));
+	assert.notEqual(realRecord.slug, existing.slug);
+	const realVariants = await services.catalog.listVariants(
+		orgId,
+		realRecord.id,
+	);
+	assert.ok(realVariants.length > 0);
+	assert.ok(
+		realVariants.every((variant) => variant.barcode !== takenVariantBarcode),
+		"taken generated variant barcode swapped for a stable alternate",
+	);
+	const customersAfterFirst = services.crm.listCustomers(
+		orgId,
+		{},
+		{ page: 1, pageSize: 1 },
+	).total;
+	const ordersAfterFirst = services.pos.listOrders(
+		orgId,
+		{},
+		{ page: 1, pageSize: 1 },
+	).total;
+
+	const second = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR,
+		log: false,
+	});
+	assert.deepEqual(second.created, {});
+	assert.equal(
+		(await services.catalog.list(orgId, {}, { page: 1, pageSize: 1 })).total,
+		productsAfterFirst.total,
+	);
+	assert.equal(
+		services.crm.listCustomers(orgId, {}, { page: 1, pageSize: 1 }).total,
+		customersAfterFirst,
+	);
+	assert.equal(
+		services.pos.listOrders(orgId, {}, { page: 1, pageSize: 1 }).total,
+		ordersAfterFirst,
+	);
 });
