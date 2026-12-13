@@ -9225,6 +9225,8 @@
   "mer.merPlatform.invalidEmail": "Email chưa đúng định dạng.",
   "mer.merPlatform.required": "Trường này bắt buộc.",
   "mer.merPlatform.inbox": "Hộp thư khách hàng",
+  "mer.merPlatform.inboxDemoOrg": "Bạn đang xem hộp thư của tổ chức demo (chỉ xem). Khách gửi form trên mercms.shop sẽ vào hộp thư của tổ chức super admin — hãy đăng nhập bằng tài khoản super admin để xem và xử lý.",
+  "mer.merPlatform.inboxWrongOrg": "Tổ chức hiện tại đang giữ site key \"{{siteKey}}\", không phải \"mercms\" của website mercms.shop, nên form khách gửi sẽ không vào hộp thư này. Hãy đăng nhập tổ chức super admin hoặc kiểm tra lại cấu hình MER Platform.",
   "mer.merPlatform.articles": "Bài viết",
   "mer.merPlatform.media": "Hình ảnh",
   "mer.merPlatform.newSubmissions": "Yêu cầu mới",

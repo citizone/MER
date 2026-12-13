@@ -511,6 +511,121 @@ export class MerPlatformService {
 		};
 	}
 
+	/** Tenant that claimed a site key (draft or published), if any. */
+	siteKeyOwner(siteKey: string): string | undefined {
+		const key = typeof siteKey === "string" ? siteKey.trim().toLowerCase() : "";
+		if (!key) return undefined;
+		return this.store.findTenantBySiteKey(key);
+	}
+
+	/**
+	 * Move a claimed site key — settings, items, media, history and,
+	 * critically, the customer submissions inbox — from its current
+	 * tenant to another tenant. Bootstrap repair path: if the public
+	 * key was claimed by the wrong organisation (demo org, an orphan
+	 * snapshot tenant, a second real org), website submissions land
+	 * in an inbox the super admin never opens. Transferring keeps
+	 * every record; the source tenant keeps an org-scoped key so its
+	 * own site keeps working under a different key. Idempotent:
+	 * transferring to the current owner is a no-op.
+	 */
+	transferSiteKey(
+		siteKey: string,
+		toTenantId: string,
+		options: MerPlatformCallOptions = {},
+	): { from?: string; to: string; submissions: number; items: number } {
+		const key = siteKey.trim().toLowerCase();
+		const to = this.tenant(toTenantId);
+		const from = this.store.findTenantBySiteKey(key);
+		if (!from || from === to) {
+			return { from, to, submissions: 0, items: 0 };
+		}
+		const fromSettings = this.store.getSettings(from);
+		const toSettings = this.ensureSettings(to);
+		// Move records first (dedupe by id), then flip the key, so a
+		// crash mid-transfer never leaves the key pointing at an
+		// empty inbox while submissions sit in the old tenant.
+		let submissions = 0;
+		const toSubmissionIds = new Set(
+			this.store.listSubmissions(to).map((row) => row.id),
+		);
+		for (const row of this.store.listSubmissions(from)) {
+			if (!toSubmissionIds.has(row.id)) {
+				this.store.insertSubmission({ ...row, tenantId: to });
+				submissions += 1;
+			}
+			this.store.deleteSubmission(from, row.id);
+		}
+		let items = 0;
+		const toItemIds = new Set(this.store.listItems(to).map((row) => row.id));
+		for (const row of this.store.listItems(from)) {
+			if (!toItemIds.has(row.id)) {
+				this.store.insertItem({ ...row, tenantId: to });
+				items += 1;
+			}
+			this.store.deleteItem(from, row.id);
+		}
+		const toMediaIds = new Set(this.store.listMedia(to).map((row) => row.id));
+		for (const row of this.store.listMedia(from)) {
+			if (!toMediaIds.has(row.id)) {
+				this.store.insertMedia({ ...row, tenantId: to });
+			}
+			this.store.deleteMedia(from, row.id);
+		}
+		for (const entry of this.store.listHistory(from)) {
+			this.store.appendHistory({ ...entry, tenantId: to });
+		}
+		const now = Date.now();
+		if (fromSettings) {
+			// Adopt the source site document when the target has never
+			// published its own; otherwise just re-key the target's.
+			const adopt = toSettings.publishedVersion === 0 && !toSettings.published;
+			this.store.saveSettings({
+				...(adopt ? fromSettings : toSettings),
+				tenantId: to,
+				draft: {
+					...(adopt ? fromSettings.draft : toSettings.draft),
+					siteKey: key,
+				},
+				published: adopt
+					? fromSettings.published
+						? { ...fromSettings.published, siteKey: key }
+						: undefined
+					: toSettings.published
+						? { ...toSettings.published, siteKey: key }
+						: undefined,
+				publishedVersion: Math.max(
+					fromSettings.publishedVersion,
+					toSettings.publishedVersion,
+				),
+				publishedAt: adopt
+					? fromSettings.publishedAt
+					: toSettings.publishedAt,
+				updatedBy: options.actorId,
+				updatedAt: now,
+			});
+			const scopedKey = `site-${from.replace(/[^a-z0-9-]/g, "").slice(0, 40) || "moved"}`;
+			this.store.saveSettings({
+				...fromSettings,
+				draft: { ...fromSettings.draft, siteKey: scopedKey },
+				published: fromSettings.published
+					? { ...fromSettings.published, siteKey: scopedKey }
+					: undefined,
+				updatedBy: options.actorId,
+				updatedAt: now,
+			});
+		}
+		this.record(
+			to,
+			options,
+			"settings.site-key-transferred",
+			"settings",
+			to,
+			`Site key ${key} transferred from ${from} (${submissions} submissions, ${items} items)`,
+		);
+		return { from, to, submissions, items };
+	}
+
 	// ── Customer submissions inbox ─────────────────────────────────
 
 	/**

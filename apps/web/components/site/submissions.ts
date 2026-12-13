@@ -184,9 +184,22 @@ export async function submitMerSubmission(
 						? (parsed as { data: Record<string, unknown> }).data
 						: (parsed as Record<string, unknown>))
 				: {};
+		const id = clean(record.id as string | undefined);
+		if (!id) {
+			// A 2xx without a stored-record id is not a saved
+			// submission: never dress it up as success, or the
+			// visitor leaves believing MER received the request
+			// while the admin inbox stays empty.
+			return {
+				ok: false,
+				error: "http",
+				httpStatus: response.status,
+				message: "Submission was not stored (missing id)",
+			};
+		}
 		return {
 			ok: true,
-			id: clean(record.id as string | undefined),
+			id,
 			status: clean(record.status as string | undefined) || "received",
 			httpStatus: response.status,
 		};

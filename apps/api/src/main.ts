@@ -7,6 +7,7 @@ import {
 	stopStorePersistence,
 } from "@mer/backend-platform";
 import { AppModule } from "./app.module";
+import { MerPlatformBootstrapService } from "./bootstrap/mer-platform-bootstrap.service";
 import { buildCorsOptions } from "./cors-options";
 import {
 	FixedWindowRateLimiter,
@@ -96,6 +97,11 @@ async function bootstrap() {
 	console.log(
 		`store snapshots: ${hydrated}/${registered} stores hydrated from database`,
 	);
+	// Verify/repair the public website claim against durable state:
+	// site key "mercms" must belong to the super admin organisation
+	// or form submissions land in an inbox nobody opens. Idempotent;
+	// also runs from the Nest bootstrap hook.
+	app.get(MerPlatformBootstrapService).ensurePublicSite();
 	for (const signal of ["SIGTERM", "SIGINT"] as const) {
 		process.once(signal, () => {
 			void stopStorePersistence().catch((error) => {

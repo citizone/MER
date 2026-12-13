@@ -9225,6 +9225,8 @@
   "mer.merPlatform.invalidEmail": "Email format is invalid.",
   "mer.merPlatform.required": "This field is required.",
   "mer.merPlatform.inbox": "Customer inbox",
+  "mer.merPlatform.inboxDemoOrg": "You are viewing the demo organisation inbox (read-only). Visitors who submit forms on mercms.shop land in the super admin organisation inbox — sign in with the super admin account to view and handle them.",
+  "mer.merPlatform.inboxWrongOrg": "This organisation holds site key \"{{siteKey}}\", not the \"mercms\" key of the mercms.shop website, so visitor form submissions will not arrive in this inbox. Sign in to the super admin organisation or check the MER Platform configuration.",
   "mer.merPlatform.articles": "Articles",
   "mer.merPlatform.media": "Images",
   "mer.merPlatform.newSubmissions": "New requests",

@@ -22,7 +22,7 @@ import {
 import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { ErrorNotice, WriteButton, errText, fmtTime, useOrgId } from "@/components/mer/shared";
-import { getDefaultOrgId } from "@/lib/mer/auth";
+import { DEMO_ORG_ID, getDefaultOrgId } from "@/lib/mer/auth";
 import { MER_API_URL, merGet, merPost, merPut } from "@/lib/mer/api";
 import {
   merPlatformSubmissionsCsv,
@@ -544,11 +544,23 @@ function InboxSection() {
   const [detailNote, setDetailNote] = useState("");
   const [detailError, setDetailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [sitePublished, setSitePublished] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
     try {
+      // Which site does THIS organisation's inbox receive? Website
+      // forms post to the published "mercms" key; an inbox whose org
+      // owns a different key (demo org, another tenant) will always
+      // look empty, so surface that instead of a silent zero.
+      void merGet<Dashboard>(`/orgs/${orgId}/mer-platform/dashboard`)
+        .then(dash => {
+          setSiteKey(dash.siteKey);
+          setSitePublished(dash.settingsPublished);
+        })
+        .catch(() => undefined);
       const data = await platformList(
         orgId,
         "mer-platform",
@@ -710,6 +722,15 @@ function InboxSection() {
       <BreadCrumb title={t("mer.merPlatform.inbox")} pageTitle={t("mer.merPlatform.title")} />
       <ErrorNotice error={error} />
       {notice && <Alert color="success" className="py-2">{notice}</Alert>}
+      {orgId === DEMO_ORG_ID ? (
+        <Alert color="warning" className="py-2">
+          {t("mer.merPlatform.inboxDemoOrg")}
+        </Alert>
+      ) : siteKey !== null && (siteKey !== "mercms" || sitePublished === false) ? (
+        <Alert color="warning" className="py-2">
+          {t("mer.merPlatform.inboxWrongOrg", { siteKey })}
+        </Alert>
+      ) : null}
 
       <Row>
         {(

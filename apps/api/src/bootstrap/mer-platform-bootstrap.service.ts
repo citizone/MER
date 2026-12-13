@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	Inject,
 	Injectable,
@@ -15,22 +16,65 @@ import {
  * The public website (mercms.shop) posts booking / contact /
  * estimate forms to the published site key "mercms" and reads
  * published articles/settings from it. That key must belong to the
- * deployment's real organisation — never the reserved demo org —
- * or customer submissions would 404 (unpublished key) or land in
- * the demo inbox.
+ * organisation the super admin signs in to — never the reserved
+ * demo org or another tenant — or customer submissions land in an
+ * inbox the owner never opens while the form reports success
+ * (2026-12-13 incident: submit succeeded, admin inbox empty).
  *
- * On API start, when exactly one non-demo organisation exists and
- * its MER Platform settings have never been published
- * (publishedVersion 0) with no items/submissions yet, this seeds
- * the shipped defaults and publishes them, claiming "mercms" for
- * the real org so the inbox works immediately after deploy with
- * no manual admin step. It never re-publishes after an admin
- * unpublishes (publishedVersion > 0), never touches an org that
- * already has content, and skips when several real orgs exist
- * (ambiguous owner — claim the key from admin instead).
+ * Owner resolution, in order:
+ *   1. MER_PLATFORM_OWNER_ORG_ID / NEXT_PUBLIC_MER_ORG_ID — the org
+ *      id baked into the admin bundle, passed through to the API.
+ *   2. The first-run bootstrap org: deterministic id from
+ *      BOOTSTRAP_ORG_SLUG / BOOTSTRAP_ORG_NAME (same derivation as
+ *      FirstRunBootstrapService).
+ *   3. The sole non-demo organisation, when there is exactly one.
+ *
+ * On API start this verifies the claim and repairs it:
+ *   - key unclaimed → seed defaults + publish for the owner org
+ *     (unless the owner deliberately unpublished it);
+ *   - key claimed by a different org → transfer settings, items,
+ *     media and the whole submissions inbox to the owner org;
+ *   - key already with the owner → log the verified owner and the
+ *     inbox size so operators can confirm from the API log.
+ *
+ * ensurePublicSite() is idempotent and is also called from main.ts
+ * after snapshot hydration, so the claim is verified against
+ * durable state regardless of Nest hook ordering.
  *
  * MER_PLATFORM_AUTOSEED=0/false/off disables.
  */
+
+const SITE_KEY = "mercms";
+const SITE_DOMAIN = "mercms.shop";
+
+/** Same slug folding as FirstRunBootstrapService. */
+function slugify(value: string): string {
+	return value
+		.replace(/đ/g, "d")
+		.replace(/Đ/g, "D")
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 64);
+}
+
+/** Same deterministic tenant id as FirstRunBootstrapService. */
+function deterministicTenantId(slug: string): string {
+	const hash = createHash("sha256")
+		.update(`mer:first-run-bootstrap:${slug}`)
+		.digest("hex");
+	const variant = ((parseInt(hash.charAt(16), 16) & 0x3) | 0x8).toString(16);
+	return [
+		hash.slice(0, 8),
+		hash.slice(8, 12),
+		`5${hash.slice(13, 16)}`,
+		`${variant}${hash.slice(17, 20)}`,
+		hash.slice(20, 32),
+	].join("-");
+}
+
 @Injectable()
 export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(MerPlatformBootstrapService.name);
@@ -43,6 +87,11 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 	) {}
 
 	onApplicationBootstrap(): void {
+		this.ensurePublicSite();
+	}
+
+	/** Verify/repair the public site claim. Safe to call repeatedly. */
+	ensurePublicSite(): void {
 		const raw = process.env.MER_PLATFORM_AUTOSEED?.trim().toLowerCase();
 		if (["0", "false", "off", "no"].includes(raw ?? "")) return;
 		try {
@@ -54,40 +103,75 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		}
 	}
 
-	private ensure(): void {
+	private resolveOwnerOrg(): { id: string; slug: string } | undefined {
 		const demoSlug =
 			process.env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() || "mer-demo";
-		const real = this.tenants
-			.listTenants()
-			.filter((tenant) => tenant.slug !== demoSlug);
-		if (real.length !== 1) {
-			if (real.length > 1) {
-				this.logger.log(
-					"[mer-platform] Several organisations exist; claim the public site key from Admin → MER Platform instead of auto-seeding.",
-				);
-			}
-			return;
+		const tenants = this.tenants.listTenants();
+		const byId = (id: string) =>
+			tenants.find(
+				(tenant) =>
+					tenant.id.toLowerCase() === id.toLowerCase() &&
+					tenant.slug !== demoSlug,
+			);
+		const envOrgId =
+			process.env.MER_PLATFORM_OWNER_ORG_ID?.trim() ||
+			process.env.NEXT_PUBLIC_MER_ORG_ID?.trim() ||
+			"";
+		if (envOrgId) {
+			const found = byId(envOrgId);
+			if (found) return found;
+			this.logger.warn(
+				`[mer-platform] MER_PLATFORM_OWNER_ORG_ID/NEXT_PUBLIC_MER_ORG_ID ${envOrgId} is not a known non-demo organisation; falling back to bootstrap/sole-org resolution.`,
+			);
 		}
-		const org = real[0]!;
+		const bootstrapSlug =
+			slugify(process.env.BOOTSTRAP_ORG_SLUG ?? "") ||
+			slugify(process.env.BOOTSTRAP_ORG_NAME ?? "");
+		if (bootstrapSlug) {
+			const found = byId(deterministicTenantId(bootstrapSlug));
+			if (found) return found;
+		}
+		const real = tenants.filter((tenant) => tenant.slug !== demoSlug);
+		if (real.length === 1) return real[0];
+		if (real.length > 1) {
+			this.logger.warn(
+				"[mer-platform] Several organisations exist and no owner org is configured (MER_PLATFORM_OWNER_ORG_ID); claim the public site key from Admin → MER Platform instead of auto-seeding.",
+			);
+		}
+		return undefined;
+	}
+
+	private ensure(): void {
+		const org = this.resolveOwnerOrg();
+		if (!org) return;
+		const owner = this.platform.siteKeyOwner(SITE_KEY);
+		if (owner && owner.toLowerCase() !== org.id.toLowerCase()) {
+			const moved = this.platform.transferSiteKey(SITE_KEY, org.id, {
+				actorId: "mer-platform-bootstrap",
+			});
+			this.logger.warn(
+				`[mer-platform] Public site "${SITE_KEY}" was claimed by org ${moved.from}; transferred to owner org ${org.slug} (${moved.submissions} submissions, ${moved.items} items moved). Customer submissions now land in the super admin inbox.`,
+			);
+		}
 		const dashboard = this.platform.dashboard(org.id);
-		const itemTotal = Object.values(dashboard.itemCounts).reduce(
-			(sum, count) => sum + count,
-			0,
-		);
-		if (
-			dashboard.settingsPublished ||
-			dashboard.publishedVersion > 0 ||
-			itemTotal > 0 ||
-			dashboard.submissionCounts.total > 0
-		) {
+		if (dashboard.settingsPublished && dashboard.siteKey === SITE_KEY) {
+			this.logger.log(
+				`[mer-platform] Public site "${SITE_KEY}" verified for org ${org.slug}: published v${dashboard.publishedVersion}, inbox ${dashboard.submissionCounts.total} submissions (${dashboard.submissionCounts.byStatus.new ?? 0} new).`,
+			);
 			return;
 		}
-		// A demo seed run against the real org may have parked the
-		// draft under an org-scoped demo key; reclaim the public key.
-		if (dashboard.siteKey !== "mercms") {
+		if (dashboard.publishedVersion > 0 && dashboard.siteKey === SITE_KEY) {
+			// Deliberately unpublished by an admin: respect it, but say
+			// loudly that website forms will fail until re-published.
+			this.logger.warn(
+				`[mer-platform] Public site "${SITE_KEY}" for org ${org.slug} is unpublished (v${dashboard.publishedVersion}); website forms cannot be received until it is re-published from Admin → MER Platform.`,
+			);
+			return;
+		}
+		if (dashboard.siteKey !== SITE_KEY) {
 			this.platform.updateSettings(
 				org.id,
-				{ siteKey: "mercms", domain: "mercms.shop" },
+				{ siteKey: SITE_KEY, domain: SITE_DOMAIN },
 				{ actorId: "mer-platform-bootstrap" },
 			);
 		}
@@ -95,7 +179,7 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			actorId: "mer-platform-bootstrap",
 		});
 		this.logger.log(
-			`[mer-platform] Public site "mercms" claimed for org ${org.slug}: seeded ${result.created} default items, published version ${result.publishedVersion}. Customer booking/contact/estimate submissions now land in the MER Platform customer inbox.`,
+			`[mer-platform] Public site "${SITE_KEY}" claimed for org ${org.slug}: seeded ${result.created} default items, published version ${result.publishedVersion}. Customer booking/contact/estimate submissions now land in the MER Platform customer inbox.`,
 		);
 	}
 }

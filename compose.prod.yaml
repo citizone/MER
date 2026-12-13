@@ -55,6 +55,12 @@ x-prod-env: &prod-env
   MER_DEMO_ORG_SLUG: ${MER_DEMO_ORG_SLUG:-}
   MER_DEMO_ORG_NAME: ${MER_DEMO_ORG_NAME:-}
   MER_DEMO_TENANT_ID: ${MER_DEMO_TENANT_ID:-}
+  # Public website (mercms.shop) owner org: the organisation the super
+  # admin signs in to. The API verifies/repairs the "mercms" site-key
+  # claim against this org at startup so form submissions land in the
+  # super admin MER Platform inbox, never the demo/wrong org.
+  MER_PLATFORM_OWNER_ORG_ID: ${MER_PLATFORM_OWNER_ORG_ID:-}
+  NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
   # MFA TOTP secret encryption key (docs/runbooks/mfa-recovery.md):
   # production enrolment refuses without it.
   MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}
