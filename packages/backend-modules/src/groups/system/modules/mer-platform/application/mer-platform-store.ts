@@ -1,7 +1,9 @@
 import type {
 	MerPlatformHistoryEntry,
 	MerPlatformItem,
+	MerPlatformMediaAsset,
 	MerPlatformSettings,
+	MerPlatformSubmission,
 } from "../domain/mer-platform";
 
 /**
@@ -27,6 +29,18 @@ export interface MerPlatformStore {
 	listItems(tenantId: string): MerPlatformItem[];
 	appendHistory(entry: MerPlatformHistoryEntry): void;
 	listHistory(tenantId: string): MerPlatformHistoryEntry[];
+	insertSubmission(submission: MerPlatformSubmission): void;
+	updateSubmission(submission: MerPlatformSubmission): void;
+	deleteSubmission(tenantId: string, submissionId: string): void;
+	getSubmission(
+		tenantId: string,
+		submissionId: string,
+	): MerPlatformSubmission | undefined;
+	listSubmissions(tenantId: string): MerPlatformSubmission[];
+	insertMedia(asset: MerPlatformMediaAsset): void;
+	deleteMedia(tenantId: string, mediaId: string): void;
+	getMedia(tenantId: string, mediaId: string): MerPlatformMediaAsset | undefined;
+	listMedia(tenantId: string): MerPlatformMediaAsset[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -42,6 +56,11 @@ export class InMemoryMerPlatformStore implements MerPlatformStore {
 	private readonly settings = new Map<string, MerPlatformSettings>();
 	private readonly items = new Map<string, Map<string, MerPlatformItem>>();
 	private readonly history = new Map<string, MerPlatformHistoryEntry[]>();
+	private readonly submissions = new Map<
+		string,
+		Map<string, MerPlatformSubmission>
+	>();
+	private readonly media = new Map<string, Map<string, MerPlatformMediaAsset>>();
 
 	getSettings(tenantId: string): MerPlatformSettings | undefined {
 		const found = this.settings.get(tenantKey(tenantId));
@@ -101,5 +120,57 @@ export class InMemoryMerPlatformStore implements MerPlatformStore {
 
 	listHistory(tenantId: string): MerPlatformHistoryEntry[] {
 		return (this.history.get(tenantKey(tenantId)) ?? []).map(clone);
+	}
+
+	insertSubmission(submission: MerPlatformSubmission): void {
+		const key = tenantKey(submission.tenantId);
+		const byId = this.submissions.get(key) ?? new Map();
+		byId.set(submission.id, clone(submission));
+		this.submissions.set(key, byId);
+	}
+
+	updateSubmission(submission: MerPlatformSubmission): void {
+		this.insertSubmission(submission);
+	}
+
+	deleteSubmission(tenantId: string, submissionId: string): void {
+		this.submissions.get(tenantKey(tenantId))?.delete(submissionId);
+	}
+
+	getSubmission(
+		tenantId: string,
+		submissionId: string,
+	): MerPlatformSubmission | undefined {
+		const found = this.submissions.get(tenantKey(tenantId))?.get(submissionId);
+		return found ? clone(found) : undefined;
+	}
+
+	listSubmissions(tenantId: string): MerPlatformSubmission[] {
+		return [...(this.submissions.get(tenantKey(tenantId))?.values() ?? [])].map(
+			clone,
+		);
+	}
+
+	insertMedia(asset: MerPlatformMediaAsset): void {
+		const key = tenantKey(asset.tenantId);
+		const byId = this.media.get(key) ?? new Map();
+		byId.set(asset.id, clone(asset));
+		this.media.set(key, byId);
+	}
+
+	deleteMedia(tenantId: string, mediaId: string): void {
+		this.media.get(tenantKey(tenantId))?.delete(mediaId);
+	}
+
+	getMedia(
+		tenantId: string,
+		mediaId: string,
+	): MerPlatformMediaAsset | undefined {
+		const found = this.media.get(tenantKey(tenantId))?.get(mediaId);
+		return found ? clone(found) : undefined;
+	}
+
+	listMedia(tenantId: string): MerPlatformMediaAsset[] {
+		return [...(this.media.get(tenantKey(tenantId))?.values() ?? [])].map(clone);
 	}
 }

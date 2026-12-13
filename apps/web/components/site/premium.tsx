@@ -23,6 +23,7 @@ import premium from "./premium.module.css";
 import { normalizeSearchText, useLanguage, type LandingKey } from "./language";
 import { PROJECTS } from "./projects";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
+import { submitMerSubmission } from "./submissions";
 import {
 	imageBackendServer,
 	imageDesignFigma,
@@ -610,20 +611,34 @@ export function Booking() {
 	const [time, setTime] = useState(BOOK_TIMES[1]!);
 	const [channel, setChannel] = useState<LandingKey>("mer.landing.bookZalo");
 	const [name, setName] = useState("");
+	const [phone, setPhone] = useState("");
 	const [topic, setTopic] = useState("");
+	const [honeypot, setHoneypot] = useState("");
+	const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+	const savingRef = useRef(false);
+	const [estimatePreset, setEstimatePreset] = useState("");
 	// Prefill from the flexible price tool (/bang-gia, /uoc-tinh-chi-phi).
 	useEffect(() => {
 		const preset = new URLSearchParams(window.location.search).get("chu-de");
-		if (preset) setTopic(preset.slice(0, 2000));
+		if (preset) {
+			setTopic(preset.slice(0, 2000));
+			setEstimatePreset(preset.slice(0, 2000));
+		}
 	}, []);
 	const today = new Date().toISOString().slice(0, 10);
 	const nameError = name.trim().length < 2;
+	let phoneDigits = phone.replace(/[\s.()-]/g, "");
+	if (phoneDigits.startsWith("+84")) phoneDigits = `0${phoneDigits.slice(3)}`;
+	else if (phoneDigits.startsWith("84") && phoneDigits.length === 11)
+		phoneDigits = `0${phoneDigits.slice(2)}`;
+	const phoneError = !/^0[35789]\d{8}$/.test(phoneDigits);
 	const dateError = !date || date < today;
-	const valid = !nameError && !dateError;
+	const valid = !nameError && !phoneError && !dateError;
 	const err = (vi: string, en: string) => (language === "vi" ? vi : en);
 	const summary = [
 		t("mer.landing.bookSummary"),
 		`${t("mer.landing.bookName")}: ${name || "—"}`,
+		`${t("mer.landing.formPhone")}: ${phone || "—"}`,
 		`${t("mer.landing.bookDate")}: ${date || "—"} ${time}`,
 		`${t("mer.landing.bookChannel")}: ${t(channel)}`,
 		`${t("mer.landing.bookTopic")}: ${topic || "—"}`,
@@ -633,19 +648,84 @@ export function Booking() {
 		"mer.landing.bookMessenger",
 		"mer.landing.bookSaigon",
 	];
+	const channelValue =
+		channel === "mer.landing.bookMessenger"
+			? "messenger"
+			: channel === "mer.landing.bookSaigon"
+				? "in-person"
+				: "zalo";
+	// Save-first: success shows only after the backend confirms
+	// (201). Chat stays as backup; a failed save never fakes success.
+	const save = async (via: string): Promise<boolean> => {
+		if (savingRef.current) return false;
+		savingRef.current = true;
+		setStatus("saving");
+		try {
+			const result = await submitMerSubmission({
+				kind: "booking",
+				name,
+				phone,
+				subject: t("mer.landing.bookSummary"),
+				message: summary,
+				preferredDate: date,
+				preferredTime: time,
+				channel: channelValue,
+				sourcePath: "/dat-lich-tu-van",
+				locale: language,
+				honeypot,
+				payload: {
+					via,
+					channelLabel: t(channel),
+					topic: topic.trim(),
+					preferredDate: date,
+					preferredTime: time,
+					...(estimatePreset
+						? { source: "estimator", estimateSummary: estimatePreset }
+						: {}),
+				},
+			});
+			setStatus(result.ok ? "saved" : "failed");
+			return result.ok;
+		} finally {
+			savingRef.current = false;
+		}
+	};
+	const submitBooking = () => {
+		if (!valid) { setTouched(true); return; }
+		if (savingRef.current) return;
+		void save("form");
+	};
+	const sendViaChat = async () => {
+		if (!valid) { setTouched(true); return; }
+		if (savingRef.current) return;
+		void navigator.clipboard?.writeText(summary).catch(() => undefined);
+		// Open synchronously so popup blockers allow the tab, then
+		// save best-effort and point it at the pre-filled chat.
+		const chatWindow = window.open("", "_blank", "noopener,noreferrer");
+		await save("chat");
+		const url = `${channel === "mer.landing.bookMessenger" ? MESSENGER_URL : ZALO_URL}?text=${encodeURIComponent(summary)}`;
+		if (chatWindow) chatWindow.location.href = url;
+		else window.open(url, "_blank", "noopener,noreferrer");
+	};
 	return (
 		<div className={premium.toolGrid}>
 			<div className={premium.panel}>
 				<label className={premium.fieldLabel} htmlFor="book-name">
 					{t("mer.landing.bookName")}
 				</label>
-				<input id="book-name" className={premium.input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} autoComplete="name" aria-invalid={touched && nameError} placeholder={err("Ví dụ: Anh/Chị + tên hoặc tên doanh nghiệp", "e.g. your name or company")} />
-				{touched && nameError ? <p className={premium.fieldError} role="alert">{err("Vui lòng nhập tên để MER xưng hô đúng khi liên hệ.", "Please enter your name so MER can address you correctly.")}</p> : null}
+				<input id="book-name" className={premium.input} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} autoComplete="name" aria-invalid={touched && nameError} placeholder={t("mer.landing.bookNamePlaceholder")} />
+				{touched && nameError ? <p className={premium.fieldError} role="alert">{t("mer.landing.errBookName")}</p> : null}
+				<label className={premium.fieldLabel} htmlFor="book-phone">
+					{t("mer.landing.bookPhone")}
+				</label>
+				<input id="book-phone" type="tel" inputMode="tel" className={premium.input} value={phone} onChange={(e) => { setPhone(e.target.value.replace(/[^\d+\s.()-]/g, "")); setStatus("idle"); }} onBlur={() => setTouched(true)} autoComplete="tel" aria-invalid={touched && phoneError} placeholder={t("mer.landing.formPhonePlaceholder")} />
+				{touched && phoneError ? <p className={premium.fieldError} role="alert">{t("mer.landing.errPhone")}</p> : null}
+				<input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0, pointerEvents: "none" }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
 				<label className={premium.fieldLabel} htmlFor="book-date">
 					{t("mer.landing.bookDate")}
 				</label>
 				<input id="book-date" type="date" min={today} className={premium.input} value={date} onChange={(e) => setDate(e.target.value)} onBlur={() => setTouched(true)} aria-invalid={touched && dateError} />
-				{touched && dateError ? <p className={premium.fieldError} role="alert">{err("Vui lòng chọn ngày tư vấn từ hôm nay trở đi.", "Please pick a consultation date from today onwards.")}</p> : null}
+				{touched && dateError ? <p className={premium.fieldError} role="alert">{t("mer.landing.errBookDate")}</p> : null}
 				<span className={premium.fieldLabel}>{t("mer.landing.bookTime")}</span>
 				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.bookTime")}>
 					{BOOK_TIMES.map((slot) => (
@@ -683,17 +763,19 @@ export function Booking() {
 					{t("mer.landing.bookNote")}
 				</p>
 				<div className={premium.resultActions}>
-					<a
-						className={styles.btnGold}
-						aria-disabled={!valid}
-						onClick={(e) => { if (!valid) { e.preventDefault(); setTouched(true); } }}
-						href={`${channel === "mer.landing.bookMessenger" ? MESSENGER_URL : ZALO_URL}?text=${encodeURIComponent(summary)}`}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{t("mer.landing.bookSubmit")}
-					</a>
+					<button type="button" className={styles.btnGold} aria-disabled={!valid} disabled={status === "saving"} onClick={submitBooking}>
+						{status === "saving" ? t("mer.landing.submitSaving") : t("mer.landing.bookSubmitSave")}
+					</button>
+					<button type="button" className={styles.btnBrown} aria-disabled={!valid} disabled={status === "saving"} onClick={() => void sendViaChat()}>
+						{t("mer.landing.bookChatBackup")}
+					</button>
 				</div>
+				{status === "saved" ? (
+					<p className={styles.formSent} role="status" style={{ marginTop: 16 }}>{t("mer.landing.bookSaved")}</p>
+				) : null}
+				{status === "failed" ? (
+					<p className={premium.fieldError} role="alert" style={{ marginTop: 16 }}>{t("mer.landing.bookFailed")}</p>
+				) : null}
 			</div>
 		</div>
 	);

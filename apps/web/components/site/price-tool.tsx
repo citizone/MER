@@ -796,8 +796,27 @@ export function PriceExperience({
 						<ContactForm
 							key={formSummary ?? "initial"}
 							prefill={{
+								kind: "estimate",
 								subject: pick(copy.contactSubject),
 								message: formSummary ?? summary,
+								payload: {
+									estimateSummary: summary,
+									websiteTypeId: typeId,
+									websiteTypeLabel: pick(type.name),
+									scaleId,
+									scaleLabel: pick(scale.label),
+									designId,
+									designLabel: pick(design.label),
+									featureIds,
+									featureLabels: features.map((item) => pick(item.name)),
+									budgetMillion: Math.round(budgetMillion),
+									planId: chosenPlan.id,
+									planBudgetRangeMillion: chosenPlan.budget,
+									planWeeksRange: chosenPlan.weeks,
+									budgetRangeMillion: result.budget,
+									weeksRange: result.weeks,
+									variant: variant ?? "pricing",
+								},
 							}}
 						/>
 					</div>

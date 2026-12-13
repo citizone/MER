@@ -210,6 +210,17 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "mer-platform", method: "DELETE", pattern: "/items/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/mer-platform/items/${a}`); } },
   { module: "mer-platform", method: "POST", pattern: "/items/:a/transition", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${orgId}/mer-platform/items/${a}/transition`, body); } },
   { module: "mer-platform", method: "GET", pattern: "/history", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/history${query}`) },
+  // Customer inbox (website submissions). export.csv is declared
+  // before /submissions/:a so the literal segment wins dispatch.
+  { module: "mer-platform", method: "GET", pattern: "/submissions", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/submissions${query}`) },
+  { module: "mer-platform", method: "GET", pattern: "/submissions/export.csv", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/submissions/export.csv${query}`) },
+  { module: "mer-platform", method: "GET", pattern: "/submissions/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/mer-platform/submissions/${a}${query}`); } },
+  { module: "mer-platform", method: "PATCH", pattern: "/submissions/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${orgId}/mer-platform/submissions/${a}`, body); } },
+  // Image library (uploads stored by the backend, public URL returned).
+  { module: "mer-platform", method: "GET", pattern: "/media", call: (orgId, _params, _body, query) => merGet(`/orgs/${orgId}/mer-platform/media${query}`) },
+  { module: "mer-platform", method: "POST", pattern: "/media", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/media`, body) },
+  { module: "mer-platform", method: "GET", pattern: "/media/:a", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${orgId}/mer-platform/media/${a}${query}`); } },
+  { module: "mer-platform", method: "DELETE", pattern: "/media/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${orgId}/mer-platform/media/${a}`); } },
   { module: "mer-platform", method: "POST", pattern: "/seed-defaults", call: (orgId, params, body) => merPost(`/orgs/${orgId}/mer-platform/seed-defaults`, body) },
 ];
 
@@ -285,6 +296,29 @@ export async function platformDelete(
 }
 
 /**
+ * Customer-inbox CSV export. The endpoint answers text/csv; tolerate
+ * a JSON envelope carrying the CSV in a csv/content field so the
+ * download keeps working if the backend wraps it. Errors (e.g. the
+ * read-only demo organisation) propagate to the caller.
+ */
+export async function merPlatformSubmissionsCsv(
+  orgId: string
+): Promise<string> {
+  const data = await merGet<unknown>(
+    `/orgs/${orgId}/mer-platform/submissions/export.csv`,
+    { responseType: "text" }
+  );
+  if (typeof data === "string") return data;
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    for (const key of ["csv", "content", "data"]) {
+      if (typeof record[key] === "string") return record[key] as string;
+    }
+  }
+  return "";
+}
+
+/**
  * Locale keys (mer.platform.* in en.json/vi.json) for the status values
  * the platform modules emit. Callers render them through t(); unknown
  * values pass through unchanged.
@@ -309,6 +343,8 @@ export const PLATFORM_STATUS_LABELS: Record<string, string> = {
   scheduled: "mer.platform.schedulede570",
   new: "mer.platform.new",
   contacted: "mer.platform.contacted",
+  closed: "mer.platform.closed",
+  cancelled: "mer.merPlatform.statusCancelled",
   qualified: "mer.platform.qualified",
   converted: "mer.platform.converted",
   lost: "mer.platform.unsuccessful",

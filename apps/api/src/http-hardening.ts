@@ -600,13 +600,21 @@ export function createJsonBodyMiddleware(
 			);
 			return;
 		}
+		// MER Platform media upload carries a base64 image (<=2 MiB
+		// decoded, ~2.8 MB JSON); only that authenticated route gets
+		// the larger cap, everything else keeps the configured limit.
+		const path = (req.originalUrl ?? req.url ?? "").split("?")[0] ?? "";
+		const bodyLimitBytes =
+			method === "POST" && /\/mer-platform\/media$/.test(path)
+				? Math.max(config.bodyLimitBytes, 3 * 1024 * 1024)
+				: config.bodyLimitBytes;
 		const declaredLength = Number.parseInt(
 			headerValue(req, "content-length") ?? "",
 			10,
 		);
 		if (
 			Number.isFinite(declaredLength) &&
-			declaredLength > config.bodyLimitBytes
+			declaredLength > bodyLimitBytes
 		) {
 			sendErrorEnvelope(
 				req,
@@ -614,7 +622,7 @@ export function createJsonBodyMiddleware(
 				413,
 				"PAYLOAD_TOO_LARGE",
 				"The request body exceeds the allowed limit",
-				{ limitBytes: config.bodyLimitBytes },
+				{ limitBytes: bodyLimitBytes },
 				config,
 			);
 			req.destroy?.();
@@ -645,7 +653,7 @@ export function createJsonBodyMiddleware(
 		req.on("data", (chunk: Buffer) => {
 			if (settled) return;
 			received += chunk.length;
-			if (received > config.bodyLimitBytes) {
+			if (received > bodyLimitBytes) {
 				fail(
 					413,
 					"PAYLOAD_TOO_LARGE",

@@ -1,14 +1,18 @@
 "use client";
 
 /**
- * Shared contact form (home section + /lien-he page). The visitor
- * picks a channel — Zalo, Messenger or email — and the message
- * (name, phone, need) opens pre-filled there; it is also copied to
- * the clipboard so it can be pasted if a chat app ignores the
- * pre-fill. Prefill arrives from the home pill bar or from
- * product/category/example pages via props (the contact page reads
- * them from query params). Inline validation on input, phone
- * blocks letters while typing.
+ * Shared contact form (home section + /lien-he page + price tool).
+ * Primary submit saves the request to the MER backend first
+ * (POST /public/mer-platform/:siteKey/submissions) and only shows
+ * success after the API confirms; Zalo, Messenger and email remain
+ * as backup channels — sending via chat also saves first
+ * (best-effort) and opens the channel with the message pre-filled
+ * (plus a clipboard copy for chat apps that ignore pre-fill).
+ * A failed save shows an error and points at the chat fallback;
+ * success is never faked. Prefill arrives from the home pill bar,
+ * product/category/example pages, or the price estimator
+ * (kind="estimate" + structured payload) via props.
+ * Inline validation on input, phone blocks letters while typing.
  */
 import React, { useEffect, useRef, useState } from "react";
 import styles from "../landing/landing.module.css";
@@ -17,6 +21,11 @@ import { useLanguage } from "./language";
 import { CATEGORIES } from "./content";
 import { CONTACT_EMAIL } from "./SiteShell";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
+import {
+	submitMerSubmission,
+	type SubmissionChannel,
+	type SubmissionKind,
+} from "./submissions";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -25,14 +34,30 @@ export interface ContactPrefill {
 	subject?: string;
 	message?: string;
 	focusName?: boolean;
+	/** Submission kind saved to the backend; defaults to "contact". */
+	kind?: SubmissionKind;
+	/** Structured extras saved with the submission (e.g. estimate). */
+	payload?: Record<string, unknown>;
 }
 
+type SaveStatus = "idle" | "saving" | "saved" | "failed";
+
+const HONEYPOT_STYLE: React.CSSProperties = {
+	position: "absolute",
+	left: "-9999px",
+	width: 1,
+	height: 1,
+	opacity: 0,
+	pointerEvents: "none",
+};
+
 export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
-	const { t, pick } = useLanguage();
+	const { t, pick, language } = useLanguage();
 	const [selectedType, setSelectedType] = useState(
 		prefill?.typeSlug ?? CATEGORIES[1]!.slug,
 	);
-	const [noticeSent, setNoticeSent] = useState(false);
+	const [status, setStatus] = useState<SaveStatus>("idle");
+	const [honeypot, setHoneypot] = useState("");
 	const [touched, setTouched] = useState<Record<string, boolean>>({});
 	const [form, setForm] = useState({
 		name: "",
@@ -42,6 +67,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 		comments: prefill?.message ?? "",
 	});
 	const nameRef = useRef<HTMLInputElement | null>(null);
+	const savingRef = useRef(false);
 
 	useEffect(() => {
 		if (prefill?.focusName) {
@@ -73,12 +99,13 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 	if (form.email.trim() && !EMAIL_RE.test(form.email.trim()))
 		errors.email = t("mer.landing.errEmail");
 	{
-		const digits = form.phone.replace(/\D/g, "");
-		if (
-			!/^[+\d][\d\s.()-]*$/.test(form.phone.trim()) ||
-			digits.length < 9 ||
-			digits.length > 15
-		) {
+		// Same rule the backend enforces: Vietnamese mobile,
+		// accepting +84 / 84 prefixes and spacing.
+		let digits = form.phone.replace(/[\s.()-]/g, "");
+		if (digits.startsWith("+84")) digits = `0${digits.slice(3)}`;
+		else if (digits.startsWith("84") && digits.length === 11)
+			digits = `0${digits.slice(2)}`;
+		if (!/^0[35789]\d{8}$/.test(digits)) {
 			errors.phone = t("mer.landing.errPhone");
 		}
 	}
@@ -94,7 +121,7 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			v4: form.comments.trim(),
 		});
 
-	const sendVia = (channel: "zalo" | "messenger" | "email") => {
+	const validate = (): boolean => {
 		setTouched({ name: true, email: true, phone: true, comments: true });
 		const firstError = ["name", "phone", "email", "comments"].find(
 			(field) => errors[field],
@@ -103,12 +130,56 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			document
 				.getElementById(`mer-contact-${firstError}`)
 				?.focus({ preventScroll: false });
-			return;
+			return false;
 		}
+		return true;
+	};
+
+	/** Save to the backend; resolves true only on API confirmation. */
+	const save = async (channel: SubmissionChannel): Promise<boolean> => {
+		if (savingRef.current) return false;
+		savingRef.current = true;
+		setStatus("saving");
+		try {
+			const result = await submitMerSubmission({
+				kind: prefill?.kind ?? "contact",
+				name: form.name,
+				phone: form.phone,
+				email: form.email,
+				subject:
+					form.subject.trim() || t("mer.landing.mailSubjectDefault"),
+				message: form.comments,
+				channel,
+				locale: language,
+				honeypot,
+				payload: {
+					websiteType: selectedType,
+					websiteTypeLabel: typeTitle(selectedType),
+					...prefill?.payload,
+				},
+			});
+			setStatus(result.ok ? "saved" : "failed");
+			return result.ok;
+		} finally {
+			savingRef.current = false;
+		}
+	};
+
+	const sendVia = async (channel: "zalo" | "messenger" | "email") => {
+		if (savingRef.current || !validate()) return;
 		const text = messageText();
 		// Chat apps do not always honour pre-fill params, so also copy
 		// the message for a one-tap paste. Failure is non-fatal.
 		void navigator.clipboard?.writeText(text).catch(() => undefined);
+		// Open the chat tab synchronously (popup blockers reject
+		// window.open after an await), then save best-effort and
+		// point the tab at the pre-filled conversation either way:
+		// on save failure the chat channel is the fallback.
+		const chatWindow =
+			channel === "email"
+				? null
+				: window.open("", "_blank", "noopener,noreferrer");
+		await save(channel);
 		if (channel === "email") {
 			const subject = encodeURIComponent(
 				form.subject.trim() || t("mer.landing.mailSubjectDefault"),
@@ -116,18 +187,16 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${encodeURIComponent(text)}`;
 		} else {
 			const base = channel === "zalo" ? ZALO_URL : MESSENGER_URL;
-			window.open(
-				`${base}?text=${encodeURIComponent(text)}`,
-				"_blank",
-				"noopener,noreferrer",
-			);
+			const url = `${base}?text=${encodeURIComponent(text)}`;
+			if (chatWindow) chatWindow.location.href = url;
+			else window.open(url, "_blank", "noopener,noreferrer");
 		}
-		setNoticeSent(true);
 	};
 
 	const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		sendVia("zalo");
+		if (savingRef.current || !validate()) return;
+		void save("form");
 	};
 
 	const updateForm =
@@ -138,6 +207,9 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			if (field === "phone") value = value.replace(/[^\d+\s.()-]/g, "");
 			setForm((current) => ({ ...current, [field]: value }));
 			setTouched((current) => ({ ...current, [field]: true }));
+			setStatus((current) =>
+				current === "saving" ? current : "idle",
+			);
 		};
 
 	const fieldError = (field: string) =>
@@ -147,8 +219,21 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 			</p>
 		) : null;
 
+	const saving = status === "saving";
+
 	return (
 		<form className={styles.contactForm} onSubmit={handleSubmit} noValidate>
+			{/* Honeypot: hidden from people, tempting to bots. */}
+			<input
+				type="text"
+				name="website"
+				value={honeypot}
+				onChange={(event) => setHoneypot(event.target.value)}
+				style={HONEYPOT_STYLE}
+				tabIndex={-1}
+				autoComplete="off"
+				aria-hidden="true"
+			/>
 			<div className={styles.formRow}>
 				<label>
 					<span>{t("mer.landing.formName")} *</span>
@@ -231,28 +316,45 @@ export default function ContactForm({ prefill }: { prefill?: ContactPrefill }) {
 				{fieldError("comments")}
 			</label>
 			<div className={site.sendChannels}>
-				<button type="submit" className={styles.btnGold}>
+				<button type="submit" className={styles.btnGold} disabled={saving}>
+					{saving
+						? t("mer.landing.submitSaving")
+						: t("mer.landing.formSubmit")}
+				</button>
+				<button
+					type="button"
+					className={`${styles.btnGold} ${site.sendMessenger}`}
+					onClick={() => void sendVia("zalo")}
+					disabled={saving}
+				>
 					{t("mer.landing.sendViaZalo")}
 				</button>
 				<button
 					type="button"
 					className={`${styles.btnGold} ${site.sendMessenger}`}
-					onClick={() => sendVia("messenger")}
+					onClick={() => void sendVia("messenger")}
+					disabled={saving}
 				>
 					{t("mer.landing.sendViaMessenger")}
 				</button>
 				<button
 					type="button"
 					className={`${styles.btnGold} ${site.sendEmail}`}
-					onClick={() => sendVia("email")}
+					onClick={() => void sendVia("email")}
+					disabled={saving}
 				>
 					{t("mer.landing.sendViaEmail")}
 				</button>
 			</div>
 			<p className={styles.formNote}>{t("mer.landing.formNote")}</p>
-			{noticeSent ? (
+			{status === "saved" ? (
 				<p className={styles.formSent} role="status">
-					{t("mer.landing.formSent")}
+					{t("mer.landing.submitSaved")}
+				</p>
+			) : null}
+			{status === "failed" ? (
+				<p className={styles.fieldError} role="alert">
+					{t("mer.landing.submitFailed")}
 				</p>
 			) : null}
 		</form>

@@ -205,11 +205,125 @@ export interface MerPlatformHistoryEntry {
 	id: string;
 	tenantId: string;
 	action: string;
-	objectType: "settings" | "item";
+	objectType: "settings" | "item" | "submission" | "media";
 	objectId: string;
 	summary: string;
 	actorId?: string;
 	createdAt: number;
+}
+
+/**
+ * Customer submissions inbox: what the public site's booking / contact /
+ * cost-estimate forms POST to the public API. One record per enquiry,
+ * worked by the admin through new -> contacted -> closed (or cancelled).
+ * `payload` carries the form-specific extras (estimate answers, chosen
+ * package, branch count, ...) as a small validated object so new form
+ * fields never need a schema change.
+ */
+export type MerPlatformSubmissionKind = "booking" | "contact" | "estimate";
+export const MER_PLATFORM_SUBMISSION_KINDS: readonly MerPlatformSubmissionKind[] =
+	["booking", "contact", "estimate"];
+
+export type MerPlatformSubmissionStatus =
+	| "new"
+	| "contacted"
+	| "closed"
+	| "cancelled";
+export const MER_PLATFORM_SUBMISSION_STATUSES: readonly MerPlatformSubmissionStatus[] =
+	["new", "contacted", "closed", "cancelled"];
+
+/** Allowed inbox transitions; anything else is INVALID_TRANSITION. */
+export const MER_PLATFORM_SUBMISSION_TRANSITIONS: Readonly<
+	Record<MerPlatformSubmissionStatus, readonly MerPlatformSubmissionStatus[]>
+> = {
+	new: ["contacted", "closed", "cancelled"],
+	contacted: ["new", "closed", "cancelled"],
+	closed: ["contacted"],
+	cancelled: ["new"],
+};
+
+export type MerPlatformSubmissionChannel =
+	| "web"
+	| "zalo"
+	| "messenger"
+	| "facebook"
+	| "phone"
+	| "email"
+	| "other";
+export const MER_PLATFORM_SUBMISSION_CHANNELS: readonly MerPlatformSubmissionChannel[] =
+	["web", "zalo", "messenger", "facebook", "phone", "email", "other"];
+
+export interface MerPlatformSubmissionHistoryEntry {
+	at: number;
+	action: "created" | "status" | "note";
+	from?: MerPlatformSubmissionStatus;
+	to?: MerPlatformSubmissionStatus;
+	note?: string;
+	actorId?: string;
+}
+
+export interface MerPlatformSubmission {
+	id: string;
+	tenantId: string;
+	kind: MerPlatformSubmissionKind;
+	name: string;
+	/** Normalised Vietnamese mobile, e.g. 0938788091. */
+	phone: string;
+	email: string;
+	subject: string;
+	message: string;
+	/** YYYY-MM-DD the customer prefers (booking), "" when not given. */
+	preferredDate: string;
+	/** HH:MM the customer prefers (booking), "" when not given. */
+	preferredTime: string;
+	channel: MerPlatformSubmissionChannel;
+	/** Site path the form was submitted from, e.g. /dat-lich-tu-van. */
+	sourcePath: string;
+	locale: MerPlatformLocale;
+	payload: Record<string, unknown>;
+	status: MerPlatformSubmissionStatus;
+	/** Internal admin note; never exposed on the public API. */
+	note: string;
+	history: MerPlatformSubmissionHistoryEntry[];
+	createdAt: number;
+	updatedAt: number;
+}
+
+/**
+ * Uploaded media assets (article/project covers, banners). Bytes live in
+ * the same persistent snapshot store as the rest of the module, as a
+ * base64 data URL, so no object-storage dependency is introduced; sizes
+ * and counts are bounded in the service to keep the snapshot sane.
+ * Public delivery is raw bytes at
+ * GET /public/mer-platform/:siteKey/media/:id, which item
+ * coverImageUrl / heroImageUrl / ogImageUrl fields can point at.
+ */
+export type MerPlatformMediaMime =
+	| "image/png"
+	| "image/jpeg"
+	| "image/webp"
+	| "image/svg+xml";
+export const MER_PLATFORM_MEDIA_MIMES: readonly MerPlatformMediaMime[] = [
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/svg+xml",
+];
+
+export interface MerPlatformMediaAsset {
+	id: string;
+	tenantId: string;
+	filename: string;
+	mime: MerPlatformMediaMime;
+	/** Decoded byte size. */
+	size: number;
+	/** data:<mime>;base64,... — the stored bytes. */
+	dataUrl: string;
+	altVi: string;
+	altEn: string;
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
 }
 
 export const MER_PLATFORM_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

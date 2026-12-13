@@ -3,6 +3,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Header,
 	Headers,
 	Inject,
 	Param,
@@ -14,7 +15,10 @@ import {
 	SetMetadata,
 } from "@nestjs/common";
 import { MerPlatformService } from "../../application/mer-platform.service";
-import type { MerPlatformItemInput } from "../../application/mer-platform.service";
+import type {
+	MerPlatformItemInput,
+	MerPlatformMediaUploadInput,
+} from "../../application/mer-platform.service";
 import { MER_PLATFORM_PERMISSION } from "./permission";
 
 /**
@@ -146,6 +150,104 @@ export class MerPlatformController {
 		return {
 			data: this.platform.transitionItem(orgId, itemId, body?.to, { actorId }),
 		};
+	}
+
+	@Get("submissions")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async listSubmissions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("kind") kind?: string,
+		@Query("status") status?: string,
+		@Query("search") search?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.platform.listSubmissions(orgId, {
+				kind,
+				status,
+				search,
+				page,
+				pageSize,
+			}),
+		};
+	}
+
+	// Declared before submissions/:submissionId so "export.csv" is
+	// never captured as an id.
+	@Get("submissions/export.csv")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	@Header("Content-Type", "text/csv; charset=utf-8")
+	@Header(
+		"Content-Disposition",
+		'attachment; filename="mer-platform-submissions.csv"',
+	)
+	async exportSubmissions(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("kind") kind?: string,
+		@Query("status") status?: string,
+		@Query("search") search?: string,
+	) {
+		return this.platform.exportSubmissionsCsv(orgId, { kind, status, search });
+	}
+
+	@Get("submissions/:submissionId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async getSubmission(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("submissionId") submissionId: string,
+	) {
+		return { data: this.platform.getSubmission(orgId, submissionId) };
+	}
+
+	@Patch("submissions/:submissionId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async updateSubmission(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("submissionId") submissionId: string,
+		@Body() body: { status?: unknown; note?: unknown },
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: this.platform.updateSubmission(orgId, submissionId, body ?? {}, {
+				actorId,
+			}),
+		};
+	}
+
+	@Post("media")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async uploadMedia(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: MerPlatformMediaUploadInput,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.platform.uploadMedia(orgId, body ?? {}, { actorId }) };
+	}
+
+	@Get("media")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async listMedia(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.platform.listMedia(orgId) };
+	}
+
+	@Get("media/:mediaId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async getMedia(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("mediaId") mediaId: string,
+	) {
+		return { data: this.platform.getMedia(orgId, mediaId) };
+	}
+
+	@Delete("media/:mediaId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async deleteMedia(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("mediaId") mediaId: string,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.platform.deleteMedia(orgId, mediaId, { actorId }) };
 	}
 
 	@Get("history")

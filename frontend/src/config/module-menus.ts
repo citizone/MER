@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (60 modules,
-// 1387 routes, 451 declared sections). Each
+// 1399 routes, 454 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (217 curated business functions) appear in the sidebar;
+// (220 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -7697,7 +7697,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/mer-platform",
-    "routeCount": 16,
+    "routeCount": 26,
     "submenus": [
       {
         "id": "dashboard",
@@ -7715,31 +7715,101 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
-        "id": "settings",
-        "label": "Interface & content settings",
-        "labelKey": "mer.menu.section.mer-platform.settings",
+        "id": "inbox",
+        "label": "Customer inbox",
+        "labelKey": "mer.menu.section.mer-platform.inbox",
         "kind": "functions",
-        "path": "/modules/mer-platform/settings",
+        "path": "/modules/mer-platform/inbox",
         "inMenu": true,
         "endpoints": [
           {
             "method": "GET",
-            "path": "/orgs/:orgId/mer-platform/settings",
+            "path": "/orgs/:orgId/mer-platform/submissions",
             "permission": "mer-platform.read"
           },
           {
-            "method": "PUT",
-            "path": "/orgs/:orgId/mer-platform/settings",
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/submissions/export.csv",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/submissions/:submissionId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/submissions/:submissionId",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "articles",
+        "label": "Articles",
+        "labelKey": "mer.menu.section.mer-platform.articles",
+        "kind": "functions",
+        "path": "/modules/mer-platform/articles",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
             "permission": "mer-platform.manage"
           },
           {
             "method": "POST",
-            "path": "/orgs/:orgId/mer-platform/settings/publish",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "media",
+        "label": "Images",
+        "labelKey": "mer.menu.section.mer-platform.media",
+        "kind": "functions",
+        "path": "/modules/mer-platform/media",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/media",
             "permission": "mer-platform.manage"
           },
           {
-            "method": "POST",
-            "path": "/orgs/:orgId/mer-platform/settings/unpublish",
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/media",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/media/:mediaId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/media/:mediaId",
             "permission": "mer-platform.manage"
           }
         ]
@@ -7785,10 +7855,40 @@ export const MODULE_MENUS: ModuleMenu[] = [
         ]
       },
       {
+        "id": "settings",
+        "label": "Interface & content settings",
+        "labelKey": "mer.menu.section.mer-platform.settings",
+        "kind": "settings",
+        "path": "/modules/mer-platform/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/settings",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/mer-platform/settings",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/settings/publish",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/settings/unpublish",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
         "id": "history",
         "label": "Change history",
         "labelKey": "mer.menu.section.mer-platform.history",
-        "kind": "functions",
+        "kind": "logs",
         "path": "/modules/mer-platform/history",
         "inMenu": true,
         "endpoints": [
@@ -7830,6 +7930,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/public/mer-platform/:siteKey/items/:kind",
+            "permission": "public"
+          },
+          {
+            "method": "POST",
+            "path": "/public/mer-platform/:siteKey/submissions",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/media/:mediaId",
             "permission": "public"
           },
           {
@@ -10247,7 +10357,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-user-settings-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/user-accounts",
-    "routeCount": 48,
+    "routeCount": 50,
     "submenus": [
       {
         "id": "user-accounts",
@@ -10500,6 +10610,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/user-accounts/auth/verify-credentials",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/demo-ticket",
+            "permission": "user-accounts.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/user-accounts/auth/demo-session",
             "permission": "user-accounts.manage"
           },
           {

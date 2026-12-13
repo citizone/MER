@@ -73,11 +73,12 @@ test("standards: public routes are an explicit, reviewed allowlist", () => {
 	// (incl. the one-touch demo ticket + session exchange, luong Q),
 	// payment webhooks/IPN (signature-verified in the service before
 	// any state change), mer-platform published-content delivery
-	// (drafts/tenant identity never exposed).
+	// (drafts/tenant identity never exposed) + customer form intake
+	// (honeypot + rate limit + strict validation) + raw media bytes.
 	assert.deepEqual(publicRoutes.sort(), [
 		"bank-qr-payments/presentation/http/bank-qr-payments.controller.ts:1",
 		"headless-api/presentation/http/headless-public.controller.ts:3",
-		"mer-platform/presentation/http/mer-platform-public.controller.ts:3",
+		"mer-platform/presentation/http/mer-platform-public.controller.ts:5",
 		"payment-gateways/presentation/http/payment-gateways.controller.ts:2",
 		"product-seo/presentation/http/public-seo.controller.ts:9",
 		"site-builder/presentation/http/public-site.controller.ts:1",

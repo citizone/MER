@@ -59,7 +59,6 @@ const MODULE_META = {
   notifications: { title: "Thông báo", icon: "ri-notification-3-line", group: "system" },
   "multi-company": { title: "Đa công ty", icon: "ri-building-4-line", group: "finance" },
   "platform-admin": { title: "Quản trị nền tảng", icon: "ri-settings-3-line", group: "system" },
-  "mer-platform": { settings: "settings", history: "logs" },
   "platform-seo": { title: "SEO nền tảng & Google", icon: "ri-search-eye-line", group: "website" },
   "industry-packs": { title: "Gói ngành", icon: "ri-stack-line", group: "website" },
   "automation-api": { title: "Tự động hoá & API", icon: "ri-robot-line", group: "system" },
@@ -543,6 +542,7 @@ const RESOURCE_LABELS = {
 // Resource segment -> kind overrides, per module where the generic
 // heuristic would misclassify. kind: functions | settings | configuration | logs
 const RESOURCE_KIND = {
+  "mer-platform": { settings: "settings", history: "logs" },
   "catalog-inventory": {
     thresholds: "settings",
     movements: "logs",
@@ -716,10 +716,12 @@ const MENU_ALLOWLIST = {
   "fnb-kitchen": ["orders", "tickets", "tables", "recipes"],
   "manufacturing-quality": ["orders", "production-plan", "boms", "lot-traces"],
   "assets-maintenance": ["assets", "maintenance", "schedules"],
-  // Website & Platform
+  // Website & Platform — MER Platform first: it is the site owner's
+  // daily screen (customer inbox, articles, images), so it must not
+  // be buried under the platform-engineering modules.
+  "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "settings", "history"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
-  "mer-platform": ["dashboard", "settings", "items", "history"],
   "website-packs": ["blueprints"],
   "media-publishing": ["homepage", "categories", "breaking", "assignments"],
   "real-estate": ["listings", "properties", "projects", "leads"],
@@ -749,6 +751,59 @@ const MENU_ALLOWLIST = {
 // their own flows, not from an ERP sidebar.
 const MENU_DENYLIST =
   /(^|-)(onboarding|guide|guides|docs|help|invite|accept-invite|verify-email|register|auth|starter-kit|import-preview)($|-)/;
+
+// Business screens whose sidebar name is not a backend resource
+// segment. The site owner thinks "customer inbox / articles /
+// images", while the API resources are submissions / items?kind=
+// article / media — deriving sections 1:1 from resource segments
+// buried articles inside "Website content" and gave the inbox and
+// the image library no menu entry at all. A synthetic section takes
+// its endpoints from `sourceSegment` when the inventory has them
+// (exact paths/permissions win) and falls back to the declared
+// endpoints until the backend routes land in ROUTE_INVENTORY.
+// `suppressSource` hides the raw resource section so the same
+// endpoints never appear twice in the sidebar; articles keep the
+// full items section alongside, so they do not suppress it.
+const SYNTHETIC_SECTIONS = {
+  "mer-platform": [
+    {
+      id: "inbox",
+      kind: "functions",
+      sourceSegment: "submissions",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/mer-platform/submissions", permission: "mer-platform.read" },
+        { method: "GET", path: "/orgs/:orgId/mer-platform/submissions/export.csv", permission: "mer-platform.read" },
+        { method: "GET", path: "/orgs/:orgId/mer-platform/submissions/:id", permission: "mer-platform.read" },
+        { method: "PATCH", path: "/orgs/:orgId/mer-platform/submissions/:id", permission: "mer-platform.manage" },
+      ],
+    },
+    {
+      id: "articles",
+      kind: "functions",
+      sourceSegment: "items",
+      suppressSource: false,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.read" },
+        { method: "POST", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.manage" },
+        { method: "PATCH", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
+        { method: "DELETE", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
+        { method: "POST", path: "/orgs/:orgId/mer-platform/items/:itemId/transition", permission: "mer-platform.manage" },
+      ],
+    },
+    {
+      id: "media",
+      kind: "functions",
+      sourceSegment: "media",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/mer-platform/media", permission: "mer-platform.read" },
+        { method: "POST", path: "/orgs/:orgId/mer-platform/media", permission: "mer-platform.manage" },
+        { method: "DELETE", path: "/orgs/:orgId/mer-platform/media/:id", permission: "mer-platform.manage" },
+      ],
+    },
+  ],
+};
 
 // Per-module label overrides where the shared RESOURCE_LABELS entry is
 // wrong or too generic for that module ("<module>:<section>").
@@ -797,6 +852,9 @@ const MENU_LABEL_OVERRIDES = {
   "notifications:changes": "Cập nhật mới nhất",
   "notifications:notifications": "Hộp thư thông báo",
   "mer-platform:dashboard": "Tổng quan website",
+  "mer-platform:inbox": "Hộp thư khách hàng",
+  "mer-platform:articles": "Bài viết",
+  "mer-platform:media": "Hình ảnh",
   "mer-platform:settings": "Cài đặt giao diện & nội dung",
   "mer-platform:history": "Lịch sử thay đổi",
 };
@@ -885,6 +943,9 @@ const LABEL_EN = {
   "Lịch sử thay đổi": "Change history",
   "Nạp nội dung mặc định": "Load default content",
   "Tổng quan website": "Website overview",
+  "Hộp thư khách hàng": "Customer inbox",
+  "Bài viết": "Articles",
+  "Hình ảnh": "Images",
   "Cài đặt giao diện & nội dung": "Interface & content settings",
   "Cổng thanh toán": "Payment Gateways",
   "Ví điện tử": "Wallet Payments",
@@ -1358,11 +1419,18 @@ const modules = Object.keys(inventory).map(slug => {
     if (MENU_DENYLIST.test(id)) {
       throw new Error(`MENU_ALLOWLIST["${slug}"] must not contain docs/onboarding/auth-flow section "${id}"`);
     }
-    if (!groups.has(id)) {
+    const syntheticIds = new Set((SYNTHETIC_SECTIONS[slug] || []).map(x => x.id));
+    if (!groups.has(id) && !syntheticIds.has(id)) {
       throw new Error(`MENU_ALLOWLIST["${slug}"] lists unknown section "${id}" (not in ROUTE_INVENTORY)`);
     }
   }
-  const submenus = [...groups.entries()].map(([segment, rs]) => {
+  const synthetics = SYNTHETIC_SECTIONS[slug] || [];
+  const suppressed = new Set(
+    synthetics.filter(x => x.suppressSource).map(x => x.sourceSegment)
+  );
+  const submenus = [...groups.entries()]
+    .filter(([segment]) => !suppressed.has(segment))
+    .map(([segment, rs]) => {
     const labelVi =
       MENU_LABEL_OVERRIDES[`${slug}:${segment}`] || RESOURCE_LABELS[segment] || segment;
     const labelKey = `mer.menu.section.${slug}.${segment}`;
@@ -1378,6 +1446,27 @@ const modules = Object.keys(inventory).map(slug => {
     endpoints: rs.map(r => ({ method: r.method, path: r.path, permission: r.permission })),
     };
   });
+  for (const synthetic of synthetics) {
+    const labelVi =
+      MENU_LABEL_OVERRIDES[`${slug}:${synthetic.id}`] ||
+      RESOURCE_LABELS[synthetic.id] ||
+      synthetic.id;
+    const labelKey = `mer.menu.section.${slug}.${synthetic.id}`;
+    const label = LABEL_EN[labelVi] || labelVi;
+    menuLocaleEntries.push({ key: labelKey, en: label, vi: labelVi });
+    const sourceRoutes = groups.get(synthetic.sourceSegment);
+    submenus.push({
+      id: synthetic.id,
+      label,
+      labelKey,
+      kind: synthetic.kind,
+      path: `/modules/${slug}/${synthetic.id}`,
+      inMenu: menuOrder.has(synthetic.id),
+      endpoints: sourceRoutes
+        ? sourceRoutes.map(r => ({ method: r.method, path: r.path, permission: r.permission }))
+        : synthetic.endpoints,
+    });
+  }
   // Sidebar items first, in curated allowlist order; hidden sections
   // after them by kind (stable sort keeps inventory order within a kind).
   const kindOrder = { functions: 0, settings: 1, configuration: 2, logs: 3 };

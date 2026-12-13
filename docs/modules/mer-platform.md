@@ -20,18 +20,20 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 
 ## API
 
-**16 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**26 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `dashboard` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/dashboard` |
 | `history` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/history` |
 | `items` | 6 | `POST /api/v1/orgs/:orgId/mer-platform/items` |
-| `mer-platform` | 3 | `GET /api/v1/public/mer-platform/:siteKey/content` |
+| `media` | 4 | `POST /api/v1/orgs/:orgId/mer-platform/media` |
+| `mer-platform` | 5 | `GET /api/v1/public/mer-platform/:siteKey/content` |
 | `seed-defaults` | 1 | `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults` |
 | `settings` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/settings` |
+| `submissions` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/submissions` |
 
-<details><summary>Toàn bộ 16 route</summary>
+<details><summary>Toàn bộ 26 route</summary>
 
 - `GET /api/v1/orgs/:orgId/mer-platform/dashboard`
 - `GET /api/v1/orgs/:orgId/mer-platform/settings`
@@ -44,10 +46,20 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 - `PATCH /api/v1/orgs/:orgId/mer-platform/items/:itemId`
 - `DELETE /api/v1/orgs/:orgId/mer-platform/items/:itemId`
 - `POST /api/v1/orgs/:orgId/mer-platform/items/:itemId/transition`
+- `GET /api/v1/orgs/:orgId/mer-platform/submissions`
+- `GET /api/v1/orgs/:orgId/mer-platform/submissions/export.csv`
+- `GET /api/v1/orgs/:orgId/mer-platform/submissions/:submissionId`
+- `PATCH /api/v1/orgs/:orgId/mer-platform/submissions/:submissionId`
+- `POST /api/v1/orgs/:orgId/mer-platform/media`
+- `GET /api/v1/orgs/:orgId/mer-platform/media`
+- `GET /api/v1/orgs/:orgId/mer-platform/media/:mediaId`
+- `DELETE /api/v1/orgs/:orgId/mer-platform/media/:mediaId`
 - `GET /api/v1/orgs/:orgId/mer-platform/history`
 - `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults`
 - `GET /api/v1/public/mer-platform/:siteKey/content`
 - `GET /api/v1/public/mer-platform/:siteKey/items/:kind`
+- `POST /api/v1/public/mer-platform/:siteKey/submissions`
+- `GET /api/v1/public/mer-platform/:siteKey/media/:mediaId`
 - `GET /api/v1/public/mer-platform/:siteKey/seo`
 
 </details>

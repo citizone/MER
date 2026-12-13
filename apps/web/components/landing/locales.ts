@@ -231,14 +231,19 @@ export const landingText = {
 		"mer.landing.sendViaEmail": "Gửi qua Email",
 		"mer.landing.featuredArticle": "Bài nổi bật",
 		"mer.landing.formNote":
-			"Chọn kênh gửi: nội dung được điền sẵn (và sao chép để dán nếu kênh chat không tự điền), bạn chỉ cần bấm gửi trong Zalo, Messenger hoặc email.",
+			"Bấm gửi để MER lưu yêu cầu và liên hệ lại. Zalo, Messenger và email vẫn sẵn sàng bên dưới nếu bạn muốn trao đổi ngay (nội dung được điền sẵn và sao chép để dán).",
 		"mer.landing.formSent":
 			"Đang mở kênh bạn chọn với nội dung đã điền sẵn gửi tới đội ngũ MER. Cảm ơn bạn đã liên hệ!",
+		"mer.landing.submitSaving": "Đang gửi và lưu yêu cầu...",
+		"mer.landing.submitSaved":
+			"Đã nhận yêu cầu của bạn, team MER sẽ liên hệ lại sớm. Muốn trao đổi ngay, bạn nhắn Zalo hoặc Messenger bên dưới nhé!",
+		"mer.landing.submitFailed":
+			"Chưa lưu được yêu cầu vào hệ thống. Vui lòng thử lại, hoặc gửi qua Zalo, Messenger hay email bên dưới để team nhận ngay.",
 		"mer.landing.errName": "Vui lòng nhập họ tên (ít nhất 2 ký tự).",
 		"mer.landing.errEmail":
 			"Email chưa đúng định dạng, ví dụ: ban@congty.vn",
 		"mer.landing.errPhone":
-			"Số điện thoại chỉ gồm chữ số, dấu + và khoảng trắng (9–15 chữ số).",
+			"Vui lòng nhập số di động Việt Nam hợp lệ, ví dụ: 0900 000 000.",
 		"mer.landing.errMessage":
 			"Vui lòng mô tả ngắn nhu cầu của bạn (ít nhất 10 ký tự).",
 		"mer.landing.mailSubjectDefault": "Liên hệ từ website MER Platform",
@@ -791,6 +796,24 @@ export const landingText = {
 		"mer.landing.bookSubmit": "Gửi yêu cầu đặt lịch qua Zalo",
 		"mer.landing.bookNote": "Khung giờ chỉ là mong muốn của bạn; team xác nhận lịch chính thức khi phản hồi.",
 		"mer.landing.bookSummary": "Yêu cầu đặt lịch tư vấn MER",
+		"mer.landing.bookPhone": "Số điện thoại (team liên hệ xác nhận)",
+		"mer.landing.bookNamePlaceholder": "Ví dụ: Anh/Chị + tên hoặc tên doanh nghiệp",
+		"mer.landing.errBookName": "Vui lòng nhập tên để MER xưng hô đúng khi liên hệ.",
+		"mer.landing.errBookDate": "Vui lòng chọn ngày tư vấn từ hôm nay trở đi.",
+		"mer.landing.moduleIllustrationAlt": "Hình minh họa chức năng {{v0}}: {{v1}}",
+		"mer.landing.bookSubmitSave": "Gửi yêu cầu đặt lịch",
+		"mer.landing.bookChatBackup": "Nhắn qua kênh đã chọn ngay",
+		"mer.landing.bookSaved":
+			"Đã nhận yêu cầu đặt lịch, team MER sẽ liên hệ xác nhận khung giờ sớm. Muốn trao đổi ngay, bạn nhắn qua kênh đã chọn bên dưới nhé!",
+		"mer.landing.bookFailed":
+			"Chưa lưu được yêu cầu đặt lịch. Vui lòng thử lại, hoặc nhắn qua Zalo/Messenger bên dưới để team nhận ngay.",
+		"mer.landing.managedArticlesKicker": "Mới từ MER",
+		"mer.landing.managedArticlesTitle": "Bài viết mới cập nhật",
+		"mer.landing.managedArticlesLead":
+			"Bài viết đội ngũ MER vừa xuất bản hoặc cập nhật mới nhất.",
+		"mer.landing.managedArticleMissing":
+			"Bài viết này chưa được xuất bản hoặc đã được gỡ. Bạn xem các bài viết khác của MER nhé!",
+		"mer.landing.managedArticleBack": "Về danh sách bài viết",
 		"mer.landing.packagesKicker": "Gói giải pháp",
 		"mer.landing.packagesTitle": "Gói dịch vụ theo đúng quy mô",
 		"mer.landing.packagesLead": "Khoảng ngân sách tham khảo thật theo mặt bằng thị trường Việt Nam — từ 3 triệu tới vài tỷ VNĐ tùy phạm vi. Báo giá chính xác sau khảo sát, không bán thừa tính năng không dùng tới.",
@@ -1071,15 +1094,20 @@ export const landingText = {
 		"mer.landing.sendViaEmail": "Send via Email",
 		"mer.landing.featuredArticle": "Featured article",
 		"mer.landing.formNote":
-			"Pick a channel: your message is pre-filled (and copied so you can paste it if the chat app does not pre-fill), then just press send in Zalo, Messenger or email.",
+			"Press send and MER saves your request and gets back to you. Zalo, Messenger and email stay available below if you want to talk right away (your message is pre-filled and copied for pasting).",
 		"mer.landing.formSent":
 			"Opening your chosen channel with the message pre-filled for the MER team. Thank you for contacting us!",
+		"mer.landing.submitSaving": "Sending and saving your request...",
+		"mer.landing.submitSaved":
+			"We have received your request and the MER team will contact you soon. Want to talk right away? Message us on Zalo or Messenger below!",
+		"mer.landing.submitFailed":
+			"Your request could not be saved yet. Please try again, or send it via Zalo, Messenger or email below so the team gets it right away.",
 		"mer.landing.errName":
 			"Please enter your full name (at least 2 characters).",
 		"mer.landing.errEmail":
 			"That email does not look right, for example: you@company.com",
 		"mer.landing.errPhone":
-			"Phone numbers use digits, + and spaces only (9–15 digits).",
+			"Please enter a valid Vietnamese mobile number, for example: 0900 000 000.",
 		"mer.landing.errMessage":
 			"Please briefly describe your needs (at least 10 characters).",
 		"mer.landing.mailSubjectDefault":
@@ -1633,6 +1661,24 @@ export const landingText = {
 		"mer.landing.bookSubmit": "Send booking request via Zalo",
 		"mer.landing.bookNote": "The slot is your preference; the team confirms the official schedule when replying.",
 		"mer.landing.bookSummary": "MER consultation booking request",
+		"mer.landing.bookPhone": "Phone (for the team to confirm)",
+		"mer.landing.bookNamePlaceholder": "e.g. your name or company",
+		"mer.landing.errBookName": "Please enter your name so MER can address you correctly.",
+		"mer.landing.errBookDate": "Please pick a consultation date from today onwards.",
+		"mer.landing.moduleIllustrationAlt": "Illustration of {{v0}}: {{v1}}",
+		"mer.landing.bookSubmitSave": "Send booking request",
+		"mer.landing.bookChatBackup": "Message via the chosen channel now",
+		"mer.landing.bookSaved":
+			"We have received your booking request and the MER team will contact you to confirm the slot soon. Want to talk right away? Message us via your chosen channel below!",
+		"mer.landing.bookFailed":
+			"Your booking request could not be saved yet. Please try again, or message us on Zalo/Messenger below so the team gets it right away.",
+		"mer.landing.managedArticlesKicker": "New from MER",
+		"mer.landing.managedArticlesTitle": "Recently published articles",
+		"mer.landing.managedArticlesLead":
+			"Articles the MER team has just published or updated.",
+		"mer.landing.managedArticleMissing":
+			"This article is not published yet or has been removed. Please browse MER's other articles!",
+		"mer.landing.managedArticleBack": "Back to all articles",
 		"mer.landing.packagesKicker": "Solution packages",
 		"mer.landing.packagesTitle": "Service packages at your true scale",
 		"mer.landing.packagesLead": "Real reference budget ranges for the Vietnamese market — from VND 3M to several billion depending on scope. Exact quote after a survey, never overselling unused features.",

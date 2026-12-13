@@ -1636,11 +1636,13 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 									return (
 										<article key={article.slug} className={site.featuredRow}>
 											<Link href={`/bai-viet/${article.slug}`} aria-label={pick(article.title)} tabIndex={-1} aria-hidden="true">
-												<Image src={article.image ?? image.src} data-fit={imageFit(article.image ?? image.src)} alt="" width={236} height={164} sizes="118px" />
+												<Image src={article.image ?? image.src} data-fit={imageFit(article.image ?? image.src)} alt="" width={236} height={164} sizes="(max-width: 640px) 42vw, 300px" />
 											</Link>
 											<div>
 												<p className={site.metaLine}><strong>{articleCategoryName(article.categorySlug, language)}</strong></p>
 												<h3><Link href={`/bai-viet/${article.slug}`}>{pick(article.title)}</Link></h3>
+											<p className={site.featuredExcerpt}>{pick(article.excerpt)}</p>
+											<span className={site.featuredRead}>{t("mer.landing.readMore")} →</span>
 											</div>
 										</article>
 									);

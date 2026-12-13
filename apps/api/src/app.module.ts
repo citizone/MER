@@ -68,6 +68,7 @@ import { ApiErrorFilter } from "./api-error.filter";
 import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
 import { DemoAdminBootstrapService } from "./bootstrap/demo-admin-bootstrap.service";
+import { MerPlatformBootstrapService } from "./bootstrap/mer-platform-bootstrap.service";
 import { SessionGuard } from "./session.guard";
 
 @Global()
@@ -152,6 +153,9 @@ class DatabaseModule {}
 		// After first-run: the real organisation must exist before
 		// the public demo org is ensured (see demo bootstrap docs).
 		DemoAdminBootstrapService,
+		// After demo: claim the public "mercms" site key for the
+		// single real org so customer submissions reach its inbox.
+		MerPlatformBootstrapService,
 	],
 })
 export class AppModule {}

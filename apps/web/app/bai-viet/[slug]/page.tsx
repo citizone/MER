@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { ArticleDetailView } from "../../../components/site/views";
+import { ManagedArticleDetail } from "../../../components/site/managed-articles";
 import { ARTICLE_CATEGORIES, ARTICLES } from "../../../components/site/content";
 import { TAGS } from "../../../components/site/tags";
 import { pageMetadata } from "../../../components/site/seo";
@@ -16,7 +16,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
 	const { slug } = await params;
 	const article = ARTICLES.find((item) => item.slug === slug);
-	if (!article) return {};
+	// API-only article slug: metadata comes from the static set when
+	// known; unknown slugs stay out of the index until published
+	// content is also reflected in static metadata.
+	if (!article) return { robots: { index: false, follow: true } };
 	return pageMetadata({
 		title: `${article.title.vi} — MER Platform`,
 		description: article.excerpt.vi,
@@ -41,6 +44,15 @@ export default async function ArticlePage({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	if (!ARTICLES.some((item) => item.slug === slug)) notFound();
-	return <ArticleDetailView slug={slug} />;
+	const hasStatic = ARTICLES.some((item) => item.slug === slug);
+	// A published API article overrides the static one of the same
+	// slug (client merge); API-only slugs render from the API, and
+	// unknown slugs show a not-published notice instead of a hard
+	// 404 so newly published articles work without a rebuild.
+	return (
+		<ManagedArticleDetail
+			slug={slug}
+			staticDetail={hasStatic ? <ArticleDetailView slug={slug} /> : null}
+		/>
+	);
 }

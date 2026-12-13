@@ -1506,3 +1506,54 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
 .tagRow, .chipRow, .filterRow { max-width: 100%; }
 .productVisual { width: 100%; min-width: 0; box-sizing: border-box; }
 .productVisual img { max-width: 100%; }
+
+
+/* Card area maximization: imagery and copy fill the card instead of
+   floating in oversized empty panels (featured/related/list/hub). */
+.featuredGrid { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 18px; }
+.featuredList { gap: 14px; }
+.featuredRow { grid-template-columns: minmax(190px,42%) minmax(0,1fr); gap: 0; padding: 0; overflow: hidden; align-items: stretch; min-height: 190px; }
+.featuredRow > a { display: block; min-height: 100%; }
+.featuredRow img { width: 100%; height: 100%; min-height: 190px; object-fit: cover; border-radius: 0; display: block; }
+.featuredRow > div { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 22px 24px; min-width: 0; }
+.featuredRow .metaLine { margin: 0; font-size: .92rem; }
+.featuredRow h3 { margin: 0; font-size: clamp(1.18rem,1.7vw,1.42rem); line-height: 1.32; -webkit-line-clamp: 3; }
+.featuredExcerpt { margin: 0; color: #d9c8a6; font-size: 1rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.featuredRead { color: #e8c476; font-weight: 850; }
+.cardBody { padding: 22px 24px 24px; gap: 11px; }
+.cardBody h3 { font-size: 1.42rem; line-height: 1.28; }
+.cardBody p { font-size: 1.02rem; line-height: 1.58; }
+.listView .cardVisual { flex-basis: min(420px,38%); min-height: 260px; }
+.listView .cardBody { justify-content: center; padding: 28px 32px; }
+.listView .cardBody h3 { font-size: clamp(1.45rem,2.4vw,2rem); }
+.listView .cardBody p { font-size: 1.08rem; }
+.hubSideCard { padding: 28px; gap: 13px; }
+.hubSideCard h3 { font-size: 1.3rem; line-height: 1.35; }
+.hubSideCard p { font-size: 1.04rem; line-height: 1.65; }
+.storyRow { grid-template-columns: minmax(0,1.08fr) minmax(0,.92fr); }
+.storyRow figure, .storyRow figure img { height: 100%; min-height: 420px; object-fit: cover; }
+@media (max-width: 900px) {
+  .featuredGrid { grid-template-columns: minmax(0,1fr); }
+  .featuredRow { grid-template-columns: minmax(170px,40%) minmax(0,1fr); }
+  .featuredRow img { width: 100%; height: 100%; }
+  .storyRow { grid-template-columns: minmax(0,1fr); }
+  .storyRow figure, .storyRow figure img { min-height: 0; aspect-ratio: 16/10; }
+}
+@media (max-width: 640px) {
+  .featuredRow { grid-template-columns: minmax(132px,40%) minmax(0,1fr); min-height: 168px; }
+  .featuredRow img { min-height: 168px; }
+  .featuredRow > div { padding: 16px; gap: 6px; }
+  .featuredRow h3 { font-size: 1.08rem; }
+  .featuredExcerpt { font-size: .9rem; -webkit-line-clamp: 3; }
+  .cardGrid .cardBody { padding: 14px; }
+  .cardGrid .cardBody h3 { font-size: 1.04rem; }
+  .cardGrid .cardBody p { font-size: .9rem; }
+  .listView .cardVisual { flex-basis: auto; min-height: 0; }
+  .listView .cardBody { padding: 20px; }
+  .hubSideCard { padding: 22px; }
+  .hubSideCard h3 { font-size: 1.18rem; }
+}
+@media (max-width: 640px) {
+  .cardGrid .metaLine { display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: .78rem; -webkit-line-clamp: unset; }
+  .cardGrid .metaLine > * { white-space: normal; }
+}

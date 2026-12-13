@@ -415,7 +415,7 @@ export function ProductRow({
 			>
 				<Image
 					src={`/images/mer-module-${product.slug}.svg`}
-					alt={language === "vi" ? `Hình minh họa chức năng ${product.nameVi}: ${product.descVi}` : `Illustration of ${product.nameEn}: ${product.descEn}`}
+					alt={t("mer.landing.moduleIllustrationAlt", { v0: language === "vi" ? product.nameVi : product.nameEn, v1: language === "vi" ? product.descVi : product.descEn })}
 					width={1024}
 					height={576}
 				/>

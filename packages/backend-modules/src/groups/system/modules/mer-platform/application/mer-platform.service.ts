@@ -16,7 +16,12 @@ import {
 	MER_PLATFORM_ITEM_STATUSES,
 	MER_PLATFORM_ITEM_TRANSITIONS,
 	MER_PLATFORM_LOCALES,
+	MER_PLATFORM_MEDIA_MIMES,
 	MER_PLATFORM_SITE_KEY_PATTERN,
+	MER_PLATFORM_SUBMISSION_CHANNELS,
+	MER_PLATFORM_SUBMISSION_KINDS,
+	MER_PLATFORM_SUBMISSION_STATUSES,
+	MER_PLATFORM_SUBMISSION_TRANSITIONS,
 	MER_PLATFORM_SLUG_PATTERN,
 	defaultMerPlatformSettings,
 	type MerPlatformHistoryEntry,
@@ -24,14 +29,74 @@ import {
 	type MerPlatformItemKind,
 	type MerPlatformItemStatus,
 	type MerPlatformLocale,
+	type MerPlatformMediaAsset,
+	type MerPlatformMediaMime,
 	type MerPlatformSettings,
+	type MerPlatformSubmission,
+	type MerPlatformSubmissionChannel,
+	type MerPlatformSubmissionKind,
+	type MerPlatformSubmissionStatus,
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
 import type { MerPlatformStore } from "./mer-platform-store";
 
 export interface MerPlatformServiceDeps {
 	audit?: AuditStore;
+	/** Clock override for tests; defaults to Date.now. */
+	now?: () => number;
+	/**
+	 * Public submission rate limit (in-memory fixed window per API
+	 * instance; resets on restart — the honeypot + validation are the
+	 * durable guards, this only blunts form spam bursts).
+	 */
+	submissionRateLimit?: {
+		windowMs?: number;
+		maxPerIpPhone?: number;
+		maxPerIp?: number;
+	};
 }
+
+export interface MerPlatformSubmissionInput {
+	kind?: unknown;
+	name?: unknown;
+	phone?: unknown;
+	email?: unknown;
+	subject?: unknown;
+	message?: unknown;
+	preferredDate?: unknown;
+	preferredTime?: unknown;
+	channel?: unknown;
+	sourcePath?: unknown;
+	locale?: unknown;
+	payload?: unknown;
+	/** Honeypot: real visitors leave this empty; bots fill it. */
+	website?: unknown;
+	[key: string]: unknown;
+}
+
+export interface ListMerPlatformSubmissionsQuery {
+	kind?: string;
+	status?: string;
+	/** Free-text search over name/phone/email/subject/message. */
+	search?: string;
+	page?: unknown;
+	pageSize?: unknown;
+}
+
+export interface MerPlatformMediaUploadInput {
+	filename?: unknown;
+	/** data:image/png;base64,... (png/jpeg/webp/svg, max 2 MiB decoded). */
+	dataUrl?: unknown;
+	altVi?: unknown;
+	altEn?: unknown;
+	[key: string]: unknown;
+}
+
+/** Media metadata for admin lists; bytes stay out of list payloads. */
+export type MerPlatformMediaSummary = Omit<MerPlatformMediaAsset, "dataUrl"> & {
+	/** Path (relative to the API version root) serving the raw bytes. */
+	publicPath: string;
+};
 
 export interface MerPlatformCallOptions {
 	actorId?: string;
@@ -70,6 +135,13 @@ export interface MerPlatformDashboard {
 	hasUnpublishedChanges: boolean;
 	itemCounts: Record<string, number>;
 	statusCounts: Record<string, number>;
+	submissionCounts: {
+		total: number;
+		byStatus: Record<string, number>;
+		byKind: Record<string, number>;
+	};
+	mediaCount: number;
+	mediaBytes: number;
 	recentHistory: MerPlatformHistoryEntry[];
 }
 
@@ -85,6 +157,17 @@ export interface MerPlatformPublicContent {
 
 const MAX_TEXT = 20_000;
 const MAX_TITLE = 300;
+/** Inbox bound per tenant; oldest closed/cancelled rows prune first. */
+export const MER_PLATFORM_MAX_SUBMISSIONS = 5_000;
+/** Media bounds per tenant (bytes live in the snapshot store). */
+export const MER_PLATFORM_MAX_MEDIA_ASSETS = 200;
+export const MER_PLATFORM_MAX_MEDIA_BYTES = 2 * 1024 * 1024;
+export const MER_PLATFORM_MAX_MEDIA_TOTAL_BYTES = 32 * 1024 * 1024;
+const SUBMISSION_FIELDS = [
+	"kind", "name", "phone", "email", "subject", "message",
+	"preferredDate", "preferredTime", "channel", "sourcePath",
+	"locale", "payload", "website", "actorId",
+];
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SCRIPT_PATTERN = /<\s*script|javascript\s*:|on\w+\s*=/i;
 
@@ -113,6 +196,9 @@ function isSafeUrl(value: string): boolean {
  * lands in the module history plus the shared audit store.
  */
 export class MerPlatformService {
+	/** In-memory submission rate-limit windows: key -> hit timestamps. */
+	private readonly submissionHits = new Map<string, number[]>();
+
 	constructor(
 		private readonly store: MerPlatformStore,
 		private readonly deps: MerPlatformServiceDeps = {},
@@ -132,6 +218,16 @@ export class MerPlatformService {
 			itemCounts[item.kind] = (itemCounts[item.kind] ?? 0) + 1;
 			statusCounts[item.status] = (statusCounts[item.status] ?? 0) + 1;
 		}
+		const submissions = this.store.listSubmissions(tenant);
+		const byStatus: Record<string, number> = {};
+		const byKind: Record<string, number> = {};
+		for (const status of MER_PLATFORM_SUBMISSION_STATUSES) byStatus[status] = 0;
+		for (const kind of MER_PLATFORM_SUBMISSION_KINDS) byKind[kind] = 0;
+		for (const row of submissions) {
+			byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+			byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
+		}
+		const media = this.store.listMedia(tenant);
 		return {
 			siteKey: settings.draft.siteKey,
 			domain: settings.draft.domain,
@@ -143,6 +239,9 @@ export class MerPlatformService {
 				JSON.stringify(settings.published ?? null),
 			itemCounts,
 			statusCounts,
+			submissionCounts: { total: submissions.length, byStatus, byKind },
+			mediaCount: media.length,
+			mediaBytes: media.reduce((sum, asset) => sum + asset.size, 0),
 			recentHistory: this.listHistory(tenant).slice(0, 10),
 		};
 	}
@@ -399,7 +498,9 @@ export class MerPlatformService {
 				continue;
 			}
 			const item = this.createItem(tenant, seed, options);
-			this.transitionItem(tenant, item.id, "published", options);
+			if (seed.seedStatus !== "draft") {
+				this.transitionItem(tenant, item.id, "published", options);
+			}
 			created += 1;
 		}
 		this.record(tenant, options, "seed.defaults", "settings", tenant, `Seeded ${created} default items (${skipped} already present)`);
@@ -408,6 +509,818 @@ export class MerPlatformService {
 			skipped,
 			publishedVersion: this.getSettings(tenant).publishedVersion,
 		};
+	}
+
+	// ── Customer submissions inbox ─────────────────────────────────
+
+	/**
+	 * Public form intake (booking / contact / estimate). Only a
+	 * published site key accepts submissions, so a tenant that has not
+	 * published yet never silently collects enquiries. Honeypot-filled
+	 * posts get a fake success and are dropped. Rate limit: fixed
+	 * in-memory window per IP+phone (and a looser per-IP cap) — see
+	 * MerPlatformServiceDeps.submissionRateLimit. Returns id/status
+	 * only; the stored record is admin-only.
+	 */
+	submitPublic(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): { id: string; status: MerPlatformSubmissionStatus } {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		if (isRecord(input)) {
+			const honeypot = input.website;
+			if (typeof honeypot === "string" && honeypot.trim() !== "") {
+				return { id: randomUUID(), status: "new" };
+			}
+		}
+		const validator = new FieldValidator();
+		const parsed = this.parseSubmission(input, validator);
+		validator.throwIfInvalid();
+		this.assertSubmissionRateLimit(tenant, meta.ip ?? "unknown", parsed.phone);
+		const existing = this.store.listSubmissions(tenant);
+		if (existing.length >= MER_PLATFORM_MAX_SUBMISSIONS) {
+			const prunable = existing
+				.filter((row) => row.status === "closed" || row.status === "cancelled")
+				.sort((a, b) => a.createdAt - b.createdAt);
+			for (const row of prunable.slice(
+				0,
+				existing.length - MER_PLATFORM_MAX_SUBMISSIONS + 1,
+			)) {
+				this.store.deleteSubmission(tenant, row.id);
+			}
+			if (
+				this.store.listSubmissions(tenant).length >=
+				MER_PLATFORM_MAX_SUBMISSIONS
+			) {
+				throw new ApiError(
+					"MER_PLATFORM_INBOX_FULL",
+					"This site's inbox is full; please contact the site owner directly",
+					429,
+					{},
+				);
+			}
+		}
+		const now = this.now();
+		const submission: MerPlatformSubmission = {
+			id: randomUUID(),
+			tenantId: tenant,
+			...parsed,
+			status: "new",
+			note: "",
+			history: [{ at: now, action: "created", to: "new" }],
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertSubmission(submission);
+		this.record(
+			tenant,
+			{},
+			"submission.created",
+			"submission",
+			submission.id,
+			`New ${submission.kind} submission from ${submission.name} (${submission.phone})`,
+		);
+		return { id: submission.id, status: submission.status };
+	}
+
+	listSubmissions(
+		tenantId: string,
+		query: ListMerPlatformSubmissionsQuery = {},
+	): PaginatedResult<MerPlatformSubmission> {
+		const tenant = this.tenant(tenantId);
+		const rows = this.filteredSubmissions(tenant, query);
+		const pageQuery = parsePageQuery({
+			page: query.page,
+			pageSize: query.pageSize,
+		});
+		return paginate(
+			rows.slice(
+				(pageQuery.page - 1) * pageQuery.pageSize,
+				pageQuery.page * pageQuery.pageSize,
+			),
+			rows.length,
+			pageQuery,
+		);
+	}
+
+	getSubmission(
+		tenantId: string,
+		submissionId: string,
+	): MerPlatformSubmission {
+		const tenant = this.tenant(tenantId);
+		const found = this.store.getSubmission(
+			tenant,
+			assertNonEmptyString(submissionId, "submissionId"),
+		);
+		if (!found) {
+			throw new ApiError(
+				"MER_PLATFORM_SUBMISSION_NOT_FOUND",
+				"Submission does not exist in this site",
+				404,
+				{ submissionId },
+			);
+		}
+		return found;
+	}
+
+	/** Work the inbox: move status and/or set the internal note. */
+	updateSubmission(
+		tenantId: string,
+		submissionId: string,
+		input: { status?: unknown; note?: unknown },
+		options: MerPlatformCallOptions = {},
+	): MerPlatformSubmission {
+		const tenant = this.tenant(tenantId);
+		const existing = this.getSubmission(tenant, submissionId);
+		const validator = new FieldValidator();
+		let status = existing.status;
+		if (input?.status !== undefined) {
+			if (
+				!MER_PLATFORM_SUBMISSION_STATUSES.includes(
+					input.status as MerPlatformSubmissionStatus,
+				)
+			) {
+				validator.add(
+					"status",
+					"INVALID_ENUM",
+					`status must be one of: ${MER_PLATFORM_SUBMISSION_STATUSES.join(", ")}`,
+				);
+			} else {
+				status = input.status as MerPlatformSubmissionStatus;
+			}
+		}
+		const note =
+			input?.note === undefined
+				? existing.note
+				: this.text(validator, "note", input.note, 2_000);
+		if (input?.status === undefined && input?.note === undefined) {
+			validator.add(
+				"status",
+				"REQUIRED",
+				"status or note is required",
+			);
+		}
+		validator.throwIfInvalid();
+		if (
+			status !== existing.status &&
+			!MER_PLATFORM_SUBMISSION_TRANSITIONS[existing.status].includes(status)
+		) {
+			throw new ApiError(
+				"INVALID_TRANSITION",
+				`Cannot move a ${existing.status} submission to ${status}`,
+				409,
+				{ from: existing.status, to: status },
+			);
+		}
+		const now = this.now();
+		const history = [...existing.history];
+		if (status !== existing.status) {
+			history.push({
+				at: now,
+				action: "status",
+				from: existing.status,
+				to: status,
+				actorId: options.actorId,
+			});
+		}
+		if (note !== existing.note) {
+			history.push({
+				at: now,
+				action: "note",
+				note,
+				actorId: options.actorId,
+			});
+		}
+		const next: MerPlatformSubmission = {
+			...existing,
+			status,
+			note,
+			history: history.slice(-100),
+			updatedAt: now,
+		};
+		this.store.updateSubmission(next);
+		this.record(
+			tenant,
+			options,
+			"submission.updated",
+			"submission",
+			next.id,
+			`Submission ${next.kind} from ${next.name} is now ${next.status}`,
+		);
+		return next;
+	}
+
+	/** CSV of the filtered inbox (newest first), spreadsheet-safe. */
+	exportSubmissionsCsv(
+		tenantId: string,
+		query: ListMerPlatformSubmissionsQuery = {},
+	): string {
+		const tenant = this.tenant(tenantId);
+		const rows = this.filteredSubmissions(tenant, query).slice(
+			0,
+			MER_PLATFORM_MAX_SUBMISSIONS,
+		);
+		const cell = (value: unknown): string => {
+			let text = value === undefined || value === null ? "" : String(value);
+			// Neutralise spreadsheet formula injection from public input.
+			if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+			return `"${text.replace(/"/g, '""')}"`;
+		};
+		const header = [
+			"id", "createdAt", "kind", "status", "name", "phone", "email",
+			"subject", "message", "preferredDate", "preferredTime", "channel",
+			"sourcePath", "locale", "note", "payload",
+		];
+		const lines = [header.map(cell).join(",")];
+		for (const row of rows) {
+			lines.push(
+				[
+					row.id,
+					new Date(row.createdAt).toISOString(),
+					row.kind,
+					row.status,
+					row.name,
+					row.phone,
+					row.email,
+					row.subject,
+					row.message,
+					row.preferredDate,
+					row.preferredTime,
+					row.channel,
+					row.sourcePath,
+					row.locale,
+					row.note,
+					JSON.stringify(row.payload),
+				]
+					.map(cell)
+					.join(","),
+			);
+		}
+		// BOM so Excel reads Vietnamese diacritics correctly.
+		return `\uFEFF${lines.join("\r\n")}\r\n`;
+	}
+
+	private filteredSubmissions(
+		tenant: string,
+		query: ListMerPlatformSubmissionsQuery,
+	): MerPlatformSubmission[] {
+		const validator = new FieldValidator();
+		if (
+			query.kind &&
+			!MER_PLATFORM_SUBMISSION_KINDS.includes(
+				query.kind as MerPlatformSubmissionKind,
+			)
+		) {
+			validator.add(
+				"kind",
+				"INVALID_ENUM",
+				`kind must be one of: ${MER_PLATFORM_SUBMISSION_KINDS.join(", ")}`,
+			);
+		}
+		if (
+			query.status &&
+			!MER_PLATFORM_SUBMISSION_STATUSES.includes(
+				query.status as MerPlatformSubmissionStatus,
+			)
+		) {
+			validator.add(
+				"status",
+				"INVALID_ENUM",
+				`status must be one of: ${MER_PLATFORM_SUBMISSION_STATUSES.join(", ")}`,
+			);
+		}
+		validator.throwIfInvalid();
+		return this.store
+			.listSubmissions(tenant)
+			.filter((row) => !query.kind || row.kind === query.kind)
+			.filter((row) => !query.status || row.status === query.status)
+			.filter((row) =>
+				matchesSearch(
+					query.search,
+					row.name,
+					row.phone,
+					row.email,
+					row.subject,
+					row.message,
+					row.kind,
+				),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	private parseSubmission(
+		input: unknown,
+		validator: FieldValidator,
+	): Omit<
+		MerPlatformSubmission,
+		"id" | "tenantId" | "status" | "note" | "history" | "createdAt" | "updatedAt"
+	> {
+		if (!isRecord(input)) {
+			validator.add("submission", "INVALID_TYPE", "submission must be an object");
+			input = {};
+		}
+		const raw = input as Record<string, unknown>;
+		for (const key of Object.keys(raw)) {
+			if (DANGEROUS_KEYS.has(key) || !SUBMISSION_FIELDS.includes(key)) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not a submission field`);
+			}
+		}
+		const kind = raw.kind as MerPlatformSubmissionKind;
+		if (!MER_PLATFORM_SUBMISSION_KINDS.includes(kind)) {
+			validator.add(
+				"kind",
+				"INVALID_ENUM",
+				`kind must be one of: ${MER_PLATFORM_SUBMISSION_KINDS.join(", ")}`,
+			);
+		}
+		const name = this.text(validator, "name", raw.name, 120, true);
+		if (name && name.length < 2) {
+			validator.add("name", "TOO_SHORT", "name must be at least 2 characters");
+		}
+		const phoneRaw = this.text(validator, "phone", raw.phone, 32, true).replace(
+			/[\s.()-]/g,
+			"",
+		);
+		let phone = phoneRaw;
+		if (phoneRaw.startsWith("+84")) phone = `0${phoneRaw.slice(3)}`;
+		else if (phoneRaw.startsWith("84") && phoneRaw.length === 11)
+			phone = `0${phoneRaw.slice(2)}`;
+		if (phoneRaw && !/^0[35789]\d{8}$/.test(phone)) {
+			validator.add(
+				"phone",
+				"INVALID_PHONE",
+				"phone must be a Vietnamese mobile number",
+			);
+		}
+		const email = this.text(validator, "email", raw.email, 254).toLowerCase();
+		if (email && !isValidEmail(email)) {
+			validator.add("email", "INVALID_EMAIL", "email is not a valid email");
+		}
+		const subject = this.text(validator, "subject", raw.subject, 200);
+		const message = this.text(validator, "message", raw.message, 5_000);
+		if (kind === "contact" && !message) {
+			validator.add("message", "REQUIRED", "message is required for contact submissions");
+		}
+		const preferredDate = this.text(
+			validator,
+			"preferredDate",
+			raw.preferredDate,
+			10,
+		);
+		if (preferredDate) {
+			const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(preferredDate);
+			const parsed = match
+				? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+				: Number.NaN;
+			const roundTrip = Number.isNaN(parsed)
+				? ""
+				: new Date(parsed).toISOString().slice(0, 10);
+			if (!match || roundTrip !== preferredDate) {
+				validator.add(
+					"preferredDate",
+					"INVALID_DATE",
+					"preferredDate must be a real date as YYYY-MM-DD",
+				);
+			} else {
+				const today = new Date(this.now()).toISOString().slice(0, 10);
+				const horizon = new Date(this.now() + 366 * 86_400_000)
+					.toISOString()
+					.slice(0, 10);
+				if (preferredDate < today || preferredDate > horizon) {
+					validator.add(
+						"preferredDate",
+						"INVALID_DATE",
+						"preferredDate must be today or within the next year",
+					);
+				}
+			}
+		}
+		const preferredTime = this.text(
+			validator,
+			"preferredTime",
+			raw.preferredTime,
+			5,
+		);
+		if (preferredTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(preferredTime)) {
+			validator.add(
+				"preferredTime",
+				"INVALID_TIME",
+				"preferredTime must be HH:MM (24h)",
+			);
+		}
+		const channel = (raw.channel ?? "web") as MerPlatformSubmissionChannel;
+		if (!MER_PLATFORM_SUBMISSION_CHANNELS.includes(channel)) {
+			validator.add(
+				"channel",
+				"INVALID_ENUM",
+				`channel must be one of: ${MER_PLATFORM_SUBMISSION_CHANNELS.join(", ")}`,
+			);
+		}
+		const sourcePath = this.text(validator, "sourcePath", raw.sourcePath, 500);
+		if (
+			sourcePath &&
+			(!sourcePath.startsWith("/") ||
+				sourcePath.startsWith("//") ||
+				sourcePath.includes("..") ||
+				SCRIPT_PATTERN.test(sourcePath))
+		) {
+			validator.add(
+				"sourcePath",
+				"INVALID_PATH",
+				"sourcePath must be a site path like /dat-lich-tu-van",
+			);
+		}
+		const locale = (raw.locale ?? "vi") as MerPlatformLocale;
+		if (!MER_PLATFORM_LOCALES.includes(locale)) {
+			validator.add("locale", "INVALID_ENUM", "locale must be vi or en");
+		}
+		const payload = this.parseSubmissionPayload(raw.payload, validator);
+		return {
+			kind: MER_PLATFORM_SUBMISSION_KINDS.includes(kind) ? kind : "contact",
+			name,
+			phone,
+			email,
+			subject,
+			message,
+			preferredDate,
+			preferredTime,
+			channel: MER_PLATFORM_SUBMISSION_CHANNELS.includes(channel)
+				? channel
+				: "web",
+			sourcePath,
+			locale: MER_PLATFORM_LOCALES.includes(locale) ? locale : "vi",
+			payload,
+		};
+	}
+
+	/** Form-specific extras: small, shallow, script-free JSON object. */
+	private parseSubmissionPayload(
+		raw: unknown,
+		validator: FieldValidator,
+	): Record<string, unknown> {
+		if (raw === undefined || raw === null) return {};
+		if (!isRecord(raw)) {
+			validator.add("payload", "INVALID_TYPE", "payload must be an object");
+			return {};
+		}
+		if (JSON.stringify(raw).length > 8_000) {
+			validator.add("payload", "TOO_LARGE", "payload must be at most 8000 characters of JSON");
+			return {};
+		}
+		const check = (value: unknown, field: string, depth: number): boolean => {
+			if (typeof value === "string") {
+				if (value.length > 1_000 || SCRIPT_PATTERN.test(value)) {
+					validator.add(field, "UNSAFE_TEXT", `${field} must be short script-free text`);
+					return false;
+				}
+				return true;
+			}
+			if (typeof value === "number") return Number.isFinite(value);
+			if (typeof value === "boolean" || value === null) return true;
+			if (Array.isArray(value)) {
+				if (depth > 2 || value.length > 50) {
+					validator.add(field, "TOO_DEEP", `${field} is nested or listed too deeply`);
+					return false;
+				}
+				return value.every((entry, i) => check(entry, `${field}[${i}]`, depth + 1));
+			}
+			if (isRecord(value)) {
+				if (depth > 2 || Object.keys(value).length > 30) {
+					validator.add(field, "TOO_DEEP", `${field} is nested too deeply or has too many keys`);
+					return false;
+				}
+				return Object.entries(value).every(([key, entry]) => {
+					if (DANGEROUS_KEYS.has(key) || key.length > 80) {
+						validator.add(`${field}.${key}`, "UNKNOWN_FIELD", `${field}.${key} is not allowed`);
+						return false;
+					}
+					return check(entry, `${field}.${key}`, depth + 1);
+				});
+			}
+			validator.add(field, "INVALID_TYPE", `${field} has an unsupported value type`);
+			return false;
+		};
+		return check(raw, "payload", 0) ? (raw as Record<string, unknown>) : {};
+	}
+
+	private assertSubmissionRateLimit(
+		tenant: string,
+		ip: string,
+		phone: string,
+	): void {
+		const limits = this.deps.submissionRateLimit ?? {};
+		const windowMs = limits.windowMs ?? 10 * 60_000;
+		const maxPerIpPhone = limits.maxPerIpPhone ?? 5;
+		const maxPerIp = limits.maxPerIp ?? 30;
+		const now = this.now();
+		const cutoff = now - windowMs;
+		// Opportunistic prune so the map cannot grow without bound.
+		if (this.submissionHits.size > 10_000) {
+			for (const [key, hits] of this.submissionHits) {
+				const fresh = hits.filter((at) => at > cutoff);
+				if (fresh.length === 0) this.submissionHits.delete(key);
+				else this.submissionHits.set(key, fresh);
+			}
+		}
+		const check = (key: string, max: number): void => {
+			const hits = (this.submissionHits.get(key) ?? []).filter(
+				(at) => at > cutoff,
+			);
+			if (hits.length >= max) {
+				const retryAfterSeconds = Math.max(
+					1,
+					Math.ceil((hits[0]! + windowMs - now) / 1000),
+				);
+				throw new ApiError(
+					"RATE_LIMITED",
+					"Too many submissions; please wait before sending again",
+					429,
+					{ retryAfterSeconds },
+				);
+			}
+			hits.push(now);
+			this.submissionHits.set(key, hits);
+		};
+		check(`${tenant}|ip:${ip}|phone:${phone}`, maxPerIpPhone);
+		check(`${tenant}|ip:${ip}`, maxPerIp);
+	}
+
+	// ── Media assets ───────────────────────────────────────────────
+
+	/**
+	 * Upload one image as a JSON data URL (png/jpeg/webp/svg, decoded
+	 * max 2 MiB; note the API-wide JSON body limit must allow ~2.8 MB
+	 * for the largest uploads). Mime is verified against magic bytes
+	 * (SVG against script-free markup), never trusted from the client.
+	 */
+	uploadMedia(
+		tenantId: string,
+		input: MerPlatformMediaUploadInput,
+		options: MerPlatformCallOptions = {},
+	): MerPlatformMediaSummary {
+		const tenant = this.tenant(tenantId);
+		this.ensureSettings(tenant);
+		const validator = new FieldValidator();
+		if (!isRecord(input)) {
+			validator.add("media", "INVALID_TYPE", "media must be an object");
+			validator.throwIfInvalid();
+		}
+		for (const key of Object.keys(input)) {
+			if (
+				DANGEROUS_KEYS.has(key) ||
+				!["filename", "dataUrl", "altVi", "altEn", "actorId"].includes(key)
+			) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not a media field`);
+			}
+		}
+		const altVi = this.text(validator, "altVi", input.altVi, 300);
+		const altEn = this.text(validator, "altEn", input.altEn, 300);
+		const decoded = this.decodeMediaDataUrl(input.dataUrl, validator);
+		const filename = this.mediaFilename(input.filename, decoded?.mime, validator);
+		validator.throwIfInvalid();
+		const existing = this.store.listMedia(tenant);
+		if (existing.length >= MER_PLATFORM_MAX_MEDIA_ASSETS) {
+			throw new ApiError(
+				"MER_PLATFORM_MEDIA_FULL",
+				`This site already holds ${MER_PLATFORM_MAX_MEDIA_ASSETS} media assets; delete some first`,
+				409,
+				{},
+			);
+		}
+		const totalBytes = existing.reduce((sum, asset) => sum + asset.size, 0);
+		if (totalBytes + decoded!.size > MER_PLATFORM_MAX_MEDIA_TOTAL_BYTES) {
+			throw new ApiError(
+				"MER_PLATFORM_MEDIA_FULL",
+				"This site's media storage is full; delete some assets first",
+				409,
+				{},
+			);
+		}
+		const now = this.now();
+		const asset: MerPlatformMediaAsset = {
+			id: randomUUID(),
+			tenantId: tenant,
+			filename,
+			mime: decoded!.mime,
+			size: decoded!.size,
+			dataUrl: decoded!.dataUrl,
+			altVi,
+			altEn,
+			createdBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertMedia(asset);
+		this.record(
+			tenant,
+			options,
+			"media.uploaded",
+			"media",
+			asset.id,
+			`Uploaded media ${asset.filename} (${asset.mime}, ${asset.size} bytes)`,
+		);
+		return this.mediaSummary(tenant, asset);
+	}
+
+	listMedia(tenantId: string): MerPlatformMediaSummary[] {
+		const tenant = this.tenant(tenantId);
+		return this.store
+			.listMedia(tenant)
+			.sort((a, b) => b.createdAt - a.createdAt)
+			.map((asset) => this.mediaSummary(tenant, asset));
+	}
+
+	getMedia(
+		tenantId: string,
+		mediaId: string,
+	): MerPlatformMediaAsset & { publicPath: string } {
+		const tenant = this.tenant(tenantId);
+		const asset = this.store.getMedia(
+			tenant,
+			assertNonEmptyString(mediaId, "mediaId"),
+		);
+		if (!asset) {
+			throw new ApiError(
+				"MER_PLATFORM_MEDIA_NOT_FOUND",
+				"Media asset does not exist in this site",
+				404,
+				{ mediaId },
+			);
+		}
+		return { ...asset, publicPath: this.mediaPublicPath(tenant, asset.id) };
+	}
+
+	deleteMedia(
+		tenantId: string,
+		mediaId: string,
+		options: MerPlatformCallOptions = {},
+	): { deleted: true; id: string } {
+		const tenant = this.tenant(tenantId);
+		const asset = this.getMedia(tenant, mediaId);
+		this.store.deleteMedia(tenant, asset.id);
+		this.record(
+			tenant,
+			options,
+			"media.deleted",
+			"media",
+			asset.id,
+			`Deleted media ${asset.filename}`,
+		);
+		return { deleted: true, id: asset.id };
+	}
+
+	/** Raw bytes for the public media route (published site only). */
+	publicMedia(
+		siteKey: string,
+		mediaId: string,
+	): { mime: MerPlatformMediaMime; filename: string; size: number; bytes: Buffer } {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		const asset = this.store.getMedia(
+			tenant,
+			typeof mediaId === "string" ? mediaId.trim() : "",
+		);
+		if (!asset) {
+			throw new ApiError(
+				"MER_PLATFORM_MEDIA_NOT_FOUND",
+				"Media asset does not exist on this site",
+				404,
+				{ mediaId },
+			);
+		}
+		const base64 = asset.dataUrl.slice(asset.dataUrl.indexOf(",") + 1);
+		return {
+			mime: asset.mime,
+			filename: asset.filename,
+			size: asset.size,
+			bytes: Buffer.from(base64, "base64"),
+		};
+	}
+
+	private mediaPublicPath(tenant: string, mediaId: string): string {
+		const siteKey =
+			this.store.getSettings(tenant)?.published?.siteKey ??
+			this.store.getSettings(tenant)?.draft.siteKey ??
+			"";
+		return `/public/mer-platform/${siteKey}/media/${mediaId}`;
+	}
+
+	private mediaSummary(
+		tenant: string,
+		asset: MerPlatformMediaAsset,
+	): MerPlatformMediaSummary {
+		const { dataUrl: _dataUrl, ...rest } = asset;
+		return { ...rest, publicPath: this.mediaPublicPath(tenant, asset.id) };
+	}
+
+	private decodeMediaDataUrl(
+		raw: unknown,
+		validator: FieldValidator,
+	): { mime: MerPlatformMediaMime; size: number; dataUrl: string } | undefined {
+		if (typeof raw !== "string" || raw.trim() === "") {
+			validator.add("dataUrl", "REQUIRED", "dataUrl is required");
+			return undefined;
+		}
+		const match =
+			/^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
+				raw.trim(),
+			);
+		if (!match) {
+			validator.add(
+				"dataUrl",
+				"INVALID_MEDIA",
+				`dataUrl must be a base64 data URL of type: ${MER_PLATFORM_MEDIA_MIMES.join(", ")}`,
+			);
+			return undefined;
+		}
+		const mime = match[1] as MerPlatformMediaMime;
+		const bytes = Buffer.from(match[2]!, "base64");
+		// Buffer.from silently skips junk; a re-encode mismatch = junk.
+		if (bytes.length === 0 || bytes.toString("base64") !== match[2]) {
+			validator.add("dataUrl", "INVALID_MEDIA", "dataUrl base64 payload is corrupt");
+			return undefined;
+		}
+		if (bytes.length > MER_PLATFORM_MAX_MEDIA_BYTES) {
+			validator.add(
+				"dataUrl",
+				"TOO_LARGE",
+				`image must be at most ${MER_PLATFORM_MAX_MEDIA_BYTES} bytes decoded`,
+			);
+			return undefined;
+		}
+		if (!this.mediaMagicMatches(mime, bytes)) {
+			validator.add(
+				"dataUrl",
+				"INVALID_MEDIA",
+				`file bytes do not match declared type ${mime} (or the SVG carries script)`,
+			);
+			return undefined;
+		}
+		return { mime, size: bytes.length, dataUrl: `data:${mime};base64,${match[2]}` };
+	}
+
+	private mediaMagicMatches(mime: MerPlatformMediaMime, bytes: Buffer): boolean {
+		switch (mime) {
+			case "image/png":
+				return (
+					bytes.length > 8 &&
+					bytes[0] === 0x89 && bytes[1] === 0x50 &&
+					bytes[2] === 0x4e && bytes[3] === 0x47
+				);
+			case "image/jpeg":
+				return (
+					bytes.length > 3 &&
+					bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+				);
+			case "image/webp":
+				return (
+					bytes.length > 12 &&
+					bytes.toString("ascii", 0, 4) === "RIFF" &&
+					bytes.toString("ascii", 8, 12) === "WEBP"
+				);
+			case "image/svg+xml": {
+				const text = bytes.toString("utf8").replace(/^\uFEFF/, "").trimStart();
+				const head = text.slice(0, 2_000).toLowerCase();
+				if (!head.includes("<svg")) return false;
+				if (
+					SCRIPT_PATTERN.test(text) ||
+					/<\s*(script|foreignobject|iframe|object|embed)/i.test(text) ||
+					/href\s*=\s*["']\s*(https?:|data:)/i.test(text)
+				) {
+					return false;
+				}
+				return true;
+			}
+		}
+	}
+
+	private mediaFilename(
+		raw: unknown,
+		mime: MerPlatformMediaMime | undefined,
+		validator: FieldValidator,
+	): string {
+		const ext: Record<MerPlatformMediaMime, string> = {
+			"image/png": "png",
+			"image/jpeg": "jpg",
+			"image/webp": "webp",
+			"image/svg+xml": "svg",
+		};
+		const given = this.text(validator, "filename", raw, 160, true);
+		const base = given
+			.split(/[\\/]/)
+			.pop()!
+			.replace(/\.[a-z0-9]+$/i, "")
+			.replace(/[^a-zA-Z0-9._-]+/g, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 100);
+		if (given && !base) {
+			validator.add("filename", "INVALID_FILENAME", "filename must contain letters or digits");
+		}
+		return `${base || "image"}.${mime ? ext[mime] : "bin"}`;
+	}
+
+	private now(): number {
+		return this.deps.now ? this.deps.now() : Date.now();
 	}
 
 	// ── Public read API (published only, no session) ───────────────
@@ -835,7 +1748,7 @@ export class MerPlatformService {
 		tenant: string,
 		options: MerPlatformCallOptions,
 		action: string,
-		objectType: "settings" | "item",
+		objectType: "settings" | "item" | "submission" | "media",
 		objectId: string,
 		summary: string,
 	): void {
@@ -862,8 +1775,14 @@ export class MerPlatformService {
 	}
 }
 
-/** Shipped-site seed items (vi + en): FAQ, pricing, menu, SEO, pages. */
-function seedItems(): MerPlatformItemInput[] {
+type SeedItem = MerPlatformItemInput & { seedStatus?: "draft" | "published" };
+
+/**
+ * Shipped-site seed items (vi + en): FAQ, pricing, menu, industry, SEO,
+ * pages, articles and draft project scope templates. Idempotent by
+ * kind + slug + locale; existing items are never overwritten.
+ */
+function seedItems(): SeedItem[] {
 	const faq: [string, string, string, string, string][] = [
 		["mer-platform-la-gi", "MER Platform là gì?", "MER Platform là nền tảng dựng mọi loại website cho khách trên cùng một lõi CORE: pack ngành, module chọn thêm và frontend riêng theo Figma, không xây lại admin cho từng dự án.", "What is MER Platform?", "MER Platform builds every kind of customer website on one CORE: industry packs, optional modules and a bespoke Figma frontend, without rebuilding the admin for each project."],
 		["co-dung-wordpress", "MER có dùng WordPress không?", "Không. MER code tay 100% với Frontend và Backend riêng rõ ràng qua REST API, không WordPress.", "Does MER use WordPress?", "No. MER is 100% hand-coded with a clear Frontend/Backend split over a REST API, no WordPress."],
@@ -883,7 +1802,7 @@ function seedItems(): MerPlatformItemInput[] {
 		["bai-viet", "Bài viết", "Articles", "/bai-viet"],
 		["lien-he", "Liên hệ", "Contact", "/lien-he"],
 	];
-	const items: MerPlatformItemInput[] = [];
+	const items: SeedItem[] = [];
 	faq.forEach(([slug, qVi, aVi, qEn, aEn], index) => {
 		items.push({ kind: "faq", slug, locale: "vi", title: qVi, body: aVi, sortOrder: index + 1, data: { group: "home" } });
 		items.push({ kind: "faq", slug, locale: "en", title: qEn, body: aEn, sortOrder: index + 1, data: { group: "home" } });
@@ -935,5 +1854,106 @@ function seedItems(): MerPlatformItemInput[] {
 		{ kind: "page", slug: "home", locale: "vi", title: defaults.home.heroTitleVi, summary: defaults.home.heroLeadVi, body: defaults.home.heroLeadVi, data: { ctaLabel: defaults.home.ctaLabelVi, ctaHref: defaults.home.ctaHref } },
 		{ kind: "page", slug: "home", locale: "en", title: defaults.home.heroTitleEn, summary: defaults.home.heroLeadEn, body: defaults.home.heroLeadEn, data: { ctaLabel: defaults.home.ctaLabelEn, ctaHref: defaults.home.ctaHref } },
 	);
+	// Articles (vi + en): real, benefit-first explainers an admin can
+	// edit; each carries a category, tags and a shipped cover image.
+	const articles: [string, string, string, string, string, string, string, string][] = [
+		[
+			"chuoi-ban-le-mat-kiem-soat-kho-tien-cong-no",
+			"Chuỗi 3–10 điểm bán: vì sao kho, tiền và công nợ cứ lệch nhau?",
+			"Khi mỗi chi nhánh một file Excel, chủ chuỗi chỉ biết lỗ sau khi chốt sổ cuối tháng. Bài này chỉ rõ điểm gãy và cách gom về một hệ thống.",
+			"Vấn đề không nằm ở nhân viên. Khi tồn kho, tiền mặt và công nợ khách nằm ở ba nơi khác nhau, không ai đối chiếu nổi theo ngày: hàng chuyển chi nhánh không ghi phiếu, bán chịu ghi sổ tay, tiền thu về không khớp doanh thu. Cách sửa bền là một hệ thống duy nhất cho mọi điểm bán: nhập/xuất/chuyển kho có phiếu, bán hàng trừ kho ngay, công nợ theo từng khách và từng hóa đơn, cuối ngày đối soát tiền theo ca. MER dựng đúng luồng đó trên lõi CORE, bắt đầu bằng một chi nhánh pilot đo được hoàn vốn rồi mới mở rộng toàn chuỗi.",
+			"Retail chains of 3–10 outlets: why stock, cash and debt never agree",
+			"When every branch keeps its own spreadsheet, the owner only sees the loss at month-end. Here is where it breaks and how to bring it into one system.",
+			"The problem is not the staff. When stock, cash and customer debt live in three places, nobody can reconcile daily: inter-branch transfers go unrecorded, credit sales sit in notebooks, cash collected never matches revenue. The durable fix is one system for every outlet: documented stock in/out/transfer, sales that deduct stock immediately, debt tracked per customer and invoice, and end-of-day cash reconciliation per shift. MER builds exactly that flow on its CORE, starting with one measurable pilot branch before rolling out chain-wide.",
+			"/images/mer-fanpage-kho-lech-that-thoat.svg",
+		],
+		[
+			"code-tay-theo-figma-khac-gi-wordpress",
+			"Code tay theo Figma khác gì làm website bằng WordPress?",
+			"Frontend và Backend riêng rõ ràng, admin xây theo nghiệp vụ thật — khác hẳn việc lắp theme và plugin rồi vá dần theo thời gian.",
+			"WordPress nhanh ở tuần đầu, chậm dần ở năm thứ hai: plugin chồng plugin, cập nhật sợ vỡ, tốc độ tụt và bảo mật phụ thuộc bên thứ ba. MER đi đường ngược lại: Frontend code tay đúng bản Figma đã chốt, Backend riêng qua REST API, admin chỉ có chức năng nghiệp vụ của chính doanh nghiệp. Đổi giao diện không đụng dữ liệu, thêm module không xây lại hệ thống, và team dev chịu trách nhiệm bảo trì dài hạn thay vì để khách tự xoay với plugin.",
+			"Hand-coded from Figma vs a WordPress website: what actually differs?",
+			"A clear Frontend/Backend split and an admin built around your real operations — not a theme plus plugins patched over time.",
+			"WordPress is fast in week one and slower by year two: plugins on plugins, updates you fear, fading speed and security that depends on third parties. MER takes the opposite path: a Frontend hand-coded to the approved Figma, a separate Backend over a REST API, and an admin containing only your business functions. Redesigns never touch data, new modules never rebuild the system, and the dev team owns long-term maintenance instead of leaving you alone with plugins.",
+			"/images/mer-poster-backend.svg",
+		],
+		[
+			"uoc-tinh-chi-phi-website-dung-cach",
+			"Ước tính chi phí website đúng cách: đừng hỏi giá trước, hãy hỏi phạm vi",
+			"Cùng một câu 'làm website bán hàng' có thể chênh nhau mười lần. Đây là các yếu tố thật sự quyết định ngân sách.",
+			"Giá website không nằm ở số trang. Nó nằm ở nghiệp vụ phía sau: có bán hàng và thanh toán trực tuyến không, kho mấy điểm, khuyến mãi và công nợ phức tạp tới đâu, cần tích hợp vận chuyển hay kế toán không, dữ liệu cũ phải chuyển sang bao nhiêu. MER báo giá theo phạm vi đã chốt: gói theo quy mô, module chọn thêm, cắt giảm được phần chưa cần — khách biết mình trả tiền cho điều gì và vì sao, thay vì một con số cố định ép mọi nhu cầu vào một khuôn.",
+			"Estimating a website budget properly: ask scope before price",
+			"The same words 'build me a shop website' can differ tenfold. These are the factors that truly decide the budget.",
+			"A website's price is not its page count. It is the operations behind it: online sales and payments or not, how many stock locations, how complex promotions and debt are, shipping or accounting integrations, and how much legacy data must migrate. MER quotes against an agreed scope: a package by scale, optional modules, and room to trim what you do not need yet — so you know what you pay for and why, instead of one fixed number forcing every need into one mould.",
+			"/images/mer-day13-noi-that-bao-gia.svg",
+		],
+		[
+			"dat-lich-tu-van-truoc-khi-lam-website",
+			"Trước khi làm website, một buổi tư vấn 15 phút nên chốt những gì?",
+			"Một luồng vàng demo đúng nghiệp vụ của bạn đáng giá hơn mười trang giới thiệu tính năng.",
+			"Buổi tư vấn hiệu quả không đọc danh sách tính năng. Nó đi một luồng vàng duy nhất của chính doanh nghiệp bạn — ví dụ nhập hàng, bán tại quầy, trừ kho, ghi công nợ, đối soát cuối ngày — để bạn thấy hệ thống xử lý việc thật của mình ra sao. Từ đó chốt ba điều: phạm vi đợt một, chi nhánh hoặc bộ phận pilot, và tiêu chí đo hoàn vốn. MER hẹn tư vấn theo đúng cách đó, có cả quản lý chi nhánh và kế toán cùng xem để quyết định không phải đoán.",
+			"Before building a website: what a 15-minute consultation should settle",
+			"One golden-flow demo of your own operation is worth more than ten feature pages.",
+			"A useful consultation does not recite feature lists. It walks one golden flow from your own business — goods in, sell at the counter, deduct stock, record debt, reconcile at day end — so you see the system handle your real work. From there it settles three things: phase-one scope, the pilot branch or department, and how payback will be measured. MER runs consultations exactly that way, with branch managers and accounting in the room so the decision is not a guess.",
+			"/images/mer-fanpage-sot-inbox.svg",
+		],
+	];
+	articles.forEach(
+		([slug, titleVi, summaryVi, bodyVi, titleEn, summaryEn, bodyEn, cover], index) => {
+			items.push({
+				kind: "article", slug, locale: "vi", title: titleVi, summary: summaryVi,
+				body: bodyVi, sortOrder: index + 1,
+				data: { category: "Kinh nghiệm vận hành", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "vận hành", "website"] },
+			});
+			items.push({
+				kind: "article", slug, locale: "en", title: titleEn, summary: summaryEn,
+				body: bodyEn, sortOrder: index + 1,
+				data: { category: "Operations notes", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "operations", "website"] },
+			});
+		},
+	);
+	// Project scope templates, seeded as DRAFTS: honest placeholders an
+	// admin replaces with real delivered projects before publishing —
+	// never invented client claims on the public site.
+	const projectTemplates: [string, string, string, string, string][] = [
+		["mau-pham-vi-chuoi-ban-le", "Mẫu phạm vi: chuỗi bán lẻ nhiều điểm bán", "POS, kho theo chi nhánh, công nợ và đối soát tiền theo ca trên một hệ thống.", "Scope template: multi-outlet retail chain", "POS, per-branch stock, customer debt and per-shift cash reconciliation in one system."],
+		["mau-pham-vi-thuong-mai-dien-tu", "Mẫu phạm vi: thương mại điện tử", "Catalog, thanh toán cổng/ví/QR, khuyến mãi và bán đa kênh chung một kho.", "Scope template: e-commerce", "Catalog, gateway/wallet/QR payments, promotions and multi-channel selling on shared stock."],
+		["mau-pham-vi-website-doanh-nghiep", "Mẫu phạm vi: website doanh nghiệp", "Frontend code tay theo Figma, admin nội dung, SEO và form đặt lịch/ước tính chi phí.", "Scope template: company website", "Figma hand-coded frontend, content admin, SEO and booking/estimate forms."],
+		["mau-pham-vi-nen-tang-nhieu-website", "Mẫu phạm vi: nền tảng nhiều website", "Một lõi CORE, nhiều website/pack ngành, module chọn thêm không xây lại admin.", "Scope template: multi-site platform", "One CORE, many sites/industry packs, optional modules without rebuilding the admin."],
+	];
+	projectTemplates.forEach(([slug, titleVi, summaryVi, titleEn, summaryEn], index) => {
+		items.push({
+			kind: "project", slug, locale: "vi", title: titleVi, summary: summaryVi,
+			body: "Bản mẫu phạm vi để admin thay bằng dự án thật đã bàn giao (khách hàng, ngành, năm, liên kết) rồi mới xuất bản.",
+			sortOrder: index + 1, seedStatus: "draft",
+			data: { clientLabel: "Mẫu — chưa phải dự án thật", coverImageUrl: "/images/mer-admin-dashboard.svg" },
+		});
+		items.push({
+			kind: "project", slug, locale: "en", title: titleEn, summary: summaryEn,
+			body: "Scope template for an admin to replace with a real delivered project (client, industry, year, link) before publishing.",
+			sortOrder: index + 1, seedStatus: "draft",
+			data: { clientLabel: "Template — not a real project yet", coverImageUrl: "/images/mer-admin-dashboard.svg" },
+		});
+	});
+	// Extra FAQ: timeline + how booking/estimate enquiries are handled.
+	items.push(
+		{ kind: "faq", slug: "thoi-gian-trien-khai", locale: "vi", title: "Triển khai một website/ERP trên MER mất bao lâu?", body: "Tùy phạm vi đã chốt: website giới thiệu tính bằng tuần, bán hàng/ERP theo đợt với một chi nhánh pilot trước. Buổi tư vấn sẽ chốt mốc thời gian và tiêu chí nghiệm thu từng đợt.", sortOrder: 5, data: { group: "home" } },
+		{ kind: "faq", slug: "thoi-gian-trien-khai", locale: "en", title: "How long does a MER website/ERP rollout take?", body: "It depends on the agreed scope: brochure sites in weeks, commerce/ERP in waves starting with one pilot branch. The consultation fixes milestones and acceptance criteria per wave.", sortOrder: 5, data: { group: "home" } },
+		{ kind: "faq", slug: "dat-lich-va-uoc-tinh", locale: "vi", title: "Đặt lịch tư vấn hoặc gửi yêu cầu ước tính chi phí thế nào?", body: "Điền form đặt lịch/liên hệ/ước tính trên website hoặc nhắn Zalo/Messenger. Yêu cầu vào hộp thư quản trị của MER, team phản hồi theo số điện thoại bạn để lại.", sortOrder: 6, data: { group: "home" } },
+		{ kind: "faq", slug: "dat-lich-va-uoc-tinh", locale: "en", title: "How do I book a consultation or request an estimate?", body: "Use the booking/contact/estimate form on the website, or message via Zalo/Messenger. Requests land in MER's admin inbox and the team replies on the phone number you leave.", sortOrder: 6, data: { group: "home" } },
+	);
+	// Per-page SEO for the main public routes (vi + en).
+	const seoPages: [string, string, string, string, string, string][] = [
+		["giai-phap", "/giai-phap", "Giải pháp theo ngành — MER Platform", "Trang giải pháp riêng cho từng ngành: bố cục, công cụ và nội dung đúng thói quen khách ngành đó.", "Industry solutions — MER Platform", "A dedicated solution page per industry: layout, tools and content shaped to that industry's customers."],
+		["du-an", "/du-an", "Dự án đã bàn giao — MER Platform", "Các dự án website/nền tảng team MER đã làm, code tay theo Figma, không WordPress.", "Delivered projects — MER Platform", "Websites and platforms the MER team has shipped, hand-coded from Figma, no WordPress."],
+		["bang-gia", "/bang-gia", "Bảng giá linh hoạt theo nhu cầu — MER Platform", "Giá theo quy mô và module chọn thêm: thêm hoặc cắt phần chưa cần, không ép một gói cố định.", "Flexible pricing by need — MER Platform", "Pricing by scale and optional modules: add or trim what you do not need, no fixed package forced on you."],
+		["bai-viet", "/bai-viet", "Bài viết vận hành & website — MER Platform", "Kinh nghiệm vận hành chuỗi, kho-tiền-công nợ và cách làm website đáng tiền.", "Operations & website articles — MER Platform", "Notes on running chains, stock-cash-debt control and building websites worth their price."],
+		["lien-he", "/lien-he", "Liên hệ & đặt lịch tư vấn — MER Platform", "Đặt lịch tư vấn, gửi yêu cầu ước tính chi phí hoặc nhắn Zalo/Messenger cho team MER.", "Contact & book a consultation — MER Platform", "Book a consultation, request a cost estimate, or message the MER team on Zalo/Messenger."],
+		["dat-lich-tu-van", "/dat-lich-tu-van", "Đặt lịch tư vấn 15 phút — MER Platform", "Một luồng vàng demo đúng nghiệp vụ của bạn, chốt phạm vi pilot và tiêu chí hoàn vốn.", "Book a 15-minute consultation — MER Platform", "One golden-flow demo of your operation, settling pilot scope and payback criteria."],
+	];
+	seoPages.forEach(([slug, path, titleVi, descVi, titleEn, descEn]) => {
+		items.push({ kind: "seo", slug, locale: "vi", title: titleVi, summary: descVi, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.shop${path}` } });
+		items.push({ kind: "seo", slug, locale: "en", title: titleEn, summary: descEn, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.shop${path}` } });
+	});
 	return items;
 }

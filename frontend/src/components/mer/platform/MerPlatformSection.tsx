@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -11,6 +12,10 @@ import {
   FormFeedback,
   Input,
   Label,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
   Row,
   Table,
 } from "reactstrap";
@@ -18,7 +23,16 @@ import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { ErrorNotice, errText, fmtTime, useOrgId } from "@/components/mer/shared";
 import { getDefaultOrgId } from "@/lib/mer/auth";
-import { merGet, merPost, merPut } from "@/lib/mer/api";
+import { MER_API_URL, merGet, merPost, merPut } from "@/lib/mer/api";
+import {
+  merPlatformSubmissionsCsv,
+  platformCreate,
+  platformDelete,
+  platformList,
+  platformUpdate,
+  type PlatformRow,
+} from "@/lib/mer/platform";
+import { matchesSearch } from "@/lib/mer/text";
 import PlatformCrudView from "./PlatformCrudView";
 import { merPlatformSections } from "./configs";
 
@@ -42,6 +56,12 @@ interface Dashboard {
   hasUnpublishedChanges: boolean;
   itemCounts: Record<string, number>;
   statusCounts: Record<string, number>;
+  submissionCounts?: {
+    total: number;
+    byStatus: Record<string, number>;
+    byKind: Record<string, number>;
+  };
+  mediaCount?: number;
   recentHistory: { id: string; summary: string; action: string; createdAt: number }[];
 }
 
@@ -60,7 +80,7 @@ function isSafeUrl(value: string): boolean {
   }
 }
 
-export default function MerPlatformSection({ section }: { section: string }) {
+function DashboardSettingsSection({ section }: { section: string }) {
   const { t } = useTranslation();
   const orgId = useOrgId(getDefaultOrgId);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -211,8 +231,14 @@ export default function MerPlatformSection({ section }: { section: string }) {
   const totalItems = dashboard
     ? Object.values(dashboard.itemCounts).reduce((sum, n) => sum + n, 0)
     : 0;
+  const submissionCounts = dashboard?.submissionCounts;
+  const totalSubmissions = submissionCounts?.total ?? 0;
   const kpis: [string, string | number][] = dashboard
     ? [
+        [t("mer.merPlatform.newSubmissions"), submissionCounts?.byStatus.new ?? 0],
+        [t("mer.merPlatform.totalSubmissions"), totalSubmissions],
+        [t("mer.merPlatform.articlesCount"), dashboard.itemCounts.article ?? 0],
+        [t("mer.merPlatform.mediaCount"), dashboard.mediaCount ?? 0],
         [t("mer.merPlatform.totalItems"), totalItems],
         [t("mer.merPlatform.publishedItems"), dashboard.statusCounts.published ?? 0],
         [t("mer.merPlatform.draftItems"), dashboard.statusCounts.draft ?? 0],
@@ -245,6 +271,30 @@ export default function MerPlatformSection({ section }: { section: string }) {
           </Col>
         ))}
       </Row>
+
+      {section === "dashboard" && (
+        <div className="d-flex flex-wrap gap-2 mb-4">
+          {(
+            [
+              ["inbox", "mer.merPlatform.inbox", "ri-inbox-line"],
+              ["articles", "mer.merPlatform.articles", "ri-article-line"],
+              ["media", "mer.merPlatform.media", "ri-image-line"],
+              ["items", "mer.merPlatform.items", "ri-layout-grid-line"],
+              ["settings", "mer.merPlatform.settings", "ri-settings-3-line"],
+            ] as const
+          ).map(([target, labelKey, icon]) => (
+            <Button
+              key={target}
+              color="light"
+              tag="a"
+              href={`/modules/mer-platform/${target}`}
+            >
+              <i className={`${icon} align-bottom me-1`}></i>
+              {t(labelKey)}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {dashboard && section === "dashboard" && (
         <Card>
@@ -405,4 +455,818 @@ export default function MerPlatformSection({ section }: { section: string }) {
       </div>
     </React.Fragment>
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Customer inbox: website submissions (contact / consultation /
+// booking / quote…) from the real API. Filter by kind/status,
+// accent-insensitive search, detail modal with every submitted
+// field, status + internal-note editing, CSV export and direct
+// tel/Zalo contact links. Mutations surface the API error as-is
+// (the read-only demo organisation is enforced by the backend).
+// Field access tolerates the naming variants the public forms send.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SUBMISSION_STATUSES = ["new", "contacted", "closed", "cancelled"] as const;
+
+const SUBMISSION_STATUS_KEYS: Record<string, string> = {
+  new: "mer.merPlatform.statusNew",
+  contacted: "mer.merPlatform.statusContacted",
+  closed: "mer.merPlatform.statusClosed",
+  cancelled: "mer.merPlatform.statusCancelled",
+};
+
+const SUBMISSION_STATUS_COLORS: Record<string, string> = {
+  new: "primary",
+  contacted: "info",
+  closed: "success",
+  cancelled: "danger",
+};
+
+// Mirrors the backend inbox state machine; offering only reachable
+// statuses keeps the owner from hitting INVALID_TRANSITION.
+const SUBMISSION_TRANSITIONS: Record<string, string[]> = {
+  new: ["new", "contacted", "closed", "cancelled"],
+  contacted: ["contacted", "new", "closed", "cancelled"],
+  closed: ["closed", "contacted"],
+  cancelled: ["cancelled", "new"],
+};
+
+const SUBMISSION_KIND_KEYS: Record<string, string> = {
+  contact: "mer.merPlatform.submissionKindContact",
+  consultation: "mer.merPlatform.submissionKindConsultation",
+  booking: "mer.merPlatform.submissionKindBooking",
+  quote: "mer.merPlatform.submissionKindQuote",
+  demo: "mer.merPlatform.submissionKindDemo",
+  estimate: "mer.merPlatform.submissionKindEstimate",
+  newsletter: "mer.merPlatform.submissionKindNewsletter",
+  pricing: "mer.merPlatform.submissionKindPricing",
+  support: "mer.merPlatform.submissionKindSupport",
+  other: "mer.merPlatform.submissionKindOther",
+};
+
+function rowStr(row: PlatformRow, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) return value;
+    if (typeof value === "number") return String(value);
+  }
+  return "";
+}
+
+const submissionName = (row: PlatformRow) =>
+  rowStr(row, "name", "fullName", "customerName", "contactName");
+const submissionPhone = (row: PlatformRow) =>
+  rowStr(row, "phone", "phoneNumber", "mobile", "zaloPhone");
+const submissionMessage = (row: PlatformRow) =>
+  rowStr(row, "message", "content", "description", "request");
+const submissionNote = (row: PlatformRow) =>
+  rowStr(row, "note", "adminNote", "internalNote");
+
+function zaloHref(phone: string): string {
+  const digits = phone.replace(/[^\d]/g, "");
+  const international = digits.startsWith("0") ? `84${digits.slice(1)}` : digits;
+  return `https://zalo.me/${international}`;
+}
+
+function InboxSection() {
+  const { t } = useTranslation();
+  const orgId = useOrgId(getDefaultOrgId);
+  const [rows, setRows] = useState<PlatformRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [kindFilter, setKindFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [detail, setDetail] = useState<PlatformRow | null>(null);
+  const [detailStatus, setDetailStatus] = useState("new");
+  const [detailNote, setDetailNote] = useState("");
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setLoading(true);
+    try {
+      const data = await platformList(
+        orgId,
+        "mer-platform",
+        "/submissions?pageSize=200"
+      );
+      const stamp = (row: PlatformRow) =>
+        Number(row.createdAt ?? row.updatedAt ?? 0);
+      setRows([...data].sort((a, b) => stamp(b) - stamp(a)));
+      setError(null);
+    } catch (e) {
+      setError(errText(e, t("mer.merPlatform.loadInboxFailed")));
+    } finally {
+      setLoading(false);
+    }
+  }, [orgId, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const kinds = useMemo(
+    () =>
+      [...new Set(rows.map(row => rowStr(row, "kind", "type")).filter(Boolean))].sort(),
+    [rows]
+  );
+
+  const filtered = useMemo(
+    () =>
+      rows.filter(row => {
+        if (kindFilter && rowStr(row, "kind", "type") !== kindFilter) return false;
+        if (statusFilter && rowStr(row, "status") !== statusFilter) return false;
+        return matchesSearch(
+          search,
+          submissionName(row),
+          submissionPhone(row),
+          rowStr(row, "email"),
+          rowStr(row, "company", "companyName", "organization"),
+          submissionMessage(row),
+          rowStr(row, "subject", "sourcePath", "channel", "preferredDate"),
+          rowStr(row, "kind", "type", "status", "source"),
+          JSON.stringify(row.payload ?? row.data ?? "")
+        );
+      }),
+    [rows, search, kindFilter, statusFilter]
+  );
+
+  const kindLabel = (kind: string) =>
+    SUBMISSION_KIND_KEYS[kind] ? t(SUBMISSION_KIND_KEYS[kind]) : kind || "—";
+  const statusLabel = (status: string) =>
+    SUBMISSION_STATUS_KEYS[status] ? t(SUBMISSION_STATUS_KEYS[status]) : status || "—";
+
+  const openDetail = (row: PlatformRow) => {
+    setDetail(row);
+    setDetailStatus(rowStr(row, "status") || "new");
+    setDetailNote(submissionNote(row));
+    setDetailError(null);
+  };
+
+  const saveDetail = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setDetailError(null);
+    try {
+      await platformUpdate(orgId, "mer-platform", `/submissions/${detail.id}`, {
+        status: detailStatus,
+        note: detailNote,
+      });
+      setDetail(null);
+      setNotice(t("mer.merPlatform.submissionUpdated"));
+      await load();
+    } catch (e) {
+      setDetailError(errText(e, t("mer.merPlatform.actionFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportCsv = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const csv = await merPlatformSubmissionsCsv(orgId);
+      const url = URL.createObjectURL(
+        new Blob([csv], { type: "text/csv;charset=utf-8" })
+      );
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "mer-platform-submissions.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice(t("mer.merPlatform.exportedCsv"));
+      setError(null);
+    } catch (e) {
+      setError(errText(e, t("mer.merPlatform.actionFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const detailFieldLabel = (key: string): string => {
+    const keys: Record<string, string> = {
+      kind: "mer.merPlatform.submissionKind",
+      type: "mer.merPlatform.submissionKind",
+      status: "mer.platform.status",
+      name: "mer.merPlatform.customer",
+      fullName: "mer.merPlatform.customer",
+      customerName: "mer.merPlatform.customer",
+      phone: "mer.merPlatform.phone",
+      phoneNumber: "mer.merPlatform.phone",
+      email: "mer.merPlatform.email",
+      company: "mer.merPlatform.company",
+      companyName: "mer.merPlatform.company",
+      message: "mer.merPlatform.message",
+      content: "mer.merPlatform.message",
+      source: "mer.merPlatform.source",
+      subject: "mer.merPlatform.subject",
+      preferredDate: "mer.merPlatform.preferredDate",
+      preferredTime: "mer.merPlatform.preferredTime",
+      channel: "mer.merPlatform.channel",
+      sourcePath: "mer.merPlatform.sourcePath",
+      history: "mer.merPlatform.history",
+      locale: "mer.platform.language",
+      createdAt: "mer.merPlatform.receivedAt",
+      updatedAt: "mer.platform.updated",
+      note: "mer.merPlatform.adminNote",
+      adminNote: "mer.merPlatform.adminNote",
+      internalNote: "mer.merPlatform.adminNote",
+    };
+    return keys[key] ? t(keys[key]) : key;
+  };
+
+  const detailValue = (key: string, value: unknown): string => {
+    if (value === null || value === undefined || value === "") return "—";
+    if ((key === "createdAt" || key === "updatedAt") && typeof value === "number") {
+      return fmtTime(value);
+    }
+    if (key === "kind" || key === "type") return kindLabel(String(value));
+    if (key === "status") return statusLabel(String(value));
+    if (typeof value === "boolean") {
+      return value ? t("mer.platform.yes") : t("mer.platform.no");
+    }
+    if (key === "history" && Array.isArray(value)) {
+      return value
+        .map(entry => {
+          const e = entry as PlatformRow;
+          const move =
+            e.from || e.to ? ` ${String(e.from ?? "")} → ${String(e.to ?? "")}` : "";
+          const note = e.note ? ` — ${String(e.note)}` : "";
+          return `${fmtTime(Number(e.at) || null)} · ${String(e.action ?? "")}${move}${note}`;
+        })
+        .join("\n");
+    }
+    if (typeof value === "object") return JSON.stringify(value, null, 2);
+    return String(value);
+  };
+
+  return (
+    <React.Fragment>
+      <BreadCrumb title={t("mer.merPlatform.inbox")} pageTitle={t("mer.merPlatform.title")} />
+      <ErrorNotice error={error} />
+      {notice && <Alert color="success" className="py-2">{notice}</Alert>}
+
+      <Row>
+        {(
+          [
+            [t("mer.merPlatform.newSubmissions"), rows.filter(r => r.status === "new").length],
+            [t("mer.merPlatform.statusContacted"), rows.filter(r => r.status === "contacted").length],
+            [t("mer.merPlatform.totalSubmissions"), rows.length],
+          ] as [string, number][]
+        ).map(([label, value]) => (
+          <Col xl={2} md={4} sm={6} key={label}>
+            <Card className="card-animate">
+              <CardBody>
+                <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">{label}</p>
+                <h4 className="fs-22 fw-semibold mb-0">{value}</h4>
+              </CardBody>
+            </Card>
+          </Col>
+        ))}
+      </Row>
+
+      <Card>
+        <CardHeader>
+          <Row className="g-2 align-items-end">
+            <Col md={4}>
+              <Label htmlFor="mp-inbox-search">{t("mer.merPlatform.searchSubmissions")}</Label>
+              <Input
+                id="mp-inbox-search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t("mer.merPlatform.searchSubmissions")}
+              />
+            </Col>
+            <Col md={2}>
+              <Label htmlFor="mp-inbox-kind">{t("mer.merPlatform.submissionKind")}</Label>
+              <Input
+                id="mp-inbox-kind"
+                type="select"
+                value={kindFilter}
+                onChange={e => setKindFilter(e.target.value)}
+              >
+                <option value="">{t("mer.merPlatform.allKinds")}</option>
+                {kinds.map(kind => (
+                  <option key={kind} value={kind}>{kindLabel(kind)}</option>
+                ))}
+              </Input>
+            </Col>
+            <Col md={2}>
+              <Label htmlFor="mp-inbox-status">{t("mer.platform.status")}</Label>
+              <Input
+                id="mp-inbox-status"
+                type="select"
+                value={statusFilter}
+                onChange={e => setStatusFilter(e.target.value)}
+              >
+                <option value="">{t("mer.merPlatform.allStatuses")}</option>
+                {SUBMISSION_STATUSES.map(status => (
+                  <option key={status} value={status}>{statusLabel(status)}</option>
+                ))}
+              </Input>
+            </Col>
+            <Col md={4} className="d-flex flex-wrap gap-2 justify-content-md-end">
+              <Button color="light" disabled={loading} onClick={() => void load()}>
+                <i className="ri-refresh-line align-bottom me-1"></i>
+                {t("mer.platform.reload")}
+              </Button>
+              <Button color="primary" disabled={busy} onClick={() => void exportCsv()}>
+                <i className="ri-download-2-line align-bottom me-1"></i>
+                {t("mer.merPlatform.exportCsv")}
+              </Button>
+            </Col>
+          </Row>
+        </CardHeader>
+        <CardBody>
+          <Table className="align-middle mb-0" responsive hover>
+            <thead>
+              <tr>
+                <th>{t("mer.merPlatform.receivedAt")}</th>
+                <th>{t("mer.merPlatform.customer")}</th>
+                <th>{t("mer.merPlatform.phone")} / {t("mer.merPlatform.email")}</th>
+                <th>{t("mer.merPlatform.submissionKind")}</th>
+                <th>{t("mer.merPlatform.message")}</th>
+                <th>{t("mer.platform.status")}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="text-muted">
+                    {loading ? t("mer.merPlatform.loading") : t("mer.merPlatform.emptyInbox")}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map(row => {
+                  const phone = submissionPhone(row);
+                  const email = rowStr(row, "email");
+                  const status = rowStr(row, "status");
+                  return (
+                    <tr key={String(row.id ?? JSON.stringify(row))}>
+                      <td>{fmtTime(Number(row.createdAt) || null)}</td>
+                      <td>
+                        <span className="fw-medium">{submissionName(row) || "—"}</span>
+                        {rowStr(row, "company", "companyName", "organization") && (
+                          <div className="text-muted fs-12">
+                            {rowStr(row, "company", "companyName", "organization")}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {phone && <div>{phone}</div>}
+                        {email && <div className="text-muted fs-12">{email}</div>}
+                        {phone && (
+                          <div className="d-flex gap-2 mt-1">
+                            <a href={`tel:${phone.replace(/[\s.-]/g, "")}`}>
+                              <i className="ri-phone-line align-bottom me-1"></i>
+                              {t("mer.merPlatform.callCustomer")}
+                            </a>
+                            <a href={zaloHref(phone)} target="_blank" rel="noreferrer">
+                              <i className="ri-chat-3-line align-bottom me-1"></i>
+                              {t("mer.merPlatform.chatZalo")}
+                            </a>
+                          </div>
+                        )}
+                      </td>
+                      <td>{kindLabel(rowStr(row, "kind", "type"))}</td>
+                      <td>
+                        <span className="d-inline-block text-truncate" style={{ maxWidth: 320 }}>
+                          {rowStr(row, "subject") || submissionMessage(row) || "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <Badge color={SUBMISSION_STATUS_COLORS[status] ?? "secondary"}>
+                          {statusLabel(status)}
+                        </Badge>
+                      </td>
+                      <td className="text-end">
+                        <Button color="light" size="sm" onClick={() => openDetail(row)}>
+                          <i className="ri-eye-line align-bottom me-1"></i>
+                          {t("mer.platform.viewDetails")}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </CardBody>
+      </Card>
+
+      <Modal isOpen={!!detail} toggle={() => setDetail(null)} size="lg" centered>
+        <ModalHeader toggle={() => setDetail(null)}>
+          {t("mer.merPlatform.submissionDetail")}
+          {detail && submissionName(detail) ? ` — ${submissionName(detail)}` : ""}
+        </ModalHeader>
+        <ModalBody>
+          <ErrorNotice error={detailError} />
+          {detail && (
+            <React.Fragment>
+              <Table className="align-middle" responsive>
+                <tbody>
+                  {Object.entries(detail)
+                    .filter(([key]) => !["id", "tenantId", "orgId"].includes(key))
+                    .map(([key, value]) => (
+                      <tr key={key}>
+                        <th style={{ width: 220 }}>{detailFieldLabel(key)}</th>
+                        <td style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                          {detailValue(key, value)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </Table>
+              {submissionPhone(detail) && (
+                <div className="d-flex flex-wrap gap-2 mb-3">
+                  <Button
+                    color="success"
+                    tag="a"
+                    href={`tel:${submissionPhone(detail).replace(/[\s.-]/g, "")}`}
+                  >
+                    <i className="ri-phone-line align-bottom me-1"></i>
+                    {t("mer.merPlatform.callCustomer")} {submissionPhone(detail)}
+                  </Button>
+                  <Button
+                    color="primary"
+                    tag="a"
+                    href={zaloHref(submissionPhone(detail))}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <i className="ri-chat-3-line align-bottom me-1"></i>
+                    {t("mer.merPlatform.chatZalo")}
+                  </Button>
+                  {rowStr(detail, "email") && (
+                    <Button color="light" tag="a" href={`mailto:${rowStr(detail, "email")}`}>
+                      <i className="ri-mail-line align-bottom me-1"></i>
+                      {t("mer.merPlatform.sendEmail")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <Row>
+                <Col md={4}>
+                  <div className="mb-3">
+                    <Label htmlFor="mp-submission-status">{t("mer.platform.status")}</Label>
+                    <Input
+                      id="mp-submission-status"
+                      type="select"
+                      value={detailStatus}
+                      onChange={e => setDetailStatus(e.target.value)}
+                    >
+                      {(SUBMISSION_TRANSITIONS[rowStr(detail, "status")] ??
+                        [...SUBMISSION_STATUSES]
+                      ).map(status => (
+                        <option key={status} value={status}>{statusLabel(status)}</option>
+                      ))}
+                    </Input>
+                  </div>
+                </Col>
+                <Col md={8}>
+                  <div className="mb-3">
+                    <Label htmlFor="mp-submission-note">{t("mer.merPlatform.adminNote")}</Label>
+                    <Input
+                      id="mp-submission-note"
+                      type="textarea"
+                      rows={3}
+                      value={detailNote}
+                      onChange={e => setDetailNote(e.target.value)}
+                      placeholder={t("mer.merPlatform.adminNotePlaceholder")}
+                    />
+                  </div>
+                </Col>
+              </Row>
+            </React.Fragment>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="light" disabled={busy} onClick={() => setDetail(null)}>
+            {t("mer.merPlatform.close")}
+          </Button>
+          <Button color="primary" disabled={busy} onClick={() => void saveDetail()}>
+            <i className="ri-save-line align-bottom me-1"></i>
+            {t("mer.merPlatform.saveSubmission")}
+          </Button>
+        </ModalFooter>
+      </Modal>
+    </React.Fragment>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Image library: upload an image file (sent as a data URL), preview
+// grid with vi/en alt text, copy the public URL for article covers
+// and settings, delete. Mutations surface the API error as-is
+// (read-only demo is enforced by the backend).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MEDIA_MAX_BYTES = 2 * 1024 * 1024;
+const MEDIA_MIMES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+
+// List rows carry publicPath relative to the API version root
+// (bytes are served by the public media route); resolve it against
+// the API base so previews and copied cover URLs actually load.
+const mediaUrl = (row: PlatformRow) => {
+  const publicPath = rowStr(row, "publicPath");
+  if (publicPath) return `${MER_API_URL.replace(/\/$/, "")}${publicPath}`;
+  return rowStr(row, "publicUrl", "url", "dataUrl");
+};
+const mediaName = (row: PlatformRow) =>
+  rowStr(row, "filename", "fileName", "name", "altVi", "altEn");
+
+function MediaSection() {
+  const { t } = useTranslation();
+  const orgId = useOrgId(getDefaultOrgId);
+  const [rows, setRows] = useState<PlatformRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [file, setFile] = useState<{ fileName: string; mimeType: string; dataUrl: string } | null>(null);
+  const [altVi, setAltVi] = useState("");
+  const [altEn, setAltEn] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setLoading(true);
+    try {
+      const data = await platformList(orgId, "mer-platform", "/media");
+      const stamp = (row: PlatformRow) =>
+        Number(row.createdAt ?? row.updatedAt ?? 0);
+      setRows([...data].sort((a, b) => stamp(b) - stamp(a)));
+      setError(null);
+    } catch (e) {
+      setError(errText(e, t("mer.merPlatform.loadMediaFailed")));
+    } finally {
+      setLoading(false);
+    }
+  }, [orgId, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filtered = useMemo(
+    () =>
+      rows.filter(row =>
+        matchesSearch(
+          search,
+          mediaName(row),
+          rowStr(row, "altVi"),
+          rowStr(row, "altEn"),
+          mediaUrl(row)
+        )
+      ),
+    [rows, search]
+  );
+
+  const onFile = (selected: File | undefined) => {
+    setNotice(null);
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    if (!MEDIA_MIMES.includes(selected.type)) {
+      setError(t("mer.merPlatform.invalidImage"));
+      setFile(null);
+      return;
+    }
+    if (selected.size > MEDIA_MAX_BYTES) {
+      setError(t("mer.merPlatform.imageTooLarge"));
+      setFile(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFile({
+        fileName: selected.name,
+        mimeType: selected.type,
+        dataUrl: String(reader.result ?? ""),
+      });
+      setError(null);
+    };
+    reader.onerror = () => setError(t("mer.merPlatform.invalidImage"));
+    reader.readAsDataURL(selected);
+  };
+
+  const upload = async () => {
+    if (!file) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await platformCreate(orgId, "mer-platform", "/media", {
+        filename: file.fileName,
+        dataUrl: file.dataUrl,
+        altVi,
+        altEn,
+      });
+      setFile(null);
+      setAltVi("");
+      setAltEn("");
+      setNotice(t("mer.merPlatform.mediaUploaded"));
+      setError(null);
+      await load();
+    } catch (e) {
+      setError(errText(e, t("mer.merPlatform.actionFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyUrl = async (row: PlatformRow) => {
+    const raw = mediaUrl(row);
+    if (!raw) return;
+    const absolute = raw.startsWith("data:")
+      ? raw
+      : new URL(raw, window.location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(absolute);
+      setNotice(t("mer.merPlatform.urlCopied"));
+      setError(null);
+    } catch {
+      setError(t("mer.merPlatform.copyFailed"));
+    }
+  };
+
+  const remove = async (row: PlatformRow) => {
+    if (!window.confirm(t("mer.merPlatform.deleteMediaConfirm", { v0: mediaName(row) }))) {
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      await platformDelete(orgId, "mer-platform", `/media/${row.id}`);
+      setNotice(t("mer.merPlatform.mediaDeleted"));
+      setError(null);
+      await load();
+    } catch (e) {
+      setError(errText(e, t("mer.merPlatform.actionFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <React.Fragment>
+      <BreadCrumb title={t("mer.merPlatform.media")} pageTitle={t("mer.merPlatform.title")} />
+      <ErrorNotice error={error} />
+      {notice && <Alert color="success" className="py-2">{notice}</Alert>}
+
+      <Card>
+        <CardHeader>
+          <h5 className="card-title mb-0">{t("mer.merPlatform.uploadImage")}</h5>
+        </CardHeader>
+        <CardBody>
+          <p className="text-muted">{t("mer.merPlatform.useAsCoverHelp")}</p>
+          <Row className="g-2 align-items-end">
+            <Col md={4}>
+              <Label htmlFor="mp-media-file">{t("mer.merPlatform.chooseImage")}</Label>
+              <Input
+                id="mp-media-file"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={e => onFile(e.target.files?.[0])}
+              />
+              {file && (
+                <div className="text-muted fs-12 mt-1 text-truncate">{file.fileName}</div>
+              )}
+            </Col>
+            <Col md={3}>
+              <Label htmlFor="mp-media-alt-vi">{t("mer.merPlatform.altVi")}</Label>
+              <Input
+                id="mp-media-alt-vi"
+                value={altVi}
+                onChange={e => setAltVi(e.target.value)}
+              />
+            </Col>
+            <Col md={3}>
+              <Label htmlFor="mp-media-alt-en">{t("mer.merPlatform.altEn")}</Label>
+              <Input
+                id="mp-media-alt-en"
+                value={altEn}
+                onChange={e => setAltEn(e.target.value)}
+              />
+            </Col>
+            <Col md={2}>
+              <Button color="primary" disabled={busy || !file} onClick={() => void upload()}>
+                <i className="ri-upload-cloud-2-line align-bottom me-1"></i>
+                {t("mer.merPlatform.upload")}
+              </Button>
+            </Col>
+          </Row>
+          {file && (
+            <div className="mt-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={file.dataUrl}
+                alt={altVi || file.fileName}
+                style={{ maxHeight: 180, maxWidth: "100%", objectFit: "contain" }}
+                className="rounded border"
+              />
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <Row className="g-2 align-items-end">
+            <Col md={6}>
+              <Label htmlFor="mp-media-search">{t("mer.merPlatform.searchMedia")}</Label>
+              <Input
+                id="mp-media-search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t("mer.merPlatform.searchMedia")}
+              />
+            </Col>
+            <Col md={6} className="d-flex justify-content-md-end">
+              <Button color="light" disabled={loading} onClick={() => void load()}>
+                <i className="ri-refresh-line align-bottom me-1"></i>
+                {t("mer.platform.reload")}
+              </Button>
+            </Col>
+          </Row>
+        </CardHeader>
+        <CardBody>
+          {filtered.length === 0 ? (
+            <p className="text-muted mb-0">
+              {loading ? t("mer.merPlatform.loading") : t("mer.merPlatform.emptyMedia")}
+            </p>
+          ) : (
+            <Row>
+              {filtered.map(row => (
+                <Col xl={3} md={4} sm={6} key={String(row.id ?? mediaUrl(row))}>
+                  <Card className="card-animate">
+                    {mediaUrl(row) && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={mediaUrl(row)}
+                        alt={rowStr(row, "altVi", "altEn") || mediaName(row)}
+                        style={{ height: 180, width: "100%", objectFit: "cover" }}
+                        className="card-img-top"
+                      />
+                    )}
+                    <CardBody>
+                      <p className="fw-medium text-truncate mb-1" title={mediaName(row)}>
+                        {mediaName(row) || "—"}
+                      </p>
+                      {rowStr(row, "altVi") && (
+                        <p className="text-muted fs-12 text-truncate mb-1">{rowStr(row, "altVi")}</p>
+                      )}
+                      {rowStr(row, "altEn") && (
+                        <p className="text-muted fs-12 text-truncate mb-2">{rowStr(row, "altEn")}</p>
+                      )}
+                      <p className="text-muted fs-12 text-truncate mb-2" title={mediaUrl(row)}>
+                        {mediaUrl(row)}
+                      </p>
+                      <div className="d-flex flex-wrap gap-2">
+                        <Button color="primary" size="sm" onClick={() => void copyUrl(row)}>
+                          <i className="ri-file-copy-line align-bottom me-1"></i>
+                          {t("mer.merPlatform.copyUrl")}
+                        </Button>
+                        <Button
+                          color="danger"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void remove(row)}
+                        >
+                          <i className="ri-delete-bin-line align-bottom me-1"></i>
+                          {t("mer.platform.delete")}
+                        </Button>
+                      </div>
+                    </CardBody>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+          )}
+        </CardBody>
+      </Card>
+    </React.Fragment>
+  );
+}
+
+export default function MerPlatformSection({ section }: { section: string }) {
+  // Subscribe to language changes so the config factories below
+  // rebuild their labels when the admin language switches.
+  useTranslation();
+  if (section === "inbox") {
+    return <InboxSection />;
+  }
+  if (section === "media") {
+    return <MediaSection />;
+  }
+  if (section === "articles") {
+    return <PlatformCrudView config={merPlatformSections().articles} />;
+  }
+  return <DashboardSettingsSection section={section} />;
 }

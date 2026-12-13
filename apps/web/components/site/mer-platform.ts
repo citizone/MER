@@ -317,3 +317,115 @@ export async function fetchMerPlatformContent(
 		return null;
 	}
 }
+
+/* ------------------------------------------------------------------ */
+/* Published articles (kind=article) merged over the static fallback  */
+/* ------------------------------------------------------------------ */
+
+export interface MerPlatformArticle {
+	slug: string;
+	locale: string;
+	title: string;
+	summary: string;
+	body: string;
+	/** Cover image URL from the API ("" when none published). */
+	coverImageUrl: string;
+	categorySlug: string;
+	/** YYYY-MM-DD when the API provides one, else "". */
+	date: string;
+	readingMinutes: number;
+	sortOrder: number;
+}
+
+function articleCover(item: MerPlatformItem): string {
+	const data = item.data ?? {};
+	return (
+		text(data.coverImageUrl) ||
+		text(data.imageUrl) ||
+		text(data.coverUrl) ||
+		text(data.image)
+	);
+}
+
+function toArticle(item: MerPlatformItem): MerPlatformArticle | null {
+	const slug = text(item.slug).toLowerCase();
+	const title = text(item.title);
+	if (!slug || !title) return null;
+	const data = item.data ?? {};
+	const rawDate =
+		text(data.date) || text(data.publishedAt) || text(data.publishedDate);
+	const minutes = Number(data.readingMinutes);
+	return {
+		slug,
+		locale: text(item.locale).toLowerCase(),
+		title,
+		summary: text(item.summary),
+		body: typeof item.body === "string" ? item.body : "",
+		coverImageUrl: articleCover(item),
+		categorySlug: text(data.categorySlug) || text(data.category),
+		date: /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : "",
+		readingMinutes:
+			Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0,
+		sortOrder: Number.isFinite(item.sortOrder) ? item.sortOrder : 0,
+	};
+}
+
+/**
+ * Published API articles for one locale, merged by slug: the exact
+ * locale wins, then vi, then any locale. Empty/invalid content
+ * returns [] so callers keep the static fallback untouched.
+ */
+export function publishedArticles(
+	content: MerPlatformPublicContent | null | undefined,
+	locale: MerPlatformLocale,
+): MerPlatformArticle[] {
+	const raw = content?.items?.article;
+	if (!Array.isArray(raw)) return [];
+	const bySlug = new Map<string, MerPlatformArticle>();
+	const rank = (article: MerPlatformArticle): number =>
+		article.locale === locale ? 0 : article.locale === "vi" ? 1 : 2;
+	for (const item of raw) {
+		if (!item || typeof item !== "object") continue;
+		const article = toArticle(item);
+		if (!article) continue;
+		const current = bySlug.get(article.slug);
+		if (!current || rank(article) < rank(current)) {
+			bySlug.set(article.slug, article);
+		}
+	}
+	return [...bySlug.values()].sort(
+		(a, b) =>
+			b.date.localeCompare(a.date) ||
+			a.sortOrder - b.sortOrder ||
+			a.slug.localeCompare(b.slug),
+	);
+}
+
+/**
+ * Merge published API articles over static articles by slug: an API
+ * article with a static slug replaces that entry's position (the API
+ * version is what the detail page renders), brand-new API slugs are
+ * prepended newest-first, and static-only articles keep their order.
+ */
+export function mergePublishedArticles<T extends { slug: string }>(
+	staticArticles: readonly T[],
+	apiArticles: readonly MerPlatformArticle[],
+): { slug: string; staticArticle?: T; apiArticle?: MerPlatformArticle }[] {
+	const apiBySlug = new Map(apiArticles.map((a) => [a.slug, a]));
+	const staticSlugs = new Set(staticArticles.map((a) => a.slug));
+	const merged: {
+		slug: string;
+		staticArticle?: T;
+		apiArticle?: MerPlatformArticle;
+	}[] = apiArticles
+		.filter((a) => !staticSlugs.has(a.slug))
+		.map((a) => ({ slug: a.slug, apiArticle: a }));
+	for (const staticArticle of staticArticles) {
+		merged.push({
+			slug: staticArticle.slug,
+			staticArticle,
+			apiArticle: apiBySlug.get(staticArticle.slug),
+		});
+	}
+	return merged;
+}

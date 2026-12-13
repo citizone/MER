@@ -78,6 +78,22 @@ const ReactApexChart = dynamic(() => import("react-apexcharts"), {
 export interface PlatformField extends CrudField {
   /** csv → string[] · json → parsed value · number handled by type. */
   kind?: "csv" | "json";
+  /** Dotted row path the edit form reads its initial value from
+   *  (e.g. "data.coverImageUrl") when it differs from the field name. */
+  valueFrom?: string;
+  /** Select options loaded from a real list endpoint of the same
+   *  module (e.g. the image library for an article cover picker).
+   *  First present valueKey/labelKey on each row wins; a failed load
+   *  leaves only the empty option instead of blocking the form. */
+  optionsFrom?: {
+    path: string;
+    valueKeys: string[];
+    labelKeys: string[];
+    /** Prefixed to values starting with "/" (API-relative paths). */
+    valuePrefix?: string;
+  };
+  /** Label of the prepended empty option for optionsFrom selects. */
+  emptyOptionLabel?: string;
 }
 
 export interface PlatformAction {
@@ -109,6 +125,10 @@ export interface PlatformSectionConfig {
   title: string;
   /** List path under the module base; omit for form-only sections. */
   listPath?: string;
+  /** Keep only matching rows (e.g. articles = items kind=article),
+   *  applied client-side so the screen is correct whether or not
+   *  the list endpoint honours the same filter as a query param. */
+  rowFilter?: (row: PlatformRow) => boolean;
   columns: { key: string; header: string; kind?: "status" | "time" | "money" | "bool" | "count" | "strong" }[];
   rowKey?: (row: PlatformRow) => string;
   /** Field used for KPI breakdown + donut (default "status"). */
@@ -253,6 +273,8 @@ const STATUS_COLORS: Record<string, CrudBadgeColor> = {
   editing: "info",
   new: "primary",
   contacted: "info",
+  closed: "success",
+  cancelled: "danger",
   qualified: "primary",
   rejected: "danger",
   failed: "danger",
@@ -378,7 +400,7 @@ function initialValues(
 ): CrudFormValues {
   const values: CrudFormValues = {};
   for (const field of fields) {
-    const value = row ? cellValue(row, field.name) : undefined;
+    const value = row ? cellValue(row, field.valueFrom ?? field.name) : undefined;
     if (field.type === "checkbox") {
       values[field.name] = value === true;
     } else if (Array.isArray(value)) {
@@ -444,6 +466,68 @@ export default function PlatformCrudView({
   const [deleteRow, setDeleteRow] = useState<PlatformRow | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const pageSize = 20;
+  const [dynamicOptions, setDynamicOptions] = useState<
+    Record<string, { value: string; label: string }[]>
+  >({});
+
+  // Load optionsFrom select options (real API rows) once per section.
+  useEffect(() => {
+    if (!orgId) return;
+    const fields = [
+      ...(config.create?.fields ?? []),
+      ...(config.edit?.fields ?? []),
+    ].filter(field => field.optionsFrom);
+    if (fields.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const loaded: Record<string, { value: string; label: string }[]> = {};
+      for (const field of fields) {
+        try {
+          const rows = await platformList(
+            orgId,
+            config.moduleSlug,
+            field.optionsFrom!.path
+          );
+          loaded[field.name] = rows.flatMap(row => {
+            const value = field
+              .optionsFrom!.valueKeys.map(key => cellValue(row, key))
+              .find(v => typeof v === "string" && v);
+            if (typeof value !== "string") return [];
+            const resolved =
+              field.optionsFrom!.valuePrefix && value.startsWith("/")
+                ? `${field.optionsFrom!.valuePrefix.replace(/\/$/, "")}${value}`
+                : value;
+            const label = field
+              .optionsFrom!.labelKeys.map(key => cellValue(row, key))
+              .find(v => typeof v === "string" && v);
+            return [{ value: resolved, label: typeof label === "string" ? label : resolved }];
+          });
+        } catch {
+          loaded[field.name] = [];
+        }
+      }
+      if (!cancelled) setDynamicOptions(loaded);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Config factories rebuild field objects per render; key the load
+    // on the section identity (module + list path) instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, config.moduleSlug, config.listPath]);
+
+  const withDynamicOptions = (fields: PlatformField[]): PlatformField[] =>
+    fields.map(field =>
+      field.optionsFrom
+        ? {
+            ...field,
+            options: [
+              { value: "", label: field.emptyOptionLabel ?? "—" },
+              ...(dynamicOptions[field.name] ?? []),
+            ],
+          }
+        : field
+    );
 
   const load = useCallback(async () => {
     if (!orgId || !config.listPath) return;
@@ -453,7 +537,8 @@ export default function PlatformCrudView({
       const data = await platformList(orgId, config.moduleSlug, config.listPath);
       const stamp = (row: PlatformRow) =>
         Number(row.createdAt ?? row.updatedAt ?? row.at ?? 0);
-      setRows([...data].sort((a, b) => stamp(b) - stamp(a)));
+      const visible = config.rowFilter ? data.filter(config.rowFilter) : data;
+      setRows([...visible].sort((a, b) => stamp(b) - stamp(a)));
     } catch (e) {
       setError(errText(e, t("mer.platform.couldNotLoadDataForThisSection")));
     } finally {
@@ -585,7 +670,7 @@ export default function PlatformCrudView({
     if (formMode.kind === "create" && config.create) {
       return {
         title: config.create.label,
-        fields: config.create.fields,
+        fields: withDynamicOptions(config.create.fields),
         initial: initialValues(config.create.fields),
         submit: async (values: CrudFormValues) => {
           const result = await platformCreate(
@@ -606,7 +691,7 @@ export default function PlatformCrudView({
     if (formMode.kind === "edit" && config.edit) {
       return {
         title: t("mer.platform.edit"),
-        fields: config.edit.fields,
+        fields: withDynamicOptions(config.edit.fields),
         initial: initialValues(config.edit.fields, formMode.row),
         submit: async (values: CrudFormValues) => {
           await platformUpdate(
@@ -626,7 +711,7 @@ export default function PlatformCrudView({
     if (formMode.kind === "action") {
       return {
         title: formMode.action.label,
-        fields: formMode.action.fields ?? [],
+        fields: withDynamicOptions(formMode.action.fields ?? []),
         initial: initialValues(formMode.action.fields ?? [], formMode.row),
         submit: async (values: CrudFormValues) => {
           await runAction(formMode.action, formMode.row, values);
@@ -636,7 +721,7 @@ export default function PlatformCrudView({
     if (formMode.kind === "header") {
       return {
         title: formMode.action.label,
-        fields: formMode.action.fields,
+        fields: withDynamicOptions(formMode.action.fields),
         initial: initialValues(formMode.action.fields),
         submit: async (values: CrudFormValues) => {
           await platformAction(

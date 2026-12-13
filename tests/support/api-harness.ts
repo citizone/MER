@@ -357,6 +357,7 @@ async function boot(): Promise<TestApi> {
 		),
 	);
 	app.use(createJsonBodyMiddleware(hardening));
+	app.enableCors({ origin: true });
 	app.setGlobalPrefix("api");
 	app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
 	app.useGlobalPipes(

@@ -10,6 +10,7 @@ import {
   type PlatformSectionConfig,
 } from "./PlatformCrudView";
 import i18n from "@/components/Common/data/i18n";
+import { MER_API_URL } from "@/lib/mer/api";
 // Labels resolve through the shared i18next instance (keySeparator:
 // false). Every section config below is a FACTORY invoked during render
 // by the section wrappers (which subscribe via useTranslation), so a
@@ -1538,6 +1539,113 @@ const merPlatformItemFields = (withKind: boolean): PlatformField[] => [
   }),
 ];
 
+const merPlatformItemActions = () => [
+  {
+    label: t("mer.platform.publish"),
+    icon: "ri-send-plane-line",
+    when: (row: Record<string, unknown>) => row.status === "draft",
+    path: (row: Record<string, unknown>) => `/items/${row.id}/transition`,
+    body: () => ({ to: "published" }),
+    success: t("mer.merPlatform.publishedOk"),
+  },
+  {
+    label: t("mer.merPlatform.backToDraft"),
+    icon: "ri-arrow-go-back-line",
+    when: (row: Record<string, unknown>) =>
+      row.status === "published" || row.status === "archived",
+    path: (row: Record<string, unknown>) => `/items/${row.id}/transition`,
+    body: () => ({ to: "draft" }),
+    success: t("mer.merPlatform.itemUpdated"),
+  },
+  {
+    label: t("mer.merPlatform.archive"),
+    icon: "ri-archive-line",
+    color: "warning" as const,
+    when: (row: Record<string, unknown>) => row.status !== "archived",
+    path: (row: Record<string, unknown>) => `/items/${row.id}/transition`,
+    body: () => ({ to: "archived" }),
+    success: t("mer.merPlatform.itemUpdated"),
+  },
+];
+
+// Article fields: cover/category/tags live in item.data (the shape
+// the public frontend reads); valueFrom seeds the edit form from
+// there and the body builders below merge them back without
+// dropping other data keys. The cover picker lists the real image
+// library (media section); a pasted URL still works when the
+// library is empty.
+const merPlatformArticleFields = (): PlatformField[] => [
+  text("title", t("mer.merPlatform.itemTitle"), { required: true, col: 12 }),
+  slugField("slug", t("mer.merPlatform.slug")),
+  localeField(),
+  text("summary", t("mer.merPlatform.summary"), { type: "textarea", col: 12 }),
+  text("body", t("mer.merPlatform.body"), { type: "textarea", col: 12 }),
+  {
+    name: "coverPicker",
+    label: t("mer.merPlatform.coverPicker"),
+    type: "select",
+    col: 12,
+    optionsFrom: {
+      path: "/media",
+      valueKeys: ["publicPath", "publicUrl", "url"],
+      labelKeys: ["filename", "fileName", "name", "altVi", "altEn"],
+      valuePrefix: MER_API_URL,
+    },
+    emptyOptionLabel: t("mer.merPlatform.coverPickerNone"),
+    helpText: t("mer.merPlatform.coverPickerHelp"),
+  },
+  text("coverImageUrl", t("mer.merPlatform.coverImageUrl"), {
+    col: 12,
+    valueFrom: "data.coverImageUrl",
+    placeholder: "https://…",
+  }),
+  text("category", t("mer.merPlatform.category"), {
+    valueFrom: "data.category",
+  }),
+  text("tags", t("mer.merPlatform.tags"), {
+    valueFrom: "data.tags",
+    helpText: t("mer.merPlatform.tagsHelp"),
+  }),
+  {
+    name: "sortOrder",
+    label: t("mer.merPlatform.sortOrder"),
+    type: "number",
+    col: 6,
+    min: -10000,
+    max: 10000,
+  },
+];
+
+const merPlatformArticleBody = (
+  values: Record<string, string | boolean>,
+  row?: Record<string, unknown>
+): Record<string, unknown> => {
+  const str = (key: string) =>
+    typeof values[key] === "string" ? (values[key] as string).trim() : "";
+  const existingData =
+    row && row.data && typeof row.data === "object"
+      ? (row.data as Record<string, unknown>)
+      : {};
+  const body: Record<string, unknown> = {
+    title: str("title"),
+    slug: str("slug"),
+    locale: str("locale") || "vi",
+    summary: str("summary"),
+    body: str("body"),
+    data: {
+      ...existingData,
+      coverImageUrl: str("coverPicker") || str("coverImageUrl"),
+      category: str("category"),
+      tags: str("tags")
+        .split(",")
+        .map(tag => tag.trim())
+        .filter(Boolean),
+    },
+  };
+  if (str("sortOrder")) body.sortOrder = Number(str("sortOrder"));
+  return body;
+};
+
 export const merPlatformSections = (): Record<string, PlatformSectionConfig> => ({
   items: {
     moduleSlug: "mer-platform",
@@ -1570,33 +1678,7 @@ export const merPlatformSections = (): Record<string, PlatformSectionConfig> => 
       label: row => String(row.title ?? row.slug ?? ""),
       success: t("mer.merPlatform.itemDeleted"),
     },
-    actions: [
-      {
-        label: t("mer.platform.publish"),
-        icon: "ri-send-plane-line",
-        when: row => row.status === "draft",
-        path: row => `/items/${row.id}/transition`,
-        body: () => ({ to: "published" }),
-        success: t("mer.merPlatform.publishedOk"),
-      },
-      {
-        label: t("mer.merPlatform.backToDraft"),
-        icon: "ri-arrow-go-back-line",
-        when: row => row.status === "published" || row.status === "archived",
-        path: row => `/items/${row.id}/transition`,
-        body: () => ({ to: "draft" }),
-        success: t("mer.merPlatform.itemUpdated"),
-      },
-      {
-        label: t("mer.merPlatform.archive"),
-        icon: "ri-archive-line",
-        color: "warning",
-        when: row => row.status !== "archived",
-        path: row => `/items/${row.id}/transition`,
-        body: () => ({ to: "archived" }),
-        success: t("mer.merPlatform.itemUpdated"),
-      },
-    ],
+    actions: merPlatformItemActions(),
     headerActions: [
       {
         label: t("mer.merPlatform.seedDefaults"),
@@ -1608,6 +1690,42 @@ export const merPlatformSections = (): Record<string, PlatformSectionConfig> => 
       },
     ],
     emptyHint: t("mer.merPlatform.emptyItems"),
+  },
+  articles: {
+    moduleSlug: "mer-platform",
+    moduleTitle: t("mer.merPlatform.title"),
+    title: t("mer.merPlatform.articles"),
+    listPath: "/items?kind=article&pageSize=200",
+    rowFilter: row => row.kind === "article",
+    groupBy: "status",
+    columns: [
+      { key: "title", header: t("mer.merPlatform.itemTitle"), kind: "strong" },
+      { key: "slug", header: t("mer.merPlatform.slug") },
+      { key: "locale", header: t("mer.platform.language") },
+      { key: "data.category", header: t("mer.merPlatform.category") },
+      { key: "status", header: t("mer.platform.status"), kind: "status" },
+      { key: "updatedAt", header: t("mer.platform.updated"), kind: "time" },
+    ],
+    create: {
+      label: t("mer.merPlatform.addArticle"),
+      path: "/items",
+      fields: merPlatformArticleFields(),
+      body: values => ({ kind: "article", ...merPlatformArticleBody(values) }),
+      success: t("mer.merPlatform.articleCreated"),
+    },
+    edit: {
+      path: row => `/items/${row.id}`,
+      fields: merPlatformArticleFields(),
+      body: (values, row) => merPlatformArticleBody(values, row),
+      success: t("mer.merPlatform.articleUpdated"),
+    },
+    remove: {
+      path: row => `/items/${row.id}`,
+      label: row => String(row.title ?? row.slug ?? ""),
+      success: t("mer.merPlatform.articleDeleted"),
+    },
+    actions: merPlatformItemActions(),
+    emptyHint: t("mer.merPlatform.emptyArticles"),
   },
   history: {
     moduleSlug: "mer-platform",

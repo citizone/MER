@@ -81,6 +81,12 @@ const ALLOWLIST = [
 	"apps/web/components/site/demo-enter.tsx",
 	"apps/web/app/error.tsx",
 	"apps/web/app/global-error.tsx",
+	// 2026-12-12 industry stream: bilingual { vi, en } industry
+	// content data + hub view pairs (same pattern as pain-articles).
+	"apps/web/components/site/industry-content-a.ts",
+	"apps/web/components/site/industry-content-b.ts",
+	"apps/web/components/site/industry-content-c.ts",
+	"apps/web/components/site/industry-hub.tsx",
 	"frontend/src/app/global-error.tsx",
 ];
 
