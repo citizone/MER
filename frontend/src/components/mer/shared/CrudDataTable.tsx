@@ -250,6 +250,15 @@ export function CrudDataTable<T>({
 }
 
 // ── Row actions dropdown (Velzon btn-soft-secondary + ri-more-2-fill) ──────
+// One shared popup standard for every admin table (user report
+// 2026-12-13: the menu was clipped inside the table, "Xem c...").
+// The menu is portalled to <body> with fixed positioning, so the
+// .table-responsive overflow and the sticky actions column can never
+// clip it; Popper flips it up near the viewport bottom and keeps it
+// inside the screen on mobile. The popup is roomier than the stock
+// Velzon dropdown: wide enough for long Vietnamese labels, tall
+// touch-friendly items, icon + label, divider before the danger
+// group (custom.scss section 12, .mer-row-actions-menu).
 
 export interface CrudRowAction {
   label: string;
@@ -258,6 +267,8 @@ export interface CrudRowAction {
   color?: "danger" | "warning" | "success";
   disabled?: boolean;
   hidden?: boolean;
+  /** Force a divider above this item (danger items get one anyway). */
+  divider?: boolean;
   onClick: () => void;
 }
 
@@ -269,25 +280,55 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
     <UncontrolledDropdown direction="down" onClick={e => e.stopPropagation()}>
       <DropdownToggle
         tag="button"
-        className="btn btn-soft-secondary btn-sm"
+        className="btn btn-soft-secondary btn-sm mer-row-actions-toggle"
         aria-label={t("mer.common.actions")}
+        title={t("mer.common.actions")}
       >
         <i className="ri-more-2-fill"></i>
       </DropdownToggle>
-      <DropdownMenu className="dropdown-menu-end">
-        {visible.map(action => (
-          <DropdownItem
-            key={action.label}
-            disabled={action.disabled}
-            className={action.color ? `text-${action.color}` : undefined}
-            onClick={action.onClick}
-          >
-            {action.icon && (
-              <i className={`${action.icon} align-bottom me-2 text-muted`}></i>
-            )}
-            {action.label}
-          </DropdownItem>
-        ))}
+      <DropdownMenu
+        className="dropdown-menu-end mer-row-actions-menu"
+        container="body"
+        strategy="fixed"
+        flip
+        modifiers={
+          [
+            { name: "offset", options: { offset: [0, 6] } },
+            {
+              name: "preventOverflow",
+              options: { boundary: "viewport", padding: 8 },
+            },
+          ] as never
+        }
+      >
+        {visible.map((action, index) => {
+          const showDivider =
+            index > 0 &&
+            (action.divider ||
+              (action.color === "danger" &&
+                visible[index - 1].color !== "danger"));
+          return (
+            <React.Fragment key={action.label}>
+              {showDivider && <DropdownItem divider />}
+              <DropdownItem
+                disabled={action.disabled}
+                className={
+                  action.color ? `text-${action.color}` : undefined
+                }
+                onClick={action.onClick}
+              >
+                {action.icon && (
+                  <i
+                    className={`${action.icon} align-bottom me-2 ${
+                      action.color ? "" : "text-muted"
+                    }`}
+                  ></i>
+                )}
+                {action.label}
+              </DropdownItem>
+            </React.Fragment>
+          );
+        })}
       </DropdownMenu>
     </UncontrolledDropdown>
   );

@@ -761,3 +761,53 @@ html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
     align-self: center;
   }
 }
+
+// 12) Row-action popup: one roomy standard for every admin table.
+//     The menu is portalled to <body> (container="body", fixed
+//     strategy in CrudRowActions) so table overflow / sticky columns
+//     can never clip it; here it gets a comfortable width for long
+//     Vietnamese labels, tall touch-friendly items and a clear
+//     hover. z-index sits above cards/sticky columns but below
+//     modals (Bootstrap modal z-index is 1055).
+.mer-row-actions-toggle {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+.dropdown-menu.mer-row-actions-menu {
+  z-index: 1040;
+  min-width: 15rem;
+  max-width: min(92vw, 22rem);
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgba(42, 33, 28, 0.22);
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.5rem;
+    font-size: 0.925rem;
+    font-weight: 500;
+    white-space: normal;
+    overflow-wrap: break-word;
+    i {
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+    &:hover,
+    &:focus {
+      background-color: var(--#{$prefix}tertiary-bg, #f3f3f9);
+    }
+    &.text-danger:hover,
+    &.text-danger:focus {
+      background-color: var(--#{$prefix}danger-bg-subtle, #fde8e8);
+    }
+  }
+  .dropdown-divider {
+    margin: 0.4rem 0.35rem;
+  }
+}
