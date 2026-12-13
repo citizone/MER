@@ -7039,6 +7039,7 @@ export async function seedExtendedModules(
 			provider: string;
 			environment: string;
 			displayName: string;
+			config?: Record<string, unknown>;
 		};
 		type PaymentTransactionView = {
 			id: string;
@@ -7050,6 +7051,11 @@ export async function seedExtendedModules(
 		interface PaymentGatewaysSeedService {
 			createConnection(
 				orgId: string,
+				input: Record<string, unknown>,
+			): PaymentConnectionView;
+			updateConnection(
+				orgId: string,
+				connectionId: string,
 				input: Record<string, unknown>,
 			): PaymentConnectionView;
 			listConnections(
