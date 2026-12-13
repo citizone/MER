@@ -102,24 +102,27 @@ interface Kpi {
 }
 function KpiRow({ items }: { items: Kpi[] }) {
   return (
-    <Row>
+    <Row className="g-3 mb-3">
       {items.map(k => (
-        <Col xl={3} md={6} key={k.label}>
-          <Card className="card-animate">
+        <Col xl={3} md={6} sm={6} key={k.label} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
               <div className="d-flex align-items-center">
                 <div className="flex-grow-1 overflow-hidden">
-                  <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+                  <p
+                    className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                    title={k.label}
+                  >
                     {k.label}
                   </p>
-                  <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+                  <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                     {k.value}
                   </h4>
-                  {k.hint && (
-                    <p className="text-muted fs-12 mb-0 mt-1">{k.hint}</p>
-                  )}
+                  <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                    {k.hint || "\u00a0"}
+                  </p>
                 </div>
-                <div className="avatar-sm flex-shrink-0">
+                <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
                   <span
                     className={`avatar-title rounded fs-3 bg-${k.color}-subtle`}
                   >

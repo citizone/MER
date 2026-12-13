@@ -215,9 +215,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
     <React.Fragment>
       <SuccessNotice message={notice} />
       <ErrorNotice error={error} />
-      <Row>
-        <Col lg={4}>
-          <Card className="h-100">
+      <Row className="g-3 mb-3">
+        <Col lg={4} className="d-flex">
+          <Card className="h-100 w-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">{customer.name}</h5>
               <Table responsive className="table-sm mb-0">
@@ -269,8 +269,8 @@ function CustomerDetail({ customerId }: { customerId: string }) {
             </CardBody>
           </Card>
         </Col>
-        <Col lg={4}>
-          <Card className="h-100">
+        <Col lg={4} className="d-flex">
+          <Card className="h-100 w-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
                 {t("mer.crm.tierBenefitsGap05")}
@@ -342,8 +342,8 @@ function CustomerDetail({ customerId }: { customerId: string }) {
             </CardBody>
           </Card>
         </Col>
-        <Col lg={4}>
-          <Card className="h-100">
+        <Col lg={4} className="d-flex">
+          <Card className="h-100 w-100 mb-0">
             <CardBody>
               <h5 className="card-title mb-3">
                 {t("mer.crm.customerLifetimeValueClv")}

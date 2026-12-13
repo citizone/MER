@@ -720,3 +720,44 @@ html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
     padding: 1rem;
   }
 }
+
+// 11) KPI / stat cards: one professional standard on every page.
+//     Rows use Bootstrap g-3 (1rem gap both axes) + mb-3; columns are
+//     d-flex so every card in a row stretches to the same height.
+//     Inside the card the label is a single reserved line, the value
+//     sits on a fixed baseline, the hint line always occupies its
+//     space (rendered with a non-breaking space when empty) and the
+//     icon chip is vertically centred at the right edge. This keeps
+//     cards with and without a hint perfectly even (user report
+//     2026-12-13, social conversations page).
+.page-content .card.mer-kpi-card {
+  height: 100%;
+  margin-bottom: 0;
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+  }
+  .mer-kpi-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.35;
+    min-height: 1.35em;
+  }
+  .mer-kpi-value {
+    line-height: 1.15;
+    min-height: 1.15em;
+  }
+  .mer-kpi-hint {
+    line-height: 1.35;
+    min-height: 1.35em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mer-kpi-icon {
+    align-self: center;
+  }
+}

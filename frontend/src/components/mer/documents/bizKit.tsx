@@ -141,20 +141,27 @@ export function KpiDashboard({
 
   return (
     <React.Fragment>
-      <Row>
+      <Row className="g-3 mb-3">
         {kpis.map(kpi => (
-          <Col xl={3} md={6} key={kpi.label}>
-            <Card className="card-animate">
+          <Col xl={3} md={6} sm={6} key={kpi.label} className="d-flex">
+            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
               <CardBody>
                 <div className="d-flex align-items-center">
                   <div className="flex-grow-1 overflow-hidden">
-                    <p className="text-uppercase fw-medium text-muted text-truncate mb-0 fs-12">
+                    <p
+                      className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                      title={kpi.label}
+                    >
                       {kpi.label}
                     </p>
-                    <h4 className="fs-22 fw-semibold ff-secondary mb-0">{kpi.value}</h4>
-                    {kpi.hint && <p className="text-muted mb-0 fs-12">{kpi.hint}</p>}
+                    <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
+                      {kpi.value}
+                    </h4>
+                    <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                      {kpi.hint || "\u00a0"}
+                    </p>
                   </div>
-                  <div className="flex-shrink-0">
+                  <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
                     <span className={`avatar-title bg-${kpi.color}-subtle text-${kpi.color} rounded fs-3`}>
                       <i className={kpi.icon}></i>
                     </span>

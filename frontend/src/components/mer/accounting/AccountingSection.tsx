@@ -1159,9 +1159,9 @@ const TrialBalanceView = () => {
   );
 
   const kpiCard = (label: string, body: React.ReactNode) => (
-    <Card className="card-animate h-100 mb-0">
+    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
       <CardBody>
-        <p className="text-uppercase fw-medium text-muted mb-2">{label}</p>
+        <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>{label}</p>
         {body}
       </CardBody>
     </Card>
@@ -1171,46 +1171,54 @@ const TrialBalanceView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           {kpiCard(
             t("mer.accounting.totalDebit"),
-            <h4 className="fs-22 fw-semibold ff-secondary mb-0">
-              {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalDebit)}
-            </h4>
+            <React.Fragment>
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
+                {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalDebit)}
+              </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
+            </React.Fragment>
           )}
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           {kpiCard(
             t("mer.accounting.totalCredit"),
-            <h4 className="fs-22 fw-semibold ff-secondary mb-0">
-              {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalCredit)}
-            </h4>
+            <React.Fragment>
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
+                {loading ? <Spinner size="sm" /> : fmtVnd(trial?.totalCredit)}
+              </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
+            </React.Fragment>
           )}
         </Col>
-        <Col xl={4} md={12}>
+        <Col xl={4} md={12} sm={12} className="d-flex">
           {kpiCard(
             t("mer.accounting.balanceCheck"),
             <React.Fragment>
-              {loading ? (
-                <Spinner size="sm" />
-              ) : balanced ? (
-                <StatusBadge color="success">
-                  {t("mer.accounting.booksBalanced")}
-                </StatusBadge>
-              ) : (
-                <StatusBadge color="danger">
-                  {t("mer.accounting.outOfBalance")}{" "}
-                  {fmtVnd(
-                    Math.abs(
-                      (trial?.totalDebit ?? 0) - (trial?.totalCredit ?? 0)
-                    )
-                  )}
-                </StatusBadge>
-              )}
-              <div className="text-muted fs-13 mt-2">
+              <div className="mt-2">
+                {loading ? (
+                  <Spinner size="sm" />
+                ) : balanced ? (
+                  <StatusBadge color="success">
+                    {t("mer.accounting.booksBalanced")}
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge color="danger">
+                    {t("mer.accounting.outOfBalance")}{" "}
+                    {fmtVnd(
+                      Math.abs(
+                        (trial?.totalDebit ?? 0) - (trial?.totalCredit ?? 0)
+                      )
+                    )}
+                  </StatusBadge>
+                )}
+              </div>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
                 {fmtNum(rows.length)}{" "}
                 {t("mer.accounting.accountsWithActivity")}
-              </div>
+              </p>
             </React.Fragment>
           )}
         </Col>

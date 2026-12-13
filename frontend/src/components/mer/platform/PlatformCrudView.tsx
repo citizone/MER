@@ -755,32 +755,36 @@ export default function PlatformCrudView({
         <ErrorNotice error={error} />
 
         {config.listPath && (
-          <Row>
-            <Col xl={groups.length > 1 ? 8 : 12}>
-              <Row>
-                <Col sm={6} lg={3}>
-                  <Card className="card-animate">
+          <Row className="g-3 mb-3">
+            <Col xl={groups.length > 1 ? 8 : 12} className="d-flex">
+              <Row className="g-3 w-100">
+                <Col sm={6} md={6} lg={3} className="d-flex">
+                  <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                     <CardBody>
-                      <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">
-                        
+                      <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={t("mer.platform.total")}>
                         {t("mer.platform.total")}
                       </p>
-                      <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+                      <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                         {rows.length.toLocaleString(numberLocale())}
                       </h4>
+                      <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
                     </CardBody>
                   </Card>
                 </Col>
                 {groups.slice(0, 3).map(([key, count]) => (
-                  <Col sm={6} lg={3} key={key}>
-                    <Card className="card-animate">
+                  <Col sm={6} md={6} lg={3} key={key} className="d-flex">
+                    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                       <CardBody>
-                        <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">
+                        <p
+                          className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                          title={t(platformStatusLabel(key))}
+                        >
                           {t(platformStatusLabel(key))}
                         </p>
-                        <h4 className="fs-22 fw-semibold ff-secondary mb-0">
+                        <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                           {count.toLocaleString(numberLocale())}
                         </h4>
+                        <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
                       </CardBody>
                     </Card>
                   </Col>
@@ -788,8 +792,8 @@ export default function PlatformCrudView({
               </Row>
             </Col>
             {groups.length > 1 && rows.length > 0 && (
-              <Col xl={4}>
-                <Card>
+              <Col xl={4} className="d-flex">
+                <Card className="h-100 w-100 mb-0">
                   <CardBody>
                     <h5 className="card-title mb-0">{t("mer.platform.distributionByStatus")}</h5>
                     <ReactApexChart

@@ -171,7 +171,7 @@ export function CommerceDashboard({
     <React.Fragment>
       <Row className="g-3 mb-3">
         {kpis.map(kpi => (
-          <Col key={kpi.labelKey} xl={3} md={6}>
+          <Col key={kpi.labelKey} xl={3} md={6} sm={6} className="d-flex">
             <KpiStatCard
               icon={kpi.icon}
               color={kpi.color}
@@ -184,7 +184,7 @@ export function CommerceDashboard({
       </Row>
       {breakdownTitleKey && (
         <Row className="g-3">
-          <Col xl={7}>
+          <Col xl={7} className="d-flex">
             <ChartCard
               title={t(breakdownTitleKey)}
               kind="donut"
@@ -198,7 +198,7 @@ export function CommerceDashboard({
               emptyText={t("mer.commerce.dashboardEmpty")}
             />
           </Col>
-          <Col xl={5}>
+          <Col xl={5} className="d-flex">
             <ProgressList
               title={t(breakdownTitleKey)}
               items={entries.map(([key, count]) => ({

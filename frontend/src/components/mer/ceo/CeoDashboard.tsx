@@ -106,10 +106,10 @@ function DashboardSkeleton() {
   const { t } = useTranslation();
   return (
     <div aria-busy="true" aria-label={t("mer.ceo.loadingAria")}>
-      <Row>
+      <Row className="g-3 mb-3">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Col key={i} xl={3} md={6} className="mb-3">
-            <Card className="mb-0 h-100">
+          <Col key={i} xl={3} md={6} sm={6} className="d-flex">
+            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
               <CardBody>
                 <p className="placeholder-glow mb-2">
                   <span className="placeholder col-6"></span>
@@ -177,19 +177,49 @@ function KpiCard({ kpi }: { kpi: KpiSpec }) {
   const deltaValue = kpi.delta ? parseFloat(kpi.delta.replace(",", ".")) : 0;
   const good = kpi.invertDelta ? deltaValue <= 0 : deltaValue >= 0;
   return (
-    <Col xl={3} md={6} className="mb-3">
+    <Col xl={3} md={6} sm={6} className="d-flex">
       <Card
-        className="card-animate mb-0 h-100"
+        className="card-animate mer-kpi-card h-100 w-100 mb-0"
         style={{ borderTop: `3px solid ${kpi.color}` }}
       >
         <CardBody>
           <div className="d-flex align-items-center">
             <div className="flex-grow-1 overflow-hidden">
-              <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+              <p
+                className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                title={kpi.label}
+              >
                 {kpi.label}
               </p>
+              <h4
+                className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value"
+                title={kpi.title ?? kpi.value}
+              >
+                {kpi.value}
+              </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                {kpi.delta || kpi.sub ? (
+                  <React.Fragment>
+                    {kpi.delta && (
+                      <span className={good ? "text-success" : "text-danger"}>
+                        <i
+                          className={`${
+                            deltaValue >= 0
+                              ? "ri-arrow-right-up-line"
+                              : "ri-arrow-right-down-line"
+                          } align-middle me-1`}
+                        ></i>
+                        {kpi.delta}
+                      </span>
+                    )}{" "}
+                    {kpi.sub}
+                  </React.Fragment>
+                ) : (
+                  "\u00a0"
+                )}
+              </p>
             </div>
-            <div className="avatar-sm flex-shrink-0">
+            <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
               <span
                 className="avatar-title rounded fs-3"
                 style={{ backgroundColor: `${kpi.color}22`, color: iconColor }}
@@ -198,27 +228,6 @@ function KpiCard({ kpi }: { kpi: KpiSpec }) {
               </span>
             </div>
           </div>
-          <h4
-            className="fs-22 fw-semibold ff-secondary mt-3 mb-2 text-truncate"
-            title={kpi.title}
-          >
-            {kpi.value}
-          </h4>
-          <p className="fs-12 text-muted mb-0 text-truncate">
-            {kpi.delta && (
-              <span className={good ? "text-success" : "text-danger"}>
-                <i
-                  className={`${
-                    deltaValue >= 0
-                      ? "ri-arrow-right-up-line"
-                      : "ri-arrow-right-down-line"
-                  } align-middle me-1`}
-                ></i>
-                {kpi.delta}
-              </span>
-            )}{" "}
-            {kpi.sub}
-          </p>
         </CardBody>
       </Card>
     </Col>
@@ -736,7 +745,7 @@ export default function CeoDashboard() {
           )}
 
           {/* KPI cards */}
-          <Row>
+          <Row className="g-3 mb-3">
             {kpis.map(kpi => (
               <KpiCard key={kpi.label} kpi={kpi} />
             ))}
@@ -999,14 +1008,35 @@ export default function CeoDashboard() {
             <CardBody className="py-3">
               <Row className="g-3 text-center">
                 {ratioItems.map(ratio => (
-                  <Col key={ratio.label} xl={2} md={4} xs={6}>
-                    <p
-                      className="fs-20 fw-semibold ff-secondary mb-1"
-                      style={{ color: ratio.color }}
-                    >
-                      {fmtPct(ratio.value)}
-                    </p>
-                    <p className="text-muted fs-12 mb-0">{ratio.label}</p>
+                  <Col
+                    key={ratio.label}
+                    xl={2}
+                    md={4}
+                    xs={6}
+                    className="d-flex"
+                  >
+                    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
+                      <CardBody>
+                        <div className="flex-grow-1 overflow-hidden">
+                          <p
+                            className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                            title={ratio.label}
+                          >
+                            {ratio.label}
+                          </p>
+                          <h4
+                            className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value"
+                            style={{ color: ratio.color }}
+                            title={fmtPct(ratio.value)}
+                          >
+                            {fmtPct(ratio.value)}
+                          </h4>
+                          <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                            {"\u00a0"}
+                          </p>
+                        </div>
+                      </CardBody>
+                    </Card>
                   </Col>
                 ))}
               </Row>

@@ -259,13 +259,14 @@ function DashboardSettingsSection({ section }: { section: string }) {
         <Alert color="warning" className="py-2">{t("mer.merPlatform.unpublishedChanges")}</Alert>
       )}
 
-      <Row>
+      <Row className="g-3 mb-3">
         {kpis.map(([label, value]) => (
-          <Col xl={2} md={4} sm={6} key={label}>
-            <Card className="card-animate">
+          <Col xl={2} md={4} sm={6} key={label} className="d-flex">
+            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
               <CardBody>
-                <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">{label}</p>
-                <h4 className="fs-22 fw-semibold mb-0">{value}</h4>
+                <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>{label}</p>
+                <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{value}</h4>
+                <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
               </CardBody>
             </Card>
           </Col>
@@ -763,7 +764,7 @@ function InboxSection() {
         </Alert>
       ) : null}
 
-      <Row>
+      <Row className="g-3 mb-3">
         {(
           [
             [t("mer.merPlatform.newSubmissions"), rows.filter(r => r.status === "new").length],
@@ -771,11 +772,12 @@ function InboxSection() {
             [t("mer.merPlatform.totalSubmissions"), rows.length],
           ] as [string, number][]
         ).map(([label, value]) => (
-          <Col xl={2} md={4} sm={6} key={label}>
-            <Card className="card-animate">
+          <Col xl={4} md={6} sm={6} key={label} className="d-flex">
+            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
               <CardBody>
-                <p className="text-uppercase fw-medium text-muted text-truncate fs-13 mb-2">{label}</p>
-                <h4 className="fs-22 fw-semibold mb-0">{value}</h4>
+                <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>{label}</p>
+                <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{value}</h4>
+                <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
               </CardBody>
             </Card>
           </Col>

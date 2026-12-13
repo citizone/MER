@@ -1391,15 +1391,17 @@ const CommissionAccrualsView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
-        <Col md={4}>
-          <Card className="h-100">
+        <Col md={4} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+              <p
+                className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                title={t("mer.performance.commissionPendingPayroll")}
+              >
                 {t("mer.performance.commissionPendingPayroll")}
               </p>
-              <h4 className="fs-22 fw-semibold mb-0 mt-2">
-                {fmtVnd(pendingTotal)}
-              </h4>
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{fmtVnd(pendingTotal)}</h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
             </CardBody>
           </Card>
         </Col>
@@ -1585,19 +1587,18 @@ const SalespeopleView = ({ refData }: { refData: ReferenceData }) => {
           {kpi && (
             <Row className="g-3">
               {cards.map(([label, value, icon]) => (
-                <Col key={label} xl={2} md={4} sm={6}>
-                  <Card className="h-100 mb-0">
+                <Col key={label} xl={2} md={4} sm={6} className="d-flex">
+                  <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                     <CardBody>
                       <div className="d-flex align-items-center">
                         <div className="flex-grow-1">
-                          <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+                          <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>
                             {label}
                           </p>
-                          <h4 className="fs-20 fw-semibold mb-0 mt-2">
-                            {value}
-                          </h4>
+                          <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{value}</h4>
+                          <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
                         </div>
-                        <div className="avatar-sm flex-shrink-0">
+                        <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
                           <span className="avatar-title rounded fs-3 bg-primary-subtle">
                             <i className={`text-primary ${icon}`}></i>
                           </span>

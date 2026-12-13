@@ -126,19 +126,24 @@ function KpiCard({
   color: string;
 }) {
   return (
-    <Card className="card-animate">
+    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
       <CardBody>
         <div className="d-flex align-items-center">
-          <div className="flex-grow-1">
-            <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+          <div className="flex-grow-1 overflow-hidden">
+            <p
+              className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+              title={label}
+            >
               {label}
             </p>
-            <h4 className="fs-22 fw-semibold ff-secondary mb-0 mt-2">
+            <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
               {value}
             </h4>
-            {sub && <p className="text-muted mb-0 mt-1 fs-12">{sub}</p>}
+            <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+              {sub || "\u00a0"}
+            </p>
           </div>
-          <div className="avatar-sm flex-shrink-0">
+          <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
             <span
               className={`avatar-title bg-${color}-subtle text-${color} rounded fs-3`}
             >
@@ -550,8 +555,8 @@ function PosDashboard({
 
   return (
     <React.Fragment>
-      <Row>
-        <Col xl={3} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.totalPosOrders")}
             value={fmtNum(totalOrders)}
@@ -560,7 +565,7 @@ function PosDashboard({
             color="primary"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.revenueLatest100Orders")}
             value={fmtVnd(revenue)}
@@ -569,7 +574,7 @@ function PosDashboard({
             color="success"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.openShifts")}
             value={fmtNum(openShifts)}
@@ -578,7 +583,7 @@ function PosDashboard({
             color="info"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.buildOrdersReservingParts")}
             value={fmtNum(reservedBuilds)}
@@ -1464,8 +1469,8 @@ function ShiftsSection() {
         title={t("mer.pos.shifts")}
         pageTitle={t("mer.pos.pageTitle")}
       />
-      <Row>
-        <Col xl={4} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.totalShifts")}
             value={fmtNum(result?.total ?? 0)}
@@ -1473,7 +1478,7 @@ function ShiftsSection() {
             color="primary"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.openShiftsThisPage")}
             value={fmtNum(openCount)}
@@ -1481,7 +1486,7 @@ function ShiftsSection() {
             color="success"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.openingCashThisPage")}
             value={fmtVnd(
@@ -1805,8 +1810,8 @@ function BuyBacksSection() {
         title={t("mer.pos.buyBacks")}
         pageTitle={t("mer.pos.pageTitle")}
       />
-      <Row>
-        <Col xl={4} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.totalBuyBacks")}
             value={fmtNum(result?.total ?? 0)}
@@ -1814,7 +1819,7 @@ function BuyBacksSection() {
             color="primary"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.unitsBoughtBackThisPage")}
             value={fmtNum(rows.reduce((s, r) => s + r.quantity, 0))}
@@ -1822,7 +1827,7 @@ function BuyBacksSection() {
             color="info"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.paidToCustomersThisPage")}
             value={fmtVnd(rows.reduce((s, r) => s + r.amount, 0))}
@@ -2054,8 +2059,8 @@ function ProductsSection() {
         </CardBody>
       </Card>
       {combo && (
-        <Row>
-          <Col xl={4} md={6}>
+        <Row className="g-3 mb-3">
+          <Col xl={4} md={6} sm={6} className="d-flex">
             <KpiCard
               label={t("mer.pos.combosSellableAtWarehouse")}
               value={fmtNum(combo.available)}
@@ -2253,8 +2258,8 @@ function BuildOrdersSection() {
         title={t("mer.pos.buildOrders")}
         pageTitle={t("mer.pos.pageTitle")}
       />
-      <Row>
-        <Col xl={4} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.totalBuildOrders")}
             value={fmtNum(result?.total ?? 0)}
@@ -2262,7 +2267,7 @@ function BuildOrdersSection() {
             color="primary"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.reservingPartsThisPage")}
             value={fmtNum(rows.filter(r => r.status === "reserved").length)}
@@ -2270,7 +2275,7 @@ function BuildOrdersSection() {
             color="info"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.pos.orderValueThisPage")}
             value={fmtVnd(rows.reduce((s, r) => s + r.totalPrice, 0))}

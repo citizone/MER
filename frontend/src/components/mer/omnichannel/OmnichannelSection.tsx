@@ -127,19 +127,24 @@ function KpiCard({
   color: string;
 }) {
   return (
-    <Card className="card-animate">
+    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
       <CardBody>
         <div className="d-flex align-items-center">
-          <div className="flex-grow-1">
-            <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+          <div className="flex-grow-1 overflow-hidden">
+            <p
+              className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+              title={label}
+            >
               {label}
             </p>
-            <h4 className="fs-22 fw-semibold ff-secondary mb-0 mt-2">
+            <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
               {value}
             </h4>
-            {sub && <p className="text-muted mb-0 mt-1 fs-12">{sub}</p>}
+            <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+              {sub || "\u00a0"}
+            </p>
           </div>
-          <div className="avatar-sm flex-shrink-0">
+          <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
             <span
               className={`avatar-title bg-${color}-subtle text-${color} rounded fs-3`}
             >
@@ -542,8 +547,8 @@ function OmniDashboard({
 
   return (
     <React.Fragment>
-      <Row>
-        <Col xl={3} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.activeChannels")}
             value={`${fmtNum(activeChannels)}/${fmtNum(channels.length)}`}
@@ -552,7 +557,7 @@ function OmniDashboard({
             color="primary"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.channelOrders")}
             value={fmtNum(totalOrders)}
@@ -561,7 +566,7 @@ function OmniDashboard({
             color="info"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.revenueLatest100Orders")}
             value={fmtVnd(revenue)}
@@ -569,7 +574,7 @@ function OmniDashboard({
             color="success"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.needsAttention")}
             value={fmtNum(pendingPre + drifted)}
@@ -990,8 +995,8 @@ function OrdersSection() {
       )}
 
       {feeReport && feeReport.statementCount > 0 && (
-        <Row>
-          <Col xl={3} md={6}>
+        <Row className="g-3 mb-3">
+          <Col xl={3} md={6} sm={6} className="d-flex">
             <KpiCard
               label={t("mer.omnichannel.reconciledStatementRows")}
               value={fmtNum(feeReport.statementCount)}
@@ -1000,7 +1005,7 @@ function OrdersSection() {
               color="primary"
             />
           </Col>
-          <Col xl={3} md={6}>
+          <Col xl={3} md={6} sm={6} className="d-flex">
             <KpiCard
               label={t("mer.omnichannel.totalChannelFees")}
               value={fmtVnd(feeReport.totalFees)}
@@ -1008,7 +1013,7 @@ function OrdersSection() {
               color="warning"
             />
           </Col>
-          <Col xl={3} md={6}>
+          <Col xl={3} md={6} sm={6} className="d-flex">
             <KpiCard
               label={t("mer.omnichannel.totalPayouts")}
               value={fmtVnd(feeReport.totalPayout)}
@@ -1017,7 +1022,7 @@ function OrdersSection() {
               color="success"
             />
           </Col>
-          <Col xl={3} md={6}>
+          <Col xl={3} md={6} sm={6} className="d-flex">
             <KpiCard
               label={t("mer.omnichannel.discrepancyToResolve")}
               value={fmtVnd(feeReport.totalAbsoluteDiscrepancy)}
@@ -1570,8 +1575,8 @@ function PreOrdersSection() {
         title={t("mer.omnichannel.preOrders")}
         pageTitle={t("mer.omnichannel.pageTitle")}
       />
-      <Row>
-        <Col xl={4} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.totalPreOrders")}
             value={fmtNum(result?.total ?? 0)}
@@ -1579,7 +1584,7 @@ function PreOrdersSection() {
             color="primary"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.awaitingReservationThisPage")}
             value={fmtNum(rows.filter(r => r.status === "pending").length)}
@@ -1587,7 +1592,7 @@ function PreOrdersSection() {
             color="warning"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.pastHoldDeadlineThisPage")}
             value={fmtNum(overdue)}
@@ -2143,8 +2148,8 @@ function ChannelsSection() {
         title={t("mer.omnichannel.salesChannels")}
         pageTitle={t("mer.omnichannel.pageTitle")}
       />
-      <Row>
-        <Col xl={4} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.totalChannels")}
             value={fmtNum(result?.total ?? 0)}
@@ -2152,7 +2157,7 @@ function ChannelsSection() {
             color="primary"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.sellingThisPage")}
             value={fmtNum(rows.filter(c => c.active).length)}
@@ -2160,7 +2165,7 @@ function ChannelsSection() {
             color="success"
           />
         </Col>
-        <Col xl={4} md={6}>
+        <Col xl={4} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.pausedThisPage")}
             value={fmtNum(rows.filter(c => !c.active).length)}
@@ -2680,8 +2685,8 @@ function PriceSyncSection() {
         title={t("mer.omnichannel.channelPriceSync")}
         pageTitle={t("mer.omnichannel.pageTitle")}
       />
-      <Row>
-        <Col xl={3} md={6}>
+      <Row className="g-3 mb-3">
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.channelPricesChecked")}
             value={fmtNum(driftRowsAll.length)}
@@ -2689,7 +2694,7 @@ function PriceSyncSection() {
             color="primary"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.driftedFromMaster")}
             value={fmtNum(
@@ -2699,7 +2704,7 @@ function PriceSyncSection() {
             color="danger"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.inSync2")}
             value={fmtNum(
@@ -2709,7 +2714,7 @@ function PriceSyncSection() {
             color="success"
           />
         </Col>
-        <Col xl={3} md={6}>
+        <Col xl={3} md={6} sm={6} className="d-flex">
           <KpiCard
             label={t("mer.omnichannel.noMasterPrice")}
             value={fmtNum(

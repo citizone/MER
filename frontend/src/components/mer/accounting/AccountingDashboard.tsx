@@ -44,30 +44,32 @@ function Kpi({
   hint?: React.ReactNode;
 }) {
   return (
-    <Col xl={3} md={6}>
-      <Card className="card-animate h-100 mb-0">
+    <Col xl={3} md={6} sm={6} className="d-flex">
+      <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
         <CardBody>
           <div className="d-flex align-items-center">
             <div className="flex-grow-1 overflow-hidden">
-              <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+              <p
+                className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                title={label}
+              >
                 {label}
               </p>
+              <h4
+                className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value"
+                title={value}
+              >
+                {loading ? <Spinner size="sm" /> : value}
+              </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                {hint || "\u00a0"}
+              </p>
             </div>
-            <div className="flex-shrink-0">
-              <span className="avatar-title bg-primary-subtle text-primary rounded fs-4">
+            <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
+              <span className="avatar-title bg-primary-subtle text-primary rounded fs-3">
                 <i className={icon}></i>
               </span>
             </div>
-          </div>
-          <div className="mt-3">
-            {loading ? (
-              <Spinner size="sm" />
-            ) : (
-              <h4 className="fs-22 fw-semibold ff-secondary mb-1 text-truncate">
-                {value}
-              </h4>
-            )}
-            {hint && <div className="text-muted fs-13">{hint}</div>}
           </div>
         </CardBody>
       </Card>

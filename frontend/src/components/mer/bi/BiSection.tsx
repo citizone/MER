@@ -155,18 +155,18 @@ function useLabels() {
 
 function StatCards({ cards }: { cards: { label: string; value: string; sub?: string }[] }) {
   return (
-    <Row>
+    <Row className="g-3 mb-3">
       {cards.map(card => (
-        <Col key={card.label} xl={3} md={6} className="mb-3">
-          <Card className="card-animate mb-0 h-100">
+        <Col key={card.label} xl={3} md={6} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+              <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={card.label}>
                 {card.label}
               </p>
-              <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-2 text-truncate">
-                {card.value}
-              </h4>
-              {card.sub && <p className="text-muted fs-12 mb-0">{card.sub}</p>}
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{card.value}</h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                {card.sub || "\u00a0"}
+              </p>
             </CardBody>
           </Card>
         </Col>
@@ -983,20 +983,23 @@ function KpisView() {
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
-      <Row>
+      <Row className="g-3 mb-3">
         {rows.slice(0, 4).map(def => {
           const v = values[def.key];
           return (
-            <Col key={def.id} xl={3} md={6} className="mb-3">
-              <Card className="card-animate mb-0 h-100">
+            <Col key={def.id} xl={3} md={6} sm={6} className="d-flex">
+              <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                 <CardBody>
-                  <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+                  <p
+                    className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                    title={localizeSystemName(t, def)}
+                  >
                     {localizeSystemName(t, def)}
                   </p>
-                  <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-2 text-truncate">
+                  <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                     {v ? fmtKpi(def, v.value) : "—"}
                   </h4>
-                  <p className="text-muted fs-12 mb-0">
+                  <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
                     {v
                       ? `${t("mer.bi.period")} ${v.period}${
                           v.deltaPct !== null

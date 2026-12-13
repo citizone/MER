@@ -119,12 +119,11 @@ export function KpiStatCard({
     <CardBody>
       <div className="d-flex align-items-center">
         <div className="flex-grow-1 overflow-hidden">
-          <p className="text-uppercase fw-medium text-muted text-truncate mb-0 fs-12" title={label}>
+          <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>
             {label}
           </p>
-          <h4 className="fs-22 fw-semibold mb-0 mt-2" title={value}>{value}</h4>
-          {(delta || hint) && (
-            <p className="text-muted mb-0 fs-12 mt-1 text-truncate">
+          <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value" title={value}>{value}</h4>
+          <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
               {delta && (
                 <Badge
                   color={delta.percent >= 0 ? "success" : "danger"}
@@ -143,11 +142,10 @@ export function KpiStatCard({
                   %
                 </Badge>
               )}
-              {delta ? delta.label : hint}
-            </p>
-          )}
+            {delta ? delta.label : hint || "\u00a0"}
+          </p>
         </div>
-        <div className="avatar-sm flex-shrink-0 ms-2">
+        <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
           <span className={`avatar-title rounded fs-3 bg-${color}-subtle`}>
             <i className={`text-${color} ${icon}`}></i>
           </span>
@@ -168,9 +166,9 @@ export function KpiStatCard({
   );
 
   return (
-    <Card className="h-100 mb-0">
+    <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
       {href ? (
-        <Link href={href} className="text-reset text-decoration-none">
+        <Link href={href} className="text-reset text-decoration-none d-block h-100 w-100">
           {body}
         </Link>
       ) : (

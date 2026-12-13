@@ -184,7 +184,7 @@ function DashboardView({
   return (
     <React.Fragment>
       <Row className="g-3 mb-3">
-        <Col md={6} xl={3}>
+        <Col md={6} sm={6} xl={3} className="d-flex">
           <KpiStatCard
             icon="ri-mail-unread-line"
             color="danger"
@@ -193,7 +193,7 @@ function DashboardView({
             href={LIST_ROUTE}
           />
         </Col>
-        <Col md={6} xl={3}>
+        <Col md={6} sm={6} xl={3} className="d-flex">
           <KpiStatCard
             icon="ri-notification-3-line"
             color="primary"
@@ -202,7 +202,7 @@ function DashboardView({
             href={LIST_ROUTE}
           />
         </Col>
-        <Col md={6} xl={3}>
+        <Col md={6} sm={6} xl={3} className="d-flex">
           <KpiStatCard
             icon="ri-message-3-line"
             color="info"
@@ -211,7 +211,7 @@ function DashboardView({
             href={`${LIST_ROUTE}?tab=messages`}
           />
         </Col>
-        <Col md={6} xl={3}>
+        <Col md={6} sm={6} xl={3} className="d-flex">
           <KpiStatCard
             icon="ri-alarm-warning-line"
             color="warning"
@@ -222,7 +222,7 @@ function DashboardView({
         </Col>
       </Row>
       <Row className="g-3 mb-3">
-        <Col xl={4}>
+        <Col xl={4} className="d-flex">
           <ChartCard
             title={t("mer.notifications.byCategory")}
             kind="donut"
@@ -236,7 +236,7 @@ function DashboardView({
             emptyText={t("mer.common.noData")}
           />
         </Col>
-        <Col xl={4}>
+        <Col xl={4} className="d-flex">
           <ChartCard
             title={t("mer.notifications.bySeverity")}
             kind="bar"
@@ -250,7 +250,7 @@ function DashboardView({
             emptyText={t("mer.common.noData")}
           />
         </Col>
-        <Col xl={4}>
+        <Col xl={4} className="d-flex">
           <ProgressList
             title={t("mer.notifications.byCategory")}
             items={categorySlices}

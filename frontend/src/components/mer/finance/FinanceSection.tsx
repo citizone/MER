@@ -1084,26 +1084,29 @@ const AgingView = () => {
             text: fmtNum(docs.length),
           },
         ].map(kpi => (
-          <Col xl={4} md={6} key={kpi.label}>
-            <Card className="card-animate h-100 mb-0">
+          <Col xl={4} md={6} sm={6} key={kpi.label} className="d-flex">
+            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
               <CardBody>
                 <div className="d-flex align-items-center">
                   <div className="flex-grow-1">
-                    <p className="text-uppercase fw-medium text-muted mb-0">
+                    <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={kpi.label}>
                       {kpi.label}
                     </p>
                   </div>
-                  <span className="avatar-title bg-primary-subtle text-primary rounded fs-4">
-                    <i className={kpi.icon}></i>
-                  </span>
+                  <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
+                    <span className="avatar-title bg-primary-subtle text-primary rounded fs-4">
+                      <i className={kpi.icon}></i>
+                    </span>
+                  </div>
                 </div>
-                <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-0">
+                <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                   {loading ? (
                     <Spinner size="sm" />
                   ) : (
                     (kpi.text ?? fmtVnd(kpi.value))
                   )}
                 </h4>
+                <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
               </CardBody>
             </Card>
           </Col>

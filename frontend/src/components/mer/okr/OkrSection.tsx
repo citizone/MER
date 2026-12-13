@@ -1111,13 +1111,13 @@ const CyclesView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
-        <Col md={4}>
-          <Card className="h-100">
+        <Col md={4} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+              <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label">
                 {t("mer.okr.overallCycleProgress")}
               </p>
-              <h4 className="fs-22 fw-semibold mb-2 mt-2">
+              <h4 className="fs-22 fw-semibold mb-2 mt-2 mer-kpi-value">
                 {scorecard ? pct(scorecard.progress) : "—"}
               </h4>
               {scorecard && (

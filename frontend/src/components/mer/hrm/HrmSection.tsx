@@ -1139,30 +1139,35 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <Row className="g-3 mb-3">
-        <Col md={4}>
-          <Card className="h-100">
+        <Col md={4} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+              <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={t("mer.hrm.recordsToday")}>
                 {t("mer.hrm.recordsToday")}
               </p>
-              <h4 className="fs-22 fw-semibold mb-0 mt-2">
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                 {todayCount.toLocaleString(fmtLocale())}
               </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
             </CardBody>
           </Card>
         </Col>
-        <Col md={4}>
-          <Card className="h-100">
+        <Col md={4} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+              <p
+                className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                title={t("mer.hrm.workedHoursCurrentList")}
+              >
                 {t("mer.hrm.workedHoursCurrentList")}
               </p>
-              <h4 className="fs-22 fw-semibold mb-0 mt-2">
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                 {(totalMinutes / 60).toLocaleString(fmtLocale(), {
                   maximumFractionDigits: 1,
                 })}{" "}
                 {t("mer.hrm.hours")}
               </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
             </CardBody>
           </Card>
         </Col>

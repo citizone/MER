@@ -235,7 +235,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
             <React.Fragment>
               <Row className="g-3 mb-3">
                 {ok.slice(0, 4).map((result, i) => (
-                  <Col key={result.source.sectionId} xl={3} md={6}>
+                  <Col key={result.source.sectionId} xl={3} md={6} sm={6} className="d-flex">
                     <KpiStatCard
                       icon={result.source.icon}
                       color={KPI_COLORS[i % KPI_COLORS.length]}
@@ -265,7 +265,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                 ))}
               </Row>
               <Row className="g-3 mb-3">
-                <Col xl={4} lg={6}>
+                <Col xl={4} lg={6} className="d-flex">
                   <ChartCard
                     title={t("mer.moduleDashboard.byStatus", {
                       label: primary.source.label,
@@ -282,7 +282,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                     emptyText={t("mer.moduleDashboard.noStatusData")}
                   />
                 </Col>
-                <Col xl={5} lg={6}>
+                <Col xl={5} lg={6} className="d-flex">
                   <ChartCard
                     title={t("mer.moduleDashboard.lastDays", {
                       label: primary.source.label,
@@ -300,7 +300,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                     emptyText={t("mer.moduleDashboard.noTrendData")}
                   />
                 </Col>
-                <Col xl={3} lg={12}>
+                <Col xl={3} lg={12} className="d-flex">
                   <ProgressList
                     title={t("mer.moduleDashboard.volumeBySection")}
                     items={ok.map(result => ({
@@ -313,14 +313,14 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                 </Col>
               </Row>
               <Row className="g-3 mb-3">
-                <Col xl={5} lg={6}>
+                <Col xl={5} lg={6} className="d-flex">
                   <ActionQueueCard
                     title={t("mer.moduleDashboard.needsAttention")}
                     items={queue}
                     emptyText={t("mer.moduleDashboard.nothingWaiting")}
                   />
                 </Col>
-                <Col xl={7} lg={6}>
+                <Col xl={7} lg={6} className="d-flex">
                   <ActivityFeed
                     title={t("mer.moduleDashboard.recentActivity")}
                     items={recent}

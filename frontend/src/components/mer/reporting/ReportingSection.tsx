@@ -232,18 +232,16 @@ function MetricCards({ metrics }: { metrics: MetricSnapshot[] }) {
   const { t, metricLabel } = useLabels();
   if (metrics.length === 0) return null;
   return (
-    <Row>
+    <Row className="g-3 mb-3">
       {metrics.slice(0, 4).map(m => (
-        <Col key={m.id} xl={3} md={6} className="mb-3">
-          <Card className="card-animate mb-0 h-100">
+        <Col key={m.id} xl={3} md={6} sm={6} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
             <CardBody>
-              <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+              <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={metricLabel(m.metric)}>
                 {metricLabel(m.metric)}
               </p>
-              <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-2 text-truncate">
-                {fmtMetric(m.metric, m.value)}
-              </h4>
-              <p className="text-muted fs-12 mb-0">
+              <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{fmtMetric(m.metric, m.value)}</h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
                 {t("mer.reporting.last30DaysComputed")}{" "}
                 {fmtTime(m.computedAt)}
               </p>
@@ -876,7 +874,7 @@ function RevenueView() {
         </div>
       ) : data ? (
         <React.Fragment>
-          <Row>
+          <Row className="g-3 mb-3">
             {[
               {
                 label: t("mer.reporting.revenueLastDays", { v0: data.windowDays }),
@@ -897,16 +895,16 @@ function RevenueView() {
                     : `${data.deltaPct >= 0 ? "▲" : "▼"} ${Math.abs(data.deltaPct)}%`,
               },
             ].map(card => (
-              <Col key={card.label} xl={4} md={6} className="mb-3">
-                <Card className="card-animate mb-0 h-100">
+              <Col key={card.label} xl={4} md={6} sm={6} className="d-flex">
+                <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                   <CardBody>
-                    <p className="text-uppercase fw-medium text-muted text-truncate mb-0">
+                    <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={card.label}>
                       {card.label}
                     </p>
-                    <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-2">
-                      {card.value}
-                    </h4>
-                    <p className="text-muted fs-12 mb-0">{card.sub}</p>
+                    <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{card.value}</h4>
+                    <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                      {card.sub || "\u00a0"}
+                    </p>
                   </CardBody>
                 </Card>
               </Col>
@@ -2395,17 +2393,16 @@ function QualityView() {
         </div>
       ) : (
         <React.Fragment>
-          <Row>
+          <Row className="g-3 mb-3">
             {cards.map(([label, value]) => (
-              <Col key={label} md={4} xl={2} className="mb-3">
-                <Card className="card-animate mb-0 h-100">
+              <Col key={label} md={4} xl={2} sm={6} className="d-flex">
+                <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
                   <CardBody>
-                    <p className="text-uppercase fw-medium text-muted text-truncate mb-0 fs-12">
+                    <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>
                       {label}
                     </p>
-                    <h4 className="fs-22 fw-semibold ff-secondary mt-3 mb-0">
-                      {value}
-                    </h4>
+                    <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{value}</h4>
+                    <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
                   </CardBody>
                 </Card>
               </Col>

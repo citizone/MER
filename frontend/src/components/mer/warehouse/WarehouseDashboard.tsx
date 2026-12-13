@@ -42,17 +42,28 @@ function Kpi({
   value: string;
 }) {
   return (
-    <Col xl={3} md={6}>
-      <Card className="h-100">
+    <Col xl={3} md={6} sm={6} className="d-flex">
+      <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
         <CardBody>
           <div className="d-flex align-items-center">
-            <div className="flex-grow-1">
-              <p className="text-uppercase fw-medium text-muted mb-0 fs-12">
+            <div className="flex-grow-1 overflow-hidden">
+              <p
+                className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
+                title={label}
+              >
                 {label}
               </p>
-              <h4 className="fs-22 fw-semibold mb-0 mt-2">{value}</h4>
+              <h4
+                className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value"
+                title={value}
+              >
+                {value}
+              </h4>
+              <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                {"\u00a0"}
+              </p>
             </div>
-            <div className="avatar-sm flex-shrink-0">
+            <div className="avatar-sm flex-shrink-0 ms-3 mer-kpi-icon">
               <span className={`avatar-title rounded fs-3 bg-${color}-subtle`}>
                 <i className={`text-${color} ${icon}`}></i>
               </span>
