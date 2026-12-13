@@ -87,6 +87,15 @@ const ALLOWLIST = [
 	"apps/web/components/site/industry-content-b.ts",
 	"apps/web/components/site/industry-content-c.ts",
 	"apps/web/components/site/industry-hub.tsx",
+	// 2026-12-13 three pillars: bilingual { vi, en } taxonomy/views/
+	// forms for MER Tech + MER Market and their Vietnamese server
+	// SEO metadata; BlogSection holds the language autonym option.
+	"apps/web/components/site/pillars-data.ts",
+	"apps/web/components/site/pillars.tsx",
+	"apps/web/components/site/pillar-forms.tsx",
+	"apps/web/app/mer-tech/",
+	"apps/web/app/mer-market/",
+	"frontend/src/components/mer/platform/BlogSection.tsx",
 	"frontend/src/app/global-error.tsx",
 ];
 

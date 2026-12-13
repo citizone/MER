@@ -58,6 +58,30 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			changeFrequency: "monthly" as const,
 			images: img(lookupImage(categoryImage, item.slug).src),
 		})),
+		{
+			path: "/mer-tech",
+			priority: 0.9,
+			changeFrequency: "weekly",
+			images: img("/images/mer-wide-img-electronics.svg"),
+		},
+		{
+			path: "/mer-market",
+			priority: 0.9,
+			changeFrequency: "weekly",
+			images: img("/images/mer-wide-img-classifieds.svg"),
+		},
+		{
+			path: "/mer-market/an-vat",
+			priority: 0.9,
+			changeFrequency: "weekly",
+			images: img("/images/mer-wide-img-cafe-fnb.svg"),
+		},
+		{
+			path: "/mer-market/rao-vat",
+			priority: 0.9,
+			changeFrequency: "weekly",
+			images: img("/images/mer-wide-img-classifieds.svg"),
+		},
 		{ path: "/san-pham", priority: 0.9, changeFrequency: "weekly" },
 		...PRODUCTS.map((item) => ({
 			path: `/san-pham/${item.slug}`,

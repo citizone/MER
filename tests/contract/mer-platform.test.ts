@@ -193,3 +193,187 @@ test("tenant isolation and site-key ownership", () => {
 	assert.equal(dashboard.settingsPublished, false);
 	assert.ok((dashboard.itemCounts.faq ?? 0) >= 8);
 });
+
+test("three pillars: tech/food/classified items publish to the public API, seed has SEO + menu but no invented records", () => {
+	const svc = service();
+	const org = randomUUID();
+	svc.seedDefaults(org);
+	assert.equal(svc.seedDefaults(org).created, 0, "seed stays idempotent");
+
+	const seeded = svc.publicContent("mercms", "vi");
+	// Only the SEO/menu shells are seeded — never fake products,
+	// dishes, prices, stock or listings.
+	assert.equal(seeded.items["tech-product"].length, 0);
+	assert.equal(seeded.items["food-item"].length, 0);
+	assert.equal(seeded.items["classified-listing"].length, 0);
+	const seoPaths = seeded.items.seo.map((row) => row.data.path);
+	for (const path of ["/mer-tech", "/mer-market", "/mer-market/an-vat", "/mer-market/rao-vat"]) {
+		assert.ok(seoPaths.includes(path), `seeded SEO for ${path}`);
+		assert.ok(String(svc.publicSeo("mercms", path, "vi").title).length > 0);
+		assert.ok(String(svc.publicSeo("mercms", path, "en").title).length > 0);
+	}
+	const menuHrefs = seeded.items["menu-item"].map((row) => row.data.href);
+	assert.ok(menuHrefs.includes("/mer-tech"));
+	assert.ok(menuHrefs.includes("/mer-market"));
+
+	const product = svc.createItem(org, {
+		kind: "tech-product",
+		slug: "laptop-test",
+		locale: "vi",
+		title: "Laptop kiểm thử",
+		summary: "Máy thật do admin nhập",
+		body: "Cấu hình chi tiết",
+		data: {
+			category: "laptop",
+			brand: "MER",
+			priceVnd: 15_000_000,
+			compareAtPriceVnd: 17_000_000,
+			stockStatus: "in-stock",
+			condition: "new",
+			warranty: "12 tháng",
+			tags: ["laptop"],
+			featured: true,
+		},
+	});
+	const dish = svc.createItem(org, {
+		kind: "food-item",
+		slug: "mon-test",
+		locale: "vi",
+		title: "Món kiểm thử",
+		data: { category: "hai-san", priceVnd: 120_000, unit: "phần", available: true, featured: false },
+	});
+	const listing = svc.createItem(org, {
+		kind: "classified-listing",
+		slug: "tin-test",
+		locale: "vi",
+		title: "Tin kiểm thử",
+		data: {
+			category: "dien-tu",
+			priceVnd: 2_000_000,
+			area: "Sài Gòn",
+			condition: "used",
+			sellerLabel: "Người bán kiểm thử",
+			contactPhone: "+84 901 234 567",
+			featured: false,
+		},
+	});
+	for (const [kind, slug] of [
+		["tech-product", "laptop-test"],
+		["food-item", "mon-test"],
+		["classified-listing", "tin-test"],
+	] as const) {
+		assert.equal(
+			svc.publicItems("mercms", kind, "vi").some((row) => row.slug === slug),
+			false,
+			`draft ${kind} is not public`,
+		);
+	}
+	for (const item of [product, dish, listing]) {
+		svc.transitionItem(org, item.id, "published");
+	}
+	const publicProduct = svc.publicItems("mercms", "tech-product", "vi")[0];
+	assert.equal(publicProduct.slug, "laptop-test");
+	assert.equal(publicProduct.data.priceVnd, 15_000_000);
+	assert.equal(publicProduct.data.featured, true);
+	assert.equal(svc.publicItems("mercms", "food-item", "vi")[0].data.available, true);
+	assert.equal(
+		svc.publicItems("mercms", "classified-listing", "vi")[0].data.contactPhone,
+		"+84 901 234 567",
+	);
+	const dashboard = svc.dashboard(org);
+	assert.equal(dashboard.itemCounts["tech-product"], 1);
+	assert.equal(dashboard.itemCounts["food-item"], 1);
+	assert.equal(dashboard.itemCounts["classified-listing"], 1);
+});
+
+test("three pillars: commerce validation rejects bad category/price/boolean/enum/phone", () => {
+	const svc = service();
+	const org = randomUUID();
+	const bad: [string, Record<string, unknown>][] = [
+		["tech-product", { category: "an-vat" }],
+		["food-item", { category: "laptop" }],
+		["classified-listing", { category: "linh-kien" }],
+		["tech-product", {}],
+		["tech-product", { category: "laptop", priceVnd: -1 }],
+		["tech-product", { category: "laptop", priceVnd: 1.5 }],
+		["food-item", { category: "an-vat", priceVnd: "50000" }],
+		["food-item", { category: "an-vat", priceVnd: 2_000_000_000_000 }],
+		["tech-product", { category: "laptop", priceVnd: 100, compareAtPriceVnd: 50 }],
+		["tech-product", { category: "laptop", featured: "yes" }],
+		["food-item", { category: "an-vat", available: 1 }],
+		["tech-product", { category: "laptop", stockStatus: "con-hang" }],
+		["tech-product", { category: "laptop", condition: "cu" }],
+		["classified-listing", { category: "xe-co", condition: "like-new" }],
+		["classified-listing", { category: "xe-co", contactPhone: "0901-abc-567" }],
+		["classified-listing", { category: "xe-co", contactPhone: "123" }],
+		["tech-product", { category: "laptop", discountPercent: 10 }],
+	];
+	bad.forEach(([kind, data], index) => {
+		assert.throws(
+			() => svc.createItem(org, { kind, slug: `bad-${index}`, locale: "vi", title: "Bad", data }),
+			/VALIDATION_FAILED|must be|must contain|is required|is not a/,
+			`${kind} ${JSON.stringify(data)} must be rejected`,
+		);
+	});
+	// Omitting data entirely cannot bypass the required category.
+	assert.throws(
+		() => svc.createItem(org, { kind: "food-item", slug: "no-data", locale: "vi", title: "No data" }),
+		/category/,
+	);
+	// All field errors arrive together.
+	assert.throws(
+		() =>
+			svc.createItem(org, {
+				kind: "tech-product",
+				slug: "bad-all",
+				locale: "vi",
+				title: "Bad",
+				data: { category: "sai", priceVnd: -5, featured: "yes", stockStatus: "sai" },
+			}),
+		(error: unknown) => {
+			const fields = (error as { details?: { fields?: { field: string }[] } }).details?.fields;
+			assert.ok(fields && fields.length >= 4, JSON.stringify(fields));
+			return true;
+		},
+	);
+});
+
+test("three pillars: order and listing submissions land in the admin inbox", () => {
+	const svc = service();
+	const org = randomUUID();
+	svc.seedDefaults(org);
+	const order = svc.submitPublic("mercms", {
+		kind: "order",
+		name: "Khách đặt hàng",
+		phone: "0901234567",
+		subject: "Đặt laptop-test",
+		message: "Tôi muốn đặt 1 máy",
+		sourcePath: "/mer-tech",
+		payload: { itemSlug: "laptop-test", quantity: 1 },
+	});
+	assert.equal(order.status, "new");
+	const listing = svc.submitPublic("mercms", {
+		kind: "listing",
+		name: "Người đăng tin",
+		phone: "0912345678",
+		subject: "Đăng tin bán điện thoại",
+		message: "Máy còn mới, khu vực Sài Gòn",
+		sourcePath: "/mer-market/rao-vat",
+		payload: { category: "dien-tu", area: "Sài Gòn" },
+	});
+	assert.equal(listing.status, "new");
+	assert.equal(svc.listSubmissions(org, { kind: "order" }).total, 1);
+	assert.equal(svc.listSubmissions(org, { kind: "listing" }).total, 1);
+	const dashboard = svc.dashboard(org);
+	assert.equal(dashboard.submissionCounts.byKind.order, 1);
+	assert.equal(dashboard.submissionCounts.byKind.listing, 1);
+	assert.throws(
+		() =>
+			svc.submitPublic("mercms", {
+				kind: "refund",
+				name: "Khách lạ",
+				phone: "0901234567",
+			}),
+		/kind must be one of/,
+	);
+});

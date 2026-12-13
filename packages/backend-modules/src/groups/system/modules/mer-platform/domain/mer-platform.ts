@@ -29,7 +29,13 @@ export type MerPlatformItemKind =
 	| "faq"
 	| "menu-item"
 	| "industry"
-	| "seo";
+	| "seo"
+	// The three-pillar structure: MER Tech catalogue, MER Ăn Vặt menu
+	// and MER Rao Vặt classified listings — real records an admin
+	// creates/publishes, never seeded with invented prices or stock.
+	| "tech-product"
+	| "food-item"
+	| "classified-listing";
 
 export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"page",
@@ -40,6 +46,47 @@ export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"menu-item",
 	"industry",
 	"seo",
+	"tech-product",
+	"food-item",
+	"classified-listing",
+];
+
+/** Category vocabularies for the three commerce kinds (data.category). */
+export const MER_PLATFORM_TECH_CATEGORIES: readonly string[] = [
+	"linh-kien",
+	"laptop",
+	"pc-may-ban",
+	"dien-thoai",
+	"may-tinh-bang",
+	"phu-kien",
+];
+export const MER_PLATFORM_FOOD_CATEGORIES: readonly string[] = [
+	"an-vat",
+	"do-an",
+	"hai-san",
+	"dac-san",
+	"do-uong",
+];
+export const MER_PLATFORM_CLASSIFIED_CATEGORIES: readonly string[] = [
+	"dien-tu",
+	"xe-co",
+	"nha-dat",
+	"do-gia-dung",
+	"thoi-trang",
+	"viec-lam",
+	"dich-vu",
+	"khac",
+];
+export const MER_PLATFORM_STOCK_STATUSES: readonly string[] = [
+	"in-stock",
+	"low-stock",
+	"out-of-stock",
+	"preorder",
+];
+export const MER_PLATFORM_CONDITIONS: readonly string[] = [
+	"new",
+	"used",
+	"refurbished",
 ];
 
 export type MerPlatformItemStatus = "draft" | "published" | "archived";
@@ -94,6 +141,38 @@ export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
 		"coverImageUrl",
 	],
 	seo: ["path", "ogImageUrl", "canonicalUrl", "noIndex"],
+	"tech-product": [
+		"category",
+		"brand",
+		"priceVnd",
+		"compareAtPriceVnd",
+		"stockStatus",
+		"condition",
+		"warranty",
+		"coverImageUrl",
+		"tags",
+		"featured",
+	],
+	"food-item": [
+		"category",
+		"priceVnd",
+		"unit",
+		"coverImageUrl",
+		"tags",
+		"featured",
+		"available",
+	],
+	"classified-listing": [
+		"category",
+		"priceVnd",
+		"area",
+		"condition",
+		"coverImageUrl",
+		"tags",
+		"featured",
+		"sellerLabel",
+		"contactPhone",
+	],
 };
 
 export interface MerPlatformItem {
@@ -214,15 +293,22 @@ export interface MerPlatformHistoryEntry {
 
 /**
  * Customer submissions inbox: what the public site's booking / contact /
- * cost-estimate forms POST to the public API. One record per enquiry,
+ * cost-estimate / order / listing forms POST to the public API. One record per enquiry,
  * worked by the admin through new -> contacted -> closed (or cancelled).
  * `payload` carries the form-specific extras (estimate answers, chosen
  * package, branch count, ...) as a small validated object so new form
  * fields never need a schema change.
  */
-export type MerPlatformSubmissionKind = "booking" | "contact" | "estimate";
+export type MerPlatformSubmissionKind =
+	| "booking"
+	| "contact"
+	| "estimate"
+	// MER Tech / MER Ăn Vặt orders and MER Rao Vặt listing requests,
+	// worked from the same admin inbox as the other enquiries.
+	| "order"
+	| "listing";
 export const MER_PLATFORM_SUBMISSION_KINDS: readonly MerPlatformSubmissionKind[] =
-	["booking", "contact", "estimate"];
+	["booking", "contact", "estimate", "order", "listing"];
 
 export type MerPlatformSubmissionStatus =
 	| "new"

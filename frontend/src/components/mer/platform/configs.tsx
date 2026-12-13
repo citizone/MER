@@ -1514,6 +1514,9 @@ const merPlatformKinds = (): [string, string][] => [
   ["menu-item", t("mer.merPlatform.kindMenu")],
   ["industry", t("mer.merPlatform.kindIndustry")],
   ["seo", t("mer.merPlatform.kindSeo")],
+  ["tech-product", t("mer.merPlatform.kindTechProduct")],
+  ["food-item", t("mer.merPlatform.kindFoodItem")],
+  ["classified-listing", t("mer.merPlatform.kindClassifiedListing")],
 ];
 
 const merPlatformItemFields = (withKind: boolean): PlatformField[] => [
@@ -1646,6 +1649,316 @@ const merPlatformArticleBody = (
   return body;
 };
 
+// Commerce kinds (MER Tech / MER An Vat / MER Rao Vat): real records
+// with typed data fields — price/stock/condition/category are selects
+// and numbers, never JSON. The body builder sends numbers as numbers
+// and booleans as booleans, and drops empty optional fields from data
+// instead of persisting "" (the backend rejects mistyped values).
+type MerPlatformCommerceKind =
+  | "tech-product"
+  | "food-item"
+  | "classified-listing";
+
+const merPlatformCategoryOptions = (
+  kind: MerPlatformCommerceKind
+): [string, string][] => {
+  if (kind === "tech-product") {
+    return [
+      ["linh-kien", t("mer.merPlatform.categoryLinhKien")],
+      ["laptop", t("mer.merPlatform.categoryLaptop")],
+      ["pc-may-ban", t("mer.merPlatform.categoryPcMayBan")],
+      ["dien-thoai", t("mer.merPlatform.categoryDienThoai")],
+      ["may-tinh-bang", t("mer.merPlatform.categoryMayTinhBang")],
+      ["phu-kien", t("mer.merPlatform.categoryPhuKien")],
+    ];
+  }
+  if (kind === "food-item") {
+    return [
+      ["an-vat", t("mer.merPlatform.categoryAnVat")],
+      ["do-an", t("mer.merPlatform.categoryDoAn")],
+      ["hai-san", t("mer.merPlatform.categoryHaiSan")],
+      ["dac-san", t("mer.merPlatform.categoryDacSan")],
+      ["do-uong", t("mer.merPlatform.categoryDoUong")],
+    ];
+  }
+  return [
+    ["dien-tu", t("mer.merPlatform.categoryDienTu")],
+    ["xe-co", t("mer.merPlatform.categoryXeCo")],
+    ["nha-dat", t("mer.merPlatform.categoryNhaDat")],
+    ["do-gia-dung", t("mer.merPlatform.categoryDoGiaDung")],
+    ["thoi-trang", t("mer.merPlatform.categoryThoiTrang")],
+    ["viec-lam", t("mer.merPlatform.categoryViecLam")],
+    ["dich-vu", t("mer.merPlatform.categoryDichVu")],
+    ["khac", t("mer.merPlatform.categoryKhac")],
+  ];
+};
+
+const merPlatformBoolOptions = (): [string, string][] => [
+  ["", "—"],
+  ["true", t("mer.platform.yes")],
+  ["false", t("mer.platform.no")],
+];
+
+const merPlatformPriceField = (
+  name: string,
+  labelKey: string
+): PlatformField => ({
+  name,
+  label: t(labelKey),
+  type: "number",
+  col: 6,
+  min: 0,
+  max: 1000000000000,
+  step: "1",
+  valueFrom: `data.${name}`,
+  placeholder: "15000000",
+});
+
+const merPlatformCommerceFields = (
+  kind: MerPlatformCommerceKind
+): PlatformField[] => [
+  text("title", t("mer.merPlatform.itemTitle"), { required: true, col: 12 }),
+  slugField("slug", t("mer.merPlatform.slug")),
+  localeField(),
+  select(
+    "category",
+    t("mer.merPlatform.category"),
+    [["", "—"], ...merPlatformCategoryOptions(kind)],
+    { required: true, valueFrom: "data.category" }
+  ),
+  ...(kind === "tech-product"
+    ? [
+        text("brand", t("mer.merPlatform.brand"), {
+          valueFrom: "data.brand",
+        }),
+      ]
+    : []),
+  ...(kind === "food-item"
+    ? [
+        text("unit", t("mer.merPlatform.unit"), {
+          valueFrom: "data.unit",
+          placeholder: t("mer.merPlatform.unitPlaceholder"),
+        }),
+      ]
+    : []),
+  ...(kind === "classified-listing"
+    ? [
+        text("area", t("mer.merPlatform.area"), {
+          valueFrom: "data.area",
+          placeholder: t("mer.merPlatform.areaPlaceholder"),
+        }),
+        text("sellerLabel", t("mer.merPlatform.sellerLabel"), {
+          valueFrom: "data.sellerLabel",
+        }),
+        text("contactPhone", t("mer.merPlatform.contactPhone"), {
+          type: "tel",
+          valueFrom: "data.contactPhone",
+          pattern: /^\+?[0-9 ]+$/,
+          patternMessage: t("mer.merPlatform.contactPhonePattern"),
+        }),
+      ]
+    : []),
+  merPlatformPriceField("priceVnd", "mer.merPlatform.priceVnd"),
+  ...(kind === "tech-product"
+    ? [
+        merPlatformPriceField(
+          "compareAtPriceVnd",
+          "mer.merPlatform.compareAtPriceVnd"
+        ),
+        select(
+          "stockStatus",
+          t("mer.merPlatform.stockStatus"),
+          [
+            ["", "—"],
+            ["in-stock", t("mer.merPlatform.stockInStock")],
+            ["low-stock", t("mer.merPlatform.stockLowStock")],
+            ["out-of-stock", t("mer.merPlatform.stockOutOfStock")],
+            ["preorder", t("mer.merPlatform.stockPreorder")],
+          ],
+          { valueFrom: "data.stockStatus" }
+        ),
+        text("warranty", t("mer.merPlatform.warranty"), {
+          valueFrom: "data.warranty",
+          placeholder: t("mer.merPlatform.warrantyPlaceholder"),
+        }),
+      ]
+    : []),
+  ...(kind === "tech-product" || kind === "classified-listing"
+    ? [
+        select(
+          "condition",
+          t("mer.merPlatform.condition"),
+          [
+            ["", "—"],
+            ["new", t("mer.merPlatform.conditionNew")],
+            ["used", t("mer.merPlatform.conditionUsed")],
+            ["refurbished", t("mer.merPlatform.conditionRefurbished")],
+          ],
+          { valueFrom: "data.condition" }
+        ),
+      ]
+    : []),
+  select("featured", t("mer.merPlatform.featured"), merPlatformBoolOptions(), {
+    valueFrom: "data.featured",
+  }),
+  ...(kind === "food-item"
+    ? [
+        select(
+          "available",
+          t("mer.merPlatform.available"),
+          merPlatformBoolOptions(),
+          { valueFrom: "data.available" }
+        ),
+      ]
+    : []),
+  {
+    name: "coverPicker",
+    label: t("mer.merPlatform.coverPicker"),
+    type: "select",
+    col: 12,
+    optionsFrom: {
+      path: "/media",
+      valueKeys: ["publicPath", "publicUrl", "url"],
+      labelKeys: ["filename", "fileName", "name", "altVi", "altEn"],
+      valuePrefix: MER_API_URL,
+    },
+    emptyOptionLabel: t("mer.merPlatform.coverPickerNone"),
+    helpText: t("mer.merPlatform.coverPickerHelp"),
+  },
+  text("coverImageUrl", t("mer.merPlatform.coverImageUrl"), {
+    col: 12,
+    valueFrom: "data.coverImageUrl",
+    placeholder: "https://…",
+  }),
+  text("summary", t("mer.merPlatform.summary"), { type: "textarea", col: 12 }),
+  text("body", t("mer.merPlatform.body"), { type: "textarea", col: 12 }),
+  text("tags", t("mer.merPlatform.tags"), {
+    valueFrom: "data.tags",
+    helpText: t("mer.merPlatform.tagsHelp"),
+  }),
+  {
+    name: "sortOrder",
+    label: t("mer.merPlatform.sortOrder"),
+    type: "number",
+    col: 6,
+    min: -10000,
+    max: 10000,
+  },
+];
+
+const merPlatformCommerceBody = (
+  kind: MerPlatformCommerceKind,
+  values: Record<string, string | boolean>,
+  row?: Record<string, unknown>
+): Record<string, unknown> => {
+  const str = (key: string) =>
+    typeof values[key] === "string" ? (values[key] as string).trim() : "";
+  const existingData =
+    row && row.data && typeof row.data === "object"
+      ? (row.data as Record<string, unknown>)
+      : {};
+  const data: Record<string, unknown> = { ...existingData };
+  const setText = (key: string) => {
+    if (str(key)) data[key] = str(key);
+    else delete data[key];
+  };
+  const setNumber = (key: string) => {
+    if (str(key)) data[key] = Number(str(key));
+    else delete data[key];
+  };
+  const setBool = (key: string) => {
+    if (str(key) === "true") data[key] = true;
+    else if (str(key) === "false") data[key] = false;
+    else delete data[key];
+  };
+  setText("category");
+  setNumber("priceVnd");
+  setBool("featured");
+  const cover = str("coverPicker") || str("coverImageUrl");
+  if (cover) data.coverImageUrl = cover;
+  else delete data.coverImageUrl;
+  const tags = str("tags")
+    .split(",")
+    .map(tag => tag.trim())
+    .filter(Boolean);
+  if (tags.length > 0) data.tags = tags;
+  else delete data.tags;
+  if (kind === "tech-product") {
+    setText("brand");
+    setNumber("compareAtPriceVnd");
+    setText("stockStatus");
+    setText("condition");
+    setText("warranty");
+  } else if (kind === "food-item") {
+    setText("unit");
+    setBool("available");
+  } else {
+    setText("area");
+    setText("condition");
+    setText("sellerLabel");
+    setText("contactPhone");
+  }
+  const body: Record<string, unknown> = {
+    title: str("title"),
+    slug: str("slug"),
+    locale: str("locale") || "vi",
+    summary: str("summary"),
+    body: str("body"),
+    data,
+  };
+  if (str("sortOrder")) body.sortOrder = Number(str("sortOrder"));
+  return body;
+};
+
+const merPlatformCommerceSection = (
+  kind: MerPlatformCommerceKind,
+  keys: {
+    title: string;
+    add: string;
+    created: string;
+    updated: string;
+    deleted: string;
+    empty: string;
+  },
+  extraColumns: PlatformSectionConfig["columns"]
+): PlatformSectionConfig => ({
+  moduleSlug: "mer-platform",
+  moduleTitle: t("mer.merPlatform.title"),
+  title: t(keys.title),
+  listPath: `/items?kind=${kind}&pageSize=200`,
+  rowFilter: row => row.kind === kind,
+  groupBy: "status",
+  columns: [
+    { key: "title", header: t("mer.merPlatform.itemTitle"), kind: "strong" },
+    { key: "data.category", header: t("mer.merPlatform.category") },
+    { key: "data.priceVnd", header: t("mer.merPlatform.priceVnd"), kind: "money" },
+    ...extraColumns,
+    { key: "locale", header: t("mer.platform.language") },
+    { key: "status", header: t("mer.platform.status"), kind: "status" },
+    { key: "updatedAt", header: t("mer.platform.updated"), kind: "time" },
+  ],
+  create: {
+    label: t(keys.add),
+    path: "/items",
+    fields: merPlatformCommerceFields(kind),
+    body: values => ({ kind, ...merPlatformCommerceBody(kind, values) }),
+    success: t(keys.created),
+  },
+  edit: {
+    path: row => `/items/${row.id}`,
+    fields: merPlatformCommerceFields(kind),
+    body: (values, row) => merPlatformCommerceBody(kind, values, row),
+    success: t(keys.updated),
+  },
+  remove: {
+    path: row => `/items/${row.id}`,
+    label: row => String(row.title ?? row.slug ?? ""),
+    success: t(keys.deleted),
+  },
+  actions: merPlatformItemActions(),
+  emptyHint: t(keys.empty),
+});
+
 export const merPlatformSections = (): Record<string, PlatformSectionConfig> => ({
   items: {
     moduleSlug: "mer-platform",
@@ -1727,6 +2040,51 @@ export const merPlatformSections = (): Record<string, PlatformSectionConfig> => 
     actions: merPlatformItemActions(),
     emptyHint: t("mer.merPlatform.emptyArticles"),
   },
+  "tech-products": merPlatformCommerceSection(
+    "tech-product",
+    {
+      title: "mer.merPlatform.techProducts",
+      add: "mer.merPlatform.addTechProduct",
+      created: "mer.merPlatform.techProductCreated",
+      updated: "mer.merPlatform.techProductUpdated",
+      deleted: "mer.merPlatform.techProductDeleted",
+      empty: "mer.merPlatform.emptyTechProducts",
+    },
+    [
+      { key: "data.brand", header: t("mer.merPlatform.brand") },
+      { key: "data.stockStatus", header: t("mer.merPlatform.stockStatus") },
+    ]
+  ),
+  "food-items": merPlatformCommerceSection(
+    "food-item",
+    {
+      title: "mer.merPlatform.foodItems",
+      add: "mer.merPlatform.addFoodItem",
+      created: "mer.merPlatform.foodItemCreated",
+      updated: "mer.merPlatform.foodItemUpdated",
+      deleted: "mer.merPlatform.foodItemDeleted",
+      empty: "mer.merPlatform.emptyFoodItems",
+    },
+    [
+      { key: "data.unit", header: t("mer.merPlatform.unit") },
+      { key: "data.available", header: t("mer.merPlatform.available"), kind: "bool" },
+    ]
+  ),
+  "classified-listings": merPlatformCommerceSection(
+    "classified-listing",
+    {
+      title: "mer.merPlatform.classifiedListings",
+      add: "mer.merPlatform.addClassifiedListing",
+      created: "mer.merPlatform.classifiedListingCreated",
+      updated: "mer.merPlatform.classifiedListingUpdated",
+      deleted: "mer.merPlatform.classifiedListingDeleted",
+      empty: "mer.merPlatform.emptyClassifiedListings",
+    },
+    [
+      { key: "data.area", header: t("mer.merPlatform.area") },
+      { key: "data.condition", header: t("mer.merPlatform.condition") },
+    ]
+  ),
   history: {
     moduleSlug: "mer-platform",
     moduleTitle: t("mer.merPlatform.title"),

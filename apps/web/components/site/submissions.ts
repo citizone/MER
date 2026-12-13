@@ -17,7 +17,17 @@ import {
 	type MerPlatformLocale,
 } from "./mer-platform";
 
-export type SubmissionKind = "booking" | "contact" | "estimate";
+/**
+ * "order" = MER Tech / MER An Vat order or stock enquiry;
+ * "listing" = MER Rao Vat classified submission, held in the admin
+ * inbox for review before anything is published.
+ */
+export type SubmissionKind =
+	| "booking"
+	| "contact"
+	| "estimate"
+	| "order"
+	| "listing";
 /** Backend channel enum; "form"/"in-person" normalize to web/other. */
 export type SubmissionChannel =
 	| "web"

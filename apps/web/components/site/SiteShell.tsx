@@ -21,6 +21,12 @@ import { MESSENGER_URL, ZALO_URL } from "./ui";
 import { ChatAssistant } from "./premium";
 import { DemoEnterButton } from "./demo-enter";
 import { imageFit } from "./images";
+import {
+	CLASSIFIED_CATEGORIES,
+	FOOD_CATEGORIES,
+	PILLAR_NAV_TEXT,
+	TECH_CATEGORIES,
+} from "./pillars-data";
 
 export const ADMIN_URL = "https://admin.mercms.shop";
 /** Public read-only demo: guide page on the apex; entry itself is
@@ -158,6 +164,45 @@ function Header() {
 				})) },
 			],
 			featured: { href: "/bang-gia", image: "/images/mer-wide-img-erp-dashboard.svg", title: t("mer.landing.navPricing"), desc: t("mer.landing.menuPricingDesc"), cta: t("mer.landing.seePricing") },
+		},
+		{
+			id: "mer-tech", href: "/mer-tech", label: "MER Tech",
+			columns: [
+				{ heading: pick(PILLAR_NAV_TEXT.techDevices!), links: TECH_CATEGORIES.slice(0, 3).map((category) => ({
+					href: `/mer-tech?danh-muc=${category.slug}`, label: pick(category.label),
+				})) },
+				{ heading: pick(PILLAR_NAV_TEXT.techDevices!), links: TECH_CATEGORIES.slice(3).map((category) => ({
+					href: `/mer-tech?danh-muc=${category.slug}`, label: pick(category.label),
+				})) },
+				{ heading: pick(PILLAR_NAV_TEXT.techServices!), links: [
+					{ href: "/mer-tech#dat-hang", label: pick(PILLAR_NAV_TEXT.techOrder!), desc: pick(PILLAR_NAV_TEXT.techOrderDesc!) },
+					{ href: "/giai-phap/dien-thoai-dien-may", label: pick(PILLAR_NAV_TEXT.techWebsites!) },
+					{ href: "/mer-market", label: "MER Market" },
+				] },
+			],
+			featured: { href: "/mer-tech", image: "/images/mer-wide-img-electronics.svg", title: "MER Tech", desc: pick(PILLAR_NAV_TEXT.techFeaturedDesc!), cta: pick(PILLAR_NAV_TEXT.techBrowse!) },
+		},
+		{
+			id: "mer-market", href: "/mer-market", label: "MER Market",
+			columns: [
+				{ heading: pick(PILLAR_NAV_TEXT.foodBrand!), links: [
+					{ href: "/mer-market/an-vat", label: pick(PILLAR_NAV_TEXT.foodAll!) },
+					...FOOD_CATEGORIES.map((category) => ({
+						href: `/mer-market/an-vat?danh-muc=${category.slug}`, label: pick(category.label),
+					})),
+					{ href: "/mer-market/an-vat#dat-mon", label: pick(PILLAR_NAV_TEXT.foodOrder!) },
+				] },
+				{ heading: pick(PILLAR_NAV_TEXT.classifiedBrand!), links: CLASSIFIED_CATEGORIES.slice(0, 4).map((category) => ({
+					href: `/mer-market/rao-vat?danh-muc=${category.slug}`, label: pick(category.label),
+				})) },
+				{ heading: pick(PILLAR_NAV_TEXT.classifiedBrand!), links: [
+					...CLASSIFIED_CATEGORIES.slice(4).map((category) => ({
+						href: `/mer-market/rao-vat?danh-muc=${category.slug}`, label: pick(category.label),
+					})),
+					{ href: "/mer-market/rao-vat#dang-tin", label: pick(PILLAR_NAV_TEXT.classifiedPost!), desc: pick(PILLAR_NAV_TEXT.classifiedPostDesc!) },
+				] },
+			],
+			featured: { href: "/mer-market", image: "/images/mer-wide-img-classifieds.svg", title: "MER Market", desc: pick(PILLAR_NAV_TEXT.marketFeaturedDesc!), cta: pick(PILLAR_NAV_TEXT.marketEnter!) },
 		},
 		{
 			id: "projects", href: "/du-an", label: t("mer.landing.navProjects"),
@@ -393,6 +438,20 @@ function Footer() {
 						<li><Link href="/san-pham">{t("mer.landing.menuAllModules")}</Link></li>
 						<li><Link href="/bang-gia">{t("mer.landing.navPricing")}</Link></li>
 						<li><Link href="/uoc-tinh-chi-phi">{t("mer.landing.navEstimator")}</Link></li>
+					</ul>
+				</nav>
+				<nav aria-label="MER Tech & MER Market">
+					<h2>MER Tech &amp; Market</h2>
+					<ul>
+						<li><Link href="/mer-tech">MER Tech</Link></li>
+						{TECH_CATEGORIES.slice(0, 3).map((category) => (
+							<li key={category.slug}><Link href={`/mer-tech?danh-muc=${category.slug}`}>{pick(category.label)}</Link></li>
+						))}
+						<li><Link href="/mer-market">MER Market</Link></li>
+						<li><Link href="/mer-market/an-vat">{pick(PILLAR_NAV_TEXT.foodBrand!)}</Link></li>
+						<li><Link href="/mer-market/an-vat?danh-muc=hai-san">{pick(PILLAR_NAV_TEXT.seafood!)}</Link></li>
+						<li><Link href="/mer-market/rao-vat">{pick(PILLAR_NAV_TEXT.classifiedBrand!)}</Link></li>
+						<li><Link href="/mer-market/rao-vat#dang-tin">{pick(PILLAR_NAV_TEXT.classifiedPostFooter!)}</Link></li>
 					</ul>
 				</nav>
 				<nav aria-label={t("mer.landing.footerProjects")}>

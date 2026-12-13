@@ -21,7 +21,7 @@ import { MER_PLATFORM_PERMISSION } from "./permission";
  * static fallback when this API is unreachable. Drafts, unpublished
  * settings and tenant identity are never exposed. The two writes/
  * binaries here are the customer form intake (booking/contact/
- * estimate, honeypot + rate limited in the service) and raw media
+ * estimate/order/listing, honeypot + rate limited in the service) and raw media
  * bytes for item cover/hero/og images.
  */
 

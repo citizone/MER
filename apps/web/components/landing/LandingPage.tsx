@@ -37,6 +37,7 @@ import { PRICING_PACKAGES } from "../site/pricing";
 import { PROJECTS } from "../site/projects";
 import { ContactChannels, LeaderMessage, ProjectCard } from "../site/ui";
 import { AdminShowcase } from "../site/admin-showcase";
+import { HomePillarsSection } from "../site/pillars";
 import { DemoEnterButton } from "../site/demo-enter";
 import {
 	ProofSection,
@@ -483,6 +484,9 @@ const LandingPage = ({
 					</div>
 				</div>
 			</section>
+
+			{/* The three MER pillars: Platform, Tech, Market. */}
+			<HomePillarsSection />
 
 			{/* Why MER: six image cards + leader message. */}
 			<section className={`${styles.section} ${styles.sectionTint}`} id="why-mer">

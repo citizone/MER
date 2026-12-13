@@ -48,6 +48,8 @@
 	max-width: 64ch;
 }
 .heroVisual {
+	margin: 0;
+	width: 100%;
 	border-radius: var(--radius);
 	overflow: hidden;
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
@@ -1072,7 +1074,7 @@ button.chip:hover {
 
 /* Mega-menu / submenu (desktop) + accordion (mobile) */
 .megaNav { position: static; }
-.megaList { display: flex; align-items: center; gap: 16px; list-style: none; margin: 0; padding: 0; }
+.megaList { display: flex; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0; font-size: .88rem; }
 .megaItem { position: static; }
 .megaTop { display: inline-flex; align-items: center; gap: 1px; }
 .megaChevron { border: 0; background: transparent; color: var(--gold-2); font: inherit; font-size: .8rem; cursor: pointer; padding: 8px 3px; min-height: 36px; transition: transform .18s ease; }
@@ -1104,7 +1106,7 @@ button.chip:hover {
 .megaFeatured em { color: #e8c476; font-style: normal; font-weight: 850; font-size: .88rem; line-height: 1.4; margin-top: 2px; padding-inline: 10px; text-align: center; }
 .megaFeatured:hover { color: #fff3da; }
 .megaMobileCta { display: none; }
-.footerGridNew { display: grid; grid-template-columns: minmax(260px,1.5fr) repeat(5, minmax(160px,1fr)); gap: clamp(28px,3.5vw,56px); padding-bottom: 52px; }
+.footerGridNew { display: grid; grid-template-columns: minmax(240px,1.4fr) repeat(6, minmax(140px,1fr)); gap: clamp(24px,3vw,44px); padding-bottom: 52px; }
 .footerGridNew nav a { font-size: 1rem; line-height: 1.55; overflow-wrap: break-word; }
 @media (max-width: 1280px) { .footerGridNew { grid-template-columns: repeat(3, minmax(0,1fr)); } }
 @media (max-width: 900px) {
@@ -1319,7 +1321,7 @@ button.chip:hover {
 
 /* Header one-touch demo entry: desktop only (mobile uses MobileCta). */
 .headerDemoBtn { padding: 10px 18px; }
-@media (max-width: 1180px) { .headerDemoBtn { display: none; } }
+@media (max-width: 1320px) { .headerDemoBtn { display: none; } }
 
 .articleDemoBtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 
@@ -1583,4 +1585,27 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
 @media (max-width: 640px) {
   .cardGrid .metaLine { display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: .78rem; -webkit-line-clamp: unset; }
   .cardGrid .metaLine > * { white-space: normal; }
+}
+
+/* Ten-item header (MER Tech + MER Market added): switch to the
+   accordion menu earlier so the bar never overflows. */
+@media (max-width: 1240px) {
+  .megaList { flex-direction: column; align-items: stretch; gap: 2px; max-height: calc(100dvh - 90px); overflow-y: auto; padding-bottom: 12px; font-size: 1rem; }
+  .megaItem { border-bottom: 1px solid rgba(232,196,118,.16); }
+  .megaItem > a, .megaTop { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+  .megaTop > a { flex: 1; }
+  .megaChevron { min-width: 48px; min-height: 48px; font-size: 1rem; }
+  .megaPanel { position: static; transform: none; width: auto; background: #241a11; color: #f7ead2; border-radius: 18px; box-shadow: none; padding: 6px 14px 16px; display: none; opacity: 1; visibility: visible; pointer-events: auto; }
+  .megaPanelOpen { display: block; transform: none; }
+  .megaColumns { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .megaHeading { color: #e8c476; margin-top: 10px; }
+  .megaColumn a { color: #f7ead2; padding: 10px; min-height: 44px; align-content: center; }
+  .megaColumn a:hover, .megaColumn a:focus-visible { background: rgba(232,196,118,.14); color: #fff3da; }
+  .megaColumn a small { color: #d9c49c; }
+  .megaFeatured { display: none; }
+  .megaMobileCta { display: flex; gap: 10px; padding: 14px 0 6px; border-bottom: 0; }
+  .megaMobileCta a { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-weight: 850; text-decoration: none; }
+  .megaMobileCta a:first-child { background: linear-gradient(180deg,#f3d189,#d6a94f); color: #2a1706; }
+  .megaMobileCta a:last-child { background: rgba(232,196,118,.18); color: #f7ead2; }
+  .megaNav { left: 0; right: 0; width: 100%; box-sizing: border-box; z-index: 65; }
 }

@@ -278,6 +278,9 @@ function DashboardSettingsSection({ section }: { section: string }) {
             [
               ["inbox", "mer.merPlatform.inbox", "ri-inbox-line"],
               ["articles", "mer.merPlatform.articles", "ri-article-line"],
+              ["tech-products", "mer.merPlatform.techProducts", "ri-cpu-line"],
+              ["food-items", "mer.merPlatform.foodItems", "ri-restaurant-line"],
+              ["classified-listings", "mer.merPlatform.classifiedListings", "ri-megaphone-line"],
               ["media", "mer.merPlatform.media", "ri-image-line"],
               ["items", "mer.merPlatform.items", "ri-layout-grid-line"],
               ["settings", "mer.merPlatform.settings", "ri-settings-3-line"],
@@ -499,6 +502,8 @@ const SUBMISSION_KIND_KEYS: Record<string, string> = {
   quote: "mer.merPlatform.submissionKindQuote",
   demo: "mer.merPlatform.submissionKindDemo",
   estimate: "mer.merPlatform.submissionKindEstimate",
+  order: "mer.merPlatform.submissionKindOrder",
+  listing: "mer.merPlatform.submissionKindListing",
   newsletter: "mer.merPlatform.submissionKindNewsletter",
   pricing: "mer.merPlatform.submissionKindPricing",
   support: "mer.merPlatform.submissionKindSupport",
@@ -1288,6 +1293,13 @@ export default function MerPlatformSection({ section }: { section: string }) {
   }
   if (section === "articles") {
     return <PlatformCrudView config={merPlatformSections().articles} />;
+  }
+  if (
+    section === "tech-products" ||
+    section === "food-items" ||
+    section === "classified-listings"
+  ) {
+    return <PlatformCrudView config={merPlatformSections()[section]} />;
   }
   return <DashboardSettingsSection section={section} />;
 }

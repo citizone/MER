@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (60 modules,
-// 1399 routes, 454 declared sections). Each
+// 1399 routes, 457 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (220 curated business functions) appear in the sidebar;
+// (223 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -7747,6 +7747,126 @@ export const MODULE_MENUS: ModuleMenu[] = [
         "labelKey": "mer.menu.section.mer-platform.articles",
         "kind": "functions",
         "path": "/modules/mer-platform/articles",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "tech-products",
+        "label": "MER Tech — Products",
+        "labelKey": "mer.menu.section.mer-platform.tech-products",
+        "kind": "functions",
+        "path": "/modules/mer-platform/tech-products",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "food-items",
+        "label": "MER An Vat — Dishes",
+        "labelKey": "mer.menu.section.mer-platform.food-items",
+        "kind": "functions",
+        "path": "/modules/mer-platform/food-items",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "classified-listings",
+        "label": "MER Rao Vat — Listings",
+        "labelKey": "mer.menu.section.mer-platform.classified-listings",
+        "kind": "functions",
+        "path": "/modules/mer-platform/classified-listings",
         "inMenu": true,
         "endpoints": [
           {

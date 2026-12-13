@@ -21,7 +21,12 @@ export type {
 export { InMemoryMerPlatformStore } from "./application/mer-platform-store";
 export type { MerPlatformStore } from "./application/mer-platform-store";
 export {
+	MER_PLATFORM_CLASSIFIED_CATEGORIES,
+	MER_PLATFORM_CONDITIONS,
+	MER_PLATFORM_FOOD_CATEGORIES,
 	MER_PLATFORM_ITEM_KINDS,
+	MER_PLATFORM_STOCK_STATUSES,
+	MER_PLATFORM_TECH_CATEGORIES,
 	MER_PLATFORM_ITEM_STATUSES,
 	MER_PLATFORM_LOCALES,
 	MER_PLATFORM_MEDIA_MIMES,

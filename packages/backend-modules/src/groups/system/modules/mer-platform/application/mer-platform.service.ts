@@ -10,7 +10,10 @@ import {
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
+	MER_PLATFORM_CLASSIFIED_CATEGORIES,
 	MER_PLATFORM_COLOR_PATTERN,
+	MER_PLATFORM_CONDITIONS,
+	MER_PLATFORM_FOOD_CATEGORIES,
 	MER_PLATFORM_ITEM_DATA_FIELDS,
 	MER_PLATFORM_ITEM_KINDS,
 	MER_PLATFORM_ITEM_STATUSES,
@@ -23,6 +26,8 @@ import {
 	MER_PLATFORM_SUBMISSION_STATUSES,
 	MER_PLATFORM_SUBMISSION_TRANSITIONS,
 	MER_PLATFORM_SLUG_PATTERN,
+	MER_PLATFORM_STOCK_STATUSES,
+	MER_PLATFORM_TECH_CATEGORIES,
 	defaultMerPlatformSettings,
 	type MerPlatformHistoryEntry,
 	type MerPlatformItem,
@@ -169,6 +174,14 @@ const SUBMISSION_FIELDS = [
 	"locale", "payload", "website", "actorId",
 ];
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+/** Commerce kinds whose data.category is a closed vocabulary. */
+const COMMERCE_CATEGORIES: Partial<
+	Record<MerPlatformItemKind, readonly string[]>
+> = {
+	"tech-product": MER_PLATFORM_TECH_CATEGORIES,
+	"food-item": MER_PLATFORM_FOOD_CATEGORIES,
+	"classified-listing": MER_PLATFORM_CLASSIFIED_CATEGORIES,
+};
 const SCRIPT_PATTERN = /<\s*script|javascript\s*:|on\w+\s*=/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -629,7 +642,7 @@ export class MerPlatformService {
 	// ── Customer submissions inbox ─────────────────────────────────
 
 	/**
-	 * Public form intake (booking / contact / estimate). Only a
+	 * Public form intake (booking / contact / estimate / order / listing). Only a
 	 * published site key accepts submissions, so a tenant that has not
 	 * published yet never silently collects enquiries. Honeypot-filled
 	 * posts get a fake success and are dropped. Rate limit: fixed
@@ -1801,7 +1814,10 @@ export class MerPlatformService {
 		raw: unknown,
 		validator: FieldValidator,
 	): Record<string, unknown> {
-		if (raw === undefined || raw === null) return {};
+		// Absent data still runs the required-field checks below, so a
+		// commerce/menu/seo item can never slip in without its category,
+		// href or path just by omitting data entirely.
+		if (raw === undefined || raw === null) raw = {};
 		if (!isRecord(raw)) {
 			validator.add("data", "INVALID_TYPE", "data must be an object");
 			return {};
@@ -1822,9 +1838,64 @@ export class MerPlatformService {
 				}
 				continue;
 			}
-			if (key === "popular" || key === "noIndex") {
+			if (
+				key === "popular" ||
+				key === "noIndex" ||
+				key === "featured" ||
+				key === "available"
+			) {
 				if (typeof value !== "boolean") validator.add(field, "INVALID_TYPE", `${field} must be true or false`);
 				else out[key] = value;
+				continue;
+			}
+			if (key === "priceVnd" || key === "compareAtPriceVnd") {
+				// Real money only: whole đồng, never negative, capped so a
+				// typo (extra zeros) cannot publish an absurd price.
+				if (
+					typeof value !== "number" ||
+					!Number.isInteger(value) ||
+					value < 0 ||
+					value > 1_000_000_000_000
+				) {
+					validator.add(field, "INVALID_NUMBER", `${field} must be a whole VND amount between 0 and 1000000000000`);
+				} else {
+					out[key] = value;
+				}
+				continue;
+			}
+			if (key === "category" && COMMERCE_CATEGORIES[kind]) {
+				const categories = COMMERCE_CATEGORIES[kind]!;
+				const category = this.text(validator, field, value, 60, true);
+				if (category && !categories.includes(category)) {
+					validator.add(field, "INVALID_ENUM", `${field} must be one of: ${categories.join(", ")}`);
+				}
+				out[key] = category;
+				continue;
+			}
+			if (key === "stockStatus" || key === "condition") {
+				const allowedValues =
+					key === "stockStatus"
+						? MER_PLATFORM_STOCK_STATUSES
+						: MER_PLATFORM_CONDITIONS;
+				const enumValue = this.text(validator, field, value, 40, true);
+				if (enumValue && !allowedValues.includes(enumValue)) {
+					validator.add(field, "INVALID_ENUM", `${field} must be one of: ${allowedValues.join(", ")}`);
+				}
+				out[key] = enumValue;
+				continue;
+			}
+			if (key === "contactPhone") {
+				const phone = this.text(validator, field, value, 20);
+				const digits = phone.replace(/\D/g, "");
+				if (
+					phone &&
+					(!/^\+?[0-9 ]+$/.test(phone) ||
+						digits.length < 9 ||
+						digits.length > 15)
+				) {
+					validator.add(field, "INVALID_PHONE", `${field} must contain only digits, spaces and an optional leading + (9-15 digits)`);
+				}
+				out[key] = phone;
 				continue;
 			}
 			if (key.startsWith("budget") || key.startsWith("weeks") || key === "year") {
@@ -1867,6 +1938,14 @@ export class MerPlatformService {
 		const max = out.budgetMaxMillionVnd as number | undefined;
 		if (min !== undefined && max !== undefined && min > max) {
 			validator.add("data.budgetMaxMillionVnd", "INVALID_RANGE", "budget max must be at least budget min");
+		}
+		if (COMMERCE_CATEGORIES[kind] && !out.category) {
+			validator.add("data.category", "REQUIRED", `data.category is required for ${kind} items`);
+		}
+		const price = out.priceVnd as number | undefined;
+		const compareAt = out.compareAtPriceVnd as number | undefined;
+		if (price !== undefined && compareAt !== undefined && compareAt < price) {
+			validator.add("data.compareAtPriceVnd", "INVALID_RANGE", "compare-at price must be at least the selling price");
 		}
 		return out;
 	}
@@ -1928,6 +2007,9 @@ function seedItems(): SeedItem[] {
 		["bang-gia", "Bảng giá", "Pricing", "/bang-gia"],
 		["bai-viet", "Bài viết", "Articles", "/bai-viet"],
 		["lien-he", "Liên hệ", "Contact", "/lien-he"],
+		// The other two pillars, reachable from the same header/footer.
+		["mer-tech", "MER Tech", "MER Tech", "/mer-tech"],
+		["mer-market", "MER Market", "MER Market", "/mer-market"],
 	];
 	const items: SeedItem[] = [];
 	faq.forEach(([slug, qVi, aVi, qEn, aEn], index) => {
@@ -2077,6 +2159,12 @@ function seedItems(): SeedItem[] {
 		["bai-viet", "/bai-viet", "Bài viết vận hành & website — MER Platform", "Kinh nghiệm vận hành chuỗi, kho-tiền-công nợ và cách làm website đáng tiền.", "Operations & website articles — MER Platform", "Notes on running chains, stock-cash-debt control and building websites worth their price."],
 		["lien-he", "/lien-he", "Liên hệ & đặt lịch tư vấn — MER Platform", "Đặt lịch tư vấn, gửi yêu cầu ước tính chi phí hoặc nhắn Zalo/Messenger cho team MER.", "Contact & book a consultation — MER Platform", "Book a consultation, request a cost estimate, or message the MER team on Zalo/Messenger."],
 		["dat-lich-tu-van", "/dat-lich-tu-van", "Đặt lịch tư vấn 15 phút — MER Platform", "Một luồng vàng demo đúng nghiệp vụ của bạn, chốt phạm vi pilot và tiêu chí hoàn vốn.", "Book a 15-minute consultation — MER Platform", "One golden-flow demo of your operation, settling pilot scope and payback criteria."],
+		// The MER Tech and MER Market pillars. Only their SEO shells are
+		// seeded — products, dishes and listings are real admin records.
+		["mer-tech", "/mer-tech", "MER Tech — Linh kiện, laptop, PC, điện thoại", "Linh kiện, laptop, PC, máy bàn, điện thoại và máy tính bảng: giá rõ ràng, tình trạng hàng minh bạch, bảo hành cụ thể từng sản phẩm.", "MER Tech — Components, laptops, PCs, phones", "Components, laptops, PCs, desktops, phones and tablets: clear prices, transparent stock status and per-product warranty."],
+		["mer-market", "/mer-market", "MER Market — Ăn vặt và rao vặt", "Chợ online của MER: đồ ăn, ăn vặt, hải sản và tin đăng mua bán theo khu vực.", "MER Market — Snacks and classifieds", "MER's online market: food, snacks, seafood and local buy-and-sell listings."],
+		["mer-market-an-vat", "/mer-market/an-vat", "MER Ăn Vặt — Đồ ăn, ăn vặt, hải sản", "Đồ ăn, ăn vặt, hải sản, đặc sản và đồ uống: giá và đơn vị bán rõ ràng, đặt hàng nhanh qua form hoặc Zalo.", "MER Ăn Vặt — Food, snacks, seafood", "Food, snacks, seafood, specialties and drinks: clear prices and units, quick ordering by form or Zalo."],
+		["mer-market-rao-vat", "/mer-market/rao-vat", "MER Rao Vặt — Đăng tin mua bán", "Đăng tin và tìm mua điện tử, xe cộ, nhà đất, đồ gia dụng, thời trang, việc làm và dịch vụ theo khu vực.", "MER Rao Vặt — Classified listings", "Post and browse electronics, vehicles, property, home goods, fashion, jobs and services by area."],
 	];
 	seoPages.forEach(([slug, path, titleVi, descVi, titleEn, descEn]) => {
 		items.push({ kind: "seo", slug, locale: "vi", title: titleVi, summary: descVi, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.shop${path}` } });

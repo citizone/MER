@@ -7,8 +7,8 @@ import { canAccessAny, getSessionPermissions } from "./permissions";
 // ─────────────────────────────────────────────────────────────────────────────
 // Sidebar work badges (reform B) — real counts from the owning
 // modules' APIs, never invented numbers:
-//   newOrders  omnichannel pre-orders still "pending" (đơn mới chờ
-//              xử lý) — the actionable order queue for the chain;
+//   newOrders  omnichannel pre-orders still "pending" — the
+//              actionable order queue for the chain;
 //   inboxNew   MER Platform customer-inbox submissions still "new";
 //   lowStock   inventory balances at/below their low-stock threshold
 //              (same rule as the inventory dashboard widget).

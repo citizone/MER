@@ -720,7 +720,7 @@ const MENU_ALLOWLIST = {
   // Website & Platform — MER Platform first: it is the site owner's
   // daily screen (customer inbox, articles, images), so it must not
   // be buried under the platform-engineering modules.
-  "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "settings", "history"],
+  "mer-platform": ["dashboard", "inbox", "articles", "tech-products", "food-items", "classified-listings", "media", "items", "settings", "history"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
   "website-packs": ["blueprints"],
@@ -765,6 +765,23 @@ const MENU_DENYLIST =
 // `suppressSource` hides the raw resource section so the same
 // endpoints never appear twice in the sidebar; articles keep the
 // full items section alongside, so they do not suppress it.
+// Item-kind screens (articles, MER Tech products, MER Ăn Vặt dishes,
+// MER Rao Vặt listings) all ride the same items endpoints, filtered
+// by kind in the admin config.
+const merPlatformItemsSection = id => ({
+  id,
+  kind: "functions",
+  sourceSegment: "items",
+  suppressSource: false,
+  endpoints: [
+    { method: "GET", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.read" },
+    { method: "POST", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.manage" },
+    { method: "PATCH", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
+    { method: "DELETE", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
+    { method: "POST", path: "/orgs/:orgId/mer-platform/items/:itemId/transition", permission: "mer-platform.manage" },
+  ],
+});
+
 const SYNTHETIC_SECTIONS = {
   "mer-platform": [
     {
@@ -779,19 +796,10 @@ const SYNTHETIC_SECTIONS = {
         { method: "PATCH", path: "/orgs/:orgId/mer-platform/submissions/:id", permission: "mer-platform.manage" },
       ],
     },
-    {
-      id: "articles",
-      kind: "functions",
-      sourceSegment: "items",
-      suppressSource: false,
-      endpoints: [
-        { method: "GET", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.read" },
-        { method: "POST", path: "/orgs/:orgId/mer-platform/items", permission: "mer-platform.manage" },
-        { method: "PATCH", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
-        { method: "DELETE", path: "/orgs/:orgId/mer-platform/items/:itemId", permission: "mer-platform.manage" },
-        { method: "POST", path: "/orgs/:orgId/mer-platform/items/:itemId/transition", permission: "mer-platform.manage" },
-      ],
-    },
+    merPlatformItemsSection("articles"),
+    merPlatformItemsSection("tech-products"),
+    merPlatformItemsSection("food-items"),
+    merPlatformItemsSection("classified-listings"),
     {
       id: "media",
       kind: "functions",
@@ -855,6 +863,9 @@ const MENU_LABEL_OVERRIDES = {
   "mer-platform:dashboard": "Tổng quan website",
   "mer-platform:inbox": "Hộp thư khách hàng",
   "mer-platform:articles": "Bài viết",
+  "mer-platform:tech-products": "MER Tech — Sản phẩm",
+  "mer-platform:food-items": "MER Ăn Vặt — Món ăn",
+  "mer-platform:classified-listings": "MER Rao Vặt — Tin đăng",
   "mer-platform:media": "Hình ảnh",
   "mer-platform:settings": "Cài đặt giao diện & nội dung",
   "mer-platform:history": "Lịch sử thay đổi",
@@ -946,6 +957,9 @@ const LABEL_EN = {
   "Tổng quan website": "Website overview",
   "Hộp thư khách hàng": "Customer inbox",
   "Bài viết": "Articles",
+  "MER Tech — Sản phẩm": "MER Tech — Products",
+  "MER Ăn Vặt — Món ăn": "MER An Vat — Dishes",
+  "MER Rao Vặt — Tin đăng": "MER Rao Vat — Listings",
   "Hình ảnh": "Images",
   "Cài đặt giao diện & nội dung": "Interface & content settings",
   "Cổng thanh toán": "Payment Gateways",
@@ -1608,9 +1622,11 @@ export const findSubmenu = (
 
 writeFileSync(outPath, out);
 
-// Sync mer.menu.* keys into the only two locale files (en = English
-// source/fallback, vi = Vietnamese source tables above). Other keys
-// (template + mer.* feature keys from other work) are preserved.
+// Sync the generated mer.menu.{module,section,group}.* keys into the
+// only two locale files (en = English source/fallback, vi = Vietnamese
+// source tables above). Other keys — template, mer.* feature keys and
+// hand-written shell keys like mer.menu.searchPlaceholder/pinned/badge*
+// — are preserved.
 for (const [lang, field] of [["en", "en"], ["vi", "vi"]]) {
   const localePath = resolve(
     here,
@@ -1618,7 +1634,13 @@ for (const [lang, field] of [["en", "en"], ["vi", "vi"]]) {
   );
   const locale = JSON.parse(readFileSync(localePath, "utf8"));
   for (const key of Object.keys(locale)) {
-    if (key.startsWith("mer.menu.")) delete locale[key];
+    if (
+      key.startsWith("mer.menu.module.") ||
+      key.startsWith("mer.menu.section.") ||
+      key.startsWith("mer.menu.group.")
+    ) {
+      delete locale[key];
+    }
   }
   for (const entry of [...menuLocaleEntries].sort((a, b) =>
     a.key.localeCompare(b.key)
