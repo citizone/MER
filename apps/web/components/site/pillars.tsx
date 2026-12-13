@@ -1335,19 +1335,11 @@ export function TechView({
 				</div>
 			</div>
 
-			{/* Hero: big banner + side banners + trust strip. */}
+			{/* Hero: split copy/media (no text over image) + side banners + trust strip. */}
 			<section className={pillar.techHeroSection}>
 				<div className={styles.container}>
 					<div className={pillar.techHeroGrid}>
 						<div className={pillar.techHeroMain}>
-							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img
-								className={pillar.techHeroImg}
-								src={TECH_IMAGE}
-								alt=""
-								width={1600}
-								height={900}
-							/>
 							<div className={pillar.techHeroCopy}>
 								<p className={pillar.techHeroKicker}>MER Tech</p>
 								<h1 className={pillar.techHeroTitle}>
@@ -1379,6 +1371,16 @@ export function TechView({
 									</a>
 								</div>
 							</div>
+							<figure className={pillar.techHeroMedia}>
+								{/* eslint-disable-next-line @next/next/no-img-element */}
+								<img
+									className={pillar.techHeroImg}
+									src={TECH_IMAGE}
+									alt=""
+									width={1600}
+									height={900}
+								/>
+							</figure>
 						</div>
 						<div className={pillar.techHeroSide}>
 							{heroDeal ? (

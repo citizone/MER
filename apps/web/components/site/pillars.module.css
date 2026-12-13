@@ -1014,41 +1014,41 @@
 	align-items: stretch;
 }
 
+/* Split hero: solid copy panel beside the image, never text over it. */
 .techHeroMain {
-	position: relative;
 	border-radius: 26px;
 	overflow: hidden;
 	min-height: clamp(380px, 44vw, 540px);
-	display: flex;
-	align-items: center;
+	display: grid;
+	grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
 	box-shadow: 0 26px 56px rgba(0, 0, 0, 0.45);
 	background: linear-gradient(155deg, #2b1d10, #17100a);
+}
+
+.techHeroMedia {
+	position: relative;
+	margin: 0;
+	align-self: stretch;
+	min-height: clamp(380px, 44vw, 540px);
 }
 
 .techHeroImg {
 	position: absolute;
 	inset: 0;
+	display: block;
 	width: 100%;
 	height: 100%;
+	min-height: 100%;
 	object-fit: cover;
 }
 
 .techHeroCopy {
-	position: relative;
-	z-index: 1;
-	width: 100%;
-	padding: clamp(28px, 5vw, 60px);
-	text-align: center;
-	background: linear-gradient(
-		180deg,
-		rgba(22, 11, 4, 0.18),
-		rgba(22, 11, 4, 0.72) 78%
-	);
-	align-self: stretch;
+	padding: clamp(28px, 4vw, 52px);
+	text-align: left;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	align-items: center;
+	align-items: flex-start;
 }
 
 .techHeroKicker {
@@ -1057,31 +1057,28 @@
 	letter-spacing: 0.22em;
 	text-transform: uppercase;
 	color: #f3d894;
-	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
 }
 
 .techHeroTitle {
-	margin: 0 auto 16px;
+	margin: 0 0 16px;
 	max-width: 20ch;
 	font-family: var(--font-playfair), var(--font-be-vietnam), serif;
 	font-size: clamp(2rem, 4.6vw, 3.4rem);
 	line-height: 1.15;
 	color: #fff8ea;
-	text-shadow: 0 3px 18px rgba(0, 0, 0, 0.75);
 	overflow-wrap: anywhere;
 }
 
 .techHeroLead {
-	margin: 0 auto;
+	margin: 0;
 	max-width: 62ch;
 	font-size: 1.08rem;
 	line-height: 1.65;
 	color: #f7ead2;
-	text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
 
 .techHeroCopy .heroActions {
-	justify-content: center;
+	justify-content: flex-start;
 }
 
 .techHeroSide {
@@ -1687,6 +1684,16 @@
 @media (max-width: 960px) {
 	.techHeroGrid {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.techHeroMain {
+		grid-template-columns: minmax(0, 1fr);
+		min-height: 0;
+	}
+
+	.techHeroMedia {
+		aspect-ratio: 16 / 10;
+		min-height: 0;
 	}
 
 	.techHeroSide {
