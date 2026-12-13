@@ -26,8 +26,8 @@ const UI = {
 		en: "A real admin the MER team builds — not just a storefront",
 	},
 	lead: {
-		vi: "60 module thật phía sau mỗi website: điều hành, bán hàng, kho, khách hàng, báo cáo, nhân sự và phân quyền. Chọn từng màn hình để xem hệ thống giải quyết nỗi lo nào của doanh nghiệp.",
-		en: "60 real modules behind every website: operations, sales, warehouse, customers, reports, HR and permissions. Pick a screen to see which business pain it solves.",
+		vi: "67 module thật phía sau mỗi website: điều hành, bán hàng, kho, khách hàng, báo cáo, nhân sự và phân quyền. Chọn từng màn hình để xem hệ thống giải quyết nỗi lo nào của doanh nghiệp.",
+		en: "67 real modules behind every website: operations, sales, warehouse, customers, reports, HR and permissions. Pick a screen to see which business pain it solves.",
 	},
 	note: {
 		vi: "Hình minh họa giao diện với dữ liệu giả lập — không phải ảnh chụp dữ liệu khách hàng thật.",

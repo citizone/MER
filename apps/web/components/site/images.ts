@@ -531,15 +531,34 @@ function groupToken(group: string): string {
  * "slug#group" with a Wang-hash avalanche finalizer, rotated over all
  * 18 visuals. The avalanche step decorrelates alphabetically adjacent
  * slugs (platform-*, payment-*, ...) so neighbours in the default
- * product list do not repeat: measured on the current 60 modules,
+ * product list do not repeat: measured on the earlier 60 modules,
  * 0 of 58 adjacent pairs share an image and all 18 images are used
  * (1-7 modules per image). Pass product.groupVi or product.groupEn;
  * both hash identically.
  */
+/**
+ * Modules without a dedicated illustration file yet reuse the closest
+ * existing module artwork (same function family) instead of a broken
+ * image. Remove an entry once /images/mer-module-<slug>.svg exists.
+ */
+const MODULE_IMAGE_FALLBACK: Record<string, string> = {
+	"commerce-cart": "omnichannel",
+	"commerce-checkout": "payment-gateways",
+	"commerce-orders": "pos-sales",
+	"commerce-promotions": "marketing-automation",
+	"commerce-reviews": "customer-crm",
+	"commerce-shipping-tax": "logistics-fulfilment",
+	"commerce-transactions": "bank-qr-payments",
+};
+
+export function moduleImageSrc(slug: string): string {
+	return `/images/mer-module-${MODULE_IMAGE_FALLBACK[slug] ?? slug}.svg`;
+}
+
 export function productImage(slug: string, group: string = ""): SiteImage {
 	void group;
 	return {
-		src: `/images/mer-module-${slug}.svg`,
+		src: moduleImageSrc(slug),
 		altKey: "mer.landing.imgAltErpDashboard",
 	};
 }

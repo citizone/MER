@@ -5,7 +5,7 @@
  * category/example/article cards, product list rows (Figma room-list
  * layout) and the CTA band. Visuals come from ./images: one photo per
  * industry category, example and article, and a rotating set across
- * the 60 modules, so no single fixed image repeats across the site.
+ * the 67 modules, so no single fixed image repeats across the site.
  */
 import React from "react";
 import Image from "next/image";
@@ -30,6 +30,7 @@ import {
 	imagePosterLaunch,
 	imageRetailPos,
 	lookupImage,
+	moduleImageSrc,
 	policyImage,
 	projectImage,
 	type SiteImage,
@@ -414,7 +415,7 @@ export function ProductRow({
 				aria-label={name}
 			>
 				<Image
-					src={`/images/mer-module-${product.slug}.svg`}
+					src={moduleImageSrc(product.slug)}
 					alt={t("mer.landing.moduleIllustrationAlt", { v0: language === "vi" ? product.nameVi : product.nameEn, v1: language === "vi" ? product.descVi : product.descEn })}
 					width={1024}
 					height={576}

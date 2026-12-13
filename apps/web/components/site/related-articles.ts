@@ -8,7 +8,7 @@
  * editorial "related" declarations and pins). Nothing is random:
  * ties break on slug, and a coverage penalty spreads incoming links
  * so no article is left with a single incoming link (the Ahrefs
- * finding this fixes: 41/60 module articles had exactly one).
+ * finding this fixes: 41/67 module articles had exactly one).
  *
  * MER Platform setting seam (module I, not edited here): every knob
  * an admin would need — slot positions/counts, end-grid counts,
@@ -658,8 +658,8 @@ export function moduleJourneyLinks(moduleSlug: string): JourneyLink[] {
 		{
 			href: "/bai-viet/module",
 			label: {
-				vi: "Tất cả 60 bài viết module MER Platform",
-				en: "All 60 MER Platform module articles",
+				vi: "Tất cả 67 bài viết module MER Platform",
+				en: "All 67 MER Platform module articles",
 			},
 			desc: {
 				vi: "Mỗi module một bài: vấn đề, cách giải quyết, triển khai và FAQ.",

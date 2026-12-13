@@ -11,6 +11,7 @@
 import type { Localized } from "./language";
 import { ADMIN_SCREENS } from "./admin-screens";
 import { PRODUCTS } from "./products";
+import { moduleImageSrc } from "./images";
 
 export type GalleryTopicId =
 	| "crm-erp"
@@ -820,10 +821,10 @@ export function galleryTopicLabel(topic: GalleryTopicId): Localized {
 	return GALLERY_TOPICS.find((item) => item.id === topic)?.label ?? { vi: topic, en: topic };
 }
 
-/* One illustration per MER module (60), linked to its module page. */
+/* One illustration per MER module (67), linked to its module page. */
 const MODULE_GALLERY_ITEMS: GalleryItem[] = PRODUCTS.map((product) => ({
 	id: `module-${product.slug}`,
-	src: `/images/mer-module-${product.slug}.svg`,
+	src: moduleImageSrc(product.slug),
 	title: { vi: product.nameVi, en: product.nameEn },
 	caption: { vi: product.descVi, en: product.descEn },
 	alt: {

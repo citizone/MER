@@ -1698,7 +1698,7 @@ export function ModuleArticleView({ slug }: { slug: string }) {
 	}));
 	// Scored related plan (luong L): same/neighbouring module group,
 	// shared industry/tag, plus pain articles and guides that lead
-	// into this module — spreads incoming links across all 60.
+	// into this module — spreads incoming links across all 67.
 	const plan = relatedPlan("module", article.slug);
 	return (
 		<>

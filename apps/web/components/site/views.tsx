@@ -6,7 +6,7 @@
  * free search + sort) + detail, example blueprints + detail,
  * articles + article categories + detail, contact with query
  * prefill, and the friendly 404. Data comes from ./content and
- * ./products (60 real modules from docs/modules); UI strings from
+ * ./products (67 real modules from docs/modules); UI strings from
  * the landing dictionary.
  */
 import React, { useEffect, useMemo, useState } from "react";
@@ -34,6 +34,7 @@ import {
 	imageHandover,
 	imageRealEstate,
 	lookupImage,
+	moduleImageSrc,
 	productImage,
 	imageFit,
 } from "./images";
@@ -973,7 +974,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
 					{ label: name },
 				]}
 				visualSlug={product.slug}
-				visualSrc={`/images/mer-module-${product.slug}.svg`}
+				visualSrc={moduleImageSrc(product.slug)}
 				visualAlt={language === "vi" ? `Hình minh họa chức năng ${product.nameVi}: ${product.descVi}` : `Illustration of ${product.nameEn}: ${product.descEn}`}
 			>
 				<div className={site.heroActions}>

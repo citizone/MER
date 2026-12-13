@@ -6,8 +6,8 @@
  * language for non-technical owners: what painful problem → how MER
  * solves it → what measurable benefit → what real proof → next step.
  *
- * Honesty rules: only real known numbers (24 real projects, 60
- * modules, 1,389 routes, reference budget ranges mirrored from
+ * Honesty rules: only real known numbers (24 real projects, 67
+ * modules, 1,498 routes, reference budget ranges mirrored from
  * pricing.ts / the estimator). No invented testimonials, no promised
  * percentages, no competitor names.
  */
@@ -22,8 +22,8 @@ export const VALUE_COPY = {
 		"Why investing with the MER dev team is worth it | MER Platform",
 	),
 	seoDescription: L(
-		"Chi phí ẩn của làm rẻ rồi làm lại, bạn nhận được gì ở từng mức đầu tư từ 3 triệu đến vài tỷ, bằng chứng 24 dự án thật, 60 module, demo admin xem thật — giải thích dễ hiểu cho chủ doanh nghiệp.",
-		"The hidden cost of building cheap then rebuilding, what you get at each investment level from VND 3 million to several billion, proof from 35 real projects and 60 modules, and a real admin demo — explained plainly for business owners.",
+		"Chi phí ẩn của làm rẻ rồi làm lại, bạn nhận được gì ở từng mức đầu tư từ 3 triệu đến vài tỷ, bằng chứng 24 dự án thật, 67 module, demo admin xem thật — giải thích dễ hiểu cho chủ doanh nghiệp.",
+		"The hidden cost of building cheap then rebuilding, what you get at each investment level from VND 3 million to several billion, proof from 35 real projects and 67 modules, and a real admin demo — explained plainly for business owners.",
 	),
 	heroKicker: L("Không bán website · Bán sự yên tâm vận hành", "Not selling a website · Selling peace of mind"),
 	heroTitle: L(
@@ -179,7 +179,7 @@ export const INVESTMENT_LEVELS: InvestmentLevel[] = [
 		range: L("80 triệu – 2 tỷ VNĐ", "VND 80 million – 2 billion"),
 		name: L("ERP quản trị toàn diện, thay nhiều phần mềm rời rạc", "Full ERP management, replacing scattered software"),
 		gets: [
-			L("60 module đã có sẵn: bán hàng, kho, nhân sự, kế toán, chăm sóc khách…", "60 ready modules: sales, inventory, HR, accounting, customer care…"),
+			L("67 module đã có sẵn: bán hàng, kho, nhân sự, kế toán, chăm sóc khách…", "67 ready modules: sales, inventory, HR, accounting, customer care…"),
 			L("Quy trình phê duyệt, phân quyền, nhật ký kiểm tra rõ ràng", "Approval workflows, permissions and clear audit trails"),
 			L("Bảo trì dài hạn, nâng cấp module theo nhu cầu, không xây lại từ đầu", "Long-term maintenance and module upgrades without starting over"),
 		],
@@ -191,8 +191,8 @@ export const INVESTMENT_LEVELS: InvestmentLevel[] = [
 /** 3 — Real proof. Numbers are the known real ones only. */
 export const PROOF_STATS = [
 	{ value: "24", label: L("dự án thật đã làm cho khách", "real client projects delivered"), href: "/du-an" },
-	{ value: "60", label: L("module nghiệp vụ đã xây dựng", "business modules built"), href: "/san-pham" },
-	{ value: "1.389", label: L("màn hình/chức năng (route) trong hệ thống", "screens/features (routes) in the system"), href: "/san-pham" },
+	{ value: "67", label: L("module nghiệp vụ đã xây dựng", "business modules built"), href: "/san-pham" },
+	{ value: "1.498", label: L("màn hình/chức năng (route) trong hệ thống", "screens/features (routes) in the system"), href: "/san-pham" },
 	{ value: "3", label: L("vai trò đủ trong team: Design · Dev · QA", "roles in-house: Design · Dev · QA"), href: "/gioi-thieu" },
 ];
 export const PROOF_CARDS = [

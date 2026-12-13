@@ -254,13 +254,13 @@ export function BentoCapabilities() {
 							</div>
 							<div>
 								<b>
-									<CountUp value={60} />
+									<CountUp value={67} />
 								</b>
 								<span>{t("mer.landing.statModules")}</span>
 							</div>
 							<div>
 								<b>
-									<CountUp value={1389} />
+									<CountUp value={1498} />
 								</b>
 								<span>{t("mer.landing.statRoutes")}</span>
 							</div>
