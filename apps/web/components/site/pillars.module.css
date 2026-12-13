@@ -286,6 +286,31 @@
 	object-fit: cover;
 }
 
+/* Article cards: wide 16/10 frame, image fills it edge to edge
+   (no letterbox bands), equal height across the row, gentle zoom. */
+.articleMedia {
+	aspect-ratio: 16 / 10;
+}
+
+.articleMedia img {
+	display: block;
+	transition: transform 0.35s ease;
+}
+
+.card:hover .articleMedia img {
+	transform: scale(1.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.articleMedia img {
+		transition: none;
+	}
+
+	.card:hover .articleMedia img {
+		transform: none;
+	}
+}
+
 .badgeRow {
 	position: absolute;
 	top: 14px;

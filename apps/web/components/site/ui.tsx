@@ -225,7 +225,7 @@ export function CategoryCard({
 						data-fit={imageFit(image.src)}
 						alt={t(image.altKey)}
 						width={640}
-						height={360}
+						height={400}
 						sizes="(max-width: 640px) 92vw, 380px"
 					/>
 				</Link>
@@ -331,7 +331,7 @@ export function ArticleCard({
 	).format(new Date(`${article.date}T00:00:00`));
 	return (
 		<article className={site.card}>
-			<div className={site.cardVisual}>
+			<div className={`${site.cardVisual} ${site.articleCardVisual}`}>
 				<Link href={`/bai-viet/${article.slug}`} className={site.cardVisualLink} aria-label={pick(article.title)}>
 					<Image
 						src={article.image ?? image.src}

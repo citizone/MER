@@ -1611,7 +1611,7 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 								const image = lookupImage(articleImage, article.slug);
 								return (
 									<article key={article.slug} className={site.featuredCard}>
-										<div className={site.cardVisual}>
+										<div className={`${site.cardVisual} ${site.articleCardVisual}`}>
 											<Link href={`/bai-viet/${article.slug}`} className={site.cardVisualLink} aria-label={pick(article.title)}>
 												<Image src={article.image ?? image.src} data-fit={imageFit(article.image ?? image.src)} alt={article.imageAlt ? pick(article.imageAlt) : t(image.altKey)} width={960} height={540} sizes="(max-width: 900px) 92vw, 700px" priority />
 											</Link>

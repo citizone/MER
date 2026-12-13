@@ -155,6 +155,18 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		}
 		const dashboard = this.platform.dashboard(org.id);
 		if (dashboard.settingsPublished && dashboard.siteKey === SITE_KEY) {
+			// Still run the idempotent seed: it creates any newly shipped
+			// defaults and repairs legacy article covers in place, so a
+			// plain deploy (no manual seed) refreshes the public site.
+			// Admin-edited records are never overwritten.
+			const seeded = this.platform.seedDefaults(org.id, {
+				actorId: "mer-platform-bootstrap",
+			});
+			if (seeded.created > 0 || seeded.repaired > 0) {
+				this.logger.log(
+					`[mer-platform] Default content refreshed for org ${org.slug}: ${seeded.created} created, ${seeded.repaired} legacy covers repaired.`,
+				);
+			}
 			this.logger.log(
 				`[mer-platform] Public site "${SITE_KEY}" verified for org ${org.slug}: published v${dashboard.publishedVersion}, inbox ${dashboard.submissionCounts.total} submissions (${dashboard.submissionCounts.byStatus.new ?? 0} new).`,
 			);

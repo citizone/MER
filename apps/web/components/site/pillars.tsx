@@ -1080,13 +1080,13 @@ function TechArticles() {
 						<li key={article.slug}>
 							<article className={pillar.card}>
 								<Link href={`/bai-viet/${article.slug}`} aria-label={article.title}>
-									<span className={pillar.cardMedia}>
+									<span className={`${pillar.cardMedia} ${pillar.articleMedia}`}>
 										{/* eslint-disable-next-line @next/next/no-img-element */}
 										<img
 											src={article.coverImageUrl || TECH_IMAGE}
 											alt={article.title}
 											width={800}
-											height={600}
+											height={500}
 											loading="lazy"
 										/>
 									</span>

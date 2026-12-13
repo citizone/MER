@@ -337,14 +337,36 @@ export interface MerPlatformArticle {
 	sortOrder: number;
 }
 
+/**
+ * Legacy shipped covers were square/portrait posters with baked-in
+ * headline text that cropped in wide cards (blurred side bands, cut
+ * headlines). The seed repairs them in the database on deploy; this
+ * map is the render-side safety net for any record not yet repaired,
+ * so visitors never see the old posters. Admin-chosen covers (any
+ * other URL) pass through untouched.
+ */
+const LEGACY_ARTICLE_COVERS: Record<string, string> = {
+	"/images/mer-fanpage-kho-lech-that-thoat.svg":
+		"/images/mer-wide-pain-warehouse-loss.svg",
+	"/images/mer-poster-backend.svg": "/images/mer-wide-img-figma-code.svg",
+	"/images/mer-wide-poster-backend.svg":
+		"/images/mer-wide-img-figma-code.svg",
+	"/images/mer-day13-noi-that-bao-gia.svg":
+		"/images/mer-wide-hq-estimator.svg",
+	"/images/mer-wide-day13-noi-that-bao-gia.svg":
+		"/images/mer-wide-hq-estimator.svg",
+	"/images/mer-fanpage-sot-inbox.svg":
+		"/images/mer-wide-pain-saigon-consult.svg",
+};
+
 function articleCover(item: MerPlatformItem): string {
 	const data = item.data ?? {};
-	return (
+	const cover =
 		text(data.coverImageUrl) ||
 		text(data.imageUrl) ||
 		text(data.coverUrl) ||
-		text(data.image)
-	);
+		text(data.image);
+	return LEGACY_ARTICLE_COVERS[cover] ?? cover;
 }
 
 function toArticle(item: MerPlatformItem): MerPlatformArticle | null {

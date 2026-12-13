@@ -73,6 +73,46 @@ test("setting -> publish -> public API -> frontend content changes", () => {
 	assert.ok(String(seo.title).length > 0);
 });
 
+test("seed repairs legacy poster article covers, keeps admin covers", () => {
+	const svc = service();
+	const org = randomUUID();
+	svc.seedDefaults(org);
+	const articles = () =>
+		svc.listItems(org, { kind: "article", pageSize: 50 }).items;
+	const bySlug = (slug: string, locale: string) =>
+		articles().find((row) => row.slug === slug && row.locale === locale);
+	// Fresh seed already ships wide, text-free covers.
+	assert.equal(
+		bySlug("chuoi-ban-le-mat-kiem-soat-kho-tien-cong-no", "vi")?.data.coverImageUrl,
+		"/images/mer-wide-pain-warehouse-loss.svg",
+	);
+	// Simulate production records seeded with the old posters (vi + en),
+	// plus an admin-chosen cover on another article.
+	for (const locale of ["vi", "en"]) {
+		const row = bySlug("code-tay-theo-figma-khac-gi-wordpress", locale)!;
+		svc.updateItem(org, row.id, {
+			data: { ...row.data, coverImageUrl: "/images/mer-poster-backend.svg" },
+		});
+	}
+	const custom = bySlug("uoc-tinh-chi-phi-website-dung-cach", "vi")!;
+	svc.updateItem(org, custom.id, {
+		data: { ...custom.data, coverImageUrl: "/images/admin-chosen-cover.svg", tags: ["keep-me"] },
+	});
+	const result = svc.seedDefaults(org);
+	assert.equal(result.created, 0);
+	assert.equal(result.repaired, 2, "both locales repaired");
+	for (const locale of ["vi", "en"]) {
+		const row = bySlug("code-tay-theo-figma-khac-gi-wordpress", locale)!;
+		assert.equal(row.data.coverImageUrl, "/images/mer-wide-img-figma-code.svg");
+		assert.ok(row.data.category, "other data keys preserved");
+		assert.equal(row.data.authorLabel, "MER Team");
+	}
+	const kept = bySlug("uoc-tinh-chi-phi-website-dung-cach", "vi")!;
+	assert.equal(kept.data.coverImageUrl, "/images/admin-chosen-cover.svg", "admin cover untouched");
+	assert.deepEqual(kept.data.tags, ["keep-me"]);
+	assert.equal(svc.seedDefaults(org).repaired, 0, "repair is idempotent");
+});
+
 test("frontend fallback is exact when the API content is absent", () => {
 	const resolved = resolveMerPlatformContent(fallback, null, "vi");
 	assert.equal(resolved.fromApi, false);

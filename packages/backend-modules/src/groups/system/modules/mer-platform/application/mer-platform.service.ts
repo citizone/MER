@@ -496,17 +496,43 @@ export class MerPlatformService {
 	seedDefaults(
 		tenantId: string,
 		options: MerPlatformCallOptions = {},
-	): { created: number; skipped: number; publishedVersion: number } {
+	): { created: number; skipped: number; repaired: number; publishedVersion: number } {
 		const tenant = this.tenant(tenantId);
 		const settings = this.ensureSettings(tenant);
 		if (!settings.published) this.publishSettings(tenant, options);
 		let created = 0;
 		let skipped = 0;
+		let repaired = 0;
 		for (const seed of seedItems()) {
-			const exists = this.store
+			const existing = this.store
 				.listItems(tenant)
-				.some((item) => item.kind === seed.kind && item.locale === seed.locale && item.slug === seed.slug);
-			if (exists) {
+				.find((item) => item.kind === seed.kind && item.locale === seed.locale && item.slug === seed.slug);
+			if (existing) {
+				// Cover repair: shipped articles once seeded square/portrait
+				// poster artwork with baked-in headline text, which cropped
+				// badly in wide cards. Swap ONLY those known legacy posters
+				// for the wide illustration; a cover an admin chose in the
+				// admin is never overwritten, and every other data key
+				// (category, author, tags, custom fields) is preserved.
+				const legacyCovers = LEGACY_ARTICLE_COVERS[String(seed.slug)];
+				const seedCover = (seed.data as Record<string, unknown> | undefined)?.coverImageUrl;
+				const currentCover = existing.data?.coverImageUrl;
+				if (
+					seed.kind === "article" &&
+					legacyCovers &&
+					typeof seedCover === "string" &&
+					typeof currentCover === "string" &&
+					legacyCovers.includes(currentCover) &&
+					currentCover !== seedCover
+				) {
+					this.updateItem(
+						tenant,
+						existing.id,
+						{ data: { ...existing.data, coverImageUrl: seedCover } },
+						options,
+					);
+					repaired += 1;
+				}
 				skipped += 1;
 				continue;
 			}
@@ -516,10 +542,13 @@ export class MerPlatformService {
 			}
 			created += 1;
 		}
-		this.record(tenant, options, "seed.defaults", "settings", tenant, `Seeded ${created} default items (${skipped} already present)`);
+		if (created > 0 || repaired > 0) {
+			this.record(tenant, options, "seed.defaults", "settings", tenant, `Seeded ${created} default items, repaired ${repaired} legacy covers (${skipped} already present)`);
+		}
 		return {
 			created,
 			skipped,
+			repaired,
 			publishedVersion: this.getSettings(tenant).publishedVersion,
 		};
 	}
@@ -1984,6 +2013,19 @@ export class MerPlatformService {
 type SeedItem = MerPlatformItemInput & { seedStatus?: "draft" | "published" };
 
 /**
+ * Legacy shipped article covers (square/portrait posters with baked-in
+ * headline text) by slug. seedDefaults repairs records still pointing
+ * at these to the current wide, text-free cover; anything else is an
+ * admin-chosen cover and stays untouched.
+ */
+const LEGACY_ARTICLE_COVERS: Record<string, readonly string[]> = {
+	"chuoi-ban-le-mat-kiem-soat-kho-tien-cong-no": ["/images/mer-fanpage-kho-lech-that-thoat.svg"],
+	"code-tay-theo-figma-khac-gi-wordpress": ["/images/mer-poster-backend.svg", "/images/mer-wide-poster-backend.svg"],
+	"uoc-tinh-chi-phi-website-dung-cach": ["/images/mer-day13-noi-that-bao-gia.svg", "/images/mer-wide-day13-noi-that-bao-gia.svg"],
+	"dat-lich-tu-van-truoc-khi-lam-website": ["/images/mer-fanpage-sot-inbox.svg"],
+};
+
+/**
  * Shipped-site seed items (vi + en): FAQ, pricing, menu, industry, SEO,
  * pages, articles and draft project scope templates. Idempotent by
  * kind + slug + locale; existing items are never overwritten.
@@ -2074,7 +2116,7 @@ function seedItems(): SeedItem[] {
 			"Retail chains of 3–10 outlets: why stock, cash and debt never agree",
 			"When every branch keeps its own spreadsheet, the owner only sees the loss at month-end. Here is where it breaks and how to bring it into one system.",
 			"The problem is not the staff. When stock, cash and customer debt live in three places, nobody can reconcile daily: inter-branch transfers go unrecorded, credit sales sit in notebooks, cash collected never matches revenue. The durable fix is one system for every outlet: documented stock in/out/transfer, sales that deduct stock immediately, debt tracked per customer and invoice, and end-of-day cash reconciliation per shift. MER builds exactly that flow on its CORE, starting with one measurable pilot branch before rolling out chain-wide.",
-			"/images/mer-fanpage-kho-lech-that-thoat.svg",
+			"/images/mer-wide-pain-warehouse-loss.svg",
 		],
 		[
 			"code-tay-theo-figma-khac-gi-wordpress",
@@ -2084,7 +2126,7 @@ function seedItems(): SeedItem[] {
 			"Hand-coded from Figma vs a WordPress website: what actually differs?",
 			"A clear Frontend/Backend split and an admin built around your real operations — not a theme plus plugins patched over time.",
 			"WordPress is fast in week one and slower by year two: plugins on plugins, updates you fear, fading speed and security that depends on third parties. MER takes the opposite path: a Frontend hand-coded to the approved Figma, a separate Backend over a REST API, and an admin containing only your business functions. Redesigns never touch data, new modules never rebuild the system, and the dev team owns long-term maintenance instead of leaving you alone with plugins.",
-			"/images/mer-poster-backend.svg",
+			"/images/mer-wide-img-figma-code.svg",
 		],
 		[
 			"uoc-tinh-chi-phi-website-dung-cach",
@@ -2094,7 +2136,7 @@ function seedItems(): SeedItem[] {
 			"Estimating a website budget properly: ask scope before price",
 			"The same words 'build me a shop website' can differ tenfold. These are the factors that truly decide the budget.",
 			"A website's price is not its page count. It is the operations behind it: online sales and payments or not, how many stock locations, how complex promotions and debt are, shipping or accounting integrations, and how much legacy data must migrate. MER quotes against an agreed scope: a package by scale, optional modules, and room to trim what you do not need yet — so you know what you pay for and why, instead of one fixed number forcing every need into one mould.",
-			"/images/mer-day13-noi-that-bao-gia.svg",
+			"/images/mer-wide-hq-estimator.svg",
 		],
 		[
 			"dat-lich-tu-van-truoc-khi-lam-website",
@@ -2104,7 +2146,7 @@ function seedItems(): SeedItem[] {
 			"Before building a website: what a 15-minute consultation should settle",
 			"One golden-flow demo of your own operation is worth more than ten feature pages.",
 			"A useful consultation does not recite feature lists. It walks one golden flow from your own business — goods in, sell at the counter, deduct stock, record debt, reconcile at day end — so you see the system handle your real work. From there it settles three things: phase-one scope, the pilot branch or department, and how payback will be measured. MER runs consultations exactly that way, with branch managers and accounting in the room so the decision is not a guess.",
-			"/images/mer-fanpage-sot-inbox.svg",
+			"/images/mer-wide-pain-saigon-consult.svg",
 		],
 	];
 	articles.forEach(

@@ -405,7 +405,7 @@ export const exampleImage: Record<string, SiteImage> = {
 
 export const articleImage: Record<string, SiteImage> = {
 	"backend-chac-website-nhanh-nghia-la-gi": imageBackendServer,
-	"vi-sao-mer-khong-dung-wordpress": imagePosterBackend,
+	"vi-sao-mer-khong-dung-wordpress": imageFigmaCode,
 	"core-pack-nganh-dung-website-khong-xay-lai-admin": imageErpDashboard,
 	"tu-figma-den-ngay-ra-mat": imageDesignFigma,
 	"them-go-module-khong-fork-loi": imageWarehouse,
@@ -425,7 +425,7 @@ export const articleInlineImage: Record<string, SiteImage> = {
 	"backend-chac-website-nhanh-nghia-la-gi": imageErpDashboard,
 	"vi-sao-mer-khong-dung-wordpress": imageDesignFigma,
 	"core-pack-nganh-dung-website-khong-xay-lai-admin": imageMiniSupermarket,
-	"tu-figma-den-ngay-ra-mat": imagePosterLaunch,
+	"tu-figma-den-ngay-ra-mat": imageFigmaCode,
 	"them-go-module-khong-fork-loi": imageBackendServer,
 	"song-ngu-viet-anh-va-tim-kiem-khong-dau": imageClassifieds,
 	"thanh-toan-vi-dien-tu-qr-ngan-hang-doi-soat": imageRetailPos,

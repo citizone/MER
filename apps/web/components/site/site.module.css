@@ -248,6 +248,11 @@ button.chip:hover {
 	object-fit: cover;
 	opacity: 0.92;
 }
+/* Article cards share the wide 16/10 frame everywhere (home,
+   /bai-viet, featured): image fills the frame, no side bands. */
+.articleCardVisual {
+	aspect-ratio: 16 / 10;
+}
 /* Card image is a link to the same destination as the title/CTA. */
 .cardVisualLink { display: block; height: 100%; cursor: pointer; }
 .cardVisualLink img { transition: transform .35s ease, opacity .35s ease; }
@@ -1248,7 +1253,7 @@ button.chip:hover {
 /* Featured article: large card left, compact list right (sample blog) */
 .featuredGrid { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 22px; margin-top: 30px; align-items: stretch; }
 .featuredCard { position: relative; display: flex; flex-direction: column; background: #211a14; border-radius: var(--radius); overflow: hidden; box-shadow: 0 20px 46px rgba(0,0,0,.45); cursor: pointer; }
-.featuredCard .cardVisual { aspect-ratio: 16/9; }
+.featuredCard .cardVisual { aspect-ratio: 16/10; }
 .featuredCard .cardBody h3 { font-size: clamp(1.35rem,2.4vw,1.8rem); }
 .featuredCard h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .featuredCard h3 a:focus-visible::after { outline: 3px solid var(--gold-2); outline-offset: -3px; border-radius: var(--radius); }
