@@ -68,6 +68,13 @@ const MODULE_META = {
   "product-pim": { title: "PIM — Thuộc tính & nội dung", icon: "ri-database-2-line", group: "inventory" },
   "product-seo": { title: "SEO sản phẩm", icon: "ri-search-eye-line", group: "website" },
   omnichannel: { title: "Omnichannel — Đa kênh", icon: "ri-global-line", group: "sales" },
+  "commerce-orders": { title: "Đơn hàng online", icon: "ri-shopping-bag-3-line", group: "sales" },
+  "commerce-cart": { title: "Giỏ hàng", icon: "ri-shopping-cart-line", group: "sales" },
+  "commerce-checkout": { title: "Thanh toán một bước", icon: "ri-bank-card-line", group: "sales" },
+  "commerce-transactions": { title: "Giao dịch", icon: "ri-exchange-dollar-line", group: "sales" },
+  "commerce-promotions": { title: "Khuyến mãi", icon: "ri-coupon-3-line", group: "sales" },
+  "commerce-shipping-tax": { title: "Vận chuyển & Thuế", icon: "ri-truck-line", group: "sales" },
+  "commerce-reviews": { title: "Đánh giá & Yêu thích", icon: "ri-star-line", group: "sales" },
   accounting: { title: "Kế toán", icon: "ri-book-2-line", group: "finance" },
   "finance-receivables": { title: "Công nợ & Tài chính", icon: "ri-money-dollar-circle-line", group: "finance" },
   "integrations-invoicing": { title: "Tích hợp & Hoá đơn điện tử", icon: "ri-links-line", group: "finance" },
@@ -141,7 +148,9 @@ const MODULE_ORDER = [
   // Tổng quan (điều hành + báo cáo)
   "executive-workspace", "reporting-alerts", "bi-budgeting", "strategy-okr",
   // Bán hàng
-  "pos-sales", "omnichannel", "b2b-sales", "social-live-commerce", "trade-in", "fnb-kitchen", "marketing-automation",
+  "pos-sales", "commerce-orders", "commerce-cart", "commerce-checkout", "commerce-transactions",
+  "commerce-promotions", "commerce-shipping-tax", "commerce-reviews",
+  "omnichannel", "b2b-sales", "social-live-commerce", "trade-in", "fnb-kitchen", "marketing-automation",
   // Kho & sản phẩm
   "catalog", "catalog-inventory", "advanced-warehouse", "purchasing", "supplier-portal",
   "logistics-fulfilment", "delivery-cod", "product-pim", "manufacturing-quality", "assets-maintenance",
@@ -182,6 +191,8 @@ const RESOURCE_LABELS = {
   accounts: "Tài khoản",
   "notification-preferences": "Tuỳ chọn thông báo",
   orders: "Đơn hàng",
+  track: "Tra cứu đơn hàng",
+  quote: "Tính phí vận chuyển",
   returns: "Đổi / trả hàng",
   loyalty: "Điểm thưởng & hạng",
   warranty: "Bảo hành",
@@ -543,6 +554,8 @@ const RESOURCE_LABELS = {
 // Resource segment -> kind overrides, per module where the generic
 // heuristic would misclassify. kind: functions | settings | configuration | logs
 const RESOURCE_KIND = {
+  "commerce-shipping-tax": { zones: "settings", methods: "settings", "tax-classes": "settings", quote: "logs", tax: "logs" },
+  "commerce-promotions": { coupons: "settings", promotions: "settings", "flash-sales": "settings" },
   "mer-platform": { settings: "settings", history: "logs" },
   "catalog-inventory": {
     thresholds: "settings",
@@ -676,6 +689,13 @@ const RESOURCE_KIND = {
 const MENU_ALLOWLIST = {
   // Bán hàng
   "pos-sales": ["orders", "shifts", "buy-backs"],
+  "commerce-orders": ["dashboard", "orders"],
+  "commerce-cart": ["dashboard", "carts", "abandoned"],
+  "commerce-checkout": ["dashboard", "sessions"],
+  "commerce-transactions": ["dashboard", "transactions"],
+  "commerce-promotions": ["dashboard", "coupons", "promotions", "flash-sales"],
+  "commerce-shipping-tax": ["dashboard", "zones", "methods", "tax-classes"],
+  "commerce-reviews": ["dashboard", "reviews", "wishlist", "compare"],
   omnichannel: ["orders", "pre-orders", "channels"],
   "b2b-sales": ["quotations", "orders", "invoices", "dealer", "price-list"],
   "social-live-commerce": ["conversations", "live-sessions", "channels", "chatbot-flows"],
@@ -783,6 +803,60 @@ const merPlatformItemsSection = id => ({
 });
 
 const SYNTHETIC_SECTIONS = {
+  // Cart/checkout admin reads live under /admin/* while the derived
+  // segments (carts/sessions) are the public storefront surface; the
+  // sidebar screens are the admin ones, declared synthetically.
+  "commerce-cart": [
+    {
+      id: "dashboard",
+      kind: "functions",
+      sourceSegment: "admin",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/commerce-cart/admin/dashboard", permission: "commerce-cart.read" },
+      ],
+    },
+    {
+      id: "carts",
+      kind: "functions",
+      sourceSegment: "admin",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/commerce-cart/admin/carts", permission: "commerce-cart.read" },
+        { method: "GET", path: "/orgs/:orgId/commerce-cart/admin/carts/:cartId", permission: "commerce-cart.read" },
+      ],
+    },
+    {
+      id: "abandoned",
+      kind: "functions",
+      sourceSegment: "admin",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/commerce-cart/admin/abandoned", permission: "commerce-cart.read" },
+        { method: "POST", path: "/orgs/:orgId/commerce-cart/admin/sweep-abandoned", permission: "commerce-cart.manage" },
+      ],
+    },
+  ],
+  "commerce-checkout": [
+    {
+      id: "dashboard",
+      kind: "functions",
+      sourceSegment: "admin",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/commerce-checkout/admin/dashboard", permission: "commerce-checkout.read" },
+      ],
+    },
+    {
+      id: "sessions",
+      kind: "functions",
+      sourceSegment: "admin",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/commerce-checkout/admin/sessions", permission: "commerce-checkout.read" },
+      ],
+    },
+  ],
   "mer-platform": [
     {
       id: "inbox",
@@ -817,6 +891,27 @@ const SYNTHETIC_SECTIONS = {
 // Per-module label overrides where the shared RESOURCE_LABELS entry is
 // wrong or too generic for that module ("<module>:<section>").
 const MENU_LABEL_OVERRIDES = {
+  "commerce-orders:dashboard": "Tổng quan đơn hàng",
+  "commerce-orders:orders": "Đơn hàng online",
+  "commerce-cart:dashboard": "Tổng quan giỏ hàng",
+  "commerce-cart:carts": "Giỏ hàng",
+  "commerce-cart:abandoned": "Giỏ bỏ quên",
+  "commerce-checkout:dashboard": "Tổng quan thanh toán",
+  "commerce-checkout:sessions": "Phiên thanh toán",
+  "commerce-transactions:dashboard": "Tổng quan giao dịch",
+  "commerce-transactions:transactions": "Giao dịch",
+  "commerce-promotions:dashboard": "Tổng quan khuyến mãi",
+  "commerce-promotions:coupons": "Mã giảm giá",
+  "commerce-promotions:promotions": "Khuyến mãi tự động",
+  "commerce-promotions:flash-sales": "Flash sale",
+  "commerce-shipping-tax:dashboard": "Tổng quan vận chuyển & thuế",
+  "commerce-shipping-tax:zones": "Khu vực giao hàng",
+  "commerce-shipping-tax:methods": "Phương thức giao hàng",
+  "commerce-shipping-tax:tax-classes": "Nhóm thuế",
+  "commerce-reviews:dashboard": "Tổng quan đánh giá",
+  "commerce-reviews:reviews": "Đánh giá sản phẩm",
+  "commerce-reviews:wishlist": "Danh sách yêu thích",
+  "commerce-reviews:compare": "So sánh sản phẩm",
   "reporting-alerts:schedules": "Lịch báo cáo tự động",
   "purchasing:orders": "Đơn mua hàng",
   "purchasing:receipts": "Nhập hàng từ nhà cung cấp",
@@ -885,6 +980,30 @@ function kindFor(slug, segment) {
 
 // Vietnamese menu label/title -> English (fallback data + en.json).
 const LABEL_EN = {
+  "Tra cứu đơn hàng": "Order tracking",
+  "Tính phí vận chuyển": "Shipping quote",
+  "Đơn hàng online": "Online orders",
+  "Giỏ hàng": "Cart",
+  "Thanh toán một bước": "One-step checkout",
+  "Giao dịch": "Transactions",
+  "Khuyến mãi": "Promotions",
+  "Vận chuyển & Thuế": "Shipping & Tax",
+  "Đánh giá & Yêu thích": "Reviews & Wishlist",
+  "Tổng quan đơn hàng": "Orders overview",
+  "Tổng quan giỏ hàng": "Cart overview",
+  "Giỏ bỏ quên": "Abandoned carts",
+  "Tổng quan giao dịch": "Transactions overview",
+  "Tổng quan khuyến mãi": "Promotions overview",
+  "Mã giảm giá": "Coupons",
+  "Khuyến mãi tự động": "Automatic promotions",
+  "Tổng quan vận chuyển & thuế": "Shipping & tax overview",
+  "Khu vực giao hàng": "Shipping zones",
+  "Phương thức giao hàng": "Shipping methods",
+  "Nhóm thuế": "Tax classes",
+  "Tổng quan đánh giá": "Reviews overview",
+  "Đánh giá sản phẩm": "Product reviews",
+  "Danh sách yêu thích": "Wishlist",
+  "So sánh sản phẩm": "Product compare",
   "AI Copilot": "AI Copilot",
   "API Headless": "Headless API",
   "API keys": "API keys",
@@ -1445,8 +1564,9 @@ const modules = Object.keys(inventory).map(slug => {
   const suppressed = new Set(
     synthetics.filter(x => x.suppressSource).map(x => x.sourceSegment)
   );
+  const syntheticIds = new Set(synthetics.map(x => x.id));
   const submenus = [...groups.entries()]
-    .filter(([segment]) => !suppressed.has(segment))
+    .filter(([segment]) => !suppressed.has(segment) && !syntheticIds.has(segment))
     .map(([segment, rs]) => {
     const labelVi =
       MENU_LABEL_OVERRIDES[`${slug}:${segment}`] || RESOURCE_LABELS[segment] || segment;

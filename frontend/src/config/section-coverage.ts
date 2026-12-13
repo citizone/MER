@@ -63,7 +63,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "platform-core": ["modules", "site-modules", "flags", "history", "lifecycle"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
-  "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "settings", "history"],
+  "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "tech-products", "food-items", "classified-listings", "settings", "history"],
   "website-packs": ["blueprints", "provision"],
   "customization-engine": ["objects", "fields", "rules", "versions"],
   "headless-api": ["keys"],
@@ -75,6 +75,13 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "payment-gateways": ["dashboard", "providers", "connections", "transactions", "refunds", "webhook-events", "reconciliation", "settings", "simulator"],
   "wallet-payments": ["dashboard", "providers", "connections", "sessions", "transactions", "refunds", "settings"],
   "bank-qr-payments": ["dashboard", "providers", "connections", "banks", "sessions", "transactions", "refunds", "reconciliation", "settings"],
+  "commerce-cart": ["dashboard", "carts", "abandoned"],
+  "commerce-checkout": ["dashboard", "sessions"],
+  "commerce-orders": ["dashboard", "orders"],
+  "commerce-transactions": ["dashboard", "transactions", "orders"],
+  "commerce-shipping-tax": ["dashboard", "zones", "methods", "tax-classes"],
+  "commerce-promotions": ["dashboard", "coupons", "promotions", "flash-sales"],
+  "commerce-reviews": ["dashboard", "reviews", "wishlist", "compare"],
 };
 
 /**

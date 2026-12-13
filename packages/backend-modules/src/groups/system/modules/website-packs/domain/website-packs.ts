@@ -166,7 +166,7 @@ export const NEWS_BLUEPRINT: WebsiteBlueprint = {
 				"mo-ta": "Đây là bài viết mẫu được tạo tự động khi dựng site từ blueprint tin tức.",
 				"noi-dung":
 					"<p>Chào mừng bạn đến với trang tin. Nội dung này được seed từ blueprint <strong>news</strong> của MER Platform; biên tập viên có thể sửa hoặc xóa trong admin dùng chung.</p>",
-				"anh-bia": "https://cdn.example.vn/news/chao-mung.jpg",
+				"anh-bia": "https://mercms.shop/images/mer-wide-img-newsroom.svg",
 				"tac-gia": "Ban biên tập",
 				"chuyen-muc": "thoi-su",
 				"noi-bat": true,
@@ -303,7 +303,7 @@ export const ECOMMERCE_BLUEPRINT: WebsiteBlueprint = {
 			slug: "khuyen-mai-ra-mat",
 			title: "Khuyến mãi ra mắt — giảm đến 30%",
 			fields: {
-				anh: "https://cdn.example.vn/shop/banner-ra-mat.jpg",
+				anh: "https://mercms.shop/images/mer-wide-img-ecommerce-packing.svg",
 				"lien-ket": "/san-pham",
 				"thu-tu": 1,
 				"hien-thi": true,
@@ -315,7 +315,7 @@ export const ECOMMERCE_BLUEPRINT: WebsiteBlueprint = {
 			title: "Chăm sóc da",
 			fields: {
 				"mo-ta": "Kiến thức và sản phẩm chăm sóc da mỗi ngày.",
-				anh: "https://cdn.example.vn/shop/cham-soc-da.jpg",
+				anh: "https://mercms.shop/images/mer-img-cosmetics.svg",
 				"thu-tu": 1,
 			},
 		},
@@ -327,7 +327,7 @@ export const ECOMMERCE_BLUEPRINT: WebsiteBlueprint = {
 				"mo-ta": "Bài blog mẫu được seed từ blueprint ecommerce để nghiệm thu trang blog.",
 				"noi-dung":
 					"<p>Làm sạch, dưỡng ẩm và chống nắng là ba bước nền tảng. Nội dung mẫu này có thể sửa hoặc xóa trong admin dùng chung.</p>",
-				"anh-bia": "https://cdn.example.vn/shop/blog-cham-soc-da.jpg",
+				"anh-bia": "https://mercms.shop/images/mer-wide-img-cosmetics.svg",
 				"tac-gia": "Đội ngũ nội dung",
 			},
 		},

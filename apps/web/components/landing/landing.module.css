@@ -1446,7 +1446,7 @@
 	font-size: 3.4rem;
 	font-weight: 900;
 	line-height: 1;
-	color: rgba(214, 169, 79, 0.28);
+	color: rgba(146, 98, 32, 0.72);
 	margin-bottom: 10px;
 }
 .process h3 { margin-top: 0; }
@@ -1604,10 +1604,10 @@ a.btnGold.btnGold, button.btnGold.btnGold { color: #2a1706; }
   .whyCardLink img { height: 132px; }
 }
 
-/* Ten-item header (MER Tech + MER Market added): hamburger menu
-   from 1240px down, matching the mega-menu accordion breakpoint
-   in site.module.css. The inbox CTA stays visible. */
-@media (max-width: 1240px) {
+/* Six-item header: hamburger menu from 1100px down, matching the
+   mega-menu accordion breakpoint in site.module.css. The inbox
+   CTA stays visible. */
+@media (max-width: 1100px) {
 	.menuBtn {
 		display: flex;
 	}

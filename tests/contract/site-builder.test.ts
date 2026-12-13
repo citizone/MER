@@ -237,3 +237,47 @@ test("SITE-05: figma handover carries tokens, CSS variables and checklist", () =
 		handover.sampleDataEndpoints.some((e) => e.includes("public/sites/resolve")),
 	);
 });
+
+test("SITE-01: updateSite renames code in place, blocks duplicate/invalid code", () => {
+	const { sites } = makeStack();
+	const legacy = sites.createSite(TENANT_A, {
+		code: "seed-ext-site",
+		name: "Website seed mở rộng",
+		domains: ["seed-ext-1234.example.vn"],
+		primaryDomain: "seed-ext-1234.example.vn",
+	});
+	const renamed = sites.updateSite(TENANT_A, legacy.id, {
+		code: "mer-platform",
+		name: "MER Platform",
+		domains: ["mercms.shop"],
+		primaryDomain: "mercms.shop",
+		branding: { appName: "MER Platform" },
+	});
+	assert.equal(renamed.id, legacy.id);
+	assert.equal(renamed.code, "mer-platform");
+	assert.deepEqual(renamed.domains, ["mercms.shop"]);
+	assert.deepEqual(
+		sites.listSites(TENANT_A).map((s) => s.code),
+		["mer-platform"],
+	);
+	const other = sites.createSite(TENANT_A, {
+		code: "wecons",
+		name: "WECONS",
+		domains: ["wecons.vn"],
+	});
+	throwsCode(
+		() => sites.updateSite(TENANT_A, other.id, { code: "mer-platform" }),
+		"SITE_CODE_DUPLICATE",
+	);
+	throwsCode(
+		() => sites.updateSite(TENANT_A, other.id, { code: "Bad Code!" }),
+		"VALIDATION_FAILED",
+	);
+	// Same code in another tenant stays allowed (tenant-unique only).
+	const foreign = sites.createSite(TENANT_B, {
+		code: "mer-platform",
+		name: "Tenant khác",
+		domains: ["tenant-khac.vn"],
+	});
+	assert.equal(foreign.code, "mer-platform");
+});

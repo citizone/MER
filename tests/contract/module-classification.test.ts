@@ -132,7 +132,19 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 		listModulesByFolder("ecommerce")
 			.map((entry) => entry.slug)
 			.sort(),
-		["catalog", "omnichannel", "product-pim", "product-seo"],
+		[
+			"catalog",
+			"commerce-cart",
+			"commerce-checkout",
+			"commerce-orders",
+			"commerce-promotions",
+			"commerce-reviews",
+			"commerce-shipping-tax",
+			"commerce-transactions",
+			"omnichannel",
+			"product-pim",
+			"product-seo",
+		],
 	);
 	// Batch-1 + batch-2 folders: supply, sales and finance hold both batches.
 	assert.deepEqual(

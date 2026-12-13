@@ -58,6 +58,7 @@ import RealEstateSection from "@/components/mer/platform/RealEstateSection";
 import ClassifiedsSection from "@/components/mer/platform/ClassifiedsSection";
 import PaymentsSection from "@/components/mer/payments/PaymentsSection";
 import NotificationsSection from "@/components/mer/notifications/NotificationsSection";
+import CommerceSection from "@/components/mer/commerce/CommerceSection";
 import GenericSectionView from "@/components/mer/GenericSectionView";
 import { isSectionHandled } from "@/config/section-coverage";
 import { findSubmenu } from "@/config/module-menus";
@@ -262,6 +263,27 @@ export default async function ModuleSectionPage({
   }
   if (slug === "notifications") {
     return <NotificationsSection section={section} />;
+  }
+  if (slug === "commerce-cart") {
+    return <CommerceSection module="commerce-cart" section={section} />;
+  }
+  if (slug === "commerce-checkout") {
+    return <CommerceSection module="commerce-checkout" section={section} />;
+  }
+  if (slug === "commerce-orders") {
+    return <CommerceSection module="commerce-orders" section={section} />;
+  }
+  if (slug === "commerce-transactions") {
+    return <CommerceSection module="commerce-transactions" section={section} />;
+  }
+  if (slug === "commerce-shipping-tax") {
+    return <CommerceSection module="commerce-shipping-tax" section={section} />;
+  }
+  if (slug === "commerce-promotions") {
+    return <CommerceSection module="commerce-promotions" section={section} />;
+  }
+  if (slug === "commerce-reviews") {
+    return <CommerceSection module="commerce-reviews" section={section} />;
   }
   return (
     <GenericSectionView module={found.module} submenu={found.submenu} />

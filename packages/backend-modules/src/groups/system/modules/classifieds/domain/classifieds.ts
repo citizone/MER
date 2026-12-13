@@ -264,7 +264,7 @@ export const CLASSIFIEDS_BLUEPRINT: WebsiteBlueprint = {
 			slug: "dang-tin-mien-phi",
 			title: "Đăng tin miễn phí — tiếp cận hàng nghìn người mua",
 			fields: {
-				anh: "https://cdn.example.vn/classifieds/banner-dang-tin.jpg",
+				anh: "https://mercms.shop/images/mer-wide-img-classifieds.svg",
 				"lien-ket": "/dang-tin",
 				"thu-tu": 1,
 				"hien-thi": true,
@@ -280,7 +280,7 @@ export const CLASSIFIEDS_BLUEPRINT: WebsiteBlueprint = {
 				"noi-dung":
 					"<p>Tin có ảnh rõ nét, giá minh bạch và mô tả đầy đủ luôn được duyệt nhanh và nhiều người xem hơn. Nội dung mẫu này có thể sửa hoặc xóa trong admin dùng chung.</p>",
 				"anh-bia":
-					"https://cdn.example.vn/classifieds/blog-meo-dang-tin.jpg",
+					"https://mercms.shop/images/mer-img-classifieds.svg",
 				"tac-gia": "Đội ngũ vận hành",
 			},
 		},

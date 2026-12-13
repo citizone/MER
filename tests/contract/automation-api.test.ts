@@ -176,3 +176,37 @@ test("outbox fan-out: registerOutboxHandlers delivers appended events", async ()
 	assert.equal(deliveries.items[0]?.eventType, "pos.order-completed");
 	assert.equal(deliveries.items[0]?.status, "succeeded");
 });
+
+test("webhooks: updateSubscription re-points URL in place, keeps secret hash", () => {
+	const s = makeStack();
+	const legacy = s.aut.createSubscription(TENANT_A, {
+		url: "https://example.vn/seed-ext-webhook",
+		eventTypes: ["pos.order-completed"],
+		secret: "whsec-legacy",
+	});
+	const updated = s.aut.updateSubscription(TENANT_A, legacy.id, {
+		url: "https://api.mercms.shop/api/v1/health",
+	});
+	assert.equal(updated.id, legacy.id);
+	assert.equal(updated.url, "https://api.mercms.shop/api/v1/health");
+	assert.equal(updated.secretHash, legacy.secretHash);
+	assert.deepEqual(updated.eventTypes, ["pos.order-completed"]);
+	throwsCode(
+		() => s.aut.updateSubscription(TENANT_A, legacy.id, { url: "ftp://x.vn" }),
+		"WEBHOOK_URL_INVALID",
+	);
+	throwsCode(
+		() =>
+			s.aut.updateSubscription(TENANT_A, legacy.id, {
+				eventTypes: ["khong-ton-tai"],
+			}),
+		"UNKNOWN_EVENT_TYPE",
+	);
+	throwsCode(
+		() =>
+			s.aut.updateSubscription(TENANT_B, legacy.id, {
+				url: "https://api.mercms.shop/api/v1/health",
+			}),
+		"SUBSCRIPTION_NOT_FOUND",
+	);
+});

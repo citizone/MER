@@ -50,6 +50,8 @@ export interface CreateSiteInput {
 }
 
 export interface UpdateSiteInput {
+	/** Rename the tenant-unique slug (seed migration off legacy codes). */
+	code?: unknown;
 	name?: unknown;
 	domains?: unknown;
 	primaryDomain?: unknown;
@@ -204,6 +206,10 @@ export class SiteBuilderService {
 		const site = this.getSite(tenantId, siteId);
 		const v = new FieldValidator();
 		const next: Site = { ...site, updatedAt: Date.now() };
+		if (input.code !== undefined) {
+			const code = this.parseCode(input.code, v);
+			if (code) next.code = code;
+		}
 		if (input.name !== undefined) {
 			const name = this.parseName(input.name, v);
 			if (name) next.name = name;
@@ -235,6 +241,19 @@ export class SiteBuilderService {
 			next.modules = this.parseModules(input.modules, v);
 		}
 		v.throwIfInvalid();
+		if (
+			next.code !== site.code &&
+			this.store
+				.listByTenant(site.tenantId)
+				.some((other) => other.id !== site.id && other.code === next.code)
+		) {
+			throw new ApiError(
+				"SITE_CODE_DUPLICATE",
+				`Site code ${next.code} already exists in this tenant`,
+				409,
+				{ code: next.code },
+			);
+		}
 		this.assertDomainsFree(next.domains, site.id);
 		this.store.update(next);
 		this.audit(site.tenantId, options, "site.updated", next);

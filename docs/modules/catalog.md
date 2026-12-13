@@ -56,7 +56,7 @@ Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng
 ## Phụ thuộc
 
 - Phụ thuộc: không có
-- Module khác phụ thuộc vào module này: [product-seo](product-seo.md), [catalog-inventory](catalog-inventory.md), [pos-sales](pos-sales.md), [product-pim](product-pim.md)
+- Module khác phụ thuộc vào module này: [product-seo](product-seo.md), [catalog-inventory](catalog-inventory.md), [pos-sales](pos-sales.md), [product-pim](product-pim.md), [commerce-cart](commerce-cart.md), [commerce-shipping-tax](commerce-shipping-tax.md), [commerce-promotions](commerce-promotions.md), [commerce-reviews](commerce-reviews.md)
 
 ## Vị trí code & test
 

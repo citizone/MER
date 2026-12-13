@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-module dashboard curation for all 60 modules.
+// Per-module dashboard curation for all 67 modules.
 //
 // Each entry names the module's business list sections (submenu ids from
 // src/config/module-menus.ts, the generated source of truth) whose real
@@ -163,4 +163,13 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
   },
   "release-progress": { sources: ["releases", "gate-templates"] },
   notifications: { sources: ["notifications"] },
+  // Commerce dashboards read the admin list surfaces (cart/checkout
+  // synthetic sections declare the /admin/* GETs).
+  "commerce-cart": { sources: ["carts", "abandoned"], attention: ["abandoned"] },
+  "commerce-checkout": { sources: ["sessions"], attention: ["open"] },
+  "commerce-orders": { sources: ["orders"], attention: ["pending"] },
+  "commerce-transactions": { sources: ["transactions"], attention: ["pending", "failed"] },
+  "commerce-shipping-tax": { sources: ["zones", "methods", "tax-classes"] },
+  "commerce-promotions": { sources: ["coupons", "promotions", "flash-sales"] },
+  "commerce-reviews": { sources: ["reviews"], attention: ["pending"] },
 };

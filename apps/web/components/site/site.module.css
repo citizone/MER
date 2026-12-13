@@ -1074,10 +1074,10 @@ button.chip:hover {
 
 /* Mega-menu / submenu (desktop) + accordion (mobile) */
 .megaNav { position: static; }
-.megaList { display: flex; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0; font-size: .88rem; }
+.megaList { display: flex; align-items: center; gap: 30px; list-style: none; margin: 0; padding: 0; font-size: .98rem; font-weight: 700; }
 .megaItem { position: static; }
 .megaTop { display: inline-flex; align-items: center; gap: 1px; }
-.megaChevron { border: 0; background: transparent; color: var(--gold-2); font: inherit; font-size: .8rem; cursor: pointer; padding: 8px 3px; min-height: 36px; transition: transform .18s ease; }
+.megaChevron { border: 0; background: transparent; color: var(--gold-2); font: inherit; font-size: .8rem; cursor: pointer; padding: 8px 6px; margin-inline: -4px; min-width: 28px; min-height: 44px; transition: transform .18s ease; }
 .megaChevronOpen { transform: rotate(180deg); }
 .megaPanel { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 10px); width: min(1180px, calc(100vw - 32px)); background: #1a120b; color: #f7ead2; border-radius: 0 0 26px 26px; box-shadow: 0 36px 80px rgba(0,0,0,.55); padding: 20px 30px 30px; opacity: 0; visibility: hidden; pointer-events: none; z-index: 80; white-space: normal; }
 .megaPanelOpen { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); transition: opacity .16s ease, transform .16s ease; }
@@ -1089,7 +1089,7 @@ button.chip:hover {
 .megaColumns { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)) 270px; gap: 30px; align-items: stretch; }
 .megaColumns2 { grid-template-columns: repeat(2, minmax(0,1fr)) 270px; }
 .megaColumn ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.megaHeading { margin: 0 0 12px; font-size: .74rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; color: #a8742a; }
+.megaHeading { margin: 0 0 12px; font-size: .74rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; color: #d9a94f; }
 .megaColumn a { display: grid; gap: 1px; padding: 7px 10px; margin-inline: -10px; border-radius: 12px; color: #f7ead2; font-weight: 650; font-size: .93rem; line-height: 1.35; text-decoration: none; border-bottom: 0 !important; }
 .megaColumn a:hover, .megaColumn a:focus-visible { background: rgba(232,196,118,.14); color: #fff3da; }
 .megaColumn a small { color: #c9b48c; font-weight: 550; font-size: .8rem; line-height: 1.4; }
@@ -1320,8 +1320,6 @@ button.chip:hover {
 .contactDark > div > p:first-child { color: #e8c476; }
 
 /* Header one-touch demo entry: desktop only (mobile uses MobileCta). */
-.headerDemoBtn { padding: 10px 18px; }
-@media (max-width: 1320px) { .headerDemoBtn { display: none; } }
 
 .articleDemoBtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 
@@ -1587,9 +1585,9 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
   .cardGrid .metaLine > * { white-space: normal; }
 }
 
-/* Ten-item header (MER Tech + MER Market added): switch to the
-   accordion menu earlier so the bar never overflows. */
-@media (max-width: 1240px) {
+/* Six-item header: accordion menu below 1100px so the bar never
+   overflows and every item keeps a comfortable tap target. */
+@media (max-width: 1100px) {
   .megaList { flex-direction: column; align-items: stretch; gap: 2px; max-height: calc(100dvh - 90px); overflow-y: auto; padding-bottom: 12px; font-size: 1rem; }
   .megaItem { border-bottom: 1px solid rgba(232,196,118,.16); }
   .megaItem > a, .megaTop { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }

@@ -70,7 +70,7 @@ Lõi thanh toán dùng chung cho MER: quản lý kết nối cổng thanh toán,
 ## Phụ thuộc
 
 - Phụ thuộc: [accounting](accounting.md), [finance-receivables](finance-receivables.md)
-- Module khác phụ thuộc vào module này: [wallet-payments](wallet-payments.md), [bank-qr-payments](bank-qr-payments.md)
+- Module khác phụ thuộc vào module này: [wallet-payments](wallet-payments.md), [bank-qr-payments](bank-qr-payments.md), [commerce-transactions](commerce-transactions.md)
 
 ## Vị trí code & test
 

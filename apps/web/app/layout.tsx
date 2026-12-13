@@ -41,11 +41,6 @@ const playfairDisplay = Playfair_Display({
 const GOOGLE_TAG = `(function () {
     var host = window.location.hostname;
     if (host !== "mercms.shop" && !host.endsWith(".mercms.shop")) return;
-    var script = document.createElement("script");
-    script.async = true;
-    script.src =
-        "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
-    document.head.appendChild(script);
     window.dataLayer = window.dataLayer || [];
     function gtag() {
         window.dataLayer.push(arguments);
@@ -53,6 +48,21 @@ const GOOGLE_TAG = `(function () {
     window.gtag = gtag;
     gtag("js", new Date());
     gtag("config", "G-SS0HEQPR5S");
+    // Load gtag.js when the browser is idle (or after 2.5s) so its
+    // ~180KiB never competes with first paint; events queue in
+    // dataLayer meanwhile and flush once the script arrives.
+    var load = function () {
+        var script = document.createElement("script");
+        script.async = true;
+        script.src =
+            "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
+        document.head.appendChild(script);
+    };
+    if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(load, { timeout: 2500 });
+    } else {
+        window.setTimeout(load, 2500);
+    }
 })();`;
 
 /**

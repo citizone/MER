@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **60 module** thuộc **8 nhóm (A–H)**, tổng **1399 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **67 module** thuộc **8 nhóm (A–H)**, tổng **1498 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -17,8 +17,8 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | A | Điều hành & chiến lược | Ban điều hành theo dõi mục tiêu/OKR, chỉ số tổng hợp và tiến độ phát hành để ra quyết định. | 3 | 50 |
 | B | Nhân sự | Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất. | 2 | 82 |
 | C | Tài chính & kế toán | Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính. | 6 | 126 |
-| D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 11 | 257 |
-| E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 9 | 236 |
+| D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 15 | 299 |
+| E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 12 | 293 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
 | G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 319 |
 | H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 176 |
@@ -55,13 +55,17 @@ Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài 
 | [Payment Gateways — Cổng thanh toán](modules/payment-gateways.md) | extended | 26 | Lõi thanh toán dùng chung cho MER: quản lý kết nối cổng thanh toán, giao dịch, hoàn tiền, webhook và đối soát cho mọi kênh bán, để module ví và ngân hàng/QR dùng chung một máy trạng thái thay vì nhân bản logic. |
 | [Wallet Payments — Ví điện tử](modules/wallet-payments.md) | extended | 12 | Thanh toán ví điện tử cho checkout/POS/đơn hàng qua MoMo và ZaloPay theo đúng giao thức sandbox/production chính thức, dùng chung lõi payment-gateways. |
 
-### Nhóm D — Bán hàng & khách hàng (11 module)
+### Nhóm D — Bán hàng & khách hàng (15 module)
 
 Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD).
 
 | Module | Tier | Route | Nhiệm vụ |
 | --- | --- | ---: | --- |
 | [B2B Sales — Bán sỉ B2B](modules/b2b-sales.md) | core | 21 | Quản lý bán hàng doanh nghiệp theo thỏa thuận, từ báo giá, giao hàng đến hóa đơn công nợ và theo dõi thanh toán. |
+| [Commerce Cart — Commerce Cart — Giỏ hàng](modules/commerce-cart.md) | core | 15 | Giỏ hàng kiểu Botble cho khách vãng lai và khách hàng: thêm/sửa/xóa dòng, coupon, gộp giỏ khi đăng nhập, giỏ bỏ quên và khôi phục. |
+| [Commerce Checkout — Commerce Checkout — Thanh toán một bước](modules/commerce-checkout.md) | core | 7 | Thanh toán một bước kiểu Botble: thông tin khách, địa chỉ, vận chuyển và thanh toán trên một trang, đặt hàng chống trùng. |
+| [Commerce Orders — Commerce Orders — Đơn hàng online](modules/commerce-orders.md) | core | 11 | Quản lý đơn hàng online kiểu Botble: vòng đời trạng thái, vận đơn, đổi/trả, hủy đơn và dashboard doanh thu. |
+| [Commerce Transactions — Commerce Transactions — Giao dịch](modules/commerce-transactions.md) | core | 9 | Sổ giao dịch gắn đơn hàng kiểu Botble: thu tiền, hoàn tiền, thu COD, đối soát và liên kết cổng thanh toán. |
 | [Customer CRM — CRM — Khách hàng](modules/customer-crm.md) | core | 32 | Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên hệ, phân khúc, điểm thưởng, hạng thành viên và lịch sử mua hàng. |
 | [Customer Self-Service — Cổng khách hàng](modules/customer-self-service.md) | extended | 20 | Cung cấp cổng tự phục vụ để khách hàng chỉ xem và thao tác trên dữ liệu của chính mình, gồm đơn hàng, điểm thưởng, bảo hành và lịch hẹn. |
 | [Delivery & COD — Giao hàng & COD](modules/delivery-cod.md) | extended | 26 | Quản lý chặng giao cuối cho đơn POS, B2B và đa kênh, kèm bằng chứng giao hàng và dòng tiền COD của từng shipper. |
@@ -73,7 +77,7 @@ Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các ngh
 | [Social & Live Commerce — Social & Livestream](modules/social-live-commerce.md) | extended | 30 | Tập trung hội thoại từ mạng xã hội, sàn, livechat và livestream vào một hộp thư để tư vấn, chốt đơn nháp và chăm sóc khách hàng. |
 | [Trade-In & Device Buy-Back — Thu cũ đổi mới](modules/trade-in.md) | extended | 11 | Định giá thiết bị cũ của khách khi mua thiết bị mới, cộng ưu đãi liên quan và thu máy về kho hàng cũ với số tiền phải trả rõ ràng. |
 
-### Nhóm E — Sản phẩm, kho & chuỗi cung ứng (9 module)
+### Nhóm E — Sản phẩm, kho & chuỗi cung ứng (12 module)
 
 Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất.
 
@@ -82,6 +86,9 @@ Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận
 | [Advanced Warehouse — Kho vận nâng cao (WMS)](modules/advanced-warehouse.md) | extended | 27 | Vận hành kho vật lý: hàng nằm ở đâu (khu vực → ô chứa), việc sàn kho còn nợ (cất hàng, lấy hàng) và tồn sổ sách có khớp thực tế không (kiểm kê). Module không giữ số lượng tồn riêng mà đọc trực tiếp sổ tồn kho và xử lý chênh lệch qua sổ đó. |
 | [Catalog & Inventory — Danh mục sản phẩm](modules/catalog.md) | core | 17 | Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng thái) làm nền cho storefront/SEO và các module bán hàng tham chiếu theo mã sản phẩm. Đây là bản ghi chuẩn của hàng hóa bán lẻ, gồm thương hiệu, danh mục, thuộc tính và biến thể. |
 | [Catalog Inventory — Tồn kho](modules/catalog-inventory.md) | core | 37 | Là nguồn sự thật duy nhất về tồn kho vật lý: sổ cái biến động tồn theo SKU và kho, chỉ ghi thêm không sửa. Mọi module dịch chuyển hàng (POS, mua hàng, kho nâng cao) đều đi qua đây để quy tắc tồn khả dụng chỉ tồn tại một nơi và mọi biến động đều truy vết được. |
+| [Commerce Promotions — Commerce Promotions — Khuyến mãi](modules/commerce-promotions.md) | core | 22 | Khuyến mãi bán hàng kiểu Botble: coupon, khuyến mãi tự động và flash sale có kiểm soát lượt dùng, không bán vượt số lượng. |
+| [Commerce Reviews — Commerce Reviews — Đánh giá & Yêu thích](modules/commerce-reviews.md) | core | 17 | Đánh giá sản phẩm, yêu thích và so sánh kiểu Botble để khách tin tưởng và chọn hàng nhanh hơn. |
+| [Commerce Shipping & Tax — Commerce Shipping & Tax — Vận chuyển & Thuế](modules/commerce-shipping-tax.md) | core | 18 | Cấu hình vận chuyển và thuế kiểu Botble cho checkout: vùng, phương thức tính phí, báo giá giao hàng và lớp thuế theo tỉnh. |
 | [Logistics & Fulfilment — Logistics & giao vận](modules/logistics-fulfilment.md) | extended | 30 | Một mô hình vận đơn chung cho mọi hãng vận chuyển: vận đơn tham chiếu đơn bán (POS/đa kênh/thủ công), chọn hãng và dịch vụ qua báo giá cước xác định từ bảng giá, rồi theo hành trình trạng thái chuẩn hóa. Phí vận chuyển báo trước khi gửi và quyết toán sau; tiền COD đối soát theo từng hãng. |
 | [Manufacturing & Quality — Sản xuất & chất lượng](modules/manufacturing-quality.md) | extended | 17 | Sản xuất nhẹ trên nền sổ tồn kho: định mức nguyên vật liệu (BOM), lệnh sản xuất xuất nguyên liệu khi bắt đầu và nhập thành phẩm khi hoàn thành, cùng cổng kiểm tra chất lượng giữ lô hàng không đạt khỏi kệ bán. |
 | [Product PIM — PIM — Thuộc tính & nội dung](modules/product-pim.md) | core | 41 | Quản lý mọi nội dung khách hàng đọc về sản phẩm: mô tả ngắn/dài, thuộc tính có cấu trúc theo danh mục và tham chiếu media, được kiểm soát bằng điểm đầy đủ và quy trình biên tập để chỉ nội dung đã duyệt mới ra storefront. |

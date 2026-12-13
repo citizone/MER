@@ -72,7 +72,7 @@ Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên h
 ## Phụ thuộc
 
 - Phụ thuộc: không có
-- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [b2b-sales](b2b-sales.md), [services-booking](services-booking.md), [marketing-automation](marketing-automation.md), [support-warranty](support-warranty.md), [trade-in](trade-in.md), [social-live-commerce](social-live-commerce.md), [customer-self-service](customer-self-service.md)
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [b2b-sales](b2b-sales.md), [services-booking](services-booking.md), [marketing-automation](marketing-automation.md), [support-warranty](support-warranty.md), [trade-in](trade-in.md), [social-live-commerce](social-live-commerce.md), [customer-self-service](customer-self-service.md), [commerce-orders](commerce-orders.md)
 
 ## Vị trí code & test
 

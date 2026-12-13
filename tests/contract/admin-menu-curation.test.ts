@@ -161,14 +161,16 @@ test("menu: professional ERP groups, every module curated", () => {
 	for (const mod of menus) {
 		const count = mod.submenus.filter((sub) => sub.inMenu).length;
 		assert.ok(count >= 1, `${mod.slug} has no sidebar items`);
-		assert.ok(count <= 8, `${mod.slug} submenu too large (${count})`);
+		// Cap 10: mer-platform operates the website plus the three MER
+		// pillars (Tech / Food / Classifieds managers).
+		assert.ok(count <= 10, `${mod.slug} submenu too large (${count})`);
 	}
 	const declared = menus.reduce((n, mod) => n + mod.submenus.length, 0);
 	assert.ok(
 		menuItems.length < declared,
 		"menu must be a curated subset of declared sections",
 	);
-	assert.ok(menuItems.length <= 220, `menu too large (${menuItems.length})`);
+	assert.ok(menuItems.length <= 250, `menu too large (${menuItems.length})`);
 });
 
 test("menu: curation lives in the generator and the sidebar consumes it", () => {

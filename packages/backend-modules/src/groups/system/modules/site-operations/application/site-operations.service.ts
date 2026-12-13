@@ -59,6 +59,13 @@ export interface ProvisionSiteInput extends ProvisionInput {
 	contactEmail?: unknown;
 }
 
+export interface UpdateOperationInput {
+	/** Keep in sync when the underlying site code is renamed. */
+	siteCode?: unknown;
+	customerName?: unknown;
+	contactEmail?: unknown;
+}
+
 export interface ProvisionSiteResult {
 	operation: SiteOperation;
 	provision: ProvisionReport;
@@ -184,6 +191,64 @@ export class SiteOperationsService {
 		return withChecklistLabelKeys(
 			this.findOperation(this.store.getState(tenant), operationId),
 		);
+	}
+
+	/**
+	 * Update the operation's identity/contact fields (site code rename
+	 * sync, customer name, contact email). Validates every field and
+	 * reports all errors together; audited like other transitions.
+	 */
+	updateOperation(
+		tenantId: string,
+		operationId: string,
+		input: UpdateOperationInput,
+		options: CallOptions = {},
+	): SiteOperation {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const state = this.store.getState(tenant);
+		const operation = this.findOperation(state, operationId);
+		const v = new FieldValidator();
+		let siteCode: string | undefined;
+		if (input?.siteCode !== undefined) {
+			if (
+				typeof input.siteCode !== "string" ||
+				!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(input.siteCode.trim())
+			) {
+				v.add("siteCode", "INVALID_SLUG", "siteCode must be a slug");
+			} else {
+				siteCode = input.siteCode.trim();
+			}
+		}
+		let customerName: string | undefined;
+		if (input?.customerName !== undefined) {
+			if (
+				typeof input.customerName !== "string" ||
+				!input.customerName.trim()
+			) {
+				v.add("customerName", "REQUIRED", "customerName is required");
+			} else {
+				customerName = input.customerName.trim();
+			}
+		}
+		let contactEmail: string | undefined;
+		if (input?.contactEmail !== undefined) {
+			if (!isValidEmail(input.contactEmail)) {
+				v.add("contactEmail", "INVALID_EMAIL", "contactEmail must be a valid email");
+			} else {
+				contactEmail = (input.contactEmail as string).trim().toLowerCase();
+			}
+		}
+		v.throwIfInvalid();
+		if (siteCode !== undefined) operation.siteCode = siteCode;
+		if (customerName !== undefined) operation.customerName = customerName;
+		if (contactEmail !== undefined) operation.contactEmail = contactEmail;
+		operation.updatedAt = Date.now();
+		this.store.saveState(tenant, state);
+		this.audit(tenant, options, "site-operations.updated", operation.id, {
+			siteId: operation.siteId,
+			siteCode: operation.siteCode,
+		});
+		return withChecklistLabelKeys(operation);
 	}
 
 	completeChecklistItem(

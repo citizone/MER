@@ -288,6 +288,72 @@ export class AutomationApiService {
 		return subscription;
 	}
 
+	/**
+	 * Update a subscription's URL/event types in place (secret hash is
+	 * kept). Same boundary validation as createSubscription.
+	 */
+	updateSubscription(
+		tenantId: string,
+		subscriptionId: string,
+		input: { url?: unknown; eventTypes?: unknown },
+		options: CallOptions = {},
+	): WebhookSubscription {
+		const subscription = this.getSubscription(tenantId, subscriptionId);
+		let url = subscription.url;
+		if (input?.url !== undefined) {
+			url = assertNonEmptyString(input.url, "url");
+			let parsedUrl: URL;
+			try {
+				parsedUrl = new URL(url);
+			} catch {
+				throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL is invalid", 400, {
+					fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
+				});
+			}
+			if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+				throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL must use http/https", 400, {
+					fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
+				});
+			}
+		}
+		let eventTypes = subscription.eventTypes;
+		if (input?.eventTypes !== undefined) {
+			if (!Array.isArray(input.eventTypes) || input.eventTypes.length === 0) {
+				throw new ApiError(
+					"EVENT_TYPES_REQUIRED",
+					"A webhook needs at least one event type (or '*')",
+					400,
+				);
+			}
+			for (const type of input.eventTypes) {
+				if (type !== "*" && !isDomainEventType(type as string)) {
+					throw new ApiError(
+						"UNKNOWN_EVENT_TYPE",
+						`Unknown domain event type: ${String(type)}`,
+						400,
+						{ type },
+					);
+				}
+			}
+			eventTypes = input.eventTypes as string[];
+		}
+		const updated: WebhookSubscription = {
+			...subscription,
+			url,
+			eventTypes,
+			updatedAt: Date.now(),
+		};
+		this.store.updateSubscription(updated);
+		this.audit(
+			tenantId,
+			options,
+			"automation-api.subscription-updated",
+			updated.id,
+			{ url, eventTypes },
+		);
+		return updated;
+	}
+
 	pauseSubscription(
 		tenantId: string,
 		subscriptionId: string,

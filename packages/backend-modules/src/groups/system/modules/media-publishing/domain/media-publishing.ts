@@ -277,7 +277,7 @@ export const NEWS_BLUEPRINT: WebsiteBlueprint = {
 				"mo-ta": "Bài mẫu được tạo tự động khi dựng site tin tức từ blueprint news-pro của MER Platform.",
 				"noi-dung":
 					"<p>Chào mừng bạn đến với trang tin. Tòa soạn quản lý chuyên mục, tin nóng, vị trí trang chủ và quy trình giao bài trong admin dùng chung; nội dung mẫu này có thể sửa hoặc xóa.</p>",
-				"anh-bia": "https://cdn.example.vn/news-pro/chao-mung.jpg",
+				"anh-bia": "https://mercms.shop/images/mer-wide-img-newsroom.svg",
 				"tac-gia": "ban-bien-tap",
 				"chuyen-muc": "thoi-su",
 				"tin-nong": false,

@@ -10,6 +10,10 @@ import {
     B2bSalesModule,
     BiBudgetingModule,
     CatalogModule,
+    CommerceCartModule,
+    CommerceCheckoutModule,
+    CommerceOrdersModule,
+    CommerceTransactionsModule,
     CustomerSelfServiceModule,
     DeliveryCodModule,
     DocumentsApprovalsModule,
@@ -42,6 +46,9 @@ import {
     MediaPublishingModule,
     RealEstateModule,
     ClassifiedsModule,
+    CommercePromotionsModule,
+    CommerceReviewsModule,
+    CommerceShippingTaxModule,
     ExtensionSdkModule,
     PlatformSeoModule,
     ProductPimModule,
@@ -137,7 +144,19 @@ test("group folders match the catalog classification", () => {
         listModulesByFolder("ecommerce")
             .map((entry) => entry.slug)
             .sort(),
-        ["catalog", "omnichannel", "product-pim", "product-seo"],
+        [
+            "catalog",
+            "commerce-cart",
+            "commerce-checkout",
+            "commerce-orders",
+            "commerce-promotions",
+            "commerce-reviews",
+            "commerce-shipping-tax",
+            "commerce-transactions",
+            "omnichannel",
+            "product-pim",
+            "product-seo",
+        ],
     )
     assert.deepEqual(
         listModulesByFolder("supply")
@@ -292,6 +311,18 @@ test("group barrels export the module classes of their group", () => {
     assert.equal(financeGroup.WalletPaymentsModule, WalletPaymentsModule)
     assert.equal(financeGroup.BankQrPaymentsModule, BankQrPaymentsModule)
     assert.equal(ecommerceGroup.ProductPimModule, ProductPimModule)
+    assert.equal(ecommerceGroup.CommerceCartModule, CommerceCartModule)
+    assert.equal(ecommerceGroup.CommerceCheckoutModule, CommerceCheckoutModule)
+    assert.equal(ecommerceGroup.CommerceOrdersModule, CommerceOrdersModule)
+    assert.equal(
+        ecommerceGroup.CommerceTransactionsModule,
+        CommerceTransactionsModule,
+    )
+        ecommerceGroup.CommerceShippingTaxModule,
+        CommerceShippingTaxModule,
+        ecommerceGroup.CommercePromotionsModule,
+        CommercePromotionsModule,
+    assert.equal(ecommerceGroup.CommerceReviewsModule, CommerceReviewsModule)
     assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule)
     assert.equal(systemGroup.AutomationApiModule, AutomationApiModule)
     // A barrel never leaks the other group's modules.
@@ -345,6 +376,8 @@ interface RouteEntry {
     | "sprint-2"
     | "payments"
     | "NOTIF"
+    | "commerce"
+    | "commerce-plus"
 }
 
 const route = (
@@ -4927,6 +4960,56 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("PATCH", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
         route("DELETE", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
     ],
+    "commerce-cart": [
+        route("POST", "/orgs/:orgId/commerce-cart/carts", "public", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-cart/carts/:cartId", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/items", "public", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-cart/carts/:cartId/items/:itemId", "public", "commerce"),
+        route("DELETE", "/orgs/:orgId/commerce-cart/carts/:cartId/items/:itemId", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/clear", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/coupon", "public", "commerce"),
+        route("DELETE", "/orgs/:orgId/commerce-cart/carts/:cartId/coupon", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/merge", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/recover", "public", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-cart/admin/carts", "commerce-cart.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-cart/admin/carts/:cartId", "commerce-cart.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-cart/admin/abandoned", "commerce-cart.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-cart/admin/dashboard", "commerce-cart.read", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/admin/sweep-abandoned", "commerce-cart.manage", "commerce"),
+    ],
+    "commerce-checkout": [
+        route("POST", "/orgs/:orgId/commerce-checkout/sessions", "public", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-checkout/sessions/:sessionId", "public", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-checkout/sessions/:sessionId", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-checkout/sessions/:sessionId/place-order", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-checkout/sessions/:sessionId/cancel", "public", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-checkout/admin/sessions", "commerce-checkout.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-checkout/admin/dashboard", "commerce-checkout.read", "commerce"),
+    ],
+    "commerce-orders": [
+        route("GET", "/orgs/:orgId/commerce-orders/track", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-orders/orders", "commerce-orders.manage", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-orders/orders", "commerce-orders.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-orders/dashboard", "commerce-orders.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-orders/orders/:orderId", "commerce-orders.read", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-orders/orders/:orderId/status", "commerce-orders.manage", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-orders/orders/:orderId/cancel", "commerce-orders.manage", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-orders/orders/:orderId/tracking", "commerce-orders.manage", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-orders/orders/:orderId/notes", "commerce-orders.manage", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-orders/orders/:orderId/return-requests", "commerce-orders.manage", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-orders/orders/:orderId/return-requests/:returnRequestId", "commerce-orders.manage", "commerce"),
+    ],
+    "commerce-transactions": [
+        route("POST", "/orgs/:orgId/commerce-transactions/transactions", "commerce-transactions.manage", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-transactions/transactions", "commerce-transactions.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-transactions/dashboard", "commerce-transactions.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-transactions/orders/:orderId/transactions", "commerce-transactions.read", "commerce"),
+        route("GET", "/orgs/:orgId/commerce-transactions/transactions/:transactionId", "commerce-transactions.read", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-transactions/orders/:orderId/cod-collection", "commerce-transactions.manage", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-transactions/orders/:orderId/refunds", "commerce-transactions.manage", "commerce"),
+        route("PATCH", "/orgs/:orgId/commerce-transactions/transactions/:transactionId/status", "commerce-transactions.manage", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-transactions/transactions/:transactionId/reconcile", "commerce-transactions.manage", "commerce"),
+    ],
     "mer-platform": [
         route("GET", "/orgs/:orgId/mer-platform/dashboard", "mer-platform.read", "PLAT"),
         route("GET", "/orgs/:orgId/mer-platform/settings", "mer-platform.read", "PLAT"),
@@ -4954,6 +5037,69 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/public/mer-platform/:siteKey/submissions", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/media/:mediaId", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/seo", "public", "PLAT"),
+    ],
+    "commerce-shipping-tax": [
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/dashboard", "commerce-shipping-tax.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-shipping-tax/quote", "commerce-shipping-tax.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-shipping-tax/tax/calculate", "commerce-shipping-tax.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-shipping-tax/zones", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/zones", "commerce-shipping-tax.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/zones/:id", "commerce-shipping-tax.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-shipping-tax/zones/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-shipping-tax/zones/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-shipping-tax/methods", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/methods", "commerce-shipping-tax.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/methods/:id", "commerce-shipping-tax.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-shipping-tax/methods/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-shipping-tax/methods/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-shipping-tax/tax-classes", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/tax-classes", "commerce-shipping-tax.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id", "commerce-shipping-tax.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id", "commerce-shipping-tax.manage", "commerce-plus"),
+    ],
+    "commerce-promotions": [
+        route("GET", "/orgs/:orgId/commerce-promotions/dashboard", "commerce-promotions.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/coupons/validate", "commerce-promotions.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/coupons/redeem", "commerce-promotions.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/coupons/redemptions", "commerce-promotions.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/coupons", "commerce-promotions.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/coupons", "commerce-promotions.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/coupons/:id", "commerce-promotions.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-promotions/coupons/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-promotions/coupons/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/promotions/evaluate", "commerce-promotions.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/promotions", "commerce-promotions.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/promotions", "commerce-promotions.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/promotions/:id", "commerce-promotions.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-promotions/promotions/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-promotions/promotions/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/flash-sales", "commerce-promotions.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/flash-sales", "commerce-promotions.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-promotions/flash-sales/:id", "commerce-promotions.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-promotions/flash-sales/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-promotions/flash-sales/:id", "commerce-promotions.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/flash-sales/:id/claim", "commerce-promotions.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-promotions/flash-sales/:id/release", "commerce-promotions.manage", "commerce-plus"),
+    ],
+    "commerce-reviews": [
+        route("GET", "/orgs/:orgId/commerce-reviews/dashboard", "commerce-reviews.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/reviews", "commerce-reviews.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-reviews/reviews", "commerce-reviews.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-reviews/reviews/:id", "commerce-reviews.read", "commerce-plus"),
+        route("PATCH", "/orgs/:orgId/commerce-reviews/reviews/:id", "commerce-reviews.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-reviews/reviews/:id", "commerce-reviews.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/reviews/:id/moderate", "commerce-reviews.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/reviews/:id/reply", "commerce-reviews.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-reviews/products/:productId/summary", "commerce-reviews.read", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-reviews/wishlist", "commerce-reviews.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/wishlist", "commerce-reviews.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-reviews/wishlist", "commerce-reviews.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/wishlist/move-to-cart", "commerce-reviews.manage", "commerce-plus"),
+        route("GET", "/orgs/:orgId/commerce-reviews/compare", "commerce-reviews.read", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/compare", "commerce-reviews.manage", "commerce-plus"),
+        route("DELETE", "/orgs/:orgId/commerce-reviews/compare", "commerce-reviews.manage", "commerce-plus"),
+        route("POST", "/orgs/:orgId/commerce-reviews/compare/clear", "commerce-reviews.manage", "commerce-plus"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

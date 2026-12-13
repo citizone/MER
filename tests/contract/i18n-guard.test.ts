@@ -136,6 +136,10 @@ test("i18n guard: en/vi parity, placeholders, referenced keys exist", () => {
 	}
 	for (const key of referenced) {
 		if (key.startsWith("mer.landing.")) continue; // apps/web dictionary
+		// Template-literal prefixes (t(`mer.commerce.cartStatus.${s}`))
+		// extract as the bare prefix; the concrete keys exist below it.
+		if (!en[key] && Object.keys(en).some((k) => k.startsWith(`${key}.`)))
+			continue;
 		assert.ok(en[key], `referenced key missing in en.json: ${key}`);
 		assert.ok(vi[key], `referenced key missing in vi.json: ${key}`);
 	}

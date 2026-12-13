@@ -67,7 +67,7 @@ const siteFields = (): PlatformField[] => [
     label: t("mer.platform.domainsCommaSeparated"),
     kind: "csv",
     required: true,
-    placeholder: "shop.example.vn, www.example.vn",
+    placeholder: "mercms.shop, www.mercms.shop",
     validate: value =>
       value
         .split(",")
@@ -76,7 +76,7 @@ const siteFields = (): PlatformField[] => [
         : t("mer.platform.domainFormatIsInvalid"),
   },
   text("primaryDomain", t("mer.platform.primaryDomain"), {
-    placeholder: "shop.example.vn",
+    placeholder: "mercms.shop",
   }),
   localeField(),
   text("timezone", t("mer.platform.timeZone"), { placeholder: "Asia/Ho_Chi_Minh" }),
@@ -363,7 +363,7 @@ const provisionFields = (): PlatformField[] => [
     label: t("mer.platform.domainsCommaSeparated"),
     kind: "csv",
     required: true,
-    placeholder: "shop.example.vn",
+    placeholder: "mercms.shop",
   },
   text("primaryDomain", t("mer.platform.primaryDomain")),
   localeField(),

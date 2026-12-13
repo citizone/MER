@@ -579,5 +579,6 @@ export const PILLAR_NAV_TEXT: Record<string, Localized> = {
 	},
 	marketEnter: { vi: "Vào chợ MER", en: "Enter MER Market" },
 	seafood: { vi: "Hải sản", en: "Seafood" },
+	classifiedAll: { vi: "Tất cả tin đăng", en: "All listings" },
 	classifiedPostFooter: { vi: "Đăng tin rao vặt", en: "Post a listing" },
 };

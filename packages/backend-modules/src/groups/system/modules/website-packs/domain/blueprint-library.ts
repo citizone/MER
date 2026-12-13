@@ -148,8 +148,32 @@ const theme = (
 
 const SANS = "Be Vietnam Pro, Inter, system-ui, sans-serif";
 const SERIF = "Noto Serif, Georgia, serif";
-const img = (pack: string, name: string) =>
-	`https://cdn.example.vn/${pack}/${name}.jpg`;
+/**
+ * Sample-entry artwork: real MER illustrations served from the
+ * production site (apps/web/public/images), never a fake CDN host.
+ */
+const PACK_ARTWORK: Record<string, string> = {
+	corporate: "mer-wide-img-team-leader.svg",
+	landing: "mer-wide-img-design-figma.svg",
+	portfolio: "mer-wide-img-cafe-fnb.svg",
+	restaurant: "mer-wide-img-cafe-fnb.svg",
+	spa: "mer-wide-img-salon-spa.svg",
+	clinic: "mer-wide-img-healthcare.svg",
+	education: "mer-wide-img-bookstore.svg",
+	hotel: "mer-wide-img-furniture.svg",
+	marketplace: "mer-wide-img-classifieds.svg",
+	jobs: "mer-wide-img-team-leader.svg",
+	nonprofit: "mer-wide-img-flower-gift.svg",
+	saas: "mer-wide-img-erp-dashboard.svg",
+	b2b: "mer-wide-img-building-materials.svg",
+	interior: "mer-wide-img-sofa.svg",
+	automotive: "mer-wide-img-garage.svg",
+	events: "mer-wide-img-handover.svg",
+	fashion: "mer-wide-img-fashion-boutique.svg",
+	cosmetics: "mer-wide-img-cosmetics.svg",
+};
+const img = (pack: string, _name: string) =>
+	`https://mercms.shop/images/${PACK_ARTWORK[pack] ?? "mer-wide-img-erp-dashboard.svg"}`;
 
 /** Content-manager role every package starts from, plus its own roles. */
 const contentRole = (extra: string[] = []): BlueprintRole =>

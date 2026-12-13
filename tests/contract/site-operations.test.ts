@@ -276,3 +276,40 @@ test("SOPS: cách ly tenant — bản ghi vận hành và đợt nâng cấp c�
 		"UPGRADE_WAVE_NOT_FOUND",
 	);
 });
+
+test("SOPS-01: updateOperation syncs site code and contact, validates all fields", () => {
+	const { operations } = makeStack();
+	const { operation } = provisionNews(operations, "seed-ext-ops-site");
+	const updated = operations.updateOperation(TENANT, operation.id, {
+		siteCode: "mer-api",
+		customerName: "MER Team",
+		contactEmail: "Phuc.Pham.Dev@Gmail.com",
+	});
+	assert.equal(updated.siteCode, "mer-api");
+	assert.equal(updated.customerName, "MER Team");
+	assert.equal(updated.contactEmail, "phuc.pham.dev@gmail.com");
+	assert.equal(
+		operations.getOperation(TENANT, operation.id).siteCode,
+		"mer-api",
+	);
+	const error = throwsCode(
+		() =>
+			operations.updateOperation(TENANT, operation.id, {
+				siteCode: "Bad Code!",
+				customerName: " ",
+				contactEmail: "khong-phai-email",
+			}),
+		"VALIDATION_FAILED",
+	);
+	const fields = (
+		error.details as { fields: { field: string }[] }
+	).fields.map((f) => f.field);
+	assert.deepEqual(fields.sort(), ["contactEmail", "customerName", "siteCode"]);
+	throwsCode(
+		() =>
+			operations.updateOperation(OTHER_TENANT, operation.id, {
+				customerName: "Kẻ lạ",
+			}),
+		"SITE_OPERATION_NOT_FOUND",
+	);
+});

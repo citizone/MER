@@ -229,28 +229,45 @@
 
 .counter {
 	font-size: 0.85rem;
-	color: rgba(247, 234, 210, 0.6);
+	color: rgba(247, 234, 210, 0.8);
 }
 
 .dots {
 	display: flex;
-	gap: 8px;
+	gap: 2px;
 	justify-content: center;
-	margin-top: 20px;
+	margin-top: 12px;
 }
 
+/* 28px hit area (PageSpeed touch-target) with a 9px visual dot. */
 .dot {
-	width: 9px;
-	height: 9px;
+	position: relative;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	border: none;
-	border-radius: 999px;
-	background: rgba(232, 196, 118, 0.35);
+	background: transparent;
 	cursor: pointer;
+}
+
+.dot::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	background: rgba(232, 196, 118, 0.45);
+	transform: translate(-50%, -50%);
 	transition: width 0.25s ease, background 0.25s ease;
 }
 
 .dotActive {
+	width: 48px;
+}
+
+.dotActive::before {
 	width: 30px;
 	background: var(--gold, #d6a94f);
 }
@@ -259,7 +276,7 @@
 	margin: 18px 0 0;
 	text-align: center;
 	font-size: 0.9rem;
-	color: rgba(247, 234, 210, 0.65);
+	color: rgba(247, 234, 210, 0.82);
 }
 
 .note a {

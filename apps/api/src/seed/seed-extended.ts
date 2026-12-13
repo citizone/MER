@@ -7,6 +7,13 @@ import {
 	BiBudgetingService,
 	CatalogInventoryService,
 	ClassifiedsService,
+	CommerceCartService,
+	CommerceCheckoutService,
+	CommerceOrdersService,
+	CommercePromotionsService,
+	CommerceReviewsService,
+	CommerceShippingTaxService,
+	CommerceTransactionsService,
 	ContentCmsService,
 	CustomerCrmService,
 	CustomerSelfServiceService,
@@ -85,8 +92,7 @@ import { REAL_ARTICLES, REAL_SEED_METADATA } from "./real-catalog";
  * when present and created minimally only when missing.
  *
  * report(module, counts) is called once per module in
- * SEED_MODULE_COVERAGE (all 58). For seeded modules, counts keys are
- * SEED_MODULE_COVERAGE (all 56). For seeded modules, counts keys are
+ * SEED_MODULE_COVERAGE (all 67). For seeded modules, counts keys are
  * "<entity>:<state>" for seed-owned records present after the run,
  * plus "created" / "skipped" for this run and "error" when a module
  * section failed (the failure is contained so one broken module does
@@ -105,8 +111,7 @@ export interface SeedModuleCoverage {
 }
 
 /**
- * Coverage manifest for all 58 backend modules (inventory source:
- * Coverage manifest for all 56 backend modules (inventory source:
+ * Coverage manifest for all 67 backend modules (inventory source:
  * packages/backend-modules/src/module-catalog.ts GROUP_FOLDERS /
  * MODULE_CATALOG). "core" = owned by the core seeder in
  * seed-demo-data.ts (catalog/sales/inventory/finance enrichment);
@@ -353,6 +358,34 @@ export const SEED_MODULE_COVERAGE: Readonly<
 		status: "seeded",
 		note: "messages/alerts feed in unread/read/archived states for the org's active owner/admin accounts, fixed dedupeKeys",
 	},
+	"commerce-shipping-tax": {
+		status: "seeded",
+		note: "demo shipping zones (TP.HCM/Ha Noi/Mien Trung), flat/free-threshold/weight/nationwide methods, VAT 10% + 8% demo tax classes, verified quote + tax calculation",
+	},
+	"commerce-promotions": {
+		status: "seeded",
+		note: "percent + fixed coupons (active and expired), automatic percent/free-shipping promotions, running flash sale on a real catalog product, coupon redemption + flash claim on seed orders",
+	},
+	"commerce-cart": {
+		status: "seeded",
+		note: "active customer carts with catalog price snapshots, coupon preview applied, one abandoned cart via sweep (skipped when foreign active carts exist), one converted cart from checkout",
+	},
+	"commerce-checkout": {
+		status: "seeded",
+		note: "one-step checkout sessions placed through the real place-order flow (COD + bank-qr, fixed idempotency keys) plus open and cancelled sessions",
+	},
+	"commerce-orders": {
+		status: "seeded",
+		note: "seed orders in pending/confirmed/processing/shipped/delivered/cancelled with tracking, admin notes and an approved return request",
+	},
+	"commerce-transactions": {
+		status: "seeded",
+		note: "payment ledger rows from checkout: pending/succeeded/failed charges, COD collection, partial refund, reconciled rows (idempotency keys throughout)",
+	},
+	"commerce-reviews": {
+		status: "seeded",
+		note: "approved/pending/rejected reviews (verified purchase on the delivered seed order), shop reply, wishlist + compare for the demo customer",
+	},
 };
 
 const ACTOR = "mer-seed-extended";
@@ -371,13 +404,21 @@ export interface SeedExtendedContext {
 
 type AnyRecord = Record<string, unknown> & { id?: string; status?: string };
 
+/** One priced catalog line snapshot used by the commerce sections. */
+interface CommerceSeedLine {
+	productId: string;
+	variantId?: string;
+	sku: string;
+	name: string;
+	unitPriceVnd: number;
+}
+
 class SeedRun {
 	readonly org: string;
 	readonly scale: number;
 	readonly rng: () => number;
 	readonly now = Date.now();
 	readonly progress = new SeedProgress({ label: "extended" });
-	private readonly domainSuffix: string;
 	private readonly counts = new Map<string, Record<string, number>>();
 	/** Cross-module references resolved/created by earlier sections. */
 	readonly ref: {
@@ -393,21 +434,27 @@ class SeedRun {
 		departmentId?: string;
 		b2bOrderId?: string;
 		offeringId?: string;
+		/** Priced catalog lines (real variant prices) for commerce seed. */
+		commerceLines: CommerceSeedLine[];
+		commerceTaxClassId?: string;
+		commerceFlashSaleId?: string;
+		commerceFlashSalePriceVnd?: number;
+		commerceOrderIds: Record<string, string>;
+		commerceCreatedOrderKeys: string[];
 	} = {
 		sku: "SEED-EXT-SKU-001",
 		employeeIds: [],
 		customerIds: [],
 		companyIds: [],
+		commerceLines: [],
+		commerceOrderIds: {},
+		commerceCreatedOrderKeys: [],
 	};
 
 	constructor(ctx: SeedExtendedContext) {
 		this.org = ctx.orgId;
 		this.scale = ctx.profile === "large" ? 3 : 1;
 		this.rng = ctx.rng;
-		this.domainSuffix = ctx.orgId
-			.replace(/[^a-z0-9]/gi, "")
-			.slice(0, 8)
-			.toLowerCase();
 	}
 
 	tally(module: string, key: string, created?: boolean): void {
@@ -501,12 +548,6 @@ class SeedRun {
 		return Math.round(base * (0.9 + this.rng() * 0.2));
 	}
 
-	/** Globally-unique domains/slugs are org-scoped so seeding another
-	 * org in the same database never collides. */
-	domain(label: string): string {
-		return `${label}-${this.domainSuffix}.example.vn`;
-	}
-
 	dateStr(offsetDays: number): string {
 		return new Date(this.now + offsetDays * DAY).toISOString().slice(0, 10);
 	}
@@ -555,6 +596,133 @@ function ensure<T>(
 	return { record: create(), created: true };
 }
 
+
+/**
+ * Real MER/WECONS sites the extended seed maintains. Earlier seed
+ * versions created six "Website seed ..." records on fake
+ * *.example.vn domains; re-running the seed now renames those exact
+ * records (matched by their legacy code) onto the project's real
+ * domains in place — no duplicates, nothing fake left in admin.
+ * Domains are platform-wide unique: if a real domain already belongs
+ * to a site of another org, that spec is skipped quietly (the other
+ * org owns the real site) instead of failing the whole section.
+ */
+interface RealSiteSpec {
+	legacyCode: string;
+	code: string;
+	name: string;
+	domains: string[];
+	primaryDomain: string;
+}
+
+const REAL_SITE_SPECS: Record<string, RealSiteSpec> = {
+	platform: {
+		legacyCode: "seed-ext-site",
+		code: "mer-platform",
+		name: "MER Platform",
+		domains: ["mercms.shop"],
+		primaryDomain: "mercms.shop",
+	},
+	wecons: {
+		legacyCode: "seed-ext-site-draft",
+		code: "wecons",
+		name: "WECONS",
+		domains: ["wecons.vn", "www.wecons.vn"],
+		primaryDomain: "wecons.vn",
+	},
+	docs: {
+		legacyCode: "seed-ext-site-suspended",
+		code: "mer-docs",
+		name: "MER Docs",
+		domains: ["docs.mercms.shop"],
+		primaryDomain: "docs.mercms.shop",
+	},
+	admin: {
+		legacyCode: "seed-ext-pack-site",
+		code: "mer-admin",
+		name: "MER Admin",
+		domains: ["admin.mercms.shop"],
+		primaryDomain: "admin.mercms.shop",
+	},
+	api: {
+		legacyCode: "seed-ext-ops-site",
+		code: "mer-api",
+		name: "MER API",
+		domains: ["api.mercms.shop"],
+		primaryDomain: "api.mercms.shop",
+	},
+	platformWww: {
+		legacyCode: "seed-ext-ops-suspended",
+		code: "mer-platform-www",
+		name: "MER Platform www",
+		domains: ["www.mercms.shop"],
+		primaryDomain: "www.mercms.shop",
+	},
+};
+
+/** Owner contact shown on the real site operations (already public). */
+const REAL_SITE_CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
+
+function isDomainConflict(error: unknown): boolean {
+	const code = (error as { code?: string } | undefined)?.code;
+	return code === "SITE_DOMAIN_DUPLICATE" || code === "SITE_CODE_DUPLICATE";
+}
+
+/**
+ * Create-or-reconcile one real site: legacy seed records are renamed
+ * (code, name, domains, branding) and published; fresh databases get
+ * the real site directly. Returns undefined only when the real
+ * domain/code already belongs to another org's site.
+ */
+function reconcileRealSite(
+	sites: SiteBuilderService,
+	org: string,
+	spec: RealSiteSpec,
+): { record: ReturnType<SiteBuilderService["listSites"]>[number]; created: boolean } | undefined {
+	const found = find(
+		sites.listSites(org),
+		(x) => x.code === spec.code || x.code === spec.legacyCode,
+	);
+	try {
+		if (!found) {
+			const created = sites.createSite(org, {
+				code: spec.code,
+				name: spec.name,
+				domains: spec.domains,
+				primaryDomain: spec.primaryDomain,
+				locale: "vi-VN",
+				timezone: "Asia/Saigon",
+				branding: { appName: spec.name },
+				modules: ["platform-core", "content-cms", "headless-api"],
+			});
+			return { record: sites.publishSite(org, created.id), created: true };
+		}
+		let record = found;
+		const matches =
+			record.code === spec.code &&
+			record.name === spec.name &&
+			record.primaryDomain === spec.primaryDomain &&
+			record.domains.length === spec.domains.length &&
+			spec.domains.every((domain) => record.domains.includes(domain)) &&
+			record.branding?.appName === spec.name;
+		if (!matches) {
+			record = sites.updateSite(org, record.id, {
+				code: spec.code,
+				name: spec.name,
+				domains: spec.domains,
+				primaryDomain: spec.primaryDomain,
+				branding: { appName: spec.name },
+			});
+		}
+		if (record.status !== "published")
+			record = sites.publishSite(org, record.id);
+		return { record, created: false };
+	} catch (error) {
+		if (isDomainConflict(error)) return undefined;
+		throw error;
+	}
+}
+
 export async function seedExtendedModules(
 	app: SeedExtendedApp,
 	ctx: SeedExtendedContext,
@@ -579,15 +747,86 @@ export async function seedExtendedModules(
 	});
 	try {
 		const catalog = get(ManageProducts);
-		const products = await catalog.list(org, {}, { page: 1, pageSize: 1 });
-		const first = products.items[0];
+		const products = await catalog.list(org, {}, { page: 1, pageSize: 200 });
+		// Earliest product as the shared reference: newest-first listing
+		// would point s.ref.sku at a different product on every run
+		// (later sections create products), breaking natural keys.
+		const stableProducts = [...products.items].sort(
+			(a, b) =>
+				(a.createdAt ?? 0) - (b.createdAt ?? 0) ||
+				a.sku.localeCompare(b.sku),
+		);
+		const first = stableProducts[0];
 		if (first) {
 			s.ref.sku = first.sku;
 			s.ref.productId = first.id;
 		}
+		// Priced lines for the commerce sections: real catalog products
+		// with their real variant prices (never invented snapshots),
+		// earliest first for the same stability reason as above.
+		for (const product of stableProducts) {
+			if (s.ref.commerceLines.length >= 6) break;
+			if (product.status !== "active") continue;
+			const variants = await catalog.listVariants(org, product.id);
+			const variant = [...variants]
+				.sort(
+					(a, b) =>
+						(a.createdAt ?? 0) - (b.createdAt ?? 0) ||
+						a.sku.localeCompare(b.sku),
+				)
+				.find((entry) => entry.status === "active" && entry.price > 0);
+			if (!variant) continue;
+			s.ref.commerceLines.push({
+				productId: product.id,
+				variantId: variant.id,
+				sku: variant.sku,
+				name: product.name,
+				unitPriceVnd: variant.price,
+			});
+		}
+		if (s.ref.commerceLines.length === 0) {
+			// No priced catalog yet (core seed has not run): create three
+			// clearly-labelled demo products so commerce seed still runs
+			// on real catalog records instead of invented snapshots.
+			const demoSpecs = [
+				{ sku: "SEED-EXT-DEMO-1", name: "Sản phẩm demo MER Tech 1 (seed)", price: 1_290_000 },
+				{ sku: "SEED-EXT-DEMO-2", name: "Sản phẩm demo MER Tech 2 (seed)", price: 2_490_000 },
+				{ sku: "SEED-EXT-DEMO-3", name: "Sản phẩm demo MER Tech 3 (seed)", price: 590_000 },
+			];
+			for (const spec of demoSpecs) {
+				const existingProduct = products.items.find(
+					(entry) => entry.sku === spec.sku,
+				);
+				const product =
+					existingProduct ??
+					(await catalog.create(org, { sku: spec.sku, name: spec.name }));
+				const variants = await catalog.listVariants(org, product.id);
+				const variant =
+					variants.find((entry) => entry.price > 0) ??
+					(await catalog.createVariant(org, product.id, {
+						sku: `${spec.sku}-V1`,
+						price: spec.price,
+						attributes: { demo: "seed" },
+					}));
+				s.ref.commerceLines.push({
+					productId: product.id,
+					variantId: variant.id,
+					sku: variant.sku,
+					name: product.name,
+					unitPriceVnd: variant.price,
+				});
+			}
+			if (!s.ref.productId && s.ref.commerceLines[0]) {
+				// Product SKU (not variant SKU) so the next run, which
+				// resolves the same product from the catalog, agrees.
+				s.ref.productId = s.ref.commerceLines[0].productId;
+				s.ref.sku = demoSpecs[0]!.sku;
+			}
+		}
 	} catch {
 		// Catalog is core-owned; SKU string fallback is enough for the
-		// modules below that only reference SKUs.
+		// modules below that only reference SKUs. Commerce sections
+		// surface their own error if no priced line could be resolved.
 	}
 	s.progress.phase("catalog-lookup");
 	s.section("pos-sales", () => {
@@ -3632,20 +3871,53 @@ export async function seedExtendedModules(
 			"revoked",
 		);
 
+		// Webhook receivers point at the real MER API health endpoint.
+		// Dispatch in automation-api is simulated (delivery records
+		// only, no outbound HTTP), so this can never hammer production;
+		// legacy example.vn subscriptions are re-pointed in place.
+		const webhookUrl = "https://api.mercms.shop/api/v1/health";
 		const subscriptions = items(
 			automation.listSubscriptions(org, { page: 1, pageSize: 200 }),
 		);
-		const subscription = ensure(
-			find(
+		const reconcileSubscription = (
+			legacyUrl: string,
+			status: "active" | "paused",
+		) => {
+			const found = find(
 				subscriptions,
-				(x) => x.url === "https://example.vn/seed-ext-webhook",
-			),
-			() =>
-				automation.createSubscription(org, {
-					url: "https://example.vn/seed-ext-webhook",
-					eventTypes: ["pos.order-completed"],
-					secret: "seed-ext-webhook-secret-not-printed",
-				}),
+				(x) =>
+					x.url === legacyUrl ||
+					(x.url === webhookUrl && x.status === status),
+			);
+			if (found) {
+				let record =
+					found.url === webhookUrl
+						? found
+						: automation.updateSubscription(org, found.id, {
+								url: webhookUrl,
+							});
+				if (status === "paused" && record.status !== "paused")
+					record = automation.pauseSubscription(org, record.id);
+				if (status === "active" && record.status !== "active")
+					record = automation.resumeSubscription(org, record.id);
+				return { record, created: false };
+			}
+			const createdSubscription = automation.createSubscription(org, {
+				url: webhookUrl,
+				eventTypes: ["pos.order-completed"],
+				secret: "seed-ext-webhook-secret-not-printed",
+			});
+			return {
+				record:
+					status === "paused"
+						? automation.pauseSubscription(org, createdSubscription.id)
+						: createdSubscription,
+				created: true,
+			};
+		};
+		const subscription = reconcileSubscription(
+			"https://example.vn/seed-ext-webhook",
+			"active",
 		);
 		s.done(
 			"automation-api",
@@ -3653,22 +3925,9 @@ export async function seedExtendedModules(
 			subscription.record,
 			subscription.created,
 		);
-		const pausedSubscription = ensure(
-			find(
-				subscriptions,
-				(x) => x.url === "https://example.vn/seed-ext-webhook-paused",
-			),
-			() => {
-				const createdSubscription = automation.createSubscription(org, {
-					url: "https://example.vn/seed-ext-webhook-paused",
-					eventTypes: ["pos.order-completed"],
-					secret: "seed-ext-webhook-secret-not-printed",
-				});
-				return automation.pauseSubscription(
-					org,
-					createdSubscription.id,
-				);
-			},
+		const pausedSubscription = reconcileSubscription(
+			"https://example.vn/seed-ext-webhook-paused",
+			"paused",
 		);
 		s.done(
 			"automation-api",
@@ -4940,12 +5199,14 @@ export async function seedExtendedModules(
 			return;
 		}
 		const branding = platform.getBranding(actor, org);
-		const needsBranding = branding.appName !== "MER Seed Mở Rộng";
+		// Only repair seed branding; an operator-set app name stays.
+		const needsBranding =
+			!branding.appName || branding.appName.includes("Seed");
 		if (needsBranding)
 			platform.updateBranding(actor, org, {
-				appName: "MER Seed Mở Rộng",
-				primaryColor: "#405189",
-				accentColor: "#0ab39c",
+				appName: "MER Platform",
+				primaryColor: "#7a4a21",
+				accentColor: "#d6a94f",
 				locale: "vi-VN",
 				timezone: "Asia/Saigon",
 			});
@@ -5003,57 +5264,26 @@ export async function seedExtendedModules(
 	});
 
 	// ── site-builder ─────────────────────────────────────────────────────
+	// Real MER/WECONS sites (legacy fake-domain seed records are
+	// renamed in place by reconcileRealSite, all published).
 	s.section("site-builder", () => {
 		const sites = get(SiteBuilderService);
-		const existing = sites.listSites(org);
-		const specs = [
-			{
-				code: "seed-ext-site",
-				name: "Website seed mở rộng",
-				domain: s.domain("seed-ext"),
-				target: "published",
-			},
-			{
-				code: "seed-ext-site-draft",
-				name: "Website seed nháp",
-				domain: s.domain("seed-ext-draft"),
-				target: "draft",
-			},
-			{
-				code: "seed-ext-site-suspended",
-				name: "Website seed tạm ngưng",
-				domain: s.domain("seed-ext-suspended"),
-				target: "suspended",
-			},
-		] as const;
-		for (const spec of specs) {
-			const found = find(existing, (x) => x.code === spec.code);
-			const site = ensure(found, () =>
-				sites.createSite(org, {
-					code: spec.code,
-					name: spec.name,
-					domains: [spec.domain],
-					primaryDomain: spec.domain,
-					locale: "vi-VN",
-					timezone: "Asia/Saigon",
-					branding: { appName: spec.name },
-					modules: ["platform-core", "content-cms", "headless-api"],
-				}),
-			);
-			let record = site.record;
-			if (spec.target === "published" && record.status === "draft")
-				record = sites.publishSite(org, record.id);
-			if (spec.target === "suspended" && record.status !== "suspended") {
-				if (record.status === "draft")
-					record = sites.publishSite(org, record.id);
-				record = sites.suspendSite(org, record.id);
+		for (const spec of [
+			REAL_SITE_SPECS.platform!,
+			REAL_SITE_SPECS.wecons!,
+			REAL_SITE_SPECS.docs!,
+		]) {
+			const site = reconcileRealSite(sites, org, spec);
+			if (!site) {
+				s.tally("site-builder", "sites:domain-owned-elsewhere", false);
+				continue;
 			}
-			if (spec.code === "seed-ext-site") s.ref.siteId = record.id;
-			s.done("site-builder", "sites", record, site.created);
+			if (spec.code === "mer-platform") s.ref.siteId = site.record.id;
+			s.done("site-builder", "sites", site.record, site.created);
 		}
 		if (s.ref.siteId) {
 			sites.updateTheme(org, s.ref.siteId, {
-				colors: { primary: "#405189", accent: "#0ab39c" },
+				colors: { primary: "#7a4a21", accent: "#d6a94f" },
 			});
 			s.tally("site-builder", "themes:configured", false);
 		}
@@ -5339,28 +5569,41 @@ export async function seedExtendedModules(
 			`blueprints:${blueprints.length > 0 ? "available" : "none"}`,
 		);
 		const sites = get(SiteBuilderService);
+		const spec = REAL_SITE_SPECS.admin!;
 		const existingSite = find(
 			sites.listSites(org),
-			(x) => x.code === "seed-ext-pack-site",
+			(x) => x.code === spec.code || x.code === spec.legacyCode,
 		);
 		if (existingSite) {
-			s.tally("website-packs", "provisionedSites:present", false);
+			// Legacy pack site on a fake domain: rename it to MER Admin.
+			const site = reconcileRealSite(sites, org, spec);
+			s.tally(
+				"website-packs",
+				site ? "provisionedSites:present" : "provisionedSites:domain-owned-elsewhere",
+				false,
+			);
 			return;
 		}
 		const blueprint =
 			find(blueprints, (b) => b.code === "news") ?? blueprints[0];
 		if (!blueprint) throw new Error("no website blueprint registered");
-		packs.provision(org, {
-			blueprintCode: blueprint.code,
-			siteCode: "seed-ext-pack-site",
-			siteName: "Website gói seed mở rộng",
-			domains: [s.domain("seed-ext-pack")],
-			primaryDomain: s.domain("seed-ext-pack"),
-			locale: "vi-VN",
-			timezone: "Asia/Saigon",
-			withSampleData: true,
-		});
-		s.tally("website-packs", "provisionedSites:present", true);
+		try {
+			packs.provision(org, {
+				blueprintCode: blueprint.code,
+				siteCode: spec.code,
+				siteName: spec.name,
+				domains: spec.domains,
+				primaryDomain: spec.primaryDomain,
+				locale: "vi-VN",
+				timezone: "Asia/Saigon",
+				withSampleData: true,
+			});
+			reconcileRealSite(sites, org, spec);
+			s.tally("website-packs", "provisionedSites:present", true);
+		} catch (error) {
+			if (!isDomainConflict(error)) throw error;
+			s.tally("website-packs", "provisionedSites:domain-owned-elsewhere", false);
+		}
 	});
 
 	// ── customization-engine ─────────────────────────────────────────────
@@ -5513,7 +5756,11 @@ export async function seedExtendedModules(
 	s.section("headless-api", () => {
 		const headless = get(HeadlessApiService);
 		const siteId = s.ref.siteId;
-		if (!siteId) throw new Error("no seed site for headless-api");
+		if (!siteId) {
+			// Real domain owned by another org's site: nothing to key.
+			s.tally("headless-api", "apiKeys:site-owned-elsewhere", false);
+			return;
+		}
 		const keys = headless.listKeys(org, siteId);
 		const key = ensure(
 			find(keys, (k) => k.name === "Seed mở rộng · Frontend"),
@@ -5624,73 +5871,83 @@ export async function seedExtendedModules(
 	});
 
 	// ── site-operations ──────────────────────────────────────────────────
+	// Real operations for api.mercms.shop and www.mercms.shop; legacy
+	// fake-domain operations are renamed/synced and brought live.
 	s.section("site-operations", () => {
 		const operations = get(SiteOperationsService);
-		const existing = operations.listOperations(org);
-		const live = ensure(
-			find(existing, (o) => o.siteCode === "seed-ext-ops-site"),
-			() =>
-				operations.provisionSite(org, {
-					blueprintCode: "news",
-					siteCode: "seed-ext-ops-site",
-					siteName: "Website vận hành seed",
-					domains: [s.domain("seed-ext-ops")],
-					primaryDomain: s.domain("seed-ext-ops"),
-					locale: "vi-VN",
-					timezone: "Asia/Saigon",
-					customerName: "Khách hàng seed",
-					contactEmail: "seed-ext-ops@example.vn",
-				}).operation,
-		);
-		let liveRecord = live.record;
-		for (const item of liveRecord.checklist ?? []) {
-			if (!item.done)
-				liveRecord = operations.completeChecklistItem(
-					org,
-					liveRecord.id,
-					item.key,
-					"Hoàn thành seed mở rộng",
-				);
-		}
-		if (liveRecord.status !== "live" && liveRecord.status !== "suspended")
-			liveRecord = operations.goLive(org, liveRecord.id);
-		s.done("site-operations", "operations", liveRecord, live.created);
-		const suspended = ensure(
-			find(existing, (o) => o.siteCode === "seed-ext-ops-suspended"),
-			() =>
-				operations.provisionSite(org, {
-					blueprintCode: "news",
-					siteCode: "seed-ext-ops-suspended",
-					siteName: "Website vận hành seed tạm ngưng",
-					domains: [s.domain("seed-ext-ops-suspended")],
-					primaryDomain: s.domain("seed-ext-ops-suspended"),
-					locale: "vi-VN",
-					timezone: "Asia/Saigon",
-					customerName: "Khách hàng seed",
-					contactEmail: "seed-ext-ops@example.vn",
-				}).operation,
-		);
-		let suspendedRecord = suspended.record;
-		if (suspendedRecord.status !== "suspended")
-			suspendedRecord = operations.suspendOperation(
-				org,
-				suspendedRecord.id,
+		const sites = get(SiteBuilderService);
+		let liveSiteId: string | undefined;
+		for (const spec of [REAL_SITE_SPECS.api!, REAL_SITE_SPECS.platformWww!]) {
+			const existing = operations.listOperations(org);
+			let operation = find(
+				existing,
+				(o) => o.siteCode === spec.code || o.siteCode === spec.legacyCode,
 			);
-		s.done(
-			"site-operations",
-			"operations",
-			suspendedRecord,
-			suspended.created,
-		);
+			let created = false;
+			if (!operation) {
+				try {
+					operation = operations.provisionSite(org, {
+						blueprintCode: "news",
+						siteCode: spec.code,
+						siteName: spec.name,
+						domains: spec.domains,
+						primaryDomain: spec.primaryDomain,
+						locale: "vi-VN",
+						timezone: "Asia/Saigon",
+						customerName: "MER Team",
+						contactEmail: REAL_SITE_CONTACT_EMAIL,
+					}).operation;
+					created = true;
+				} catch (error) {
+					if (!isDomainConflict(error)) throw error;
+					s.tally("site-operations", "operations:domain-owned-elsewhere", false);
+					continue;
+				}
+			}
+			const site = reconcileRealSite(sites, org, spec);
+			if (!site) {
+				s.tally("site-operations", "operations:domain-owned-elsewhere", false);
+				continue;
+			}
+			operation = operations.updateOperation(org, operation.id, {
+				siteCode: spec.code,
+				customerName: "MER Team",
+				contactEmail: REAL_SITE_CONTACT_EMAIL,
+			});
+			if (operation.status === "suspended")
+				operation = operations.resumeOperation(org, operation.id);
+			for (const item of operation.checklist ?? []) {
+				if (!item.done)
+					operation = operations.completeChecklistItem(
+						org,
+						operation.id,
+						item.key,
+						"Hoàn thành khi seed dữ liệu thật MER",
+					);
+			}
+			if (operation.status !== "live")
+				operation = operations.goLive(org, operation.id);
+			liveSiteId ??= operation.siteId;
+			s.done("site-operations", "operations", operation, created);
+		}
+		if (!liveSiteId) {
+			s.tally("site-operations", "upgradeWaves:site-owned-elsewhere", false);
+			return;
+		}
 		const waves = operations.listUpgradeWaves(org);
 		const wave = ensure(
-			find(waves, (w) => w.name === "Seed mở rộng · Đợt nâng cấp"),
+			find(
+				waves,
+				(w) =>
+					w.name === "MER · Đợt nâng cấp" ||
+					w.name === "Seed mở rộng · Đợt nâng cấp",
+			),
 			() =>
-			operations.createUpgradeWave(org, {
-				name: "Seed mở rộng · Đợt nâng cấp",
-				targetVersion: "1.0.0",
-				siteIds: [liveRecord.siteId].filter(Boolean),
-			}),
+				operations.createUpgradeWave(org, {
+					name: "MER · Đợt nâng cấp",
+					targetVersion: "1.0.0",
+					siteIds: [liveSiteId].filter(Boolean),
+				}),
 		);
 		s.done("site-operations", "upgradeWaves", wave.record, wave.created);
 	});
@@ -6389,15 +6646,16 @@ export async function seedExtendedModules(
 		const hasStorefront = storefronts.some(
 			(x) => x.slug === storefrontSlug,
 		);
-		if (!hasStorefront)
-			seo.registerStorefront({
-				slug: storefrontSlug,
-				tenantId: org,
-				name: "Cửa hàng seed mở rộng",
-				baseUrl: `https://${s.domain("seed-ext")}`,
-				defaultLocale: "vi-VN",
-				locales: ["vi-VN", "en-US"],
-			});
+		// registerStorefront upserts by slug+tenant, so always calling
+		// it also repairs legacy fake-domain storefronts in place.
+		seo.registerStorefront({
+			slug: storefrontSlug,
+			tenantId: org,
+			name: "MER Platform",
+			baseUrl: "https://mercms.shop",
+			defaultLocale: "vi-VN",
+			locales: ["vi-VN", "en-US"],
+		});
 		s.tally("product-seo", "storefronts:registered", !hasStorefront);
 		const categoryTree = seo.listCategoryTree(org);
 		const category = ensure(
@@ -6438,8 +6696,15 @@ export async function seedExtendedModules(
 			const found = find(products, (p) => p.slug === slug);
 			const product = ensure(found, () =>
 				seo.createPublishedProduct(org, {
+					// Distinct catalog product per target: re-publishing the
+					// same catalogProductId updates one record in place, so
+					// sharing it would make published/draft overwrite each
+					// other and re-create on every run.
 					catalogProductId:
-						s.ref.productId ?? `seed-ext-catalog-${target}`,
+						target === "published"
+							? (s.ref.productId ?? `seed-ext-catalog-${target}`)
+							: (s.ref.commerceLines[1]?.productId ??
+								`seed-ext-catalog-${target}`),
 					slug,
 					name: `Sản phẩm mẫu — ${target === "published" ? "đã xuất bản" : "bản nháp"}`,
 					description: "Mô tả sản phẩm seed mở rộng",
@@ -6490,38 +6755,55 @@ export async function seedExtendedModules(
 		} catch {
 			settings = undefined;
 		}
-		const needsSettings =
-			!settings || settings.siteName !== "MER Seed Mở Rộng";
-		if (needsSettings)
+		const fakeDomains = (settings?.domains ?? []).filter((d) =>
+			d.domain.endsWith(".example.vn"),
+		);
+		const seedSiteName = !settings?.siteName || settings.siteName.includes("Seed");
+		const needsSettings = !settings || fakeDomains.length > 0 || seedSiteName;
+		if (needsSettings) {
+			// Drop fake domains, keep real ones, mercms.shop primary.
+			// Platform hosts are exempt from global-unique checks.
+			const realDomains = (settings?.domains ?? [])
+				.filter((d) => !d.domain.endsWith(".example.vn"))
+				.map((d) => ({
+					domain: d.domain,
+					isPrimary: d.domain === "mercms.shop",
+					defaultLocale: d.defaultLocale,
+					locales: d.locales,
+					...(d.gscProperty ? { gscProperty: d.gscProperty } : {}),
+					...(d.ga4PropertyId ? { ga4PropertyId: d.ga4PropertyId } : {}),
+					...(d.extraDisallow ? { extraDisallow: d.extraDisallow } : {}),
+				}));
+			if (!realDomains.some((d) => d.domain === "mercms.shop"))
+				realDomains.unshift({
+					domain: "mercms.shop",
+					isPrimary: true,
+					defaultLocale: "vi-VN",
+					locales: ["vi-VN", "en-US"],
+				});
 			seo.updateSettings(ACTOR, org, {
-				siteName: "MER Seed Mở Rộng",
-				defaultLocale: "vi-VN",
-				locales: ["vi-VN", "en-US"],
+				siteName: seedSiteName ? "MER Platform" : settings!.siteName,
+				defaultLocale: settings?.defaultLocale ?? "vi-VN",
+				locales: settings?.locales ?? ["vi-VN", "en-US"],
+				domains: realDomains,
 			});
+		}
 		s.tally("platform-seo", "settings:configured", needsSettings);
 		const current = seo.getSettings(org);
-		const hasDomain = current.domains?.some(
-			(d) => d.domain === s.domain("seed-ext"),
+		const hasRealDomain = current.domains?.some(
+			(d) => d.domain === "mercms.shop",
 		);
-		if (!hasDomain)
-			seo.addDomain(ACTOR, org, {
-				domain: s.domain("seed-ext"),
-				isPrimary: true,
-				defaultLocale: "vi-VN",
-				locales: ["vi-VN", "en-US"],
-			});
-		// Domain stays pending until real DNS TXT verification by operator.
-		s.tally("platform-seo", "domains:pending-verification", !hasDomain);
+		s.tally("platform-seo", "domains:mercms-shop", !hasRealDomain);
 		const templates = seo.listTemplates(org);
-		const hasTemplate = templates.some(
-			(t) => t.pageType === "product" && t.titleTemplate.includes("Seed"),
-		);
-		if (!hasTemplate)
+		const productTemplate = templates.find((t) => t.pageType === "product");
+		const needsTemplate =
+			!productTemplate || productTemplate.titleTemplate.includes("Seed");
+		if (needsTemplate)
 			seo.upsertTemplate(ACTOR, org, "product", {
-				titleTemplate: "{name} | MER Seed",
+				titleTemplate: "{name} | MER Platform",
 				descriptionTemplate: "{description}",
 			});
-		s.tally("platform-seo", "metadataTemplates:configured", !hasTemplate);
+		s.tally("platform-seo", "metadataTemplates:configured", needsTemplate);
 		const entities = items(
 			seo.listEntities(org, { page: 1, pageSize: 200 }),
 		);
@@ -6908,22 +7190,26 @@ export async function seedExtendedModules(
 					c.provider === spec.provider &&
 					c.environment === "sandbox",
 			);
-			const connection =
-				existing ??
-				payments.createConnection(org, {
-					provider: spec.provider,
-					environment: "sandbox",
-					displayName,
-					credentials: spec.credentials,
-					config: {
-						returnUrl:
-							"https://example.com/mer-seed/payments/return",
-						cancelUrl:
-							"https://example.com/mer-seed/payments/cancel",
-						webhookBaseUrl: "https://example.com/mer-seed/payments",
-						...(spec.config ?? {}),
-					},
-				});
+			// Sandbox connections point back at the real MER domains.
+			const realPaymentConfig = {
+				returnUrl: "https://mercms.shop/mer-tech",
+				cancelUrl: "https://mercms.shop/mer-tech",
+				webhookBaseUrl: "https://api.mercms.shop",
+				...(spec.config ?? {}),
+			};
+			const connection = existing
+				? JSON.stringify(existing.config ?? {}).includes("example.com")
+					? payments.updateConnection(org, existing.id, {
+							config: { ...existing.config, ...realPaymentConfig },
+						})
+					: existing
+				: payments.createConnection(org, {
+						provider: spec.provider,
+						environment: "sandbox",
+						displayName,
+						credentials: spec.credentials,
+						config: realPaymentConfig,
+					});
 			connectionByProvider.set(spec.provider, connection);
 			markPayment(spec.provider, !existing);
 		}
@@ -7041,6 +7327,1116 @@ export async function seedExtendedModules(
 			console.error("[seed-extended] payments failed:", error);
 	}
 	s.progress.phase("payments", s.moduleCounts("payment-gateways"));
+
+	// ── commerce: shipping-tax, promotions, cart, checkout, orders,
+	// transactions, reviews (Botble-style selling modules) ───────────
+	// Demo-org data through the real services. Lines snapshot real
+	// catalog variant prices (s.ref.commerceLines); customers are
+	// clearly-labelled demo personas; every record is found again by a
+	// deterministic natural key (name / code / customerId /
+	// idempotencyKey) so a re-run creates nothing twice and never
+	// rewinds a state. Running windows (coupon/promotion/flash sale)
+	// are extended when they are about to lapse so the demo stays live.
+	const commerceLines = s.ref.commerceLines;
+	const commerceLine = (index: number): CommerceSeedLine => {
+		const line = commerceLines[index % commerceLines.length];
+		if (!line) throw new Error("no priced catalog line for commerce seed");
+		return line;
+	};
+	const commerceQty = (line: CommerceSeedLine, minSubtotalVnd: number) =>
+		Math.min(100, Math.max(1, Math.ceil(minSubtotalVnd / line.unitPriceVnd)));
+
+	s.section("commerce-shipping-tax", () => {
+		const shippingTax = get(CommerceShippingTaxService);
+		const zoneSpecs = [
+			{
+				name: "Demo · TP. Hồ Chí Minh",
+				provinces: ["TP. Hồ Chí Minh", "Bình Dương", "Đồng Nai"],
+				sortOrder: 1,
+			},
+			{
+				name: "Demo · Hà Nội",
+				provinces: ["Hà Nội", "Hải Phòng", "Quảng Ninh"],
+				sortOrder: 2,
+			},
+			{
+				name: "Demo · Miền Trung",
+				provinces: ["Đà Nẵng", "Thừa Thiên Huế", "Quảng Nam"],
+				sortOrder: 3,
+			},
+		];
+		const zones = shippingTax.listZones(org);
+		const zoneByName = new Map<string, string>();
+		for (const spec of zoneSpecs) {
+			const zone = ensure(
+				find(zones, (entry) => entry.name === spec.name),
+				() =>
+					shippingTax.createZone(
+						org,
+						{ ...spec, active: true },
+						{ actorId: ACTOR },
+					),
+			);
+			zoneByName.set(spec.name, zone.record.id);
+			s.done("commerce-shipping-tax", "zones", zone.record, zone.created, "active");
+		}
+		const methodSpecs = [
+			{
+				name: "Demo · Giao tiêu chuẩn TP.HCM",
+				zoneId: zoneByName.get("Demo · TP. Hồ Chí Minh") ?? null,
+				kind: "flat" as const,
+				baseFeeVnd: 20_000,
+				estimatedDaysMin: 1,
+				estimatedDaysMax: 2,
+				sortOrder: 1,
+			},
+			{
+				name: "Demo · Miễn phí TP.HCM từ 500K",
+				zoneId: zoneByName.get("Demo · TP. Hồ Chí Minh") ?? null,
+				kind: "free" as const,
+				baseFeeVnd: 0,
+				freeAboveVnd: 500_000,
+				estimatedDaysMin: 1,
+				estimatedDaysMax: 3,
+				sortOrder: 2,
+			},
+			{
+				name: "Demo · Giao tiêu chuẩn Hà Nội",
+				zoneId: zoneByName.get("Demo · Hà Nội") ?? null,
+				kind: "flat" as const,
+				baseFeeVnd: 30_000,
+				estimatedDaysMin: 1,
+				estimatedDaysMax: 3,
+				sortOrder: 3,
+			},
+			{
+				name: "Demo · Toàn quốc theo cân nặng",
+				zoneId: null,
+				kind: "weight" as const,
+				baseFeeVnd: 25_000,
+				perKgFeeVnd: 8_000,
+				estimatedDaysMin: 2,
+				estimatedDaysMax: 5,
+				sortOrder: 4,
+			},
+			{
+				name: "Demo · Toàn quốc đồng giá, miễn phí từ 1 triệu",
+				zoneId: null,
+				kind: "flat" as const,
+				baseFeeVnd: 35_000,
+				freeAboveVnd: 1_000_000,
+				estimatedDaysMin: 2,
+				estimatedDaysMax: 4,
+				sortOrder: 5,
+			},
+		];
+		const methods = shippingTax.listMethods(org);
+		for (const spec of methodSpecs) {
+			const method = ensure(
+				find(methods, (entry) => entry.name === spec.name),
+				() =>
+					shippingTax.createMethod(
+						org,
+						{ ...spec, active: true },
+						{ actorId: ACTOR },
+					),
+			);
+			s.done(
+				"commerce-shipping-tax",
+				"methods",
+				method.record,
+				method.created,
+				spec.kind,
+			);
+		}
+		const taxSpecs = [
+			{ name: "VAT 10% (cấu hình demo)", ratePercent: 10, sortOrder: 1 },
+			{ name: "VAT 8% (cấu hình demo)", ratePercent: 8, sortOrder: 2 },
+		];
+		const taxClasses = shippingTax.listTaxClasses(org);
+		for (const spec of taxSpecs) {
+			const taxClass = ensure(
+				find(taxClasses, (entry) => entry.name === spec.name),
+				() =>
+					shippingTax.createTaxClass(
+						org,
+						{ ...spec, active: true },
+						{ actorId: ACTOR },
+					),
+			);
+			if (spec.ratePercent === 10)
+				s.ref.commerceTaxClassId = taxClass.record.id;
+			s.done(
+				"commerce-shipping-tax",
+				"taxClasses",
+				taxClass.record,
+				taxClass.created,
+				"active",
+			);
+		}
+		// Verifiable quote + tax math over the seeded configuration.
+		const quote = shippingTax.quoteShipping(org, {
+			subtotalVnd: 600_000,
+			weightGram: 1_500,
+			province: "TP. Hồ Chí Minh",
+		});
+		if (
+			quote.options.length === 0 ||
+			!quote.options.some((option) => option.freeApplied)
+		)
+			throw new Error("shipping quote did not resolve demo methods");
+		s.tally("commerce-shipping-tax", "quotes:verified");
+		if (s.ref.commerceTaxClassId) {
+			const tax = shippingTax.calculateTax(org, {
+				taxClassId: s.ref.commerceTaxClassId,
+				amountVnd: 1_000_000,
+				priceIncludesTax: false,
+			});
+			if (tax.taxVnd !== 100_000)
+				throw new Error("VAT 10% demo calculation mismatch");
+			s.tally("commerce-shipping-tax", "tax:calculated");
+		}
+	});
+
+	s.section("commerce-promotions", () => {
+		const promotions = get(CommercePromotionsService);
+		const couponSpecs = [
+			{
+				code: "MERDEMO10",
+				name: "Giảm 10% demo (seed)",
+				discountType: "percent" as const,
+				discountValue: 10,
+				minSubtotalVnd: 500_000,
+				maxDiscountVnd: 300_000,
+				usageLimit: 1_000,
+				perCustomerLimit: 5,
+				startsAt: s.now - DAY,
+				endsAt: s.now + 30 * DAY,
+				state: "active",
+			},
+			{
+				code: "MERDEMO100K",
+				name: "Giảm 100K demo (seed)",
+				discountType: "fixed" as const,
+				discountValue: 100_000,
+				minSubtotalVnd: 1_000_000,
+				maxDiscountVnd: null,
+				usageLimit: 500,
+				perCustomerLimit: 2,
+				startsAt: s.now - DAY,
+				endsAt: s.now + 30 * DAY,
+				state: "active",
+			},
+			{
+				code: "MERDEMO50K",
+				name: "Giảm 50K demo đã hết hạn (seed)",
+				discountType: "fixed" as const,
+				discountValue: 50_000,
+				minSubtotalVnd: 300_000,
+				maxDiscountVnd: null,
+				usageLimit: 100,
+				perCustomerLimit: 1,
+				startsAt: s.now - 30 * DAY,
+				endsAt: s.now - DAY,
+				state: "expired",
+			},
+		];
+		const coupons = promotions.listCoupons(org);
+		for (const spec of couponSpecs) {
+			const { state, ...input } = spec;
+			const found = find(coupons, (entry) => entry.code === spec.code);
+			const coupon = ensure(found, () =>
+				promotions.createCoupon(org, { ...input, active: true }, { actorId: ACTOR }),
+			);
+			// Keep the running demo coupons running across re-seeds.
+			if (
+				state === "active" &&
+				coupon.record.endsAt !== null &&
+				coupon.record.endsAt < s.now + 7 * DAY
+			)
+				promotions.updateCoupon(
+					org,
+					coupon.record.id,
+					{ endsAt: s.now + 30 * DAY },
+					{ actorId: ACTOR },
+				);
+			s.done("commerce-promotions", "coupons", coupon.record, coupon.created, state);
+		}
+		const promotionSpecs = [
+			{
+				name: "Demo · Giảm 5% đơn từ 2 triệu (seed)",
+				kind: "percent" as const,
+				value: 5,
+				minSubtotalVnd: 2_000_000,
+				maxDiscountVnd: 200_000,
+				sortOrder: 1,
+			},
+			{
+				name: "Demo · Miễn phí giao hàng đơn từ 500K (seed)",
+				kind: "free-shipping" as const,
+				value: 0,
+				minSubtotalVnd: 500_000,
+				maxDiscountVnd: null,
+				sortOrder: 2,
+			},
+		];
+		const existingPromotions = promotions.listPromotions(org);
+		for (const spec of promotionSpecs) {
+			const promotion = ensure(
+				find(existingPromotions, (entry) => entry.name === spec.name),
+				() =>
+					promotions.createPromotion(
+						org,
+						{
+							...spec,
+							startsAt: s.now - DAY,
+							endsAt: s.now + 30 * DAY,
+							active: true,
+						},
+						{ actorId: ACTOR },
+					),
+			);
+			if (
+				promotion.record.endsAt !== null &&
+				promotion.record.endsAt < s.now + 7 * DAY
+			)
+				promotions.updatePromotion(
+					org,
+					promotion.record.id,
+					{ endsAt: s.now + 30 * DAY },
+					{ actorId: ACTOR },
+				);
+			s.done(
+				"commerce-promotions",
+				"promotions",
+				promotion.record,
+				promotion.created,
+				"active",
+			);
+		}
+		const evaluation = promotions.evaluatePromotions(org, {
+			subtotalVnd: 2_500_000,
+		});
+		if (!evaluation.freeShipping || evaluation.bestDiscountVnd <= 0)
+			throw new Error("automatic promotions did not evaluate");
+		s.tally("commerce-promotions", "evaluations:verified");
+		// Flash sale on a real catalog product: original price is the
+		// catalog variant price, sale price is demo promotion config.
+		const flashLine = commerceLine(0);
+		const existingSales = promotions.listFlashSales(org, {
+			productId: flashLine.productId,
+		});
+		let flashSale = find(existingSales, (entry) => entry.active);
+		const flashCreated = !flashSale;
+		if (!flashSale) {
+			const salePriceVnd = Math.max(
+				1_000,
+				Math.floor((flashLine.unitPriceVnd * 0.85) / 1_000) * 1_000,
+			);
+			flashSale = promotions.createFlashSale(
+				org,
+				{
+					productId: flashLine.productId,
+					productName: flashLine.name,
+					salePriceVnd:
+						salePriceVnd < flashLine.unitPriceVnd
+							? salePriceVnd
+							: flashLine.unitPriceVnd,
+					originalPriceVnd: flashLine.unitPriceVnd,
+					quantityLimit: 50,
+					startsAt: s.now - DAY,
+					endsAt: s.now + 7 * DAY,
+					active: true,
+				},
+				{ actorId: ACTOR },
+			);
+		} else if (flashSale.endsAt !== null && flashSale.endsAt < s.now + DAY) {
+			flashSale = promotions.updateFlashSale(
+				org,
+				flashSale.id,
+				{ endsAt: s.now + 7 * DAY },
+				{ actorId: ACTOR },
+			);
+		}
+		s.ref.commerceFlashSaleId = flashSale.id;
+		s.ref.commerceFlashSalePriceVnd = flashSale.salePriceVnd;
+		s.done(
+			"commerce-promotions",
+			"flashSales",
+			flashSale,
+			flashCreated,
+			"active",
+		);
+	});
+
+	s.section("commerce-cart", () => {
+		const carts = get(CommerceCartService);
+		const promotions = get(CommercePromotionsService);
+		const cartOf = (customerId: string) =>
+			items(carts.listCarts(org, { customerId }, { page: 1, pageSize: 50 }))[0];
+		// Abandoned cart first: the sweep is org-wide, so it only runs
+		// when no foreign active cart could be caught by it, and only
+		// on the run that creates the seed cart.
+		const abandonedCustomer = "seed-ext-commerce-cart-abandoned";
+		const existingAbandoned = cartOf(abandonedCustomer);
+		if (existingAbandoned) {
+			s.done(
+				"commerce-cart",
+				"carts",
+				existingAbandoned,
+				false,
+				existingAbandoned.status,
+			);
+		} else {
+			const line = commerceLine(2);
+			const created = carts.createCart(
+				org,
+				{
+					customerId: abandonedCustomer,
+					items: [{ ...line, quantity: 1 }],
+				},
+				{ actorId: ACTOR },
+			);
+			const foreignActive = items(
+				carts.listCarts(org, { status: "active" }, { page: 1, pageSize: 200 }),
+			).some(
+				(cart) =>
+					!cart.customerId?.startsWith("seed-ext-commerce") &&
+					cart.id !== created.id,
+			);
+			if (foreignActive) {
+				// Never abandon a real shopper's cart for demo data.
+				s.done("commerce-cart", "carts", created, true, "active");
+				s.tally("commerce-cart", "sweep:skipped-foreign-active");
+			} else {
+				carts.sweepAbandoned(org, 0, { actorId: ACTOR });
+				s.done(
+					"commerce-cart",
+					"carts",
+					carts.getCart(org, created.id),
+					true,
+					"abandoned",
+				);
+			}
+		}
+		const activeSpecs = [
+			{ customerId: "seed-ext-commerce-cart-1", lineIndex: 0, coupon: true },
+			{ customerId: "seed-ext-commerce-cart-2", lineIndex: 1, coupon: false },
+			{ customerId: "seed-ext-commerce-cart-3", lineIndex: 2, coupon: false },
+		];
+		for (const spec of activeSpecs) {
+			const existing = cartOf(spec.customerId);
+			if (existing) {
+				s.done("commerce-cart", "carts", existing, false, existing.status);
+				if (existing.couponCode)
+					s.tally("commerce-cart", "coupons:applied");
+				continue;
+			}
+			const line = commerceLine(spec.lineIndex);
+			const quantity = commerceQty(line, 600_000);
+			let cart = carts.createCart(
+				org,
+				{
+					customerId: spec.customerId,
+					items: [{ ...line, quantity }],
+				},
+				{ actorId: ACTOR },
+			);
+			if (spec.coupon) {
+				const validation = promotions.validateCoupon(org, {
+					code: "MERDEMO10",
+					subtotalVnd: cart.totals.subtotalVnd,
+					customerKey: spec.customerId,
+				});
+				cart = carts.applyCoupon(
+					org,
+					cart.id,
+					{ couponCode: validation.code, discountVnd: validation.discountVnd },
+					{ actorId: ACTOR },
+				);
+				s.tally("commerce-cart", "coupons:applied");
+			}
+			s.done("commerce-cart", "carts", cart, true, cart.status);
+		}
+	});
+
+	// Seed order specs shared by checkout/orders/transactions/reviews.
+	const commerceOrderSpecs = [
+		{
+			key: "pending",
+			target: "pending",
+			paymentMethod: "cod" as const,
+			province: "TP. Hồ Chí Minh",
+			district: "Quận 1",
+			ward: "Phường Bến Nghé",
+			lineIndex: 1,
+			coupon: false,
+			flash: false,
+			fromCart: false,
+			txn: "pending",
+		},
+		{
+			key: "confirmed",
+			target: "confirmed",
+			paymentMethod: "bank-qr" as const,
+			province: "Hà Nội",
+			district: "Quận Hoàn Kiếm",
+			ward: "Phường Hàng Bạc",
+			lineIndex: 2,
+			coupon: false,
+			flash: false,
+			fromCart: false,
+			txn: "succeed-reconcile",
+		},
+		{
+			key: "processing",
+			target: "processing",
+			paymentMethod: "bank-qr" as const,
+			province: "Đà Nẵng",
+			district: "Quận Hải Châu",
+			ward: "Phường Thạch Thang",
+			lineIndex: 0,
+			coupon: false,
+			flash: false,
+			fromCart: false,
+			txn: "pending",
+		},
+		{
+			key: "shipped",
+			target: "shipped",
+			paymentMethod: "cod" as const,
+			province: "TP. Hồ Chí Minh",
+			district: "Quận 7",
+			ward: "Phường Tân Phú",
+			lineIndex: 0,
+			coupon: true,
+			flash: false,
+			fromCart: true,
+			txn: "pending",
+		},
+		{
+			key: "delivered",
+			target: "delivered",
+			paymentMethod: "cod" as const,
+			province: "TP. Hồ Chí Minh",
+			district: "Quận 3",
+			ward: "Phường Võ Thị Sáu",
+			lineIndex: 0,
+			coupon: false,
+			flash: true,
+			fromCart: false,
+			txn: "collect-refund",
+		},
+		{
+			key: "cancelled",
+			target: "cancelled",
+			paymentMethod: "bank-qr" as const,
+			province: "Hà Nội",
+			district: "Quận Ba Đình",
+			ward: "Phường Điện Biên",
+			lineIndex: 1,
+			coupon: false,
+			flash: false,
+			fromCart: false,
+			txn: "fail",
+		},
+	];
+
+	s.section("commerce-checkout", () => {
+		const checkout = get(CommerceCheckoutService);
+		const carts = get(CommerceCartService);
+		const orders = get(CommerceOrdersService);
+		const transactions = get(CommerceTransactionsService);
+		const promotions = get(CommercePromotionsService);
+		const shippingTax = get(CommerceShippingTaxService);
+
+		for (const [index, spec] of commerceOrderSpecs.entries()) {
+			const customerId = `seed-ext-commerce-order-${spec.key}`;
+			const idempotencyKey = `seed-ext-commerce-order-${spec.key}`;
+			const phone = `09019991${String(index + 1).padStart(2, "0")}`;
+			const existingOrder = find(
+				items(
+					orders.listOrders(org, { customerId }, { page: 1, pageSize: 50 }),
+				),
+				(order) => order.idempotencyKey === idempotencyKey,
+			);
+			let order = existingOrder;
+			let placedCreated = false;
+			if (!order) {
+				const line = commerceLine(spec.lineIndex);
+				const unitPriceVnd =
+					spec.flash && s.ref.commerceFlashSalePriceVnd
+						? s.ref.commerceFlashSalePriceVnd
+						: line.unitPriceVnd;
+				const quantity = commerceQty(
+					{ ...line, unitPriceVnd },
+					spec.coupon ? 600_000 : 1,
+				);
+				const orderLine = { ...line, unitPriceVnd, quantity };
+				const subtotalVnd = unitPriceVnd * quantity;
+				let discountVnd = 0;
+				let couponCode: string | undefined;
+				if (spec.coupon) {
+					const validation = promotions.validateCoupon(org, {
+						code: "MERDEMO10",
+						subtotalVnd,
+						customerKey: customerId,
+					});
+					discountVnd = validation.discountVnd;
+					couponCode = validation.code;
+				}
+				const quote = shippingTax.quoteShipping(org, {
+					subtotalVnd,
+					weightGram: 1_000,
+					province: spec.province,
+				});
+				const shippingOption =
+					quote.options.find((option) => option.feeVnd > 0) ??
+					quote.options[0];
+				const taxVnd = s.ref.commerceTaxClassId
+					? shippingTax.calculateTax(org, {
+							taxClassId: s.ref.commerceTaxClassId,
+							amountVnd: Math.max(0, subtotalVnd - discountVnd),
+							priceIncludesTax: false,
+						}).taxVnd
+					: 0;
+				const details = {
+					customer: {
+						customerId,
+						name: `Khách hàng demo MER ${index + 1} (seed)`,
+						phone,
+						email: `seed-ext-commerce-${spec.key}@example.vn`,
+					},
+					address: {
+						province: spec.province,
+						district: spec.district,
+						ward: spec.ward,
+						detail: `Địa chỉ demo ${index + 1} (seed)`,
+					},
+					shippingMethod: shippingOption?.name ?? "Demo · Giao tiêu chuẩn",
+					shippingFeeVnd: shippingOption?.feeVnd ?? 0,
+					paymentMethod: spec.paymentMethod,
+					taxVnd,
+					discountVnd,
+					couponCode,
+					customerNote: `Đơn demo MER (seed) · ${spec.key}`,
+				};
+				let session;
+				if (spec.fromCart) {
+					const cartCustomer = "seed-ext-commerce-cart-checkout";
+					const existingCart = items(
+						carts.listCarts(
+							org,
+							{ customerId: cartCustomer },
+							{ page: 1, pageSize: 50 },
+						),
+					)[0];
+					const cart =
+						existingCart && existingCart.status === "active"
+							? existingCart
+							: carts.createCart(
+									org,
+									{ customerId: cartCustomer, items: [orderLine] },
+									{ actorId: ACTOR },
+								);
+					session = checkout.createSession(
+						org,
+						{
+							cartId: cart.id,
+							cartAccessToken: cart.accessToken,
+							...details,
+						},
+						{ actorId: ACTOR },
+					);
+					s.done("commerce-cart", "carts", cart, !existingCart, "converted");
+				} else {
+					session = checkout.createSession(
+						org,
+						{ items: [orderLine], ...details },
+						{ actorId: ACTOR },
+					);
+				}
+				const placed = checkout.placeOrder(
+					org,
+					session.id,
+					{ idempotencyKey },
+					{ actorId: ACTOR },
+				);
+				order = placed.order;
+				placedCreated = !placed.replayed;
+				if (placedCreated) s.ref.commerceCreatedOrderKeys.push(spec.key);
+				// Ledger row opened by checkout, tallied by type (stable
+				// across runs; final status is tallied in transactions).
+				const ledgerRow = find(
+					transactions.listByOrder(org, order.id),
+					(row) => row.idempotencyKey === `checkout:${idempotencyKey}`,
+				);
+				if (ledgerRow)
+					s.done(
+						"commerce-transactions",
+						"transactions",
+						ledgerRow,
+						placedCreated,
+						ledgerRow.type,
+					);
+			} else {
+				const ledgerRow = find(
+					transactions.listByOrder(org, order.id),
+					(row) => row.idempotencyKey === `checkout:${idempotencyKey}`,
+				);
+				if (ledgerRow)
+					s.done(
+						"commerce-transactions",
+						"transactions",
+						ledgerRow,
+						false,
+						ledgerRow.type,
+					);
+				if (spec.fromCart)
+					s.tally("commerce-cart", "carts:converted", false);
+			}
+			s.ref.commerceOrderIds[spec.key] = order.id;
+			s.done(
+				"commerce-checkout",
+				"sessions",
+				order,
+				placedCreated,
+				"placed",
+			);
+			// Coupon redemption + flash claim are idempotent per order.
+			if (spec.coupon) {
+				const redemption = promotions.redeemCoupon(
+					org,
+					{
+						code: "MERDEMO10",
+						orderId: order.id,
+						customerKey: customerId,
+						subtotalVnd: order.totals.subtotalVnd,
+					},
+					{ actorId: ACTOR },
+				);
+				s.done(
+					"commerce-promotions",
+					"redemptions",
+					redemption.redemption,
+					!redemption.alreadyRedeemed,
+					"redeemed",
+				);
+			}
+			if (spec.flash && s.ref.commerceFlashSaleId) {
+				const claim = promotions.claimFlashSale(
+					org,
+					s.ref.commerceFlashSaleId,
+					{ orderId: order.id, quantity: 1 },
+					{ actorId: ACTOR },
+				);
+				s.done(
+					"commerce-promotions",
+					"flashClaims",
+					claim.claim,
+					!claim.alreadyClaimed,
+					"claimed",
+				);
+			}
+		}
+
+		// Open + cancelled sessions (no order placed).
+		const sessionSpecs = [
+			{
+				key: "open",
+				phone: "0901999201",
+				name: "Khách demo checkout mở (seed)",
+				cancel: false,
+			},
+			{
+				key: "cancelled",
+				phone: "0901999202",
+				name: "Khách demo checkout huỷ (seed)",
+				cancel: true,
+			},
+		];
+		for (const spec of sessionSpecs) {
+			const existing = find(
+				items(
+					checkout.listSessions(
+						org,
+						{ search: spec.phone },
+						{ page: 1, pageSize: 50 },
+					),
+				),
+				(session) => session.customer?.phone === spec.phone,
+			);
+			if (existing) {
+				s.done(
+					"commerce-checkout",
+					"sessions",
+					existing,
+					false,
+					existing.status,
+				);
+				continue;
+			}
+			const line = commerceLine(1);
+			let session = checkout.createSession(
+				org,
+				{
+					items: [{ ...line, quantity: 1 }],
+					customer: {
+						customerId: `seed-ext-commerce-session-${spec.key}`,
+						name: spec.name,
+						phone: spec.phone,
+					},
+					customerNote: `Phiên checkout demo (seed) · ${spec.key}`,
+				},
+				{ actorId: ACTOR },
+			);
+			if (spec.cancel)
+				session = checkout.cancelSession(org, session.id, {
+					actorId: ACTOR,
+				});
+			s.done("commerce-checkout", "sessions", session, true, session.status);
+		}
+	});
+
+	s.section("commerce-orders", () => {
+		const orders = get(CommerceOrdersService);
+		const path = [
+			"pending",
+			"confirmed",
+			"processing",
+			"shipped",
+			"delivered",
+		] as const;
+		for (const spec of commerceOrderSpecs) {
+			const orderId = s.ref.commerceOrderIds[spec.key];
+			if (!orderId) throw new Error(`seed order ${spec.key} missing`);
+			let order = orders.getOrder(org, orderId);
+			if (spec.target === "cancelled") {
+				if (
+					order.status === "pending" ||
+					order.status === "confirmed" ||
+					order.status === "processing"
+				)
+					order = orders.cancelOrder(
+						org,
+						order.id,
+						"Khách demo huỷ đơn (seed)",
+						{ actorId: ACTOR },
+					);
+			} else {
+				const targetIndex = path.indexOf(
+					spec.target as (typeof path)[number],
+				);
+				while (
+					path.includes(order.status as (typeof path)[number]) &&
+					path.indexOf(order.status as (typeof path)[number]) < targetIndex
+				) {
+					const next =
+						path[path.indexOf(order.status as (typeof path)[number]) + 1]!;
+					order = orders.transition(org, order.id, next, {
+						actorId: ACTOR,
+						note: `Seed demo · ${next}`,
+					});
+				}
+			}
+			if (
+				(spec.target === "shipped" || spec.target === "delivered") &&
+				!order.trackingCode
+			)
+				order = orders.setTracking(
+					org,
+					order.id,
+					{
+						trackingCode: `SEED-EXT-${spec.key.toUpperCase()}`,
+						carrier: "Giao hàng demo MER (seed)",
+					},
+					{ actorId: ACTOR },
+				);
+			if (!order.adminNote)
+				order = orders.addNote(
+					org,
+					order.id,
+					{ note: `Đơn demo MER (seed) · ${spec.key}`, visibility: "admin" },
+					{ actorId: ACTOR },
+				);
+			if (spec.target === "delivered") {
+				const reason = "Khách demo yêu cầu đổi trả (seed)";
+				let request = find(
+					order.returnRequests,
+					(entry) => entry.reason === reason,
+				);
+				const requestCreated = !request;
+				if (!request) {
+					const firstItem = order.items[0]!;
+					order = orders.createReturnRequest(
+						org,
+						order.id,
+						{
+							reason,
+							items: [{ orderItemId: firstItem.id, quantity: 1 }],
+						},
+						{ actorId: ACTOR },
+					);
+					request = find(
+						order.returnRequests,
+						(entry) => entry.reason === reason,
+					);
+				}
+				if (request && request.status === "pending") {
+					order = orders.updateReturnRequest(org, order.id, request.id, {
+						status: "approved",
+						adminNote: "Đã duyệt đổi trả demo (seed)",
+					});
+					request = find(
+						order.returnRequests,
+						(entry) => entry.id === request!.id,
+					);
+				}
+				if (request)
+					s.done(
+						"commerce-orders",
+						"returnRequests",
+						request,
+						requestCreated,
+						request.status,
+					);
+			}
+			s.done(
+				"commerce-orders",
+				"orders",
+				order,
+				s.ref.commerceCreatedOrderKeys.includes(spec.key),
+				order.status,
+			);
+		}
+	});
+
+	s.section("commerce-transactions", () => {
+		const transactions = get(CommerceTransactionsService);
+		const orders = get(CommerceOrdersService);
+		for (const spec of commerceOrderSpecs) {
+			const orderId = s.ref.commerceOrderIds[spec.key];
+			if (!orderId) throw new Error(`seed order ${spec.key} missing`);
+			const rows = transactions.listByOrder(org, orderId);
+			const checkoutRow = find(
+				rows,
+				(row) =>
+					row.idempotencyKey ===
+					`checkout:seed-ext-commerce-order-${spec.key}`,
+			);
+			if (!checkoutRow)
+				throw new Error(`seed transaction for ${spec.key} missing`);
+			let row = checkoutRow;
+			if (spec.txn === "succeed-reconcile" || spec.txn === "collect-refund") {
+				if (row.status === "pending")
+					row = transactions.updateStatus(org, row.id, "succeeded", {
+						actorId: ACTOR,
+						providerRef: `SEED-EXT-${spec.key.toUpperCase()}`,
+					});
+				if (row.status === "succeeded" && !row.reconciled)
+					row = transactions.reconcile(org, row.id, {
+						reconciled: true,
+						note: "Đối soát demo (seed)",
+					});
+			}
+			if (spec.txn === "fail" && row.status === "pending")
+				row = transactions.updateStatus(org, row.id, "failed", {
+					actorId: ACTOR,
+					providerRef: `SEED-EXT-${spec.key.toUpperCase()}`,
+				});
+			s.tally(
+				"commerce-transactions",
+				`ledger:${row.type}-${row.status}`,
+			);
+			if (row.reconciled)
+				s.tally("commerce-transactions", "reconciled:yes");
+			if (spec.txn === "collect-refund") {
+				const order = orders.getOrder(org, orderId);
+				const refundKey = "seed-ext-commerce-refund-delivered";
+				const existingRefund = find(
+					transactions.listByOrder(org, orderId),
+					(entry) => entry.idempotencyKey === refundKey,
+				);
+				const refundAmount = Math.max(
+					1_000,
+					Math.min(
+						200_000,
+						Math.floor((order.totals.grandTotalVnd * 0.05) / 1_000) * 1_000,
+					),
+				);
+				const refund =
+					existingRefund ??
+					transactions.refund(
+						org,
+						orderId,
+						{
+							amountVnd: Math.min(
+								refundAmount,
+								Math.floor(order.totals.grandTotalVnd / 2),
+							),
+							method: "cod",
+							provider: "manual",
+							providerRef: "SEED-EXT-REFUND-DELIVERED",
+							note: "Hoàn tiền một phần demo (seed)",
+							idempotencyKey: refundKey,
+						},
+						{ actorId: ACTOR },
+					);
+				s.done(
+					"commerce-transactions",
+					"transactions",
+					refund,
+					!existingRefund,
+					"refund",
+				);
+				s.tally("commerce-transactions", "ledger:refund-succeeded");
+			}
+		}
+	});
+
+	s.section("commerce-reviews", () => {
+		const reviews = get(CommerceReviewsService);
+		const deliveredOrderId = s.ref.commerceOrderIds.delivered;
+		const reviewSpecs = [
+			{
+				customerKey: "seed-ext-commerce-order-delivered",
+				customerName: "Khách hàng demo MER 5 (seed)",
+				lineIndex: 0,
+				rating: 5,
+				title: "Đánh giá demo đã mua hàng (seed)",
+				body: "Sản phẩm demo giao đúng hẹn, đóng gói cẩn thận (nội dung seed).",
+				orderId: deliveredOrderId ?? null,
+				verifiedPurchase: Boolean(deliveredOrderId),
+				target: "approved" as const,
+				reply: "Cảm ơn bạn đã đánh giá demo, MER sẽ cải thiện thêm (seed).",
+			},
+			{
+				customerKey: "seed-ext-commerce-reviewer-2",
+				customerName: "Khách hàng demo MER 6 (seed)",
+				lineIndex: 1,
+				rating: 4,
+				title: "Đánh giá demo hài lòng (seed)",
+				body: "Chất lượng demo ổn so với giá (nội dung seed).",
+				orderId: null,
+				verifiedPurchase: false,
+				target: "approved" as const,
+				reply: null,
+			},
+			{
+				customerKey: "seed-ext-commerce-reviewer-3",
+				customerName: "Khách hàng demo MER 7 (seed)",
+				lineIndex: 2,
+				rating: 3,
+				title: "Đánh giá demo chờ duyệt (seed)",
+				body: "Đang chờ shop kiểm tra thêm (nội dung seed).",
+				orderId: null,
+				verifiedPurchase: false,
+				target: "pending" as const,
+				reply: null,
+			},
+			{
+				customerKey: "seed-ext-commerce-reviewer-4",
+				customerName: "Khách hàng demo MER 8 (seed)",
+				lineIndex: 1,
+				rating: 1,
+				title: "Đánh giá demo bị từ chối (seed)",
+				body: "Nội dung demo không liên quan sản phẩm (seed).",
+				orderId: null,
+				verifiedPurchase: false,
+				target: "rejected" as const,
+				reply: null,
+			},
+		];
+		for (const spec of reviewSpecs) {
+			const line = commerceLine(spec.lineIndex);
+			const existing = find(
+				reviews.listReviews(org, { productId: line.productId }),
+				(entry) =>
+					entry.customerKey === spec.customerKey &&
+					entry.title === spec.title,
+			);
+			let review =
+				existing ??
+				reviews.createReview(
+					org,
+					{
+						productId: line.productId,
+						customerKey: spec.customerKey,
+						customerName: spec.customerName,
+						rating: spec.rating,
+						title: spec.title,
+						body: spec.body,
+						orderId: spec.orderId,
+						verifiedPurchase: spec.verifiedPurchase,
+					},
+					{ actorId: ACTOR },
+				);
+			if (review.status === "pending" && spec.target !== "pending")
+				review = reviews.moderateReview(
+					org,
+					review.id,
+					{ status: spec.target },
+					{ actorId: ACTOR },
+				);
+			if (spec.reply && !review.shopReply)
+				review = reviews.replyToReview(
+					org,
+					review.id,
+					{ reply: spec.reply },
+					{ actorId: ACTOR },
+				);
+			s.done(
+				"commerce-reviews",
+				"reviews",
+				review,
+				!existing,
+				review.status,
+			);
+		}
+		const summary = reviews.productRatingSummary(
+			org,
+			commerceLine(0).productId,
+		);
+		if (summary.verifiedCount > 0)
+			s.tally("commerce-reviews", "ratingSummary:verified");
+		const wishlistCustomer = "seed-ext-commerce-cart-1";
+		const wishlistBefore = reviews.listWishlist(org, wishlistCustomer);
+		for (const lineIndex of [0, 1, 2]) {
+			const line = commerceLine(lineIndex);
+			const existed = wishlistBefore.some(
+				(entry) => entry.productId === line.productId,
+			);
+			const item = reviews.addToWishlist(
+				org,
+				{
+					customerKey: wishlistCustomer,
+					productId: line.productId,
+					productName: line.name,
+					priceVnd: line.unitPriceVnd,
+				},
+				{ actorId: ACTOR },
+			);
+			s.done("commerce-reviews", "wishlist", item, !existed, "saved");
+		}
+		const compareBefore = reviews.listCompare(org, wishlistCustomer);
+		for (const lineIndex of [0, 1]) {
+			const line = commerceLine(lineIndex);
+			const existed = compareBefore.some(
+				(entry) => entry.productId === line.productId,
+			);
+			const item = reviews.addToCompare(
+				org,
+				{
+					customerKey: wishlistCustomer,
+					productId: line.productId,
+					productName: line.name,
+					priceVnd: line.unitPriceVnd,
+				},
+				{ actorId: ACTOR },
+			);
+			s.done("commerce-reviews", "compare", item, !existed, "saved");
+		}
+	});
 
 	// ── notifications ───────────────────────────────────────────────────
 	// Recipients are the org's real active owner/admin accounts (the

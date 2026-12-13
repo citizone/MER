@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (60 modules,
-// 1399 routes, 457 declared sections). Each
+// One top-level menu per backend module (67 modules,
+// 1498 routes, 483 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (223 curated business functions) appear in the sidebar;
+// (244 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1066,6 +1066,823 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/pos/build-orders/:buildOrderId/cancel",
             "permission": "pos-sales.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-orders",
+    "title": "Online orders",
+    "titleKey": "mer.menu.module.commerce-orders",
+    "icon": "ri-shopping-bag-3-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-orders",
+    "routeCount": 11,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Orders overview",
+        "labelKey": "mer.menu.section.commerce-orders.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-orders/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-orders/dashboard",
+            "permission": "commerce-orders.read"
+          }
+        ]
+      },
+      {
+        "id": "orders",
+        "label": "Online orders",
+        "labelKey": "mer.menu.section.commerce-orders.orders",
+        "kind": "functions",
+        "path": "/modules/commerce-orders/orders",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-orders/orders",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-orders/orders",
+            "permission": "commerce-orders.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId",
+            "permission": "commerce-orders.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/status",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/cancel",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/tracking",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/notes",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/return-requests",
+            "permission": "commerce-orders.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-orders/orders/:orderId/return-requests/:returnRequestId",
+            "permission": "commerce-orders.manage"
+          }
+        ]
+      },
+      {
+        "id": "track",
+        "label": "Order tracking",
+        "labelKey": "mer.menu.section.commerce-orders.track",
+        "kind": "functions",
+        "path": "/modules/commerce-orders/track",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-orders/track",
+            "permission": "public"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-cart",
+    "title": "Cart",
+    "titleKey": "mer.menu.module.commerce-cart",
+    "icon": "ri-shopping-cart-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-cart",
+    "routeCount": 15,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Cart overview",
+        "labelKey": "mer.menu.section.commerce-cart.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-cart/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/abandoned",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/dashboard",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
+            "permission": "commerce-cart.manage"
+          }
+        ]
+      },
+      {
+        "id": "carts",
+        "label": "Cart",
+        "labelKey": "mer.menu.section.commerce-cart.carts",
+        "kind": "functions",
+        "path": "/modules/commerce-cart/carts",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/abandoned",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/dashboard",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
+            "permission": "commerce-cart.manage"
+          }
+        ]
+      },
+      {
+        "id": "abandoned",
+        "label": "Abandoned carts",
+        "labelKey": "mer.menu.section.commerce-cart.abandoned",
+        "kind": "functions",
+        "path": "/modules/commerce-cart/abandoned",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/abandoned",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-cart/admin/dashboard",
+            "permission": "commerce-cart.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
+            "permission": "commerce-cart.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-checkout",
+    "title": "One-step checkout",
+    "titleKey": "mer.menu.module.commerce-checkout",
+    "icon": "ri-bank-card-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-checkout",
+    "routeCount": 7,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Payments overview",
+        "labelKey": "mer.menu.section.commerce-checkout.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-checkout/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
+            "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/dashboard",
+            "permission": "commerce-checkout.read"
+          }
+        ]
+      },
+      {
+        "id": "sessions",
+        "label": "Payment sessions",
+        "labelKey": "mer.menu.section.commerce-checkout.sessions",
+        "kind": "functions",
+        "path": "/modules/commerce-checkout/sessions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
+            "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/dashboard",
+            "permission": "commerce-checkout.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-transactions",
+    "title": "Transactions",
+    "titleKey": "mer.menu.module.commerce-transactions",
+    "icon": "ri-exchange-dollar-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-transactions",
+    "routeCount": 9,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Transactions overview",
+        "labelKey": "mer.menu.section.commerce-transactions.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-transactions/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-transactions/dashboard",
+            "permission": "commerce-transactions.read"
+          }
+        ]
+      },
+      {
+        "id": "transactions",
+        "label": "Transactions",
+        "labelKey": "mer.menu.section.commerce-transactions.transactions",
+        "kind": "functions",
+        "path": "/modules/commerce-transactions/transactions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-transactions/transactions",
+            "permission": "commerce-transactions.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-transactions/transactions",
+            "permission": "commerce-transactions.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-transactions/transactions/:transactionId",
+            "permission": "commerce-transactions.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-transactions/transactions/:transactionId/status",
+            "permission": "commerce-transactions.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-transactions/transactions/:transactionId/reconcile",
+            "permission": "commerce-transactions.manage"
+          }
+        ]
+      },
+      {
+        "id": "orders",
+        "label": "Orders",
+        "labelKey": "mer.menu.section.commerce-transactions.orders",
+        "kind": "functions",
+        "path": "/modules/commerce-transactions/orders",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-transactions/orders/:orderId/transactions",
+            "permission": "commerce-transactions.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-transactions/orders/:orderId/cod-collection",
+            "permission": "commerce-transactions.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-transactions/orders/:orderId/refunds",
+            "permission": "commerce-transactions.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-promotions",
+    "title": "Promotions",
+    "titleKey": "mer.menu.module.commerce-promotions",
+    "icon": "ri-coupon-3-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-promotions",
+    "routeCount": 22,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Promotions overview",
+        "labelKey": "mer.menu.section.commerce-promotions.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-promotions/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/dashboard",
+            "permission": "commerce-promotions.read"
+          }
+        ]
+      },
+      {
+        "id": "coupons",
+        "label": "Coupons",
+        "labelKey": "mer.menu.section.commerce-promotions.coupons",
+        "kind": "settings",
+        "path": "/modules/commerce-promotions/coupons",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/validate",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/redeem",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/redemptions",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/coupons",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/coupons",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/:id",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/:id",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-promotions/coupons/:id",
+            "permission": "commerce-promotions.manage"
+          }
+        ]
+      },
+      {
+        "id": "promotions",
+        "label": "Automatic promotions",
+        "labelKey": "mer.menu.section.commerce-promotions.promotions",
+        "kind": "settings",
+        "path": "/modules/commerce-promotions/promotions",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/promotions/evaluate",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/promotions",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/promotions",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/promotions/:id",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-promotions/promotions/:id",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-promotions/promotions/:id",
+            "permission": "commerce-promotions.manage"
+          }
+        ]
+      },
+      {
+        "id": "flash-sales",
+        "label": "Flash sales",
+        "labelKey": "mer.menu.section.commerce-promotions.flash-sales",
+        "kind": "settings",
+        "path": "/modules/commerce-promotions/flash-sales",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales/:id",
+            "permission": "commerce-promotions.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales/:id",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales/:id",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales/:id/claim",
+            "permission": "commerce-promotions.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-promotions/flash-sales/:id/release",
+            "permission": "commerce-promotions.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-shipping-tax",
+    "title": "Shipping & Tax",
+    "titleKey": "mer.menu.module.commerce-shipping-tax",
+    "icon": "ri-truck-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-shipping-tax",
+    "routeCount": 18,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Shipping & tax overview",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-shipping-tax/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/dashboard",
+            "permission": "commerce-shipping-tax.read"
+          }
+        ]
+      },
+      {
+        "id": "zones",
+        "label": "Shipping zones",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.zones",
+        "kind": "settings",
+        "path": "/modules/commerce-shipping-tax/zones",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-shipping-tax/zones",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/zones",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/zones/:id",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-shipping-tax/zones/:id",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-shipping-tax/zones/:id",
+            "permission": "commerce-shipping-tax.manage"
+          }
+        ]
+      },
+      {
+        "id": "methods",
+        "label": "Shipping methods",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.methods",
+        "kind": "settings",
+        "path": "/modules/commerce-shipping-tax/methods",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-shipping-tax/methods",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/methods",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/methods/:id",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-shipping-tax/methods/:id",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-shipping-tax/methods/:id",
+            "permission": "commerce-shipping-tax.manage"
+          }
+        ]
+      },
+      {
+        "id": "tax-classes",
+        "label": "Tax classes",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.tax-classes",
+        "kind": "settings",
+        "path": "/modules/commerce-shipping-tax/tax-classes",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax-classes",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax-classes",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id",
+            "permission": "commerce-shipping-tax.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id",
+            "permission": "commerce-shipping-tax.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax-classes/:id",
+            "permission": "commerce-shipping-tax.manage"
+          }
+        ]
+      },
+      {
+        "id": "quote",
+        "label": "Shipping quote",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.quote",
+        "kind": "logs",
+        "path": "/modules/commerce-shipping-tax/quote",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-shipping-tax/quote",
+            "permission": "commerce-shipping-tax.read"
+          }
+        ]
+      },
+      {
+        "id": "tax",
+        "label": "Tax checks",
+        "labelKey": "mer.menu.section.commerce-shipping-tax.tax",
+        "kind": "logs",
+        "path": "/modules/commerce-shipping-tax/tax",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-shipping-tax/tax/calculate",
+            "permission": "commerce-shipping-tax.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "commerce-reviews",
+    "title": "Reviews & Wishlist",
+    "titleKey": "mer.menu.module.commerce-reviews",
+    "icon": "ri-star-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/commerce-reviews",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "dashboard",
+        "label": "Reviews overview",
+        "labelKey": "mer.menu.section.commerce-reviews.dashboard",
+        "kind": "functions",
+        "path": "/modules/commerce-reviews/dashboard",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/dashboard",
+            "permission": "commerce-reviews.read"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "label": "Product reviews",
+        "labelKey": "mer.menu.section.commerce-reviews.reviews",
+        "kind": "functions",
+        "path": "/modules/commerce-reviews/reviews",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/reviews",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/reviews",
+            "permission": "commerce-reviews.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/reviews/:id",
+            "permission": "commerce-reviews.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-reviews/reviews/:id",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-reviews/reviews/:id",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/reviews/:id/moderate",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/reviews/:id/reply",
+            "permission": "commerce-reviews.manage"
+          }
+        ]
+      },
+      {
+        "id": "wishlist",
+        "label": "Wishlist",
+        "labelKey": "mer.menu.section.commerce-reviews.wishlist",
+        "kind": "functions",
+        "path": "/modules/commerce-reviews/wishlist",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/wishlist",
+            "permission": "commerce-reviews.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/wishlist",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-reviews/wishlist",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/wishlist/move-to-cart",
+            "permission": "commerce-reviews.manage"
+          }
+        ]
+      },
+      {
+        "id": "compare",
+        "label": "Product compare",
+        "labelKey": "mer.menu.section.commerce-reviews.compare",
+        "kind": "functions",
+        "path": "/modules/commerce-reviews/compare",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/compare",
+            "permission": "commerce-reviews.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/compare",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-reviews/compare",
+            "permission": "commerce-reviews.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-reviews/compare/clear",
+            "permission": "commerce-reviews.manage"
+          }
+        ]
+      },
+      {
+        "id": "products",
+        "label": "Products",
+        "labelKey": "mer.menu.section.commerce-reviews.products",
+        "kind": "functions",
+        "path": "/modules/commerce-reviews/products",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-reviews/products/:productId/summary",
+            "permission": "commerce-reviews.read"
           }
         ]
       }

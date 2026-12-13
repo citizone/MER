@@ -6,6 +6,7 @@ export type {
 	ProvisionSiteInput,
 	ProvisionSiteResult,
 	SiteOperationsServiceDeps,
+	UpdateOperationInput,
 } from "./application/site-operations.service";
 export { InMemorySiteOperationsStore } from "./application/site-operations-store";
 export type {

@@ -41,14 +41,15 @@ export default {
                 ],
             },
             {
-                // Site artwork: cache a day at the edge/browser and
-                // revalidate in the background, so repeat visits and
-                // crawls skip re-downloading ~100 SVG illustrations.
+                // Site artwork: cache 30 days at the edge/browser
+                // and revalidate in the background, so repeat visits
+                // and crawls skip re-downloading ~100 SVG illustrations
+                // (PageSpeed flagged the old 1-day TTL).
                 source: "/images/:path*",
                 headers: [
                     {
                         key: "Cache-Control",
-                        value: "public, max-age=86400, stale-while-revalidate=604800",
+                        value: "public, max-age=2592000, stale-while-revalidate=604800",
                     },
                 ],
             },
