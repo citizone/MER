@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, Button, Modal, ModalBody, Spinner } from "reactstrap";
 import { userFacingErrorText } from "@/lib/mer/api";
 import { useTranslation } from "react-i18next";
+import { WriteButton } from "@/components/mer/shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D delete confirmation, mirroring template_admin's
@@ -80,7 +81,7 @@ export function DeleteConfirmModal({
           >
             {t("mer.common.cancel")}
           </Button>
-          <Button
+          <WriteButton
             color="danger"
             className="w-sm material-shadow-none"
             onClick={() => void handleConfirm()}
@@ -91,7 +92,7 @@ export function DeleteConfirmModal({
             ) : (
               (confirmLabel ?? t("mer.common.delete"))
             )}
-          </Button>
+          </WriteButton>
         </div>
       </ModalBody>
     </Modal>

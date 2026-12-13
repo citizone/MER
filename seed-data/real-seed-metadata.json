@@ -1,0 +1,64 @@
+{
+	"capturedAt": "2026-12-13",
+	"sourceOfTruth": "apps/api/src/seed/real-catalog.ts (REAL_PRODUCTS, REAL_ARTICLES, REAL_SEED_METADATA)",
+	"priceBasis": "Giá biến thể chính quan sát trực tiếp trên trang danh mục/tìm kiếm công khai của nhà bán lẻ tại ngày capturedAt; giá biến thể anh em (dung lượng/RAM/màu khác) theo bước giá thường gặp của cùng dòng máy. Giá khuyến mãi thay đổi theo chương trình, chỉ dùng làm dữ liệu mẫu vận hành.",
+	"contentBasis": "Chỉ lấy dữ kiện (tên model, thuộc tính, giá) và chủ đề bài viết; toàn bộ mô tả sản phẩm và nội dung bài viết do MER tự viết lại, không sao chép văn bản/hình ảnh của bên thứ ba.",
+	"sources": [
+		{
+			"key": "thegioididong",
+			"label": "Thế Giới Di Động (thegioididong.com)",
+			"url": "https://www.thegioididong.com/dtdd",
+			"scope": "Điện thoại: model, RAM/dung lượng, giá bán 12/2026; gia dụng Xiaomi/Dreame qua tin ra mắt trên cùng hệ thống."
+		},
+		{
+			"key": "phongvu",
+			"label": "Phong Vũ (phongvu.vn)",
+			"url": "https://phongvu.vn/",
+			"scope": "Laptop văn phòng/gaming: model, CPU/RAM/SSD, giá bán và giá niêm yết."
+		},
+		{
+			"key": "cellphones",
+			"label": "CellphoneS (cellphones.com.vn)",
+			"url": "https://cellphones.com.vn/",
+			"scope": "Máy tính bảng và phụ kiện âm thanh/sạc: model, RAM/dung lượng, giá bán và giá niêm yết."
+		},
+		{
+			"key": "wecons",
+			"label": "WE Construction (wecons.vn/tin-tuc) — dự án của người dùng",
+			"url": "https://wecons.vn/tin-tuc",
+			"scope": "Chủ đề/chuyên mục bài kiến trúc & xây dựng; nội dung viết lại hoàn toàn."
+		}
+	],
+	"counts": {
+		"realProducts": 54,
+		"realVariants": 94,
+		"realOrders": {
+			"small": 120,
+			"large": 360
+		},
+		"constructionArticles": 13,
+		"categories": 202,
+		"brands": 60,
+		"dataset": {
+			"small": {
+				"products": 212,
+				"variants": 467,
+				"customers": 216,
+				"orders": 540
+			},
+			"large": {
+				"products": 590,
+				"variants": 1315,
+				"customers": 1262,
+				"orders": 3180
+			}
+		}
+	},
+	"naturalKeys": {
+		"products": "MER-REAL-*",
+		"orders": "seed-real-*",
+		"purchaseOrders": "seed-real-po-*",
+		"articles": "seed-xay-dung-*"
+	},
+	"idempotency": "Additive pack with its own natural keys; core/demo products, orders, stock plan and purchase orders are byte-identical to the pre-pack generator, so re-seeding an existing org only adds the real-market pack and articles."
+}

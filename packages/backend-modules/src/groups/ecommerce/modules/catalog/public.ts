@@ -3,12 +3,18 @@ export { ManageProducts } from "./application/manage-products"
 export type {
 	ProductMasterDataInput,
 	VariantConditionInput,
+	VariantStorefrontInput,
 } from "./application/manage-products"
 export {
 	FACET_SORTS,
+	GLOBAL_OPTION_TYPES,
 	PRODUCT_CONDITIONS,
+	PRODUCT_PUBLISH_STATUSES,
+	PRODUCT_REVIEW_STATUSES,
+	PRODUCT_TAXONOMY_KINDS,
 	PRODUCT_TYPES,
 	USED_GRADES,
+	slugifyProductName,
 } from "./domain/product"
 export type {
 	BarcodeRegistryPort,
@@ -23,12 +29,24 @@ export type {
 	FacetSort,
 	FacetStockLookup,
 	FacetValueCount,
+	GlobalOptionType,
+	GlobalOptionValue,
+	GlobalProductOption,
 	FacetedSearchItem,
 	FacetedSearchQuery,
 	FacetedSearchResult,
 	Product,
 	ProductCondition,
+	ProductFaq,
+	ProductPublishStatus,
+	ProductRatingSummary,
 	ProductRecord,
+	ProductReview,
+	ProductReviewStatus,
+	ProductSeo,
+	ProductStorefront,
+	ProductTaxonomyItem,
+	ProductTaxonomyKind,
 	ProductStatus,
 	ProductType,
 	ProductVariant,
@@ -36,6 +54,7 @@ export type {
 	SkuTransactionLookup,
 	UnitConversion,
 	UsedGrade,
+	VariationAttribute,
 } from "./domain/product"
 export { evaluateBuild } from "./domain/build-config"
 export type {

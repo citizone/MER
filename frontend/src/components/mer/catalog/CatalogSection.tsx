@@ -47,9 +47,9 @@ import {
   buildQuote,
   catalogOrgId,
   convertQuantity,
-  createProduct,
   deleteProduct,
   deleteVariant,
+  duplicateProduct,
   createSkuRule,
   createVariant,
   getComboAvailability,
@@ -59,7 +59,6 @@ import {
   listVariants,
   searchProducts,
   setComboSpec,
-  updateProduct,
   updateVariant,
   type BuildEvaluation,
   type ComboAvailability,
@@ -68,6 +67,9 @@ import {
   type ProductVariant,
   type SkuGenerationRule,
 } from "@/lib/mer/catalog";
+import ProductEditor from "./ProductEditor";
+import ReviewsModeration from "./ReviewsModeration";
+import OptionsTaxonomyManager from "./OptionsTaxonomyManager";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // catalog admin screens (frontend Phase 5 — completes FE-06 together
@@ -78,49 +80,8 @@ import {
 // search workbench and the attribute-facet overview.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// WS-D: product/variant form definitions for the shared CRUD modal.
-const productFields = (t: TFunction): CrudField[] => [
-  { name: "sku", label: "SKU", required: true, col: 4 },
-  { name: "name", label: t("mer.catalog.productName"), required: true, col: 8 },
-  { name: "brandName", label: t("mer.catalog.brand"), col: 4 },
-  { name: "categoryId", label: t("mer.catalog.categoryCode"), col: 4 },
-  { name: "barcode", label: "Barcode", col: 4 },
-  { name: "baseUnit", label: t("mer.catalog.baseUnit"), col: 4 },
-  {
-    name: "warrantyMonths",
-    label: t("mer.catalog.warrantyMonths"),
-    type: "number",
-    min: 0,
-    max: 120,
-    col: 4,
-  },
-  {
-    name: "condition",
-    label: t("mer.catalog.condition"),
-    type: "select",
-    col: 4,
-    options: [
-      { value: "new", label: t("mer.catalog.new") },
-      { value: "used", label: t("mer.catalog.used") },
-    ],
-  },
-  {
-    name: "productType",
-    label: t("mer.catalog.productType"),
-    type: "select",
-    col: 6,
-    options: [
-      { value: "standard", label: t("mer.catalog.standard") },
-      {
-        value: "configurable-build",
-        label: t("mer.catalog.configurableBuild"),
-      },
-      { value: "combo", label: "Combo" },
-      { value: "digital-service", label: t("mer.catalog.digitalService") },
-    ],
-  },
-];
-
+// Variant form definition for the shared CRUD modal (product create/edit
+// moved to the full-page Botble-style ProductEditor).
 const variantFields = (t: TFunction): CrudField[] => [
   { name: "sku", label: t("mer.catalog.variantSku"), required: true, col: 6 },
   {
@@ -159,8 +120,12 @@ const ProductsView = () => {
   const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(
     null
   );
-  const [editing, setEditing] = useState<ProductRecord | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
+  // STOREFRONT-01: full-page editor (product id, "new", or closed)
+  // and the products / reviews / options-taxonomy tabs.
+  const [editorProductId, setEditorProductId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"products" | "reviews" | "options">(
+    "products"
+  );
   const [deleting, setDeleting] = useState<ProductRecord | null>(null);
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(
     null
@@ -240,11 +205,53 @@ const ProductsView = () => {
     }
   };
 
+  if (editorProductId !== null) {
+    return (
+      <ProductEditor
+        orgId={orgId}
+        productId={editorProductId === "new" ? null : editorProductId}
+        onExit={() => {
+          setEditorProductId(null);
+          void load();
+        }}
+        onOpenProduct={id => setEditorProductId(id)}
+      />
+    );
+  }
+
   return (
     <React.Fragment>
       <CrudToastContainer />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
+      <div className="d-flex gap-2 mb-3 flex-wrap">
+        {(
+          [
+            ["products", t("mer.productEditor.tabProducts")],
+            ["reviews", t("mer.productEditor.tabReviews")],
+            ["options", t("mer.productEditor.tabOptionsTaxonomy")],
+          ] as const
+        ).map(([key, label]) => (
+          <Button
+            key={key}
+            size="sm"
+            color={tab === key ? "primary" : "light"}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {tab === "reviews" && (
+        <Card>
+          <CardBody>
+            <ReviewsModeration orgId={orgId} />
+          </CardBody>
+        </Card>
+      )}
+      {tab === "options" && <OptionsTaxonomyManager orgId={orgId} />}
+      {tab === "products" && (
+        <React.Fragment>
       <CrudDataTable<ProductRecord>
         title={t("mer.catalog.productMasterData")}
         rows={page?.items ?? []}
@@ -260,10 +267,7 @@ const ProductsView = () => {
           setPageNum(1);
         }}
         searchPlaceholder={t("mer.catalog.searchByNameSku")}
-        onAdd={() => {
-          setEditing(null);
-          setFormOpen(true);
-        }}
+        onAdd={() => setEditorProductId("new")}
         addLabel={t("mer.catalog.addProduct")}
         emptyTitle={t("mer.catalog.noProductsYet")}
         emptyHint={t("mer.catalog.addTheFirstProductToTheCatalog")}
@@ -281,18 +285,43 @@ const ProductsView = () => {
             key: "name",
             header: t("mer.catalog.product"),
             render: p => (
-              <React.Fragment>
-                <div className="fw-medium">{p.name}</div>
-                <div className="text-muted fs-12">
-                  {p.brandName ?? ""}
-                  {p.categoryId && ` · ${p.categoryId}`}
-                  {p.condition === "used" &&
-                    t("mer.catalog.usedGoods") +
-                      (p.grading
-                        ? t("mer.catalog.gradeSuffix", { v1: p.grading })
-                        : "")}
+              <div className="d-flex align-items-center gap-2">
+                {p.storefront?.featuredImage && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={p.storefront.featuredImage}
+                    alt=""
+                    className="rounded"
+                    style={{ width: 40, height: 40, objectFit: "cover" }}
+                  />
+                )}
+                <div>
+                  <div className="fw-medium">
+                    {p.name}
+                    {p.storefront?.isFeatured && (
+                      <i className="ri-star-fill text-warning ms-1" />
+                    )}
+                  </div>
+                  <div className="text-muted fs-12">
+                    {p.brandName ?? ""}
+                    {p.categoryId && ` · ${p.categoryId}`}
+                    {p.slug && ` · /san-pham/${p.slug}/`}
+                    {p.condition === "used" &&
+                      t("mer.catalog.usedGoods") +
+                        (p.grading
+                          ? t("mer.catalog.gradeSuffix", { v1: p.grading })
+                          : "")}
+                  </div>
+                  {p.storefront?.publishStatus &&
+                    p.storefront.publishStatus !== "published" && (
+                      <StatusBadge color="warning">
+                        {t(
+                          `mer.productEditor.${p.storefront.publishStatus}`
+                        )}
+                      </StatusBadge>
+                    )}
                 </div>
-              </React.Fragment>
+              </div>
             ),
           },
           {
@@ -345,10 +374,17 @@ const ProductsView = () => {
                     label: t("mer.catalog.edit"),
                     icon: "ri-pencil-fill",
                     disabled: p.status !== "active",
-                    onClick: () => {
-                      setEditing(p);
-                      setFormOpen(true);
-                    },
+                    onClick: () => setEditorProductId(p.id),
+                  },
+                  {
+                    label: t("mer.productEditor.duplicate"),
+                    icon: "ri-file-copy-line",
+                    disabled: p.status !== "active" || busy,
+                    onClick: () =>
+                      void act(async () => {
+                        const copy = await duplicateProduct(orgId, p.id);
+                        setEditorProductId(copy.id);
+                      }, t("mer.productEditor.duplicated")),
                   },
                   {
                     label: t("mer.catalog.deleteCloseProduct"),
@@ -718,68 +754,6 @@ const ProductsView = () => {
           </Col>
         </Row>
       )}
-      <CrudFormModal
-        isOpen={formOpen}
-        title={
-          editing
-            ? t("mer.catalog.editProductSku", { v1: editing.sku })
-            : t("mer.catalog.addNewProduct")
-        }
-        size="lg"
-        fields={productFields(t)}
-        initialValues={
-          editing
-            ? {
-                sku: editing.sku,
-                name: editing.name,
-                brandName: editing.brandName ?? "",
-                categoryId: editing.categoryId ?? "",
-                barcode: editing.barcode ?? "",
-                baseUnit: editing.baseUnit ?? "cái",
-                warrantyMonths: String(editing.warrantyMonths ?? 12),
-                condition: editing.condition ?? "new",
-                productType: editing.productType ?? "standard",
-              }
-            : {
-                sku: "",
-                name: "",
-                brandName: "",
-                categoryId: "",
-                barcode: "",
-                baseUnit: "cái",
-                warrantyMonths: "12",
-                condition: "new",
-                productType: "standard",
-              }
-        }
-        submitLabel={
-          editing
-            ? t("mer.catalog.saveChanges")
-            : t("mer.catalog.createProduct")
-        }
-        onClose={() => setFormOpen(false)}
-        onSubmit={async values => {
-          const body = {
-            sku: String(values.sku),
-            name: String(values.name),
-            brandName: String(values.brandName) || undefined,
-            categoryId: String(values.categoryId) || undefined,
-            barcode: String(values.barcode) || undefined,
-            baseUnit: String(values.baseUnit) || undefined,
-            warrantyMonths: Number(values.warrantyMonths),
-            condition: values.condition as ProductRecord["condition"],
-            productType: values.productType as ProductRecord["productType"],
-          };
-          if (editing) {
-            await updateProduct(orgId, editing.id, body);
-            notifySuccess(t("mer.catalog.productUpdated"));
-          } else {
-            await createProduct(orgId, body);
-            notifySuccess(t("mer.catalog.productCreatedInCatalog"));
-          }
-          await load();
-        }}
-      />
       <DeleteConfirmModal
         isOpen={deleting !== null}
         title={t("mer.catalog.closeProduct")}
@@ -880,6 +854,8 @@ const ProductsView = () => {
           await openProduct(selected);
         }}
       />
+        </React.Fragment>
+      )}
     </React.Fragment>
   );
 };

@@ -81,7 +81,8 @@ test("route matrix: every content-cms route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 8);
+	// 8 CMS-01/04 routes + 8 BLOG-01 category/tag routes.
+	assert.equal(routes.length, 16);
 });
 
 test("types: create/list/get, duplicate 409, definition errors together", async () => {

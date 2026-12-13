@@ -52,6 +52,42 @@ export function demoTenantIdFromEnv(
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
+ * Reform B permission model, enforced here at the guard (never by
+ * hiding UI buttons):
+ *  - Super admin = owner/admin, marked by "user-accounts.manage":
+ *    CRUD on every tenant-scoped route of its own tenant, even a
+ *    permission a future module declares before the role catalog
+ *    catches up. Platform-scope (`platform.*`) and other tenants
+ *    stay out of reach.
+ *  - Viewer/demo = a session whose permissions are all read-like
+ *    ("*.read" / "*.readonly", incl. the demo marker), or any
+ *    session inside the reserved demo tenant: reads only, every
+ *    POST/PUT/PATCH/DELETE refused 403 before the handler runs —
+ *    including POST "compute" endpoints declared with `.read`.
+ */
+export const SUPER_ADMIN_PERMISSION = "user-accounts.manage";
+export const READ_ONLY_FORBIDDEN_MESSAGE =
+	"Bạn không có quyền: tài khoản chỉ xem (viewer/demo) không thể tạo, sửa hoặc xóa dữ liệu. / You do not have permission: a viewer/demo account cannot create, edit or delete data.";
+export const FORBIDDEN_MESSAGE =
+	"Bạn không có quyền thực hiện thao tác này. / You do not have permission to perform this action.";
+
+export function isSuperAdminPermissions(
+	permissions: readonly string[],
+): boolean {
+	return permissions.includes(SUPER_ADMIN_PERMISSION);
+}
+
+export function isReadOnlyPermissions(
+	permissions: readonly string[],
+): boolean {
+	if (isSuperAdminPermissions(permissions)) return false;
+	return permissions.every(
+		(permission) =>
+			permission.endsWith(".read") || permission.endsWith(".readonly"),
+	);
+}
+
+/**
  * The one write a demo session may perform: revoking its own
  * session (logout). Everything else — create/update/delete, POS
  * checkout, approvals, profile edits, even POST "compute" endpoints
@@ -108,7 +144,7 @@ export class SessionGuard implements CanActivate {
 			PRODUCT_LIST_PERMISSION,
 			ctx.getHandler(),
 		);
-		if (!permission) throw new ForbiddenException();
+		if (!permission) throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		const rows = await this.db.query<
 			{
 				tenant_id: string;
@@ -127,10 +163,11 @@ export class SessionGuard implements CanActivate {
 		// This runs before the per-handler permission check so no
 		// module's permission naming can accidentally open a write
 		// path (several POST compute endpoints declare `.read`).
-		const isDemoSession =
+		const isReadOnlySession =
 			session.permissions.includes(DEMO_READONLY_PERMISSION) ||
-			session.tenant_id === demoTenantIdFromEnv();
-		if (isDemoSession) {
+			session.tenant_id === demoTenantIdFromEnv() ||
+			isReadOnlyPermissions(session.permissions);
+		if (isReadOnlySession) {
 			const method = (req.method ?? "GET").toUpperCase();
 			if (
 				!READ_ONLY_METHODS.has(method) &&
@@ -140,9 +177,7 @@ export class SessionGuard implements CanActivate {
 					session.account_id,
 				)
 			)
-				throw new ForbiddenException(
-					"Tài khoản demo chỉ xem (read-only): không thể tạo, sửa hoặc xóa dữ liệu. / The demo account is read-only: creating, editing or deleting data is disabled.",
-				);
+				throw new ForbiddenException(READ_ONLY_FORBIDDEN_MESSAGE);
 		}
 		// Logout: revoking your OWN session needs no module permission
 		// (the route declares user-accounts.manage, which staff/demo
@@ -176,18 +211,22 @@ export class SessionGuard implements CanActivate {
 				session.tenant_id !== PLATFORM_TENANT_ID ||
 				!session.permissions.includes(permission)
 			)
-				throw new ForbiddenException();
+				throw new ForbiddenException(FORBIDDEN_MESSAGE);
 			return true;
 		}
+		// Super admin CRUDs everything in its own tenant; other
+		// roles need the exact declared permission. Tenant match is
+		// never waived.
 		if (
 			session.tenant_id !== req.params.orgId?.toLowerCase() ||
-			!session.permissions.includes(permission)
+			(!session.permissions.includes(permission) &&
+				!isSuperAdminPermissions(session.permissions))
 		)
-			throw new ForbiddenException();
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		// CORE-01 lifecycle: while a tenant is suspended on the
 		// platform registry, all of its org-scoped traffic is refused.
 		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
-			throw new ForbiddenException();
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		return true;
 	}
 }

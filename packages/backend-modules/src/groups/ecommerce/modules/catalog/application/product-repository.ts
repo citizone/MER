@@ -35,6 +35,14 @@ export interface ProductRepository {
 		productId: string,
 	): Promise<ProductRecord | undefined>
 	findBySku(tenantId: string, sku: string): Promise<ProductRecord | undefined>
+	/**
+	 * STOREFRONT-01: permalink lookup for slug-uniqueness checks.
+	 * Optional fast path; without it the caller scans the list.
+	 */
+	findBySlug?(
+		tenantId: string,
+		slug: string,
+	): Promise<ProductRecord | undefined>
 	create(record: ProductRecord): Promise<ProductRecord>
 	update(record: ProductRecord): Promise<ProductRecord>
 	/** GAP-01 variants: priced SKUs hanging off a product record. */

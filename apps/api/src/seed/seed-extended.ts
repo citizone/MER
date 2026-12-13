@@ -63,6 +63,7 @@ import { Up26AuditService } from "../../../../packages/backend-modules/src/group
 import { PlatformSeoVisibilityService } from "../../../../packages/backend-modules/src/groups/system/modules/platform-seo/application/platform-seo-visibility.service";
 import { OnboardingProgressService } from "../../../../packages/backend-modules/src/groups/system/modules/user-accounts/application/onboarding-progress.service";
 import { SeedProgress } from "./progress";
+import { REAL_ARTICLES, REAL_SEED_METADATA } from "./real-catalog";
 
 /**
  * Extended demo-data seeder: every seedable module outside the core
@@ -298,7 +299,7 @@ export const SEED_MODULE_COVERAGE: Readonly<
 	},
 	"content-cms": {
 		status: "seeded",
-		note: "content types, entries draft/in-review/published/archived",
+		note: "content types, entries draft/in-review/published/archived + construction/real-estate articles rewritten from wecons.vn topics (real-catalog.ts)",
 	},
 	"headless-api": {
 		status: "seeded",
@@ -5242,6 +5243,91 @@ export async function seedExtendedModules(
 				record = cms.transitionEntry(org, record.id, "published");
 			s.done("content-cms", "entries", record, entry.created);
 		});
+		// Construction / real-estate articles: topics and categories from
+		// wecons.vn/tin-tuc (user's project, captured in REAL_SEED_METADATA),
+		// bodies rewritten by MER in real-catalog.ts — no copied text.
+		const constructionType = ensure(
+			find(types, (t) => t.code === "seed-xay-dung-bai-viet"),
+			() =>
+				cms.createContentType(org, {
+					code: "seed-xay-dung-bai-viet",
+					name: "Bài viết xây dựng & bất động sản",
+					fields: [
+						{
+							key: "tom-tat",
+							label: "Tóm tắt",
+							type: "text",
+							required: true,
+						},
+						{
+							key: "noi-dung",
+							label: "Nội dung",
+							type: "richtext",
+						},
+						{
+							key: "chuyen-muc",
+							label: "Chuyên mục",
+							type: "select",
+							required: true,
+							options: [
+								"cam-nang-xay-dung",
+								"xu-huong-thiet-ke",
+								"thi-cong-thuong-mai",
+								"bat-dong-san",
+							],
+						},
+						{
+							key: "nguon-chu-de",
+							label: "Nguồn chủ đề",
+							type: "text",
+						},
+					],
+				}),
+		);
+		s.done(
+			"content-cms",
+			"contentTypes",
+			constructionType.record,
+			constructionType.created,
+			"active",
+		);
+		const constructionEntries = items(
+			cms.listEntries(org, {
+				typeCode: "seed-xay-dung-bai-viet",
+				page: 1,
+				pageSize: 200,
+			}),
+		);
+		for (const article of REAL_ARTICLES) {
+			const found = find(
+				constructionEntries,
+				(e) => e.slug === article.slug,
+			);
+			const entry = ensure(found, () =>
+				cms.createEntry(org, {
+					typeCode: "seed-xay-dung-bai-viet",
+					slug: article.slug,
+					title: article.title,
+					locale: "vi-VN",
+					fields: {
+						"tom-tat": article.summary,
+						"noi-dung": article.body,
+						"chuyen-muc": article.category,
+						"nguon-chu-de": `wecons.vn/tin-tuc (chủ đề, ${REAL_SEED_METADATA.capturedAt}); nội dung MER viết lại`,
+					},
+				}),
+			);
+			let record = entry.record;
+			if (
+				(article.status === "in_review" ||
+					article.status === "published") &&
+				record.status === "draft"
+			)
+				record = cms.transitionEntry(org, record.id, "in_review");
+			if (article.status === "published" && record.status === "in_review")
+				record = cms.transitionEntry(org, record.id, "published");
+			s.done("content-cms", "entries", record, entry.created);
+		}
 	});
 
 	// ── website-packs ────────────────────────────────────────────────────
@@ -7005,13 +7091,20 @@ export async function seedExtendedModules(
 		if (!before.published) {
 			platform.updateSettings(
 				org,
-				{ siteKey: `mer-demo-${org.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}` },
+				{
+					siteKey: `mer-demo-${org
+						.replace(/[^a-z0-9]/gi, "")
+						.slice(0, 8)
+						.toLowerCase()}`,
+				},
 				{ actorId: ACTOR },
 			);
 		}
 		const result = platform.seedDefaults(org, { actorId: ACTOR });
-		for (let i = 0; i < result.created; i += 1) s.mark("mer-platform", true);
-		for (let i = 0; i < result.skipped; i += 1) s.mark("mer-platform", false);
+		for (let i = 0; i < result.created; i += 1)
+			s.mark("mer-platform", true);
+		for (let i = 0; i < result.skipped; i += 1)
+			s.mark("mer-platform", false);
 		s.tally("mer-platform", "settings:published");
 		const dashboard = platform.dashboard(org);
 		for (const [kind, count] of Object.entries(dashboard.itemCounts)) {

@@ -123,31 +123,36 @@ test("menu: labels and titles are English fallback names, not slugs", () => {
 });
 
 test("menu: professional ERP groups, every module curated", () => {
+	// Reform B: eight daily-work groups for a 3–10 store retail
+	// chain; reports fold into Overview, operations modules sit
+	// with the owning team.
 	assert.deepEqual(groupOrder, [
+		"overview",
 		"sales",
 		"inventory",
 		"customers",
 		"finance",
 		"people",
-		"reports",
-		"operations",
 		"website",
 		"system",
 	]);
 	assert.deepEqual(
 		groupOrder.map((group) => groupLabels[group]),
 		[
+			"Overview",
 			"Sales",
 			"Inventory & Products",
 			"Customers",
-			"Accounting & Finance",
+			"Finance",
 			"People",
-			"Reports",
-			"Operations",
-			"Website & Platform",
+			"Website & Content",
 			"System",
 		],
 	);
+	// MER Platform heads Website & Content so the customer inbox
+	// is never buried.
+	const website = menus.filter((mod) => mod.group === "website");
+	assert.equal(website[0]?.slug, "mer-platform");
 	// Modules are emitted in group order, each with at least one
 	// curated business function and a human-sized submenu.
 	const ranks = menus.map((mod) => groupOrder.indexOf(mod.group));

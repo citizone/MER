@@ -11,9 +11,11 @@ import type { PaginatedResult } from "@mer/backend-platform"
 import {
 	FACET_SORTS,
 	PRODUCT_CONDITIONS,
+	PRODUCT_REVIEW_STATUSES,
 	PRODUCT_TYPES,
 	USED_GRADES,
 	normalizeSku,
+	slugifyProductName,
 } from "../domain/product"
 import type {
 	BarcodeRegistryPort,
@@ -26,14 +28,22 @@ import type {
 	FacetedSearchItem,
 	FacetedSearchQuery,
 	FacetedSearchResult,
+	GlobalProductOption,
 	ProductCondition,
+	ProductRatingSummary,
 	ProductRecord,
+	ProductReview,
+	ProductReviewStatus,
+	ProductStorefront,
+	ProductTaxonomyItem,
+	ProductTaxonomyKind,
 	ProductType,
 	ProductVariant,
 	SkuGenerationRule,
 	SkuTransactionLookup,
 	UnitConversion,
 	UsedGrade,
+	VariationAttribute,
 } from "../domain/product"
 import { evaluateBuild } from "../domain/build-config"
 import type {
@@ -42,6 +52,21 @@ import type {
 	BuildSelection,
 } from "../domain/build-config"
 import type { ProductListFilter, ProductRepository } from "./product-repository"
+import {
+	assertGlobalOption,
+	assertMediaUrl,
+	assertProductReview,
+	assertProductSlug,
+	assertStorefront,
+	assertTaxonomyItem,
+	assertTaxonomyKind,
+	assertVariationAttributes,
+} from "./product-storefront"
+import type {
+	GlobalOptionInput,
+	ProductReviewInput,
+	TaxonomyItemInput,
+} from "./product-storefront"
 
 /** GAP-01: optional master-data fields accepted on product create/update. */
 export interface ProductMasterDataInput {
@@ -67,6 +92,20 @@ export interface ProductMasterDataInput {
 	unitConversions?: UnitConversion[]
 	/** PIM-02: fixed bundle definition (only on `combo` products). */
 	comboSpec?: ComboSpec
+	/**
+	 * STOREFRONT-01: permalink slug (derived from the name when omitted
+	 * on create) and the Botble-style presentation profile. A provided
+	 * profile replaces the stored one wholesale.
+	 */
+	slug?: string
+	storefront?: ProductStorefront
+}
+
+/** STOREFRONT-01 fields accepted on variant create/update. */
+export interface VariantStorefrontInput {
+	image?: string
+	weightGrams?: number
+	isDefault?: boolean
 }
 
 /** GAP-13 fields accepted on variant create/update. */
@@ -150,6 +189,35 @@ function assertAttributeValues(
 		result[key] = value
 	}
 	return result
+}
+
+/** STOREFRONT-01 variant fields: image URL, weight, default flag. */
+function assertVariantStorefront(input: VariantStorefrontInput): {
+	image?: string
+	weightGrams?: number
+	isDefault?: boolean
+} {
+	if (
+		input.weightGrams !== undefined &&
+		(!Number.isInteger(input.weightGrams) || input.weightGrams < 0)
+	) {
+		throw new ApiError(
+			"INVALID_WEIGHT",
+			"weightGrams must be a non-negative integer",
+			400,
+		)
+	}
+	if (input.isDefault !== undefined && typeof input.isDefault !== "boolean") {
+		throw new ApiError("INVALID_VARIANT", "isDefault must be true or false", 400)
+	}
+	return {
+		image:
+			input.image === undefined || input.image === ""
+				? undefined
+				: assertMediaUrl(input.image, "image"),
+		weightGrams: input.weightGrams,
+		isDefault: input.isDefault,
+	}
 }
 
 function assertPrice(value: unknown, field: string): number {
@@ -422,6 +490,14 @@ export class ManageProducts {
 	private readonly skuRules = new Map<string, SkuGenerationRule>()
 	/** PIM-01: last issued sequence per `${tenant}:${prefix}`. */
 	private readonly skuSequences = new Map<string, number>()
+	/**
+	 * STOREFRONT-01 editor state, keyed `${tenant}:${id}` and persisted
+	 * through the same store snapshot as the SKU rules: global product
+	 * options, collections/labels/taxes and product reviews.
+	 */
+	private readonly globalOptions = new Map<string, GlobalProductOption>()
+	private readonly taxonomyItems = new Map<string, ProductTaxonomyItem>()
+	private readonly productReviews = new Map<string, ProductReview>()
 
 	constructor(
 		private readonly products: ProductRepository,
@@ -605,6 +681,15 @@ export class ManageProducts {
 			sku,
 			input.barcode,
 		)
+		// STOREFRONT-01: an explicit permalink must be free; a derived
+		// one (from the name, else the SKU) is suffixed until free so
+		// creating a second "Áo thun" never fails on the slug alone.
+		const slug =
+			input.slug !== undefined && input.slug.trim() !== ""
+				? await this.assertSlugFree(tenantId, assertProductSlug(input.slug))
+				: await this.deriveFreeSlug(tenantId, name, sku)
+		const storefront = assertStorefront(input.storefront)
+		await this.assertStorefrontReferences(tenantId, storefront)
 		return this.products.create({
 			id: randomUUID(),
 			tenantId,
@@ -613,7 +698,9 @@ export class ManageProducts {
 			status: "active",
 			brandId: input.brandId,
 			brandName: input.brandName,
-			categoryId: input.categoryId,
+			// The editor's multi-category list keeps categoryId as the
+			// primary (first) category for legacy consumers.
+			categoryId: input.categoryId ?? storefront?.categoryIds?.[0],
 			attributeValues: assertAttributeValues(
 				input.attributeValues,
 				"attributeValues",
@@ -634,6 +721,8 @@ export class ManageProducts {
 				input.unitConversions,
 			),
 			comboSpec,
+			slug,
+			storefront,
 		})
 	}
 
@@ -728,6 +817,36 @@ export class ManageProducts {
 				product.comboSpec,
 			)
 		}
+		if (patch.slug !== undefined) {
+			product.slug =
+				patch.slug.trim() === ""
+					? await this.deriveFreeSlug(
+							tenantId,
+							product.name,
+							product.sku,
+							product.id,
+						)
+					: await this.assertSlugFree(
+							tenantId,
+							assertProductSlug(patch.slug),
+							product.id,
+						)
+		}
+		if (patch.storefront !== undefined) {
+			const storefront = assertStorefront(patch.storefront)
+			await this.assertStorefrontReferences(
+				tenantId,
+				storefront,
+				product.id,
+			)
+			product.storefront = storefront
+			if (
+				patch.categoryId === undefined &&
+				storefront?.categoryIds !== undefined
+			) {
+				product.categoryId = storefront.categoryIds[0]
+			}
+		}
 		return this.products.update(product)
 	}
 
@@ -771,7 +890,8 @@ export class ManageProducts {
 			compareAtPrice?: number
 			/** PIM-01: the variant's own scannable barcode. */
 			barcode?: string
-		} & VariantConditionInput,
+		} & VariantConditionInput &
+			VariantStorefrontInput,
 	): Promise<ProductVariant> {
 		const product = await this.requireProduct(tenantId, productId)
 		// PIM-01: variants mint SKUs from the same generator (the
@@ -799,7 +919,8 @@ export class ManageProducts {
 			sku,
 			input.barcode,
 		)
-		return this.products.createVariant({
+		const variantStorefront = assertVariantStorefront(input)
+		const created = await this.products.createVariant({
 			id: randomUUID(),
 			tenantId,
 			productId,
@@ -816,7 +937,14 @@ export class ManageProducts {
 			grading: input.grading,
 			warrantyMonths: input.warrantyMonths,
 			barcode,
+			image: variantStorefront.image,
+			weightGrams: variantStorefront.weightGrams,
+			isDefault: variantStorefront.isDefault,
 		})
+		if (created.isDefault) {
+			await this.clearOtherDefaultVariants(tenantId, productId, created.id)
+		}
+		return created
 	}
 
 	async updateVariant(
@@ -830,7 +958,8 @@ export class ManageProducts {
 			compareAtPrice?: number
 			/** PIM-01: the variant's own scannable barcode. */
 			barcode?: string
-		} & VariantConditionInput,
+		} & VariantConditionInput &
+			VariantStorefrontInput,
 	): Promise<ProductVariant> {
 		const variant = await this.requireVariant(
 			tenantId,
@@ -900,7 +1029,38 @@ export class ManageProducts {
 			if (patch.warrantyMonths !== undefined)
 				variant.warrantyMonths = patch.warrantyMonths
 		}
-		return this.products.updateVariant(variant)
+		if (
+			patch.image !== undefined ||
+			patch.weightGrams !== undefined ||
+			patch.isDefault !== undefined
+		) {
+			const variantStorefront = assertVariantStorefront(patch)
+			if (patch.image !== undefined) variant.image = variantStorefront.image
+			if (patch.weightGrams !== undefined)
+				variant.weightGrams = variantStorefront.weightGrams
+			if (patch.isDefault !== undefined)
+				variant.isDefault = variantStorefront.isDefault
+		}
+		const updated = await this.products.updateVariant(variant)
+		if (updated.isDefault) {
+			await this.clearOtherDefaultVariants(tenantId, productId, updated.id)
+		}
+		return updated
+	}
+
+	/** STOREFRONT-01: at most one default variation per product. */
+	private async clearOtherDefaultVariants(
+		tenantId: string,
+		productId: string,
+		keepVariantId: string,
+	): Promise<void> {
+		const variants = await this.products.listVariants(tenantId, productId)
+		for (const other of variants) {
+			if (other.id !== keepVariantId && other.isDefault) {
+				other.isDefault = undefined
+				await this.products.updateVariant(other)
+			}
+		}
 	}
 
 	/** Soft delete, mirroring product close semantics. */
@@ -1701,6 +1861,714 @@ export class ManageProducts {
 			}
 			if (result.items.length === 0 || page >= result.totalPages) break
 			page += 1
+		}
+	}
+
+	// ── STOREFRONT-01: slug, duplicate, variations, options, taxonomy, reviews ──
+
+	private tenantKey(tenantId: string): string {
+		return tenantId.trim().toLowerCase()
+	}
+
+	private async findProductBySlug(
+		tenantId: string,
+		slug: string,
+	): Promise<ProductRecord | undefined> {
+		if (this.products.findBySlug) {
+			return this.products.findBySlug(tenantId, slug)
+		}
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{},
+				{ page, pageSize: 200 },
+			)
+			const found = result.items.find((item) => item.slug === slug)
+			if (found) return found
+			if (result.items.length === 0 || page >= result.totalPages) {
+				return undefined
+			}
+			page += 1
+		}
+	}
+
+	/** An explicit permalink must be free in the tenant (409 otherwise). */
+	private async assertSlugFree(
+		tenantId: string,
+		slug: string,
+		exceptProductId?: string,
+	): Promise<string> {
+		const clash = await this.findProductBySlug(tenantId, slug)
+		if (clash && clash.id !== exceptProductId) {
+			throw new ApiError(
+				"PRODUCT_SLUG_TAKEN",
+				`A product with slug ${slug} already exists in this tenant`,
+				409,
+				{ slug },
+			)
+		}
+		return slug
+	}
+
+	/** Derived permalink: slugified name (else SKU), suffixed until free. */
+	private async deriveFreeSlug(
+		tenantId: string,
+		name: string,
+		sku: string,
+		exceptProductId?: string,
+	): Promise<string> {
+		const base = slugifyProductName(name) || slugifyProductName(sku) || "san-pham"
+		let candidate = base
+		for (let suffix = 2; ; suffix += 1) {
+			const clash = await this.findProductBySlug(tenantId, candidate)
+			if (!clash || clash.id === exceptProductId) return candidate
+			candidate = `${base}-${suffix}`
+		}
+	}
+
+	/**
+	 * Reference integrity for a storefront profile: assigned global
+	 * options and collections/labels/taxes must exist in the tenant,
+	 * and related/up-sell/cross-sell ids must be other products of the
+	 * tenant. Category/tag ids belong to product-seo and are accepted
+	 * as picked by the editor (that module owns their lifecycle).
+	 */
+	private async assertStorefrontReferences(
+		tenantId: string,
+		profile: ProductStorefront | undefined,
+		selfProductId?: string,
+	): Promise<void> {
+		if (!profile) return
+		const tenant = this.tenantKey(tenantId)
+		for (const optionId of profile.optionIds ?? []) {
+			if (!this.globalOptions.has(`${tenant}:${optionId}`)) {
+				throw new ApiError(
+					"OPTION_NOT_FOUND",
+					`Global option ${optionId} does not exist in this tenant`,
+					400,
+					{ optionId },
+				)
+			}
+		}
+		const taxonomyChecks: [ProductTaxonomyKind, string[] | undefined][] = [
+			["collections", profile.collectionIds],
+			["labels", profile.labelIds],
+			["taxes", profile.taxIds],
+		]
+		for (const [kind, ids] of taxonomyChecks) {
+			for (const id of ids ?? []) {
+				const item = this.taxonomyItems.get(`${tenant}:${id}`)
+				if (!item || item.kind !== kind) {
+					throw new ApiError(
+						"TAXONOMY_ITEM_NOT_FOUND",
+						`${kind} entry ${id} does not exist in this tenant`,
+						400,
+						{ kind, id },
+					)
+				}
+			}
+		}
+		const linkChecks: [string, string[] | undefined][] = [
+			["relatedProductIds", profile.relatedProductIds],
+			["upSellProductIds", profile.upSellProductIds],
+			["crossSellProductIds", profile.crossSellProductIds],
+		]
+		for (const [field, ids] of linkChecks) {
+			for (const id of ids ?? []) {
+				if (selfProductId !== undefined && id === selfProductId) {
+					throw new ApiError(
+						"INVALID_PRODUCT_LINK",
+						`storefront.${field} cannot contain the product itself`,
+						400,
+						{ field, id },
+					)
+				}
+				if (!(await this.products.getById(tenantId, id))) {
+					throw new ApiError(
+						"INVALID_PRODUCT_LINK",
+						`storefront.${field} references unknown product ${id}`,
+						400,
+						{ field, id },
+					)
+				}
+			}
+		}
+	}
+
+	/**
+	 * Botble "Duplicate": copies the product, its storefront profile
+	 * (as a draft) and its variations under a fresh SKU/slug. Barcodes
+	 * are not copied (unique per tenant); reviews stay with the
+	 * original.
+	 */
+	async duplicate(
+		tenantId: string,
+		productId: string,
+	): Promise<ProductRecord> {
+		const source = await this.requireProduct(tenantId, productId)
+		let sku = ""
+		for (let attempt = 1; ; attempt += 1) {
+			const suffix = attempt === 1 ? "-COPY" : `-COPY${attempt}`
+			const candidate = normalizeSku(
+				`${source.sku.slice(0, 64 - suffix.length)}${suffix}`,
+			)
+			if (
+				!(await this.products.findBySku(tenantId, candidate)) &&
+				!(await this.products.findVariantBySku(tenantId, candidate))
+			) {
+				sku = candidate
+				break
+			}
+		}
+		const name = `${source.name} (copy)`.slice(0, 150)
+		const storefront: ProductStorefront | undefined = source.storefront
+			? {
+					...JSON.parse(JSON.stringify(source.storefront)),
+					publishStatus: "draft",
+				}
+			: { publishStatus: "draft" }
+		const copy = await this.products.create({
+			...source,
+			id: randomUUID(),
+			sku,
+			name,
+			status: "active",
+			barcode: undefined,
+			slug: await this.deriveFreeSlug(tenantId, name, sku),
+			storefront,
+			createdAt: undefined,
+			updatedAt: undefined,
+		})
+		const variants = await this.products.listVariants(tenantId, productId)
+		for (const variant of [...variants].reverse()) {
+			let variantSku = ""
+			for (let attempt = 1; ; attempt += 1) {
+				const suffix = attempt === 1 ? "-COPY" : `-COPY${attempt}`
+				const candidate = normalizeSku(
+					`${variant.sku.slice(0, 64 - suffix.length)}${suffix}`,
+				)
+				if (
+					!(await this.products.findBySku(tenantId, candidate)) &&
+					!(await this.products.findVariantBySku(tenantId, candidate))
+				) {
+					variantSku = candidate
+					break
+				}
+			}
+			await this.products.createVariant({
+				...variant,
+				id: randomUUID(),
+				productId: copy.id,
+				sku: variantSku,
+				barcode: undefined,
+				createdAt: undefined,
+				updatedAt: undefined,
+			})
+		}
+		return copy
+	}
+
+	/**
+	 * Generates the cartesian product of the given variation
+	 * attributes into priced variants, skipping combinations that
+	 * already exist. The attribute definitions are stored on the
+	 * profile so the editor re-opens with the same sets.
+	 */
+	async generateVariants(
+		tenantId: string,
+		productId: string,
+		input: {
+			attributes?: VariationAttribute[]
+			price?: number
+			compareAtPrice?: number
+		},
+	): Promise<{
+		created: ProductVariant[]
+		skipped: number
+		variants: ProductVariant[]
+	}> {
+		const product = await this.requireProduct(tenantId, productId)
+		const attributes = assertVariationAttributes(
+			input?.attributes,
+			"attributes",
+		)
+		if (!attributes || attributes.length === 0) {
+			throw new ApiError(
+				"INVALID_VARIATION_ATTRIBUTES",
+				"attributes must define at least one variation attribute",
+				400,
+			)
+		}
+		const price = assertPrice(input?.price, "price")
+		const compareAtPrice =
+			input?.compareAtPrice === undefined
+				? undefined
+				: assertPrice(input.compareAtPrice, "compareAtPrice")
+		const combinations: Record<string, string>[] = [{}]
+		for (const attribute of attributes) {
+			const next: Record<string, string>[] = []
+			for (const combo of combinations) {
+				for (const value of attribute.values) {
+					next.push({ ...combo, [attribute.name]: value })
+				}
+			}
+			combinations.splice(0, combinations.length, ...next)
+			if (combinations.length > 200) {
+				throw new ApiError(
+					"TOO_MANY_VARIATIONS",
+					"Variation attributes produce more than 200 combinations",
+					400,
+				)
+			}
+		}
+		const comboKey = (attrs: Record<string, string>) =>
+			JSON.stringify(
+				Object.entries(attrs).sort(([a], [b]) => (a < b ? -1 : 1)),
+			)
+		const existing = await this.products.listVariants(tenantId, productId)
+		const existingKeys = new Set(
+			existing
+				.filter((variant) => variant.status === "active")
+				.map((variant) => comboKey(variant.attributes)),
+		)
+		const created: ProductVariant[] = []
+		let skipped = 0
+		for (const combo of combinations) {
+			if (existingKeys.has(comboKey(combo))) {
+				skipped += 1
+				continue
+			}
+			const valueSlug = Object.values(combo)
+				.map((value) => slugifyProductName(value).toUpperCase())
+				.filter((value) => value.length > 0)
+				.join("-")
+			let sku = ""
+			for (let attempt = 1; ; attempt += 1) {
+				const base = valueSlug
+					? `${product.sku}-${valueSlug}`
+					: product.sku
+				const candidate = normalizeSku(
+					(attempt === 1 ? base : `${base}-${attempt}`).slice(0, 64),
+				)
+				if (
+					!(await this.products.findBySku(tenantId, candidate)) &&
+					!(await this.products.findVariantBySku(tenantId, candidate))
+				) {
+					sku = candidate
+					break
+				}
+			}
+			created.push(
+				await this.products.createVariant({
+					id: randomUUID(),
+					tenantId,
+					productId,
+					sku,
+					attributes: combo,
+					price,
+					compareAtPrice,
+					status: "active",
+					condition: product.condition,
+					grading: product.grading,
+					warrantyMonths: product.warrantyMonths,
+				}),
+			)
+		}
+		product.storefront = {
+			...(product.storefront ?? {}),
+			variationAttributes: attributes,
+		}
+		await this.products.update(product)
+		return {
+			created,
+			skipped,
+			variants: await this.products.listVariants(tenantId, productId),
+		}
+	}
+
+	// ── Global product options ──────────────────────────────────────
+
+	listGlobalOptions(tenantId: string): GlobalProductOption[] {
+		const tenant = this.tenantKey(tenantId)
+		return [...this.globalOptions.values()]
+			.filter((option) => option.tenantId === tenant)
+			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+	}
+
+	createGlobalOption(
+		tenantId: string,
+		input: GlobalOptionInput,
+	): GlobalProductOption {
+		const tenant = this.tenantKey(tenantId)
+		const cleaned = assertGlobalOption(input ?? {})
+		const now = Date.now()
+		const option: GlobalProductOption = {
+			id: randomUUID(),
+			tenantId: tenant,
+			...cleaned,
+			createdAt: now,
+			updatedAt: now,
+		}
+		this.globalOptions.set(`${tenant}:${option.id}`, option)
+		return option
+	}
+
+	updateGlobalOption(
+		tenantId: string,
+		optionId: string,
+		input: GlobalOptionInput,
+	): GlobalProductOption {
+		const tenant = this.tenantKey(tenantId)
+		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
+		if (!existing) {
+			throw new ApiError("OPTION_NOT_FOUND", "Global option not found", 404)
+		}
+		const cleaned = assertGlobalOption({
+			name: input?.name ?? existing.name,
+			optionType: input?.optionType ?? existing.optionType,
+			required: input?.required ?? existing.required,
+			values: input?.values ?? existing.values,
+		})
+		const updated: GlobalProductOption = {
+			...existing,
+			...cleaned,
+			updatedAt: Date.now(),
+		}
+		this.globalOptions.set(`${tenant}:${optionId}`, updated)
+		return updated
+	}
+
+	async deleteGlobalOption(
+		tenantId: string,
+		optionId: string,
+	): Promise<GlobalProductOption> {
+		const tenant = this.tenantKey(tenantId)
+		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
+		if (!existing) {
+			throw new ApiError("OPTION_NOT_FOUND", "Global option not found", 404)
+		}
+		this.globalOptions.delete(`${tenant}:${optionId}`)
+		await this.stripStorefrontReference(tenantId, "optionIds", optionId)
+		return existing
+	}
+
+	// ── Collections / labels / taxes ────────────────────────────────
+
+	listTaxonomyItems(
+		tenantId: string,
+		kindInput: unknown,
+	): ProductTaxonomyItem[] {
+		const tenant = this.tenantKey(tenantId)
+		const kind = assertTaxonomyKind(kindInput)
+		return [...this.taxonomyItems.values()]
+			.filter((item) => item.tenantId === tenant && item.kind === kind)
+			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+	}
+
+	createTaxonomyItem(
+		tenantId: string,
+		kindInput: unknown,
+		input: TaxonomyItemInput,
+	): ProductTaxonomyItem {
+		const tenant = this.tenantKey(tenantId)
+		const kind = assertTaxonomyKind(kindInput)
+		const cleaned = assertTaxonomyItem(kind, input ?? {})
+		this.assertTaxonomySlugFree(tenant, kind, cleaned.slug)
+		const now = Date.now()
+		const item: ProductTaxonomyItem = {
+			id: randomUUID(),
+			tenantId: tenant,
+			kind,
+			...cleaned,
+			createdAt: now,
+			updatedAt: now,
+		}
+		this.taxonomyItems.set(`${tenant}:${item.id}`, item)
+		return item
+	}
+
+	updateTaxonomyItem(
+		tenantId: string,
+		kindInput: unknown,
+		itemId: string,
+		input: TaxonomyItemInput,
+	): ProductTaxonomyItem {
+		const tenant = this.tenantKey(tenantId)
+		const kind = assertTaxonomyKind(kindInput)
+		const existing = this.taxonomyItems.get(`${tenant}:${itemId}`)
+		if (!existing || existing.kind !== kind) {
+			throw new ApiError(
+				"TAXONOMY_ITEM_NOT_FOUND",
+				`${kind} entry not found`,
+				404,
+			)
+		}
+		const cleaned = assertTaxonomyItem(kind, {
+			name: input?.name ?? existing.name,
+			slug: input?.slug ?? existing.slug,
+			description: input?.description ?? existing.description,
+			rate: input?.rate ?? existing.rate,
+			color: input?.color ?? existing.color,
+		})
+		this.assertTaxonomySlugFree(tenant, kind, cleaned.slug, itemId)
+		const updated: ProductTaxonomyItem = {
+			...existing,
+			...cleaned,
+			updatedAt: Date.now(),
+		}
+		this.taxonomyItems.set(`${tenant}:${itemId}`, updated)
+		return updated
+	}
+
+	async deleteTaxonomyItem(
+		tenantId: string,
+		kindInput: unknown,
+		itemId: string,
+	): Promise<ProductTaxonomyItem> {
+		const tenant = this.tenantKey(tenantId)
+		const kind = assertTaxonomyKind(kindInput)
+		const existing = this.taxonomyItems.get(`${tenant}:${itemId}`)
+		if (!existing || existing.kind !== kind) {
+			throw new ApiError(
+				"TAXONOMY_ITEM_NOT_FOUND",
+				`${kind} entry not found`,
+				404,
+			)
+		}
+		this.taxonomyItems.delete(`${tenant}:${itemId}`)
+		const field =
+			kind === "collections"
+				? "collectionIds"
+				: kind === "labels"
+					? "labelIds"
+					: "taxIds"
+		await this.stripStorefrontReference(tenantId, field, itemId)
+		return existing
+	}
+
+	private assertTaxonomySlugFree(
+		tenant: string,
+		kind: ProductTaxonomyKind,
+		slug: string,
+		exceptItemId?: string,
+	): void {
+		for (const item of this.taxonomyItems.values()) {
+			if (
+				item.tenantId === tenant &&
+				item.kind === kind &&
+				item.slug === slug &&
+				item.id !== exceptItemId
+			) {
+				throw new ApiError(
+					"TAXONOMY_SLUG_TAKEN",
+					`A ${kind} entry with slug ${slug} already exists in this tenant`,
+					409,
+					{ kind, slug },
+				)
+			}
+		}
+	}
+
+	/** Removing an option/taxonomy entry unassigns it from every product. */
+	private async stripStorefrontReference(
+		tenantId: string,
+		field: "optionIds" | "collectionIds" | "labelIds" | "taxIds",
+		id: string,
+	): Promise<void> {
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{},
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				const ids = product.storefront?.[field]
+				if (ids?.includes(id)) {
+					product.storefront = {
+						...product.storefront,
+						[field]: ids.filter((entry) => entry !== id),
+					}
+					await this.products.update(product)
+				}
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+	}
+
+	// ── Product reviews ─────────────────────────────────────────────
+
+	async createReview(
+		tenantId: string,
+		productId: string,
+		input: ProductReviewInput,
+	): Promise<ProductReview> {
+		await this.requireProduct(tenantId, productId)
+		const tenant = this.tenantKey(tenantId)
+		const cleaned = assertProductReview(input ?? {})
+		const now = Date.now()
+		const review: ProductReview = {
+			id: randomUUID(),
+			tenantId: tenant,
+			productId,
+			...cleaned,
+			createdAt: now,
+			updatedAt: now,
+		}
+		this.productReviews.set(`${tenant}:${review.id}`, review)
+		return review
+	}
+
+	/**
+	 * Moderation list: newest first, optionally scoped to one product
+	 * and/or status, accent-insensitive search over author/title/body.
+	 * Each row carries the product name/SKU so the queue is readable
+	 * without a second lookup per row.
+	 */
+	async listReviews(
+		tenantId: string,
+		filter: {
+			productId?: string
+			status?: string
+			search?: string
+			page?: unknown
+			pageSize?: unknown
+		} = {},
+	): Promise<
+		PaginatedResult<ProductReview & { productName?: string; productSku?: string }>
+	> {
+		const tenant = this.tenantKey(tenantId)
+		if (
+			filter.status !== undefined &&
+			!PRODUCT_REVIEW_STATUSES.includes(
+				filter.status as ProductReviewStatus,
+			)
+		) {
+			throw new ApiError(
+				"INVALID_REVIEW_STATUS",
+				`status must be one of: ${PRODUCT_REVIEW_STATUSES.join(", ")}`,
+				400,
+			)
+		}
+		const matched = [...this.productReviews.values()]
+			.filter((review) => review.tenantId === tenant)
+			.filter(
+				(review) =>
+					filter.productId === undefined ||
+					review.productId === filter.productId,
+			)
+			.filter(
+				(review) =>
+					filter.status === undefined || review.status === filter.status,
+			)
+			.filter((review) =>
+				matchesSearch(
+					filter.search,
+					review.authorName,
+					review.title,
+					review.content,
+				),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+		const query = parsePageQuery({
+			page: filter.page,
+			pageSize: filter.pageSize,
+		})
+		const start = (query.page - 1) * query.pageSize
+		const pageRows = matched.slice(start, start + query.pageSize)
+		const enriched = []
+		for (const review of pageRows) {
+			const product = await this.products.getById(tenantId, review.productId)
+			enriched.push({
+				...review,
+				productName: product?.name,
+				productSku: product?.sku,
+			})
+		}
+		return paginate(enriched, matched.length, query)
+	}
+
+	/** Moderation write: approve/hide/re-pend and/or set the merchant reply. */
+	updateReview(
+		tenantId: string,
+		reviewId: string,
+		patch: { status?: unknown; reply?: unknown },
+	): ProductReview {
+		const tenant = this.tenantKey(tenantId)
+		const review = this.productReviews.get(`${tenant}:${reviewId}`)
+		if (!review) {
+			throw new ApiError("REVIEW_NOT_FOUND", "Review not found", 404)
+		}
+		if (patch?.status !== undefined) {
+			if (
+				!PRODUCT_REVIEW_STATUSES.includes(
+					patch.status as ProductReviewStatus,
+				)
+			) {
+				throw new ApiError(
+					"INVALID_REVIEW_STATUS",
+					`status must be one of: ${PRODUCT_REVIEW_STATUSES.join(", ")}`,
+					400,
+				)
+			}
+			review.status = patch.status as ProductReviewStatus
+		}
+		if (patch?.reply !== undefined) {
+			if (typeof patch.reply !== "string" || patch.reply.length > 5000) {
+				throw new ApiError(
+					"INVALID_REVIEW",
+					"reply must be a string of at most 5000 characters",
+					400,
+				)
+			}
+			const reply = patch.reply.trim()
+			review.reply = reply.length > 0 ? reply : undefined
+			review.repliedAt = reply.length > 0 ? Date.now() : undefined
+		}
+		review.updatedAt = Date.now()
+		this.productReviews.set(`${tenant}:${reviewId}`, review)
+		return review
+	}
+
+	deleteReview(tenantId: string, reviewId: string): ProductReview {
+		const tenant = this.tenantKey(tenantId)
+		const review = this.productReviews.get(`${tenant}:${reviewId}`)
+		if (!review) {
+			throw new ApiError("REVIEW_NOT_FOUND", "Review not found", 404)
+		}
+		this.productReviews.delete(`${tenant}:${reviewId}`)
+		return review
+	}
+
+	async getRatingSummary(
+		tenantId: string,
+		productId: string,
+	): Promise<ProductRatingSummary> {
+		await this.requireProduct(tenantId, productId)
+		const tenant = this.tenantKey(tenantId)
+		const reviews = [...this.productReviews.values()].filter(
+			(review) =>
+				review.tenantId === tenant && review.productId === productId,
+		)
+		const approved = reviews.filter(
+			(review) => review.status === "approved",
+		)
+		return {
+			productId,
+			approvedCount: approved.length,
+			pendingCount: reviews.filter(
+				(review) => review.status === "pending",
+			).length,
+			average:
+				approved.length === 0
+					? null
+					: Math.round(
+							(approved.reduce((sum, review) => sum + review.rating, 0) /
+								approved.length) *
+								10,
+						) / 10,
 		}
 	}
 

@@ -17,6 +17,7 @@ import {
   UncontrolledDropdown,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import { WriteButton } from "@/components/mer/shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D shared CRUD building blocks, following the Velzon template_admin
@@ -117,10 +118,10 @@ export function CrudDataTable<T>({
           )}
           {toolbar}
           {onAdd && (
-            <Button color="primary" onClick={onAdd} className="text-nowrap flex-shrink-0">
+            <WriteButton color="primary" onClick={onAdd} className="text-nowrap flex-shrink-0">
               <i className="ri-add-line align-bottom me-1"></i>
               {addLabel ?? t("mer.common.addNew")}
-            </Button>
+            </WriteButton>
           )}
         </div>
 
@@ -160,7 +161,7 @@ export function CrudDataTable<T>({
                       <div className="text-muted fs-13 mt-1">{emptyHint}</div>
                     )}
                     {onAdd && (
-                      <Button
+                      <WriteButton
                         color="primary"
                         size="sm"
                         className="mt-3"
@@ -168,7 +169,7 @@ export function CrudDataTable<T>({
                       >
                         <i className="ri-add-line align-bottom me-1"></i>
                         {addLabel ?? t("mer.common.addNew")}
-                      </Button>
+                      </WriteButton>
                     )}
                     </div>
                   </td>

@@ -20,6 +20,7 @@ import {
 import { userFacingErrorText } from "@/lib/mer/api";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
+import { WriteButton } from "@/components/mer/shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WS-D shared create/edit modal, following the Velzon template_admin form
@@ -301,13 +302,13 @@ export function CrudFormModal({
           <Button color="light" onClick={onClose} disabled={busy}>
             {t("mer.common.cancel")}
           </Button>
-          <Button color="primary" type="submit" disabled={busy}>
+          <WriteButton color="primary" type="submit" disabled={busy}>
             {busy ? (
               <Spinner size="sm" />
             ) : (
               (submitLabel ?? t("mer.common.save"))
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Form>
     </Modal>

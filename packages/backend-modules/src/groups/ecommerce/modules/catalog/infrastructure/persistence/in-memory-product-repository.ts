@@ -14,6 +14,11 @@ function cloneVariant(variant: ProductVariant): ProductVariant {
 function cloneRecord(record: ProductRecord): ProductRecord {
 	return {
 		...record,
+		storefront: record.storefront
+			? (JSON.parse(
+					JSON.stringify(record.storefront),
+				) as ProductRecord["storefront"])
+			: undefined,
 		attributeValues: record.attributeValues
 			? { ...record.attributeValues }
 			: undefined,
@@ -62,7 +67,13 @@ export class InMemoryProductRepository implements ProductRepository {
 					record.status === filter.status,
 			)
 			.filter((record) =>
-				matchesSearch(filter.search, record.sku, record.name),
+				matchesSearch(
+					filter.search,
+					record.sku,
+					record.name,
+					record.slug,
+					record.brandName,
+				),
 			)
 			.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
 		const start = (query.page - 1) * query.pageSize
@@ -88,6 +99,17 @@ export class InMemoryProductRepository implements ProductRepository {
 		for (const record of this.byId.values()) {
 			if (record.tenantId === tenantId && record.sku === sku)
 				return record
+		}
+		return undefined
+	}
+
+	async findBySlug(
+		tenantId: string,
+		slug: string,
+	): Promise<ProductRecord | undefined> {
+		for (const record of this.byId.values()) {
+			if (record.tenantId === tenantId && record.slug === slug)
+				return cloneRecord(record)
 		}
 		return undefined
 	}

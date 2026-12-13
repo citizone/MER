@@ -306,7 +306,7 @@ test("industry pack: additive keys keep core slice prefix-stable", () => {
 	const large = generateSeedDataset("large", ANCHOR);
 	// Core products/customers/orders keep pre-pack key shapes and counts.
 	assert.equal(
-		small.products.filter((p) => !p.isIndustryDemo).length,
+		small.products.filter((p) => !p.isIndustryDemo && !p.sku.startsWith("MER-REAL-")).length,
 		small.config.products,
 	);
 	assert.equal(

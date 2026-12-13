@@ -9,6 +9,7 @@ import type {
 	BuildSpec,
 	ComboSpec,
 	ProductRecord,
+	ProductStorefront,
 	ProductType,
 	ProductVariant,
 	UnitConversion,
@@ -37,6 +38,8 @@ interface ProductRow {
 	base_unit: string | null
 	unit_conversions: UnitConversion[] | string | null
 	combo_spec: ComboSpec | string | null
+	slug: string | null
+	storefront: ProductStorefront | string | null
 	created_at: string | Date | null
 	updated_at: string | Date | null
 }
@@ -54,6 +57,9 @@ interface VariantRow {
 	grading: "A" | "B" | "C" | "D" | null
 	warranty_months: number | string | null
 	barcode: string | null
+	image: string | null
+	weight_grams: number | string | null
+	is_default: boolean | null
 	created_at: string | Date | null
 	updated_at: string | Date | null
 }
@@ -125,6 +131,24 @@ function parseComboSpec(
 	return value
 }
 
+/** STOREFRONT-01: the presentation profile is a jsonb document too. */
+function parseStorefront(
+	value: ProductStorefront | string | null,
+): ProductStorefront | undefined {
+	if (value === null || value === undefined) return undefined
+	if (typeof value === "string") {
+		try {
+			const parsed: unknown = JSON.parse(value)
+			return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+				? (parsed as ProductStorefront)
+				: undefined
+		} catch {
+			return undefined
+		}
+	}
+	return value
+}
+
 function toRecord(row: ProductRow): ProductRecord {
 	return {
 		id: row.id,
@@ -151,6 +175,8 @@ function toRecord(row: ProductRow): ProductRecord {
 		baseUnit: row.base_unit ?? undefined,
 		unitConversions: parseJsonArray<UnitConversion>(row.unit_conversions),
 		comboSpec: parseComboSpec(row.combo_spec),
+		slug: row.slug ?? undefined,
+		storefront: parseStorefront(row.storefront),
 		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
 		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
 	}
@@ -176,15 +202,19 @@ function toVariant(row: VariantRow): ProductVariant {
 				? undefined
 				: Number(row.warranty_months),
 		barcode: row.barcode ?? undefined,
+		image: row.image ?? undefined,
+		weightGrams:
+			row.weight_grams === null ? undefined : Number(row.weight_grams),
+		isDefault: row.is_default === true ? true : undefined,
 		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
 		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
 	}
 }
 
 const PRODUCT_COLUMNS =
-	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec, created_at, updated_at"
+	"id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec, slug, storefront, created_at, updated_at"
 const VARIANT_COLUMNS =
-	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode, created_at, updated_at"
+	"id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode, image, weight_grams, is_default, created_at, updated_at"
 
 /**
  * PostgreSQL implementation of ProductRepository over catalog_products
@@ -216,8 +246,10 @@ export function productRepository(
 				params.push(`%${needle}%`, `%${needle.replace(/ /g, "")}%`)
 				const skuExpr = searchTextSqlExpression("sku")
 				const nameExpr = searchTextSqlExpression("name")
+				const slugExpr = searchTextSqlExpression("slug")
+				const brandExpr = searchTextSqlExpression("brand_name")
 				clauses.push(
-					`(${skuExpr} LIKE $${params.length - 1} OR ${nameExpr} LIKE $${params.length - 1} OR replace(${skuExpr}, ' ', '') LIKE $${params.length} OR replace(${nameExpr}, ' ', '') LIKE $${params.length})`,
+					`(${skuExpr} LIKE $${params.length - 1} OR ${nameExpr} LIKE $${params.length - 1} OR ${slugExpr} LIKE $${params.length - 1} OR ${brandExpr} LIKE $${params.length - 1} OR replace(${skuExpr}, ' ', '') LIKE $${params.length} OR replace(${nameExpr}, ' ', '') LIKE $${params.length})`,
 				)
 			}
 			const where = clauses.join(" AND ")
@@ -253,9 +285,17 @@ export function productRepository(
 			return rows[0] ? toRecord(rows[0]) : undefined
 		},
 
+		async findBySlug(tenantId, slug) {
+			const rows = await db.query<ProductRow[]>(
+				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND slug = $2`,
+				[tenantId, slug],
+			)
+			return rows[0] ? toRecord(rows[0]) : undefined
+		},
+
 		async create(record) {
 			const rows = await db.query<ProductRow[]>(
-				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING ${PRODUCT_COLUMNS}`,
+				`INSERT INTO catalog_products (id, tenant_id, sku, name, status, brand_id, brand_name, category_id, attribute_values, condition, grading, warranty_months, product_type, build_spec, barcode, base_unit, unit_conversions, combo_spec, slug, storefront) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.id,
 					record.tenantId,
@@ -277,6 +317,8 @@ export function productRepository(
 						? JSON.stringify(record.unitConversions)
 						: null,
 					record.comboSpec ? JSON.stringify(record.comboSpec) : null,
+					record.slug ?? null,
+					record.storefront ? JSON.stringify(record.storefront) : null,
 				],
 			)
 			return toRecord(rows[0]!)
@@ -284,7 +326,7 @@ export function productRepository(
 
 		async update(record) {
 			const rows = await db.query<ProductRow[]>(
-				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18, slug = $19, storefront = $20, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -306,6 +348,8 @@ export function productRepository(
 						? JSON.stringify(record.unitConversions)
 						: null,
 					record.comboSpec ? JSON.stringify(record.comboSpec) : null,
+					record.slug ?? null,
+					record.storefront ? JSON.stringify(record.storefront) : null,
 				],
 			)
 			if (!rows[0]) throw new Error(`Product not found: ${record.id}`)
@@ -338,7 +382,7 @@ export function productRepository(
 
 		async createVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${VARIANT_COLUMNS}`,
+				`INSERT INTO catalog_product_variants (id, tenant_id, product_id, sku, attributes, price, compare_at_price, status, condition, grading, warranty_months, barcode, image, weight_grams, is_default) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.id,
 					record.tenantId,
@@ -352,6 +396,9 @@ export function productRepository(
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
 					record.barcode ?? null,
+					record.image ?? null,
+					record.weightGrams ?? null,
+					record.isDefault === true,
 				],
 			)
 			return toVariant(rows[0]!)
@@ -359,7 +406,7 @@ export function productRepository(
 
 		async updateVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11, image = $12, weight_grams = $13, is_default = $14, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -372,6 +419,9 @@ export function productRepository(
 					record.grading ?? null,
 					record.warrantyMonths ?? null,
 					record.barcode ?? null,
+					record.image ?? null,
+					record.weightGrams ?? null,
+					record.isDefault === true,
 				],
 			)
 			if (!rows[0]) throw new Error(`Variant not found: ${record.id}`)

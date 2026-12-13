@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
@@ -12,6 +13,8 @@ import {
 } from "@nestjs/common";
 import { ContentCmsService } from "../../application/content-cms.service";
 import type {
+	BlogCategoryInput,
+	BlogTagInput,
 	CreateContentTypeInput,
 	CreateEntryInput,
 	UpdateEntryInput,
@@ -84,6 +87,9 @@ export class ContentCmsController {
 		@Query("status") status?: string,
 		@Query("locale") locale?: string,
 		@Query("search") search?: string,
+		@Query("categoryId") categoryId?: string,
+		@Query("tagId") tagId?: string,
+		@Query("featured") featured?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -93,6 +99,10 @@ export class ContentCmsController {
 				status,
 				locale,
 				search,
+				categoryId,
+				tagId,
+				featured:
+					featured === "true" ? true : featured === "false" ? false : undefined,
 				page,
 				pageSize,
 			}),
@@ -134,5 +144,91 @@ export class ContentCmsController {
 				actorId: body?.actorId,
 			}),
 		};
+	}
+
+	// ── BLOG-01: post categories and tags ──────────────────────────
+
+	@Get("categories")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.read")
+	async listCategories(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.cms.listBlogCategories(orgId) };
+	}
+
+	@Post("categories")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async createCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: BlogCategoryInput & ActorBody,
+	) {
+		return {
+			data: this.cms.createBlogCategory(orgId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Patch("categories/:categoryId")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async updateCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+		@Body() body: BlogCategoryInput & ActorBody,
+	) {
+		return {
+			data: this.cms.updateBlogCategory(orgId, categoryId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Delete("categories/:categoryId")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async deleteCategory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("categoryId") categoryId: string,
+	) {
+		return { data: this.cms.deleteBlogCategory(orgId, categoryId) };
+	}
+
+	@Get("tags")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.read")
+	async listTags(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.cms.listBlogTags(orgId) };
+	}
+
+	@Post("tags")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async createTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: BlogTagInput & ActorBody,
+	) {
+		return {
+			data: this.cms.createBlogTag(orgId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Patch("tags/:tagId")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async updateTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("tagId") tagId: string,
+		@Body() body: BlogTagInput & ActorBody,
+	) {
+		return {
+			data: this.cms.updateBlogTag(orgId, tagId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Delete("tags/:tagId")
+	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
+	async deleteTag(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("tagId") tagId: string,
+	) {
+		return { data: this.cms.deleteBlogTag(orgId, tagId) };
 	}
 }

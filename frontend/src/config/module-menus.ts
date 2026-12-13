@@ -49,37 +49,34 @@ export interface ModuleMenu {
 
 /** English group labels (fallback data); render via MENU_GROUP_LABEL_KEYS. */
 export const MENU_GROUP_LABELS: Record<string, string> = {
+  "overview": "Overview",
   "sales": "Sales",
   "inventory": "Inventory & Products",
   "customers": "Customers",
-  "finance": "Accounting & Finance",
+  "finance": "Finance",
   "people": "People",
-  "reports": "Reports",
-  "operations": "Operations",
-  "website": "Website & Platform",
+  "website": "Website & Content",
   "system": "System"
 };
 
 export const MENU_GROUP_LABEL_KEYS: Record<string, string> = {
+  "overview": "mer.menu.group.overview",
   "sales": "mer.menu.group.sales",
   "inventory": "mer.menu.group.inventory",
   "customers": "mer.menu.group.customers",
   "finance": "mer.menu.group.finance",
   "people": "mer.menu.group.people",
-  "reports": "mer.menu.group.reports",
-  "operations": "mer.menu.group.operations",
   "website": "mer.menu.group.website",
   "system": "mer.menu.group.system"
 };
 
 export const MENU_GROUP_ORDER: string[] = [
+  "overview",
   "sales",
   "inventory",
   "customers",
   "finance",
   "people",
-  "reports",
-  "operations",
   "website",
   "system"
 ];
@@ -89,6 +86,820 @@ export const menuSubmenus = (mod: ModuleMenu): ModuleSubmenu[] =>
   mod.submenus.filter(s => s.inMenu);
 
 export const MODULE_MENUS: ModuleMenu[] = [
+  {
+    "slug": "executive-workspace",
+    "title": "Executive workspace",
+    "titleKey": "mer.menu.module.executive-workspace",
+    "icon": "ri-dashboard-3-line",
+    "group": "overview",
+    "apiBase": "/orgs/:orgId/executive",
+    "routeCount": 13,
+    "submenus": [
+      {
+        "id": "overview",
+        "label": "Executive overview",
+        "labelKey": "mer.menu.section.executive-workspace.overview",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/overview",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/overview",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "action-items",
+        "label": "Action items",
+        "labelKey": "mer.menu.section.executive-workspace.action-items",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/action-items",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/action-items",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "approvals",
+        "label": "Approvals",
+        "labelKey": "mer.menu.section.executive-workspace.approvals",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/approvals",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/approvals",
+            "permission": "executive.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/executive/approvals/:workflowId/decide",
+            "permission": "executive.act"
+          }
+        ]
+      },
+      {
+        "id": "briefing",
+        "label": "Executive briefings",
+        "labelKey": "mer.menu.section.executive-workspace.briefing",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/briefing",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/briefing",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "workspaces",
+        "label": "Role workspaces",
+        "labelKey": "mer.menu.section.executive-workspace.workspaces",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/workspaces",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/executive/workspaces",
+            "permission": "executive.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/workspaces",
+            "permission": "executive.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/workspaces/:workspaceId",
+            "permission": "executive.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/executive/workspaces/:workspaceId",
+            "permission": "executive.manage"
+          }
+        ]
+      },
+      {
+        "id": "digest",
+        "label": "Summary",
+        "labelKey": "mer.menu.section.executive-workspace.digest",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/digest",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/digest",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "ask",
+        "label": "Data Q&A",
+        "labelKey": "mer.menu.section.executive-workspace.ask",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/ask",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/executive/ask",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "prioritized-inbox",
+        "label": "Priority inbox",
+        "labelKey": "mer.menu.section.executive-workspace.prioritized-inbox",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/prioritized-inbox",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/prioritized-inbox",
+            "permission": "executive.read"
+          }
+        ]
+      },
+      {
+        "id": "ceo-dashboard",
+        "label": "CEO dashboard",
+        "labelKey": "mer.menu.section.executive-workspace.ceo-dashboard",
+        "kind": "functions",
+        "path": "/modules/executive-workspace/ceo-dashboard",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/executive/ceo-dashboard",
+            "permission": "executive.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "reporting-alerts",
+    "title": "Reports & Alerts",
+    "titleKey": "mer.menu.module.reporting-alerts",
+    "icon": "ri-bar-chart-2-line",
+    "group": "overview",
+    "apiBase": "/orgs/:orgId/reporting",
+    "routeCount": 33,
+    "submenus": [
+      {
+        "id": "reports",
+        "label": "Run reports",
+        "labelKey": "mer.menu.section.reporting-alerts.reports",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/reports",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/reports/:definitionId/run",
+            "permission": "reporting.run"
+          }
+        ]
+      },
+      {
+        "id": "revenue",
+        "label": "Revenue",
+        "labelKey": "mer.menu.section.reporting-alerts.revenue",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/revenue",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/revenue/root-cause",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "alerts",
+        "label": "Alerts",
+        "labelKey": "mer.menu.section.reporting-alerts.alerts",
+        "kind": "logs",
+        "path": "/modules/reporting-alerts/alerts",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/evaluate",
+            "permission": "reporting.run"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/alerts/instances",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/acknowledge",
+            "permission": "reporting.act"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/escalate",
+            "permission": "reporting.act"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/resolve",
+            "permission": "reporting.act"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/assign",
+            "permission": "reporting.act"
+          }
+        ]
+      },
+      {
+        "id": "schedules",
+        "label": "Automated report schedules",
+        "labelKey": "mer.menu.section.reporting-alerts.schedules",
+        "kind": "configuration",
+        "path": "/modules/reporting-alerts/schedules",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/schedules",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/schedules",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/schedules/run-due",
+            "permission": "reporting.run"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/reporting/schedules/:scheduleId",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/reporting/schedules/:scheduleId",
+            "permission": "reporting.manage"
+          }
+        ]
+      },
+      {
+        "id": "metrics",
+        "label": "Metrics",
+        "labelKey": "mer.menu.section.reporting-alerts.metrics",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/metrics",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/metrics",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/metrics/time-series",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "purchase-suggestions",
+        "label": "Purchase suggestions",
+        "labelKey": "mer.menu.section.reporting-alerts.purchase-suggestions",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/purchase-suggestions",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/purchase-suggestions",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/purchase-suggestions/:suggestionId/feedback",
+            "permission": "reporting.act"
+          }
+        ]
+      },
+      {
+        "id": "suggestion-quality",
+        "label": "Suggestion quality",
+        "labelKey": "mer.menu.section.reporting-alerts.suggestion-quality",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/suggestion-quality",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/suggestion-quality",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "digests",
+        "label": "Rollups",
+        "labelKey": "mer.menu.section.reporting-alerts.digests",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/digests",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/digests/run",
+            "permission": "reporting.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/digests",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "alert-tasks",
+        "label": "Alert tasks",
+        "labelKey": "mer.menu.section.reporting-alerts.alert-tasks",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/alert-tasks",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/alert-tasks",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alert-tasks/:taskId/complete",
+            "permission": "reporting.act"
+          }
+        ]
+      },
+      {
+        "id": "definitions",
+        "label": "Report definitions",
+        "labelKey": "mer.menu.section.reporting-alerts.definitions",
+        "kind": "configuration",
+        "path": "/modules/reporting-alerts/definitions",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/definitions",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/definitions",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
+            "permission": "reporting.manage"
+          }
+        ]
+      },
+      {
+        "id": "alert-rules",
+        "label": "Alert rules",
+        "labelKey": "mer.menu.section.reporting-alerts.alert-rules",
+        "kind": "configuration",
+        "path": "/modules/reporting-alerts/alert-rules",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/reporting/alert-rules",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/alert-rules",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/reporting/alert-rules/:ruleId",
+            "permission": "reporting.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/reporting/alert-rules/:ruleId",
+            "permission": "reporting.manage"
+          }
+        ]
+      },
+      {
+        "id": "runs",
+        "label": "Report run history",
+        "labelKey": "mer.menu.section.reporting-alerts.runs",
+        "kind": "logs",
+        "path": "/modules/reporting-alerts/runs",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/runs",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/runs/:runId",
+            "permission": "reporting.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "bi-budgeting",
+    "title": "BI & Budgeting",
+    "titleKey": "mer.menu.module.bi-budgeting",
+    "icon": "ri-pie-chart-2-line",
+    "group": "overview",
+    "apiBase": "/orgs/:orgId/bi",
+    "routeCount": 25,
+    "submenus": [
+      {
+        "id": "budgets",
+        "label": "Budgets",
+        "labelKey": "mer.menu.section.bi-budgeting.budgets",
+        "kind": "functions",
+        "path": "/modules/bi-budgeting/budgets",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/budgets",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/budgets",
+            "permission": "bi.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId",
+            "permission": "bi.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId/lines",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId/variance",
+            "permission": "bi.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/budgets/:budgetId/org-unit-variance",
+            "permission": "bi.read"
+          }
+        ]
+      },
+      {
+        "id": "kpis",
+        "label": "KPIs",
+        "labelKey": "mer.menu.section.bi-budgeting.kpis",
+        "kind": "configuration",
+        "path": "/modules/bi-budgeting/kpis",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/kpis",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/kpis",
+            "permission": "bi.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/kpis/:key/value",
+            "permission": "bi.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/kpis/:key",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/bi/kpis/:key",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/kpis/:key/confidence",
+            "permission": "bi.read"
+          }
+        ]
+      },
+      {
+        "id": "scenarios",
+        "label": "Forecast scenarios",
+        "labelKey": "mer.menu.section.bi-budgeting.scenarios",
+        "kind": "functions",
+        "path": "/modules/bi-budgeting/scenarios",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/scenarios",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/scenarios",
+            "permission": "bi.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
+            "permission": "bi.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/scenarios/:scenarioId/project",
+            "permission": "bi.run"
+          }
+        ]
+      },
+      {
+        "id": "forecasts",
+        "label": "Forecasts",
+        "labelKey": "mer.menu.section.bi-budgeting.forecasts",
+        "kind": "functions",
+        "path": "/modules/bi-budgeting/forecasts",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/forecasts/three-scenarios",
+            "permission": "bi.run"
+          }
+        ]
+      },
+      {
+        "id": "widgets",
+        "label": "Dashboard widgets",
+        "labelKey": "mer.menu.section.bi-budgeting.widgets",
+        "kind": "configuration",
+        "path": "/modules/bi-budgeting/widgets",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/bi/widgets",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/bi/widgets",
+            "permission": "bi.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/bi/widgets/:widgetId",
+            "permission": "bi.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/bi/widgets/:widgetId",
+            "permission": "bi.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "strategy-okr",
+    "title": "Strategy & OKR",
+    "titleKey": "mer.menu.module.strategy-okr",
+    "icon": "ri-focus-3-line",
+    "group": "overview",
+    "apiBase": "/orgs/:orgId/okr",
+    "routeCount": 19,
+    "submenus": [
+      {
+        "id": "objectives",
+        "label": "Objectives",
+        "labelKey": "mer.menu.section.strategy-okr.objectives",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/objectives",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/objectives",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/objectives",
+            "permission": "okr.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
+            "permission": "okr.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId/key-results",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId/key-results",
+            "permission": "okr.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId/initiatives",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/objectives/:objectiveId/initiatives",
+            "permission": "okr.read"
+          }
+        ]
+      },
+      {
+        "id": "key-results",
+        "label": "Key results (KR)",
+        "labelKey": "mer.menu.section.strategy-okr.key-results",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/key-results",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/okr/key-results/:keyResultId",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/key-results/:keyResultId/check-ins",
+            "permission": "okr.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/key-results/:keyResultId/check-ins",
+            "permission": "okr.read"
+          }
+        ]
+      },
+      {
+        "id": "cycles",
+        "label": "Review cycles",
+        "labelKey": "mer.menu.section.strategy-okr.cycles",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/cycles",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/cycles/:cycleId/scorecard",
+            "permission": "okr.read"
+          }
+        ]
+      },
+      {
+        "id": "kpi-sync",
+        "label": "KPI sync",
+        "labelKey": "mer.menu.section.strategy-okr.kpi-sync",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/kpi-sync",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/kpi-sync",
+            "permission": "okr.act"
+          }
+        ]
+      },
+      {
+        "id": "scenarios",
+        "label": "Forecast scenarios",
+        "labelKey": "mer.menu.section.strategy-okr.scenarios",
+        "kind": "functions",
+        "path": "/modules/strategy-okr/scenarios",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/scenarios/simulate",
+            "permission": "okr.read"
+          }
+        ]
+      },
+      {
+        "id": "decisions",
+        "label": "Decision log",
+        "labelKey": "mer.menu.section.strategy-okr.decisions",
+        "kind": "logs",
+        "path": "/modules/strategy-okr/decisions",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/decisions",
+            "permission": "okr.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/decisions",
+            "permission": "okr.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/okr/decisions/:decisionId/review",
+            "permission": "okr.act"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/okr/decisions/verification-board",
+            "permission": "okr.read"
+          }
+        ]
+      }
+    ]
+  },
   {
     "slug": "pos-sales",
     "title": "POS — Point of Sale",
@@ -939,6 +1750,147 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/social/draft-orders/:draftOrderId/confirm",
             "permission": "social.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "fnb-kitchen",
+    "title": "F&B & Kitchen",
+    "titleKey": "mer.menu.module.fnb-kitchen",
+    "icon": "ri-restaurant-2-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/fnb",
+    "routeCount": 16,
+    "submenus": [
+      {
+        "id": "orders",
+        "label": "Table orders",
+        "labelKey": "mer.menu.section.fnb-kitchen.orders",
+        "kind": "functions",
+        "path": "/modules/fnb-kitchen/orders",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/orders",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/orders/:orderId",
+            "permission": "fnb-kitchen.read"
+          }
+        ]
+      },
+      {
+        "id": "tickets",
+        "label": "Kitchen tickets",
+        "labelKey": "mer.menu.section.fnb-kitchen.tickets",
+        "kind": "functions",
+        "path": "/modules/fnb-kitchen/tickets",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/tickets",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/tickets/:ticketId",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/tickets/:ticketId/start",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/tickets/:ticketId/complete",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/tickets/:ticketId/cancel",
+            "permission": "fnb-kitchen.manage"
+          }
+        ]
+      },
+      {
+        "id": "tables",
+        "label": "Tables",
+        "labelKey": "mer.menu.section.fnb-kitchen.tables",
+        "kind": "configuration",
+        "path": "/modules/fnb-kitchen/tables",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/tables",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/tables",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/tables/:tableId",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/tables/:tableId/close",
+            "permission": "fnb-kitchen.manage"
+          }
+        ]
+      },
+      {
+        "id": "recipes",
+        "label": "Recipes / BOM",
+        "labelKey": "mer.menu.section.fnb-kitchen.recipes",
+        "kind": "settings",
+        "path": "/modules/fnb-kitchen/recipes",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/recipes",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/recipes",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/recipes/:dishSku",
+            "permission": "fnb-kitchen.read"
+          }
+        ]
+      },
+      {
+        "id": "areas",
+        "label": "Service areas",
+        "labelKey": "mer.menu.section.fnb-kitchen.areas",
+        "kind": "configuration",
+        "path": "/modules/fnb-kitchen/areas",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/fnb/areas",
+            "permission": "fnb-kitchen.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/areas",
+            "permission": "fnb-kitchen.read"
           }
         ]
       }
@@ -3139,6 +4091,348 @@ export const MODULE_MENUS: ModuleMenu[] = [
     ]
   },
   {
+    "slug": "manufacturing-quality",
+    "title": "Manufacturing & Quality",
+    "titleKey": "mer.menu.module.manufacturing-quality",
+    "icon": "ri-factory-line",
+    "group": "inventory",
+    "apiBase": "/orgs/:orgId/manufacturing",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "orders",
+        "label": "Production orders",
+        "labelKey": "mer.menu.section.manufacturing-quality.orders",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/orders",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/orders",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/start",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/qc",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/qc",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/resolve-hold",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/complete",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/orders/:orderId/cancel",
+            "permission": "manufacturing-quality.manage"
+          }
+        ]
+      },
+      {
+        "id": "production-plan",
+        "label": "Production plans",
+        "labelKey": "mer.menu.section.manufacturing-quality.production-plan",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/production-plan",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/production-plan",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
+        "id": "boms",
+        "label": "Ingredient BOM",
+        "labelKey": "mer.menu.section.manufacturing-quality.boms",
+        "kind": "settings",
+        "path": "/modules/manufacturing-quality/boms",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/boms",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/boms",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/boms/:bomId",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
+        "id": "lot-traces",
+        "label": "Batch traceability",
+        "labelKey": "mer.menu.section.manufacturing-quality.lot-traces",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/lot-traces",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/lot-traces",
+            "permission": "manufacturing-quality.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/lot-traces/finished/:finishedLot",
+            "permission": "manufacturing-quality.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/manufacturing/lot-traces/material/:materialLot",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      },
+      {
+        "id": "bom-explosion",
+        "label": "BOM breakdown",
+        "labelKey": "mer.menu.section.manufacturing-quality.bom-explosion",
+        "kind": "functions",
+        "path": "/modules/manufacturing-quality/bom-explosion",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/manufacturing/bom-explosion",
+            "permission": "manufacturing-quality.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "assets-maintenance",
+    "title": "Assets & Maintenance",
+    "titleKey": "mer.menu.module.assets-maintenance",
+    "icon": "ri-tools-line",
+    "group": "inventory",
+    "apiBase": "/orgs/:orgId/assets",
+    "routeCount": 23,
+    "submenus": [
+      {
+        "id": "assets",
+        "label": "Assets",
+        "labelKey": "mer.menu.section.assets-maintenance.assets",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/assets",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/assets/:assetId",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/retire",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId/depreciation",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId/qr",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/usage",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/usage-plan",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/:assetId/lifecycle-cost",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/:assetId/depreciation-journal-proposal",
+            "permission": "assets-maintenance.manage"
+          }
+        ]
+      },
+      {
+        "id": "maintenance",
+        "label": "Maintenance",
+        "labelKey": "mer.menu.section.assets-maintenance.maintenance",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/maintenance",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/maintenance",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/maintenance",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/maintenance/:ticketId",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/maintenance/:ticketId/start",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/maintenance/:ticketId/complete",
+            "permission": "assets-maintenance.manage"
+          }
+        ]
+      },
+      {
+        "id": "schedules",
+        "label": "Maintenance schedules",
+        "labelKey": "mer.menu.section.assets-maintenance.schedules",
+        "kind": "configuration",
+        "path": "/modules/assets-maintenance/schedules",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/schedules",
+            "permission": "assets-maintenance.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/schedules",
+            "permission": "assets-maintenance.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/assets/schedules/check-due",
+            "permission": "assets-maintenance.manage"
+          }
+        ]
+      },
+      {
+        "id": "lookup",
+        "label": "Asset lookup",
+        "labelKey": "mer.menu.section.assets-maintenance.lookup",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/lookup",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/lookup/qr",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "reminders",
+        "label": "Reminders",
+        "labelKey": "mer.menu.section.assets-maintenance.reminders",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/reminders",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/reminders",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "idle",
+        "label": "Wait times",
+        "labelKey": "mer.menu.section.assets-maintenance.idle",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/idle",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/idle",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      },
+      {
+        "id": "depreciation-journal-proposals",
+        "label": "Depreciation journal proposals",
+        "labelKey": "mer.menu.section.assets-maintenance.depreciation-journal-proposals",
+        "kind": "functions",
+        "path": "/modules/assets-maintenance/depreciation-journal-proposals",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/assets/depreciation-journal-proposals",
+            "permission": "assets-maintenance.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "slug": "customer-crm",
     "title": "CRM — Customers",
     "titleKey": "mer.menu.module.customer-crm",
@@ -3565,6 +4859,212 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PUT",
             "path": "/orgs/:orgId/self-service/notification-preferences",
             "permission": "self-service.act"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "services-booking",
+    "title": "Services & Booking",
+    "titleKey": "mer.menu.module.services-booking",
+    "icon": "ri-calendar-check-line",
+    "group": "customers",
+    "apiBase": "/orgs/:orgId/services",
+    "routeCount": 23,
+    "submenus": [
+      {
+        "id": "bookings",
+        "label": "Service appointments",
+        "labelKey": "mer.menu.section.services-booking.bookings",
+        "kind": "functions",
+        "path": "/modules/services-booking/bookings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/bookings",
+            "permission": "services-booking.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/bookings/:bookingId",
+            "permission": "services-booking.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/confirm",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/complete",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/cancel",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/no-show",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/bookings/:bookingId/review",
+            "permission": "services-booking.manage"
+          }
+        ]
+      },
+      {
+        "id": "offerings",
+        "label": "Services offered",
+        "labelKey": "mer.menu.section.services-booking.offerings",
+        "kind": "configuration",
+        "path": "/modules/services-booking/offerings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/offerings",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/offerings",
+            "permission": "services-booking.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/offerings/:offeringId",
+            "permission": "services-booking.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/services/offerings/:offeringId",
+            "permission": "services-booking.manage"
+          }
+        ]
+      },
+      {
+        "id": "treatment-cards",
+        "label": "Treatment cards",
+        "labelKey": "mer.menu.section.services-booking.treatment-cards",
+        "kind": "functions",
+        "path": "/modules/services-booking/treatment-cards",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/treatment-cards",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/treatment-cards/:cardId/redeem",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/treatment-cards",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "fnb",
+        "label": "F&B",
+        "labelKey": "mer.menu.section.services-booking.fnb",
+        "kind": "functions",
+        "path": "/modules/services-booking/fnb",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/reports/dish-profit",
+            "permission": "fnb-kitchen.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/fnb/reports/table-turnover",
+            "permission": "fnb-kitchen.read"
+          }
+        ]
+      },
+      {
+        "id": "booking-links",
+        "label": "Booking links",
+        "labelKey": "mer.menu.section.services-booking.booking-links",
+        "kind": "functions",
+        "path": "/modules/services-booking/booking-links",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/booking-links",
+            "permission": "services-booking.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/booking-links/:token/book",
+            "permission": "services-booking.manage"
+          }
+        ]
+      },
+      {
+        "id": "commissions",
+        "label": "Commission",
+        "labelKey": "mer.menu.section.services-booking.commissions",
+        "kind": "functions",
+        "path": "/modules/services-booking/commissions",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/commissions",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "label": "Service reviews",
+        "labelKey": "mer.menu.section.services-booking.reviews",
+        "kind": "functions",
+        "path": "/modules/services-booking/reviews",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/reviews/summary",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "reminders",
+        "label": "Reminders",
+        "labelKey": "mer.menu.section.services-booking.reminders",
+        "kind": "configuration",
+        "path": "/modules/services-booking/reminders",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/reminders",
+            "permission": "services-booking.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/services/reminders/dispatch",
+            "permission": "services-booking.manage"
           }
         ]
       }
@@ -4288,6 +5788,162 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/finance/debt-reminders/log",
             "permission": "finance-receivables.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "documents-approvals",
+    "title": "Documents & Approvals",
+    "titleKey": "mer.menu.module.documents-approvals",
+    "icon": "ri-file-check-line",
+    "group": "finance",
+    "apiBase": "/orgs/:orgId/documents",
+    "routeCount": 19,
+    "submenus": [
+      {
+        "id": "documents",
+        "label": "Documents",
+        "labelKey": "mer.menu.section.documents-approvals.documents",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/documents",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/:documentId",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/:documentId/versions",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/:documentId/versions",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/:documentId/versions/:versionNumber",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/:documentId/approvals",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/:documentId/signatures",
+            "permission": "documents-approvals.read"
+          }
+        ]
+      },
+      {
+        "id": "approvals",
+        "label": "Approvals",
+        "labelKey": "mer.menu.section.documents-approvals.approvals",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/approvals",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/approvals",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/approvals/:workflowId",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/approvals/:workflowId/decide",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/approvals/:workflowId/decide-one-tap",
+            "permission": "documents-approvals.manage"
+          }
+        ]
+      },
+      {
+        "id": "approval-inbox",
+        "label": "Approval inbox",
+        "labelKey": "mer.menu.section.documents-approvals.approval-inbox",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/approval-inbox",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/approval-inbox",
+            "permission": "documents-approvals.read"
+          }
+        ]
+      },
+      {
+        "id": "signing-batches",
+        "label": "Digital signing batches",
+        "labelKey": "mer.menu.section.documents-approvals.signing-batches",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/signing-batches",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/signing-batches",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/signing-batches",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/signing-batches/:batchId/provider-result",
+            "permission": "documents-approvals.manage"
+          }
+        ]
+      },
+      {
+        "id": "ocr-jobs",
+        "label": "OCR tasks",
+        "labelKey": "mer.menu.section.documents-approvals.ocr-jobs",
+        "kind": "functions",
+        "path": "/modules/documents-approvals/ocr-jobs",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/ocr-jobs",
+            "permission": "documents-approvals.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/documents/ocr-jobs",
+            "permission": "documents-approvals.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/documents/ocr-jobs/:jobId/provider-result",
+            "permission": "documents-approvals.manage"
           }
         ]
       }
@@ -5856,825 +7512,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
     ]
   },
   {
-    "slug": "executive-workspace",
-    "title": "Executive workspace",
-    "titleKey": "mer.menu.module.executive-workspace",
-    "icon": "ri-dashboard-3-line",
-    "group": "reports",
-    "apiBase": "/orgs/:orgId/executive",
-    "routeCount": 13,
-    "submenus": [
-      {
-        "id": "overview",
-        "label": "Executive overview",
-        "labelKey": "mer.menu.section.executive-workspace.overview",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/overview",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/overview",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "action-items",
-        "label": "Action items",
-        "labelKey": "mer.menu.section.executive-workspace.action-items",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/action-items",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/action-items",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "approvals",
-        "label": "Approvals",
-        "labelKey": "mer.menu.section.executive-workspace.approvals",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/approvals",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/approvals",
-            "permission": "executive.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/executive/approvals/:workflowId/decide",
-            "permission": "executive.act"
-          }
-        ]
-      },
-      {
-        "id": "briefing",
-        "label": "Executive briefings",
-        "labelKey": "mer.menu.section.executive-workspace.briefing",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/briefing",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/briefing",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "workspaces",
-        "label": "Role workspaces",
-        "labelKey": "mer.menu.section.executive-workspace.workspaces",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/workspaces",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/executive/workspaces",
-            "permission": "executive.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/workspaces",
-            "permission": "executive.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/workspaces/:workspaceId",
-            "permission": "executive.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/executive/workspaces/:workspaceId",
-            "permission": "executive.manage"
-          }
-        ]
-      },
-      {
-        "id": "digest",
-        "label": "Summary",
-        "labelKey": "mer.menu.section.executive-workspace.digest",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/digest",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/digest",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "ask",
-        "label": "Data Q&A",
-        "labelKey": "mer.menu.section.executive-workspace.ask",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/ask",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/executive/ask",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "prioritized-inbox",
-        "label": "Priority inbox",
-        "labelKey": "mer.menu.section.executive-workspace.prioritized-inbox",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/prioritized-inbox",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/prioritized-inbox",
-            "permission": "executive.read"
-          }
-        ]
-      },
-      {
-        "id": "ceo-dashboard",
-        "label": "CEO dashboard",
-        "labelKey": "mer.menu.section.executive-workspace.ceo-dashboard",
-        "kind": "functions",
-        "path": "/modules/executive-workspace/ceo-dashboard",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/executive/ceo-dashboard",
-            "permission": "executive.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "reporting-alerts",
-    "title": "Reports & Alerts",
-    "titleKey": "mer.menu.module.reporting-alerts",
-    "icon": "ri-bar-chart-2-line",
-    "group": "reports",
-    "apiBase": "/orgs/:orgId/reporting",
-    "routeCount": 33,
-    "submenus": [
-      {
-        "id": "reports",
-        "label": "Run reports",
-        "labelKey": "mer.menu.section.reporting-alerts.reports",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/reports",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/reports/:definitionId/run",
-            "permission": "reporting.run"
-          }
-        ]
-      },
-      {
-        "id": "revenue",
-        "label": "Revenue",
-        "labelKey": "mer.menu.section.reporting-alerts.revenue",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/revenue",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/revenue/root-cause",
-            "permission": "reporting.read"
-          }
-        ]
-      },
-      {
-        "id": "alerts",
-        "label": "Alerts",
-        "labelKey": "mer.menu.section.reporting-alerts.alerts",
-        "kind": "logs",
-        "path": "/modules/reporting-alerts/alerts",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alerts/evaluate",
-            "permission": "reporting.run"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/alerts/instances",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/acknowledge",
-            "permission": "reporting.act"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/escalate",
-            "permission": "reporting.act"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/resolve",
-            "permission": "reporting.act"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alerts/instances/:instanceId/assign",
-            "permission": "reporting.act"
-          }
-        ]
-      },
-      {
-        "id": "schedules",
-        "label": "Automated report schedules",
-        "labelKey": "mer.menu.section.reporting-alerts.schedules",
-        "kind": "configuration",
-        "path": "/modules/reporting-alerts/schedules",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/schedules",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/schedules",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/schedules/run-due",
-            "permission": "reporting.run"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/reporting/schedules/:scheduleId",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/reporting/schedules/:scheduleId",
-            "permission": "reporting.manage"
-          }
-        ]
-      },
-      {
-        "id": "metrics",
-        "label": "Metrics",
-        "labelKey": "mer.menu.section.reporting-alerts.metrics",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/metrics",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/metrics",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/metrics/time-series",
-            "permission": "reporting.read"
-          }
-        ]
-      },
-      {
-        "id": "purchase-suggestions",
-        "label": "Purchase suggestions",
-        "labelKey": "mer.menu.section.reporting-alerts.purchase-suggestions",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/purchase-suggestions",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/purchase-suggestions",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/purchase-suggestions/:suggestionId/feedback",
-            "permission": "reporting.act"
-          }
-        ]
-      },
-      {
-        "id": "suggestion-quality",
-        "label": "Suggestion quality",
-        "labelKey": "mer.menu.section.reporting-alerts.suggestion-quality",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/suggestion-quality",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/suggestion-quality",
-            "permission": "reporting.read"
-          }
-        ]
-      },
-      {
-        "id": "digests",
-        "label": "Rollups",
-        "labelKey": "mer.menu.section.reporting-alerts.digests",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/digests",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/digests/run",
-            "permission": "reporting.act"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/digests",
-            "permission": "reporting.read"
-          }
-        ]
-      },
-      {
-        "id": "alert-tasks",
-        "label": "Alert tasks",
-        "labelKey": "mer.menu.section.reporting-alerts.alert-tasks",
-        "kind": "functions",
-        "path": "/modules/reporting-alerts/alert-tasks",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/alert-tasks",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alert-tasks/:taskId/complete",
-            "permission": "reporting.act"
-          }
-        ]
-      },
-      {
-        "id": "definitions",
-        "label": "Report definitions",
-        "labelKey": "mer.menu.section.reporting-alerts.definitions",
-        "kind": "configuration",
-        "path": "/modules/reporting-alerts/definitions",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/definitions",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/definitions",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/reporting/definitions/:definitionId",
-            "permission": "reporting.manage"
-          }
-        ]
-      },
-      {
-        "id": "alert-rules",
-        "label": "Alert rules",
-        "labelKey": "mer.menu.section.reporting-alerts.alert-rules",
-        "kind": "configuration",
-        "path": "/modules/reporting-alerts/alert-rules",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/reporting/alert-rules",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/alert-rules",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/reporting/alert-rules/:ruleId",
-            "permission": "reporting.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/reporting/alert-rules/:ruleId",
-            "permission": "reporting.manage"
-          }
-        ]
-      },
-      {
-        "id": "runs",
-        "label": "Report run history",
-        "labelKey": "mer.menu.section.reporting-alerts.runs",
-        "kind": "logs",
-        "path": "/modules/reporting-alerts/runs",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/runs",
-            "permission": "reporting.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/reporting/runs/:runId",
-            "permission": "reporting.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "bi-budgeting",
-    "title": "BI & Budgeting",
-    "titleKey": "mer.menu.module.bi-budgeting",
-    "icon": "ri-pie-chart-2-line",
-    "group": "reports",
-    "apiBase": "/orgs/:orgId/bi",
-    "routeCount": 25,
-    "submenus": [
-      {
-        "id": "budgets",
-        "label": "Budgets",
-        "labelKey": "mer.menu.section.bi-budgeting.budgets",
-        "kind": "functions",
-        "path": "/modules/bi-budgeting/budgets",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/budgets",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/budgets",
-            "permission": "bi.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId",
-            "permission": "bi.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId/lines",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId/variance",
-            "permission": "bi.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/budgets/:budgetId/org-unit-variance",
-            "permission": "bi.read"
-          }
-        ]
-      },
-      {
-        "id": "kpis",
-        "label": "KPIs",
-        "labelKey": "mer.menu.section.bi-budgeting.kpis",
-        "kind": "configuration",
-        "path": "/modules/bi-budgeting/kpis",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/kpis",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/kpis",
-            "permission": "bi.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/kpis/:key/value",
-            "permission": "bi.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/bi/kpis/:key",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/bi/kpis/:key",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/kpis/:key/confidence",
-            "permission": "bi.read"
-          }
-        ]
-      },
-      {
-        "id": "scenarios",
-        "label": "Forecast scenarios",
-        "labelKey": "mer.menu.section.bi-budgeting.scenarios",
-        "kind": "functions",
-        "path": "/modules/bi-budgeting/scenarios",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/scenarios",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/scenarios",
-            "permission": "bi.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
-            "permission": "bi.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/bi/scenarios/:scenarioId",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/scenarios/:scenarioId/project",
-            "permission": "bi.run"
-          }
-        ]
-      },
-      {
-        "id": "forecasts",
-        "label": "Forecasts",
-        "labelKey": "mer.menu.section.bi-budgeting.forecasts",
-        "kind": "functions",
-        "path": "/modules/bi-budgeting/forecasts",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/forecasts/three-scenarios",
-            "permission": "bi.run"
-          }
-        ]
-      },
-      {
-        "id": "widgets",
-        "label": "Dashboard widgets",
-        "labelKey": "mer.menu.section.bi-budgeting.widgets",
-        "kind": "configuration",
-        "path": "/modules/bi-budgeting/widgets",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/bi/widgets",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/bi/widgets",
-            "permission": "bi.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/bi/widgets/:widgetId",
-            "permission": "bi.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/bi/widgets/:widgetId",
-            "permission": "bi.manage"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "strategy-okr",
-    "title": "Strategy & OKR",
-    "titleKey": "mer.menu.module.strategy-okr",
-    "icon": "ri-focus-3-line",
-    "group": "reports",
-    "apiBase": "/orgs/:orgId/okr",
-    "routeCount": 19,
-    "submenus": [
-      {
-        "id": "objectives",
-        "label": "Objectives",
-        "labelKey": "mer.menu.section.strategy-okr.objectives",
-        "kind": "functions",
-        "path": "/modules/strategy-okr/objectives",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/objectives",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/objectives",
-            "permission": "okr.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
-            "permission": "okr.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "DELETE",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId/key-results",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId/key-results",
-            "permission": "okr.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId/initiatives",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/objectives/:objectiveId/initiatives",
-            "permission": "okr.read"
-          }
-        ]
-      },
-      {
-        "id": "key-results",
-        "label": "Key results (KR)",
-        "labelKey": "mer.menu.section.strategy-okr.key-results",
-        "kind": "functions",
-        "path": "/modules/strategy-okr/key-results",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/okr/key-results/:keyResultId",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/key-results/:keyResultId/check-ins",
-            "permission": "okr.act"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/key-results/:keyResultId/check-ins",
-            "permission": "okr.read"
-          }
-        ]
-      },
-      {
-        "id": "cycles",
-        "label": "Review cycles",
-        "labelKey": "mer.menu.section.strategy-okr.cycles",
-        "kind": "functions",
-        "path": "/modules/strategy-okr/cycles",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/cycles/:cycleId/scorecard",
-            "permission": "okr.read"
-          }
-        ]
-      },
-      {
-        "id": "kpi-sync",
-        "label": "KPI sync",
-        "labelKey": "mer.menu.section.strategy-okr.kpi-sync",
-        "kind": "functions",
-        "path": "/modules/strategy-okr/kpi-sync",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/kpi-sync",
-            "permission": "okr.act"
-          }
-        ]
-      },
-      {
-        "id": "scenarios",
-        "label": "Forecast scenarios",
-        "labelKey": "mer.menu.section.strategy-okr.scenarios",
-        "kind": "functions",
-        "path": "/modules/strategy-okr/scenarios",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/scenarios/simulate",
-            "permission": "okr.read"
-          }
-        ]
-      },
-      {
-        "id": "decisions",
-        "label": "Decision log",
-        "labelKey": "mer.menu.section.strategy-okr.decisions",
-        "kind": "logs",
-        "path": "/modules/strategy-okr/decisions",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/decisions",
-            "permission": "okr.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/decisions",
-            "permission": "okr.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/okr/decisions/:decisionId/review",
-            "permission": "okr.act"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/okr/decisions/verification-board",
-            "permission": "okr.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
     "slug": "projects-tasks",
     "title": "Projects & Tasks",
     "titleKey": "mer.menu.module.projects-tasks",
     "icon": "ri-task-line",
-    "group": "operations",
+    "group": "people",
     "apiBase": "/orgs/:orgId/projects",
     "routeCount": 25,
     "submenus": [
@@ -6840,851 +7682,6 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/projects/timers/active",
             "permission": "projects-tasks.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "documents-approvals",
-    "title": "Documents & Approvals",
-    "titleKey": "mer.menu.module.documents-approvals",
-    "icon": "ri-file-check-line",
-    "group": "operations",
-    "apiBase": "/orgs/:orgId/documents",
-    "routeCount": 19,
-    "submenus": [
-      {
-        "id": "documents",
-        "label": "Documents",
-        "labelKey": "mer.menu.section.documents-approvals.documents",
-        "kind": "functions",
-        "path": "/modules/documents-approvals/documents",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/:documentId",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/:documentId/versions",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/:documentId/versions",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/:documentId/versions/:versionNumber",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/:documentId/approvals",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/:documentId/signatures",
-            "permission": "documents-approvals.read"
-          }
-        ]
-      },
-      {
-        "id": "approvals",
-        "label": "Approvals",
-        "labelKey": "mer.menu.section.documents-approvals.approvals",
-        "kind": "functions",
-        "path": "/modules/documents-approvals/approvals",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/approvals",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/approvals/:workflowId",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/approvals/:workflowId/decide",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/approvals/:workflowId/decide-one-tap",
-            "permission": "documents-approvals.manage"
-          }
-        ]
-      },
-      {
-        "id": "approval-inbox",
-        "label": "Approval inbox",
-        "labelKey": "mer.menu.section.documents-approvals.approval-inbox",
-        "kind": "functions",
-        "path": "/modules/documents-approvals/approval-inbox",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/approval-inbox",
-            "permission": "documents-approvals.read"
-          }
-        ]
-      },
-      {
-        "id": "signing-batches",
-        "label": "Digital signing batches",
-        "labelKey": "mer.menu.section.documents-approvals.signing-batches",
-        "kind": "functions",
-        "path": "/modules/documents-approvals/signing-batches",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/signing-batches",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/signing-batches",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/signing-batches/:batchId/provider-result",
-            "permission": "documents-approvals.manage"
-          }
-        ]
-      },
-      {
-        "id": "ocr-jobs",
-        "label": "OCR tasks",
-        "labelKey": "mer.menu.section.documents-approvals.ocr-jobs",
-        "kind": "functions",
-        "path": "/modules/documents-approvals/ocr-jobs",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/ocr-jobs",
-            "permission": "documents-approvals.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/documents/ocr-jobs",
-            "permission": "documents-approvals.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/documents/ocr-jobs/:jobId/provider-result",
-            "permission": "documents-approvals.manage"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "services-booking",
-    "title": "Services & Booking",
-    "titleKey": "mer.menu.module.services-booking",
-    "icon": "ri-calendar-check-line",
-    "group": "operations",
-    "apiBase": "/orgs/:orgId/services",
-    "routeCount": 23,
-    "submenus": [
-      {
-        "id": "bookings",
-        "label": "Service appointments",
-        "labelKey": "mer.menu.section.services-booking.bookings",
-        "kind": "functions",
-        "path": "/modules/services-booking/bookings",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/bookings",
-            "permission": "services-booking.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/bookings/:bookingId",
-            "permission": "services-booking.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings/:bookingId/confirm",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings/:bookingId/complete",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings/:bookingId/cancel",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings/:bookingId/no-show",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/bookings/:bookingId/review",
-            "permission": "services-booking.manage"
-          }
-        ]
-      },
-      {
-        "id": "offerings",
-        "label": "Services offered",
-        "labelKey": "mer.menu.section.services-booking.offerings",
-        "kind": "configuration",
-        "path": "/modules/services-booking/offerings",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/offerings",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/offerings",
-            "permission": "services-booking.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/offerings/:offeringId",
-            "permission": "services-booking.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/services/offerings/:offeringId",
-            "permission": "services-booking.manage"
-          }
-        ]
-      },
-      {
-        "id": "treatment-cards",
-        "label": "Treatment cards",
-        "labelKey": "mer.menu.section.services-booking.treatment-cards",
-        "kind": "functions",
-        "path": "/modules/services-booking/treatment-cards",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/treatment-cards",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/treatment-cards/:cardId/redeem",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/treatment-cards",
-            "permission": "services-booking.read"
-          }
-        ]
-      },
-      {
-        "id": "fnb",
-        "label": "F&B",
-        "labelKey": "mer.menu.section.services-booking.fnb",
-        "kind": "functions",
-        "path": "/modules/services-booking/fnb",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/reports/dish-profit",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/reports/table-turnover",
-            "permission": "fnb-kitchen.read"
-          }
-        ]
-      },
-      {
-        "id": "booking-links",
-        "label": "Booking links",
-        "labelKey": "mer.menu.section.services-booking.booking-links",
-        "kind": "functions",
-        "path": "/modules/services-booking/booking-links",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/booking-links",
-            "permission": "services-booking.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/booking-links/:token/book",
-            "permission": "services-booking.manage"
-          }
-        ]
-      },
-      {
-        "id": "commissions",
-        "label": "Commission",
-        "labelKey": "mer.menu.section.services-booking.commissions",
-        "kind": "functions",
-        "path": "/modules/services-booking/commissions",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/commissions",
-            "permission": "services-booking.read"
-          }
-        ]
-      },
-      {
-        "id": "reviews",
-        "label": "Service reviews",
-        "labelKey": "mer.menu.section.services-booking.reviews",
-        "kind": "functions",
-        "path": "/modules/services-booking/reviews",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/reviews/summary",
-            "permission": "services-booking.read"
-          }
-        ]
-      },
-      {
-        "id": "reminders",
-        "label": "Reminders",
-        "labelKey": "mer.menu.section.services-booking.reminders",
-        "kind": "configuration",
-        "path": "/modules/services-booking/reminders",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/services/reminders",
-            "permission": "services-booking.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/services/reminders/dispatch",
-            "permission": "services-booking.manage"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "fnb-kitchen",
-    "title": "F&B & Kitchen",
-    "titleKey": "mer.menu.module.fnb-kitchen",
-    "icon": "ri-restaurant-2-line",
-    "group": "operations",
-    "apiBase": "/orgs/:orgId/fnb",
-    "routeCount": 16,
-    "submenus": [
-      {
-        "id": "orders",
-        "label": "Table orders",
-        "labelKey": "mer.menu.section.fnb-kitchen.orders",
-        "kind": "functions",
-        "path": "/modules/fnb-kitchen/orders",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/orders",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/orders/:orderId",
-            "permission": "fnb-kitchen.read"
-          }
-        ]
-      },
-      {
-        "id": "tickets",
-        "label": "Kitchen tickets",
-        "labelKey": "mer.menu.section.fnb-kitchen.tickets",
-        "kind": "functions",
-        "path": "/modules/fnb-kitchen/tickets",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/tickets",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/tickets/:ticketId",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/tickets/:ticketId/start",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/tickets/:ticketId/complete",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/tickets/:ticketId/cancel",
-            "permission": "fnb-kitchen.manage"
-          }
-        ]
-      },
-      {
-        "id": "tables",
-        "label": "Tables",
-        "labelKey": "mer.menu.section.fnb-kitchen.tables",
-        "kind": "configuration",
-        "path": "/modules/fnb-kitchen/tables",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/tables",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/tables",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/tables/:tableId",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/tables/:tableId/close",
-            "permission": "fnb-kitchen.manage"
-          }
-        ]
-      },
-      {
-        "id": "recipes",
-        "label": "Recipes / BOM",
-        "labelKey": "mer.menu.section.fnb-kitchen.recipes",
-        "kind": "settings",
-        "path": "/modules/fnb-kitchen/recipes",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/recipes",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/recipes",
-            "permission": "fnb-kitchen.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/recipes/:dishSku",
-            "permission": "fnb-kitchen.read"
-          }
-        ]
-      },
-      {
-        "id": "areas",
-        "label": "Service areas",
-        "labelKey": "mer.menu.section.fnb-kitchen.areas",
-        "kind": "configuration",
-        "path": "/modules/fnb-kitchen/areas",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/fnb/areas",
-            "permission": "fnb-kitchen.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/fnb/areas",
-            "permission": "fnb-kitchen.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "manufacturing-quality",
-    "title": "Manufacturing & Quality",
-    "titleKey": "mer.menu.module.manufacturing-quality",
-    "icon": "ri-factory-line",
-    "group": "operations",
-    "apiBase": "/orgs/:orgId/manufacturing",
-    "routeCount": 17,
-    "submenus": [
-      {
-        "id": "orders",
-        "label": "Production orders",
-        "labelKey": "mer.menu.section.manufacturing-quality.orders",
-        "kind": "functions",
-        "path": "/modules/manufacturing-quality/orders",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/orders",
-            "permission": "manufacturing-quality.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId",
-            "permission": "manufacturing-quality.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/start",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/qc",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/qc",
-            "permission": "manufacturing-quality.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/resolve-hold",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/complete",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/orders/:orderId/cancel",
-            "permission": "manufacturing-quality.manage"
-          }
-        ]
-      },
-      {
-        "id": "production-plan",
-        "label": "Production plans",
-        "labelKey": "mer.menu.section.manufacturing-quality.production-plan",
-        "kind": "functions",
-        "path": "/modules/manufacturing-quality/production-plan",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/production-plan",
-            "permission": "manufacturing-quality.read"
-          }
-        ]
-      },
-      {
-        "id": "boms",
-        "label": "Ingredient BOM",
-        "labelKey": "mer.menu.section.manufacturing-quality.boms",
-        "kind": "settings",
-        "path": "/modules/manufacturing-quality/boms",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/boms",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/boms",
-            "permission": "manufacturing-quality.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/boms/:bomId",
-            "permission": "manufacturing-quality.read"
-          }
-        ]
-      },
-      {
-        "id": "lot-traces",
-        "label": "Batch traceability",
-        "labelKey": "mer.menu.section.manufacturing-quality.lot-traces",
-        "kind": "functions",
-        "path": "/modules/manufacturing-quality/lot-traces",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/lot-traces",
-            "permission": "manufacturing-quality.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/lot-traces/finished/:finishedLot",
-            "permission": "manufacturing-quality.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/manufacturing/lot-traces/material/:materialLot",
-            "permission": "manufacturing-quality.read"
-          }
-        ]
-      },
-      {
-        "id": "bom-explosion",
-        "label": "BOM breakdown",
-        "labelKey": "mer.menu.section.manufacturing-quality.bom-explosion",
-        "kind": "functions",
-        "path": "/modules/manufacturing-quality/bom-explosion",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/manufacturing/bom-explosion",
-            "permission": "manufacturing-quality.read"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "slug": "assets-maintenance",
-    "title": "Assets & Maintenance",
-    "titleKey": "mer.menu.module.assets-maintenance",
-    "icon": "ri-tools-line",
-    "group": "operations",
-    "apiBase": "/orgs/:orgId/assets",
-    "routeCount": 23,
-    "submenus": [
-      {
-        "id": "assets",
-        "label": "Assets",
-        "labelKey": "mer.menu.section.assets-maintenance.assets",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/assets",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/:assetId",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "PATCH",
-            "path": "/orgs/:orgId/assets/:assetId",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/:assetId/retire",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/:assetId/depreciation",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/:assetId/qr",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/:assetId/usage",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/:assetId/usage-plan",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/:assetId/lifecycle-cost",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/:assetId/depreciation-journal-proposal",
-            "permission": "assets-maintenance.manage"
-          }
-        ]
-      },
-      {
-        "id": "maintenance",
-        "label": "Maintenance",
-        "labelKey": "mer.menu.section.assets-maintenance.maintenance",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/maintenance",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/maintenance",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/maintenance",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/maintenance/:ticketId",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/maintenance/:ticketId/start",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/maintenance/:ticketId/complete",
-            "permission": "assets-maintenance.manage"
-          }
-        ]
-      },
-      {
-        "id": "schedules",
-        "label": "Maintenance schedules",
-        "labelKey": "mer.menu.section.assets-maintenance.schedules",
-        "kind": "configuration",
-        "path": "/modules/assets-maintenance/schedules",
-        "inMenu": true,
-        "endpoints": [
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/schedules",
-            "permission": "assets-maintenance.manage"
-          },
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/schedules",
-            "permission": "assets-maintenance.read"
-          },
-          {
-            "method": "POST",
-            "path": "/orgs/:orgId/assets/schedules/check-due",
-            "permission": "assets-maintenance.manage"
-          }
-        ]
-      },
-      {
-        "id": "lookup",
-        "label": "Asset lookup",
-        "labelKey": "mer.menu.section.assets-maintenance.lookup",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/lookup",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/lookup/qr",
-            "permission": "assets-maintenance.read"
-          }
-        ]
-      },
-      {
-        "id": "reminders",
-        "label": "Reminders",
-        "labelKey": "mer.menu.section.assets-maintenance.reminders",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/reminders",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/reminders",
-            "permission": "assets-maintenance.read"
-          }
-        ]
-      },
-      {
-        "id": "idle",
-        "label": "Wait times",
-        "labelKey": "mer.menu.section.assets-maintenance.idle",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/idle",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/idle",
-            "permission": "assets-maintenance.read"
-          }
-        ]
-      },
-      {
-        "id": "depreciation-journal-proposals",
-        "label": "Depreciation journal proposals",
-        "labelKey": "mer.menu.section.assets-maintenance.depreciation-journal-proposals",
-        "kind": "functions",
-        "path": "/modules/assets-maintenance/depreciation-journal-proposals",
-        "inMenu": false,
-        "endpoints": [
-          {
-            "method": "GET",
-            "path": "/orgs/:orgId/assets/depreciation-journal-proposals",
-            "permission": "assets-maintenance.read"
           }
         ]
       }

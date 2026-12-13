@@ -89,6 +89,18 @@ export interface ContentEntry {
 	/** Values keyed by the type's field definitions. */
 	fields: Record<string, unknown>;
 	status: EntryStatus;
+	/**
+	 * BLOG-01 editorial presentation (all optional — pre-BLOG-01
+	 * entries omit them): blog category/tag assignments, featured
+	 * flag + cover image, excerpt and the SEO override the Botble-style
+	 * post editor edits next to the schema fields.
+	 */
+	categoryIds?: string[];
+	tagIds?: string[];
+	isFeatured?: boolean;
+	featuredImage?: string;
+	excerpt?: string;
+	seo?: EntrySeo;
 	publishedAt?: number;
 	publishedBy?: string;
 	createdBy?: string;
@@ -100,3 +112,46 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/;
 export const LOCALE_PATTERN = /^[a-z]{2}(?:-[A-Z]{2})?$/;
 export const DEFAULT_LOCALE = "vi";
+
+// ── BLOG-01: post categories, tags and editorial presentation ──────
+
+/** Per-entry SEO override; empty fields fall back to title/excerpt. */
+export interface EntrySeo {
+	title?: string
+	description?: string
+	/** Social/OG image URL. */
+	image?: string
+	/** false = noindex; absent/true = indexable. */
+	index?: boolean
+}
+
+/**
+ * A blog category (Botble "Post categories"): hierarchical via
+ * parentId, with its own permalink, cover image and SEO override.
+ * Entries reference categories by id (many-to-many).
+ */
+export interface BlogCategory {
+	id: string
+	tenantId: string
+	parentId?: string
+	slug: string
+	name: string
+	description?: string
+	image?: string
+	seo?: EntrySeo
+	createdAt: number
+	updatedAt: number
+}
+
+/** A blog tag (Botble "Post tags"); entries reference tags by id. */
+export interface BlogTag {
+	id: string
+	tenantId: string
+	slug: string
+	name: string
+	description?: string
+	image?: string
+	seo?: EntrySeo
+	createdAt: number
+	updatedAt: number
+}

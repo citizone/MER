@@ -142,6 +142,77 @@ export const getStoredSession = (): any | null => {
   }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Read-only (viewer/demo) sessions — reform B permission model.
+// Super admin (owner/admin, marker "user-accounts.manage") can CRUD
+// everything in the tenant. A viewer/demo session carries only
+// read-like permissions ("*.read" / "*.readonly" markers); the API
+// guard refuses its writes with 403, and this client refuses them
+// first with a clear bilingual message so the UI never fires a doomed
+// request. Unknown permissions (legacy session) are NOT read-only:
+// the guard remains the authority, a wrong lock is worse than a 403.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const SUPER_ADMIN_PERMISSION = "user-accounts.manage";
+export const READONLY_MARKER_PERMISSIONS = [
+  "demo.readonly",
+  "viewer.readonly",
+] as const;
+
+export function isSuperAdminPermissions(
+  permissions: readonly string[] | null | undefined
+): boolean {
+  return !!permissions?.includes(SUPER_ADMIN_PERMISSION);
+}
+
+export function isReadOnlyPermissions(
+  permissions: readonly string[] | null | undefined
+): boolean {
+  if (!Array.isArray(permissions)) return false;
+  if (isSuperAdminPermissions(permissions)) return false;
+  if (permissions.some(p => READONLY_MARKER_PERMISSIONS.includes(p as never)))
+    return true;
+  // Viewer = known permission set with no write capability at all.
+  return permissions.every(
+    p => p.endsWith(".read") || p.endsWith(".readonly")
+  );
+}
+
+export function getSessionPermissionsFromStorage(): string[] | null {
+  const session = getStoredSession();
+  return Array.isArray(session?.permissions) ? session.permissions : null;
+}
+
+export function isReadOnlySession(): boolean {
+  return isReadOnlyPermissions(getSessionPermissionsFromStorage());
+}
+
+/** Bilingual, user-facing refusal for a blocked write. */
+export function readOnlyError(): MerApiError {
+  const message = i18n.isInitialized
+    ? i18n.t("mer.permission.readOnly")
+    : "Bạn không có quyền: tài khoản chỉ xem (viewer/demo) không thể tạo, sửa hoặc xóa dữ liệu. / You do not have permission: a viewer/demo account cannot create, edit or delete data.";
+  return new MerApiError(403, { code: "FORBIDDEN", message });
+}
+
+/**
+ * Writes a read-only session may still perform: signing in/out and
+ * the pre-auth chain (a viewer must be able to log in as admin next),
+ * plus revoking its own session. Everything else is data mutation.
+ */
+export function isReadOnlyExemptWrite(method: string, url: string): boolean {
+  const path = (url || "").split("?")[0] ?? "";
+  if (/\/auth\//.test(path)) return true;
+  if (/\/user-accounts\/[^/]+\/sessions$/.test(path) && method === "POST")
+    return true;
+  if (
+    /\/user-accounts\/[0-9a-f-]{36}\/sessions\/[0-9a-f-]{36}$/i.test(path) &&
+    method === "DELETE"
+  )
+    return true;
+  return false;
+}
+
 export const getAccessToken = (): string | null => {
   const session = getStoredSession();
   if (!session) return null;
@@ -194,6 +265,14 @@ export const merApi: AxiosInstance = axios.create({
 });
 
 merApi.interceptors.request.use(config => {
+  const method = (config.method ?? "get").toUpperCase();
+  if (
+    !["GET", "HEAD", "OPTIONS"].includes(method) &&
+    isReadOnlySession() &&
+    !isReadOnlyExemptWrite(method, config.url ?? "")
+  ) {
+    return Promise.reject(readOnlyError());
+  }
   const token = getAccessToken();
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;

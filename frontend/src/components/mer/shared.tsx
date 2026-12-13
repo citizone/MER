@@ -5,6 +5,7 @@ import { Alert, Button, ButtonGroup } from "reactstrap";
 import { userFacingErrorText, type PageResult } from "@/lib/mer/api";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
+import { canWrite, isReadOnlySession } from "@/lib/mer/permissions";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared building blocks for the module screen waves (Phase 2+), in the
@@ -92,5 +93,49 @@ export function Pager<T>({
         </Button>
       </ButtonGroup>
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reform B write gating for shared screens: a viewer/demo session
+// sees write buttons disabled with the bilingual permission tooltip
+// instead of clicking into a 403. Super admin and staff with the
+// permission are unaffected; the API guard stays the authority.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function useCanWrite(permission?: string): boolean {
+  const [allowed] = useState<boolean>(() => canWrite(permission));
+  return allowed;
+}
+
+export function WriteButton({
+  permission,
+  disabled,
+  title,
+  ...props
+}: React.ComponentProps<typeof Button> & { permission?: string }) {
+  const { t } = useTranslation();
+  const allowed = useCanWrite(permission);
+  return (
+    <Button
+      {...props}
+      disabled={disabled || !allowed}
+      title={!allowed ? t("mer.permission.noPermission") : title}
+      aria-disabled={disabled || !allowed}
+    />
+  );
+}
+
+/** Shell banner shown to viewer/demo sessions on every admin screen. */
+export function ReadOnlyBanner() {
+  const { t } = useTranslation();
+  const [readOnly] = useState<boolean>(() => isReadOnlySession());
+  if (!readOnly) return null;
+  return (
+    <Alert color="warning" className="py-2 mb-3" role="status">
+      <i className="ri-eye-line me-2" aria-hidden="true" />
+      <strong>{t("mer.permission.viewerBadge")}.</strong>{" "}
+      {t("mer.permission.readOnlyBanner")}
+    </Alert>
   );
 }

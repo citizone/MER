@@ -193,16 +193,67 @@ const VerticalLayout = (props: any) => {
       {(navData || []).map((item: any, key: number) => {
         return (
           <React.Fragment key={key}>
-            {/* Main Header */}
-            {item["isHeader"] ? (
+            {/* Menu search (accent-insensitive, state in LayoutMenuData) */}
+            {item["isMenuSearch"] ? (
+              <li className="nav-item px-3 pb-2 pt-1">
+                <div className="position-relative">
+                  <input
+                    type="search"
+                    className="form-control form-control-sm ps-4"
+                    value={item.value ?? ""}
+                    placeholder={item.placeholder}
+                    aria-label={item.placeholder}
+                    onChange={e => item.onChange?.(e.target.value)}
+                  />
+                  <i className="ri-search-line position-absolute top-50 start-0 translate-middle-y ms-2 text-muted"></i>
+                </div>
+              </li>
+            ) : item["isNotice"] ? (
               <li className="menu-title">
-                <span data-key="t-menu">{item.label} </span>
+                <span data-key="t-menu">
+                  {item.icon ? <i className={`${item.icon} me-1`}></i> : null}
+                  {item.label}{" "}
+                </span>
+              </li>
+            ) : item["isHeader"] ? (
+              <li className="menu-title">
+                {item.click ? (
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 text-reset text-uppercase fw-semibold d-flex align-items-center gap-1 w-100 text-start"
+                    aria-expanded={!item.collapsed}
+                    onClick={item.click}
+                  >
+                    <span data-key="t-menu">{item.label}</span>
+                    {item.badgeName ? (
+                      <span
+                        className={"badge badge-pill bg-" + item.badgeColor}
+                        title={item.badgeTitle}
+                      >
+                        {item.badgeName}
+                      </span>
+                    ) : null}
+                    <i
+                      className={
+                        (item.collapsed
+                          ? "ri-arrow-right-s-line"
+                          : "ri-arrow-down-s-line") + " ms-auto"
+                      }
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                ) : (
+                  <span data-key="t-menu">{item.label} </span>
+                )}
               </li>
             ) : item.subItems ? (
               <li className="nav-item">
                 <Link
                   onClick={item.click}
-                  className="nav-link menu-link"
+                  className={
+                    "nav-link menu-link" +
+                    (item.highlight ? " fw-semibold text-warning" : "")
+                  }
                   href={item.link ? item.link : "/#"}
                   title={typeof item.label === "string" ? item.label : undefined}
                   data-bs-toggle="collapse"
@@ -214,6 +265,7 @@ const VerticalLayout = (props: any) => {
                     <span
                       className={"badge badge-pill bg-" + item.badgeColor}
                       data-key="t-new"
+                      title={item.badgeTitle}
                     >
                       {item.badgeName}
                     </span>
@@ -234,6 +286,7 @@ const VerticalLayout = (props: any) => {
                               <Link
                                 href={subItem.link ? subItem.link : "/#"}
                                 className="nav-link"
+                                onClick={subItem.click}
                                 title={typeof subItem.label === "string" ? subItem.label : undefined}
                               >
                                 {subItem.label}
@@ -244,6 +297,7 @@ const VerticalLayout = (props: any) => {
                                       subItem.badgeColor
                                     }
                                     data-key="t-new"
+                                    title={subItem.badgeTitle}
                                   >
                                     {subItem.badgeName}
                                   </span>
@@ -361,6 +415,7 @@ const VerticalLayout = (props: any) => {
                 <Link
                   className="nav-link menu-link"
                   href={item.link ? item.link : "/#"}
+                  onClick={item.click}
                   title={typeof item.label === "string" ? item.label : undefined}
                 >
                   <i className={item.icon}></i> <span>{item.label}</span>
@@ -368,6 +423,7 @@ const VerticalLayout = (props: any) => {
                     <span
                       className={"badge badge-pill bg-" + item.badgeColor}
                       data-key="t-new"
+                      title={item.badgeTitle}
                     >
                       {item.badgeName}
                     </span>

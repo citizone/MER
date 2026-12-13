@@ -78,12 +78,121 @@ export interface ComboSpec {
   version: number;
 }
 
+export type ProductPublishStatus = "published" | "draft" | "pending";
+
+export interface ProductFaq {
+  question: string;
+  answer: string;
+}
+
+export interface ProductSeo {
+  title?: string;
+  description?: string;
+  image?: string;
+  index?: boolean;
+}
+
+export interface VariationAttribute {
+  name: string;
+  values: string[];
+}
+
+/** STOREFRONT-01 Botble-style presentation profile of a product. */
+export interface ProductStorefront {
+  publishStatus?: ProductPublishStatus;
+  description?: string;
+  content?: string;
+  isFeatured?: boolean;
+  isNewUntil?: number;
+  categoryIds?: string[];
+  collectionIds?: string[];
+  labelIds?: string[];
+  tagIds?: string[];
+  taxIds?: string[];
+  optionIds?: string[];
+  featuredImage?: string;
+  galleryImages?: string[];
+  relatedProductIds?: string[];
+  upSellProductIds?: string[];
+  crossSellProductIds?: string[];
+  faqs?: ProductFaq[];
+  seo?: ProductSeo;
+  variationAttributes?: VariationAttribute[];
+}
+
+export type GlobalOptionType =
+  | "dropdown"
+  | "radio"
+  | "checkbox"
+  | "text"
+  | "textarea";
+
+export interface GlobalOptionValue {
+  label: string;
+  priceDelta: number;
+}
+
+export interface GlobalProductOption {
+  id: string;
+  tenantId: string;
+  name: string;
+  optionType: GlobalOptionType;
+  required: boolean;
+  values: GlobalOptionValue[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type ProductTaxonomyKind = "collections" | "labels" | "taxes";
+
+export interface ProductTaxonomyItem {
+  id: string;
+  tenantId: string;
+  kind: ProductTaxonomyKind;
+  name: string;
+  slug: string;
+  description?: string;
+  rate?: number;
+  color?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type ProductReviewStatus = "pending" | "approved" | "hidden";
+
+export interface ProductReview {
+  id: string;
+  tenantId: string;
+  productId: string;
+  authorName: string;
+  authorEmail?: string;
+  rating: number;
+  title?: string;
+  content: string;
+  status: ProductReviewStatus;
+  reply?: string;
+  repliedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+  productName?: string;
+  productSku?: string;
+}
+
+export interface ProductRatingSummary {
+  productId: string;
+  approvedCount: number;
+  pendingCount: number;
+  average: number | null;
+}
+
 export interface ProductRecord {
   id: string;
   tenantId: string;
   sku: string;
   name: string;
   status: ProductStatus;
+  slug?: string;
+  storefront?: ProductStorefront;
   brandId?: string;
   brandName?: string;
   categoryId?: string;
@@ -114,6 +223,9 @@ export interface ProductVariant {
   grading?: ConditionGrade;
   warrantyMonths?: number;
   barcode?: string;
+  image?: string;
+  weightGrams?: number;
+  isDefault?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -132,6 +244,8 @@ export interface ProductBody {
   barcode?: string;
   baseUnit?: string;
   unitConversions?: UnitConversion[];
+  slug?: string;
+  storefront?: ProductStorefront;
 }
 
 export interface VariantBody {
@@ -143,6 +257,9 @@ export interface VariantBody {
   grading?: ConditionGrade;
   warrantyMonths?: number;
   barcode?: string;
+  image?: string;
+  weightGrams?: number;
+  isDefault?: boolean;
 }
 
 export interface SkuGenerationRule {
@@ -476,4 +593,171 @@ export async function createSkuRule(
   }
 ): Promise<SkuGenerationRule> {
     return merPost<SkuGenerationRule>(`${base(orgId)}/sku-rules`, body);
+}
+
+// ── STOREFRONT-01: duplicate, variation generation, options, taxonomy, reviews ──
+
+export async function duplicateProduct(
+  orgId: string,
+  productId: string
+): Promise<ProductRecord> {
+  return merPost<ProductRecord>(`${base(orgId)}/${productId}/duplicate`, {});
+}
+
+export interface GenerateVariantsResult {
+  created: ProductVariant[];
+  skipped: number;
+  variants: ProductVariant[];
+}
+
+export async function generateVariants(
+  orgId: string,
+  productId: string,
+  body: {
+    attributes: VariationAttribute[];
+    price: number;
+    compareAtPrice?: number;
+  }
+): Promise<GenerateVariantsResult> {
+  return merPost<GenerateVariantsResult>(
+    `${base(orgId)}/${productId}/variants/generate`,
+    body
+  );
+}
+
+export interface GlobalOptionBody {
+  name: string;
+  optionType: GlobalOptionType;
+  required?: boolean;
+  values?: GlobalOptionValue[];
+}
+
+export async function listGlobalOptions(
+  orgId: string
+): Promise<GlobalProductOption[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/options`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function createGlobalOption(
+  orgId: string,
+  body: GlobalOptionBody
+): Promise<GlobalProductOption> {
+  return merPost<GlobalProductOption>(`${base(orgId)}/options`, body);
+}
+
+export async function updateGlobalOption(
+  orgId: string,
+  optionId: string,
+  body: Partial<GlobalOptionBody>
+): Promise<GlobalProductOption> {
+  return merPatch<GlobalProductOption>(`${base(orgId)}/options/${optionId}`, body);
+}
+
+export async function deleteGlobalOption(
+  orgId: string,
+  optionId: string
+): Promise<GlobalProductOption> {
+  return merDelete<GlobalProductOption>(`${base(orgId)}/options/${optionId}`);
+}
+
+export interface TaxonomyItemBody {
+  name: string;
+  slug?: string;
+  description?: string;
+  rate?: number;
+  color?: string;
+}
+
+export async function listTaxonomyItems(
+  orgId: string,
+  kind: ProductTaxonomyKind
+): Promise<ProductTaxonomyItem[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/taxonomies/${kind}`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function createTaxonomyItem(
+  orgId: string,
+  kind: ProductTaxonomyKind,
+  body: TaxonomyItemBody
+): Promise<ProductTaxonomyItem> {
+  return merPost<ProductTaxonomyItem>(`${base(orgId)}/taxonomies/${kind}`, body);
+}
+
+export async function updateTaxonomyItem(
+  orgId: string,
+  kind: ProductTaxonomyKind,
+  itemId: string,
+  body: Partial<TaxonomyItemBody>
+): Promise<ProductTaxonomyItem> {
+  return merPatch<ProductTaxonomyItem>(
+    `${base(orgId)}/taxonomies/${kind}/${itemId}`,
+    body
+  );
+}
+
+export async function deleteTaxonomyItem(
+  orgId: string,
+  kind: ProductTaxonomyKind,
+  itemId: string
+): Promise<ProductTaxonomyItem> {
+  return merDelete<ProductTaxonomyItem>(
+    `${base(orgId)}/taxonomies/${kind}/${itemId}`
+  );
+}
+
+export async function listProductReviews(
+  orgId: string,
+  filter: {
+    productId?: string;
+    status?: ProductReviewStatus;
+    q?: string;
+  } = {},
+  page = 1,
+  pageSize = 20
+): Promise<PageResult<ProductReview>> {
+  return pageOf<ProductReview>(
+    merGet<any>(`${base(orgId)}/reviews`, {
+      params: { ...filter, page, pageSize },
+    }),
+    { page, pageSize }
+  );
+}
+
+export async function updateProductReview(
+  orgId: string,
+  reviewId: string,
+  body: { status?: ProductReviewStatus; reply?: string }
+): Promise<ProductReview> {
+  return merPatch<ProductReview>(`${base(orgId)}/reviews/${reviewId}`, body);
+}
+
+export async function deleteProductReview(
+  orgId: string,
+  reviewId: string
+): Promise<ProductReview> {
+  return merDelete<ProductReview>(`${base(orgId)}/reviews/${reviewId}`);
+}
+
+export async function getRatingSummary(
+  orgId: string,
+  productId: string
+): Promise<ProductRatingSummary> {
+  return merGet<ProductRatingSummary>(
+    `${base(orgId)}/${productId}/rating-summary`
+  );
+}
+
+/** Client-side permalink derivation, mirroring the backend slugifier. */
+export function slugifyName(name: string): string {
+  return name
+    .replace(/[\u0111\u0110]/g, "d")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 200)
+    .replace(/-+$/g, "");
 }

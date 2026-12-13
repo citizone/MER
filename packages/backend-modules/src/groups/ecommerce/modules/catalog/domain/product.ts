@@ -193,6 +193,15 @@ export interface ProductRecord {
 	unitConversions?: UnitConversion[]
 	/** PIM-02: the fixed bundle definition of a `combo` product. */
 	comboSpec?: ComboSpec
+	/**
+	 * STOREFRONT-01 (Botble-style product editor): the permalink slug,
+	 * unique per tenant when present, and the storefront presentation
+	 * profile (description/content, images, merchandising links, FAQs,
+	 * SEO). Both optional — pre-STOREFRONT-01 records omit them and the
+	 * master-data behaviour is unchanged.
+	 */
+	slug?: string
+	storefront?: ProductStorefront
 	createdAt?: number
 	updatedAt?: number
 }
@@ -218,6 +227,14 @@ export interface ProductVariant {
 	warrantyMonths?: number
 	/** PIM-01: the variant's own scannable barcode (see ProductRecord). */
 	barcode?: string
+	/**
+	 * STOREFRONT-01: the variant's own image (shown when the shopper
+	 * picks this variation), shipping weight in grams, and whether it
+	 * is the default variation preselected on the product page.
+	 */
+	image?: string
+	weightGrams?: number
+	isDefault?: boolean
 	createdAt?: number
 	updatedAt?: number
 }
@@ -401,4 +418,217 @@ export interface ComboAvailability {
 	combosAvailable: number | null
 	/** SKUs of the components that limit the combo count. */
 	limitingSkus: string[]
+}
+
+// ── STOREFRONT-01: Botble-style product presentation ─────────────────
+
+/**
+ * Editorial visibility of the storefront page, independent of the
+ * master-data lifecycle (`status` active/closed): a product can be an
+ * active catalog record while its page is still a draft. Absent =
+ * "published" for records created before STOREFRONT-01 (they were
+ * already sellable), new editor saves always write it explicitly.
+ */
+export type ProductPublishStatus = "published" | "draft" | "pending"
+
+export const PRODUCT_PUBLISH_STATUSES: ProductPublishStatus[] = [
+	"published",
+	"draft",
+	"pending",
+]
+
+/** One FAQ entry rendered on the product page + FAQPage schema. */
+export interface ProductFaq {
+	question: string
+	answer: string
+}
+
+/** Per-product SEO override; empty fields fall back to name/description. */
+export interface ProductSeo {
+	title?: string
+	description?: string
+	/** Social/OG image URL. */
+	image?: string
+	/** false = noindex; absent/true = indexable. */
+	index?: boolean
+}
+
+/**
+ * One variation attribute definition of a product (e.g. "Màu sắc" with
+ * values ["Đen", "Trắng"]). Generating variations materialises the
+ * cartesian product into priced ProductVariant rows whose `attributes`
+ * carry the same names/values; the definition itself is kept here so
+ * the editor can re-open with the same attribute sets.
+ */
+export interface VariationAttribute {
+	name: string
+	values: string[]
+}
+
+/**
+ * The storefront presentation profile of a product — everything the
+ * Botble-style editor edits beyond master data. Category/tag ids
+ * reference the product-seo category/tag stores; collection/label/tax
+ * and global-option ids reference the catalog taxonomy/option lists;
+ * related/up-sell/cross-sell ids reference other catalog products of
+ * the same tenant (validated on save).
+ */
+export interface ProductStorefront {
+	publishStatus?: ProductPublishStatus
+	/** Short description (rich text HTML) shown near the price. */
+	description?: string
+	/** Long product content (rich text HTML). */
+	content?: string
+	isFeatured?: boolean
+	/** Epoch ms until which the product carries the "New" badge. */
+	isNewUntil?: number
+	/** Multi-category assignment; categoryId stays the primary one. */
+	categoryIds?: string[]
+	collectionIds?: string[]
+	labelIds?: string[]
+	tagIds?: string[]
+	taxIds?: string[]
+	/** Assigned global product options (see GlobalProductOption). */
+	optionIds?: string[]
+	featuredImage?: string
+	galleryImages?: string[]
+	relatedProductIds?: string[]
+	upSellProductIds?: string[]
+	crossSellProductIds?: string[]
+	faqs?: ProductFaq[]
+	seo?: ProductSeo
+	variationAttributes?: VariationAttribute[]
+}
+
+/** Permalink slug shape shared by products, blog posts and taxonomies. */
+export const PRODUCT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * Derives a permalink slug from a display name: strips Vietnamese
+ * diacritics (đ/Đ → d), lowercases, and collapses every run of
+ * non-alphanumerics into one dash. Returns "" when nothing slug-able
+ * remains (the caller then falls back to the SKU).
+ */
+export function slugifyProductName(name: string): string {
+	return name
+		.replace(/[đĐ]/g, "d")
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 200)
+		.replace(/-+$/g, "")
+}
+
+// ── STOREFRONT-01: global product options ───────────────────────────
+
+export type GlobalOptionType =
+	| "dropdown"
+	| "radio"
+	| "checkbox"
+	| "text"
+	| "textarea"
+
+export const GLOBAL_OPTION_TYPES: GlobalOptionType[] = [
+	"dropdown",
+	"radio",
+	"checkbox",
+	"text",
+	"textarea",
+]
+
+/** One selectable value of a global option; priceDelta is integer VND. */
+export interface GlobalOptionValue {
+	label: string
+	priceDelta: number
+}
+
+/**
+ * A store-wide product option (Botble "Product options"): defined once
+ * in the catalog, assigned to many products via storefront.optionIds.
+ * Choice types carry values with price adjustments; text types take
+ * free shopper input and carry no values.
+ */
+export interface GlobalProductOption {
+	id: string
+	tenantId: string
+	name: string
+	optionType: GlobalOptionType
+	required: boolean
+	values: GlobalOptionValue[]
+	createdAt: number
+	updatedAt: number
+}
+
+// ── STOREFRONT-01: collections, labels, taxes ───────────────────────
+
+export type ProductTaxonomyKind = "collections" | "labels" | "taxes"
+
+export const PRODUCT_TAXONOMY_KINDS: ProductTaxonomyKind[] = [
+	"collections",
+	"labels",
+	"taxes",
+]
+
+/**
+ * One entry of a merchandising taxonomy list. Taxes carry a rate
+ * (percent, e.g. 10 for VAT 10%); collections/labels may carry a
+ * badge colour (hex) used by the storefront.
+ */
+export interface ProductTaxonomyItem {
+	id: string
+	tenantId: string
+	kind: ProductTaxonomyKind
+	name: string
+	slug: string
+	description?: string
+	/** Taxes only: percent rate 0–100. */
+	rate?: number
+	/** Labels/collections only: #rrggbb badge colour. */
+	color?: string
+	createdAt: number
+	updatedAt: number
+}
+
+// ── STOREFRONT-01: product reviews ──────────────────────────────────
+
+export type ProductReviewStatus = "pending" | "approved" | "hidden"
+
+export const PRODUCT_REVIEW_STATUSES: ProductReviewStatus[] = [
+	"pending",
+	"approved",
+	"hidden",
+]
+
+/**
+ * A shopper review of a product. Reviews enter through the API
+ * (storefront submission, defaulting to "pending") and are moderated
+ * in the admin: approve, hide, reply, delete. Only approved reviews
+ * count toward the rating summary.
+ */
+export interface ProductReview {
+	id: string
+	tenantId: string
+	productId: string
+	authorName: string
+	authorEmail?: string
+	/** 1–5 stars. */
+	rating: number
+	title?: string
+	content: string
+	status: ProductReviewStatus
+	/** Merchant reply shown under the review. */
+	reply?: string
+	repliedAt?: number
+	createdAt: number
+	updatedAt: number
+}
+
+export interface ProductRatingSummary {
+	productId: string
+	approvedCount: number
+	pendingCount: number
+	/** Mean of approved ratings, one decimal; null when none approved. */
+	average: number | null
 }

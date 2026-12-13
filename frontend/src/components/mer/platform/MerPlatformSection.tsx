@@ -21,7 +21,7 @@ import {
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import { ErrorNotice, errText, fmtTime, useOrgId } from "@/components/mer/shared";
+import { ErrorNotice, WriteButton, errText, fmtTime, useOrgId } from "@/components/mer/shared";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import { MER_API_URL, merGet, merPost, merPut } from "@/lib/mer/api";
 import {
@@ -392,7 +392,7 @@ function DashboardSettingsSection({ section }: { section: string }) {
       )}
 
       <div className="d-flex flex-wrap gap-2 mb-4">
-        <Button
+        <WriteButton permission="mer-platform.manage"
           color="primary"
           disabled={busy || !draft || hasErrors}
           onClick={() =>
@@ -406,8 +406,8 @@ function DashboardSettingsSection({ section }: { section: string }) {
         >
           <i className="ri-save-line align-bottom me-1"></i>
           {t("mer.merPlatform.saveDraft")}
-        </Button>
-        <Button
+        </WriteButton>
+        <WriteButton permission="mer-platform.manage"
           color="success"
           disabled={busy || !draft || hasErrors}
           onClick={() =>
@@ -422,8 +422,8 @@ function DashboardSettingsSection({ section }: { section: string }) {
         >
           <i className="ri-send-plane-line align-bottom me-1"></i>
           {t("mer.merPlatform.publish")}
-        </Button>
-        <Button
+        </WriteButton>
+        <WriteButton permission="mer-platform.manage"
           color="light"
           disabled={busy}
           onClick={() =>
@@ -436,8 +436,8 @@ function DashboardSettingsSection({ section }: { section: string }) {
           }
         >
           {t("mer.merPlatform.unpublish")}
-        </Button>
-        <Button
+        </WriteButton>
+        <WriteButton permission="mer-platform.manage"
           color="light"
           disabled={busy}
           onClick={() =>
@@ -451,7 +451,7 @@ function DashboardSettingsSection({ section }: { section: string }) {
         >
           <i className="ri-download-cloud-line align-bottom me-1"></i>
           {t("mer.merPlatform.seedDefaults")}
-        </Button>
+        </WriteButton>
       </div>
     </React.Fragment>
   );
@@ -950,10 +950,10 @@ function InboxSection() {
           <Button color="light" disabled={busy} onClick={() => setDetail(null)}>
             {t("mer.merPlatform.close")}
           </Button>
-          <Button color="primary" disabled={busy} onClick={() => void saveDetail()}>
+          <WriteButton permission="mer-platform.manage" color="primary" disabled={busy} onClick={() => void saveDetail()}>
             <i className="ri-save-line align-bottom me-1"></i>
             {t("mer.merPlatform.saveSubmission")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </React.Fragment>
@@ -1156,10 +1156,10 @@ function MediaSection() {
               />
             </Col>
             <Col md={2}>
-              <Button color="primary" disabled={busy || !file} onClick={() => void upload()}>
+              <WriteButton permission="mer-platform.manage" color="primary" disabled={busy || !file} onClick={() => void upload()}>
                 <i className="ri-upload-cloud-2-line align-bottom me-1"></i>
                 {t("mer.merPlatform.upload")}
-              </Button>
+              </WriteButton>
             </Col>
           </Row>
           {file && (
@@ -1233,7 +1233,7 @@ function MediaSection() {
                           <i className="ri-file-copy-line align-bottom me-1"></i>
                           {t("mer.merPlatform.copyUrl")}
                         </Button>
-                        <Button
+                        <WriteButton permission="mer-platform.manage"
                           color="danger"
                           size="sm"
                           disabled={busy}
@@ -1241,7 +1241,7 @@ function MediaSection() {
                         >
                           <i className="ri-delete-bin-line align-bottom me-1"></i>
                           {t("mer.platform.delete")}
-                        </Button>
+                        </WriteButton>
                       </div>
                     </CardBody>
                   </Card>

@@ -88,13 +88,12 @@ test("menus: labelKey/titleKey resolve in both locales, English fallback kept", 
 	}
 	// Group keys too.
 	for (const group of [
+		"overview",
 		"sales",
 		"inventory",
 		"customers",
 		"finance",
 		"people",
-		"reports",
-		"operations",
 		"website",
 		"system",
 	]) {

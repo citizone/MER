@@ -114,10 +114,24 @@ function mapHttpException(exception: HttpException): MappedError {
 					return messages ? { messages } : undefined;
 				})()
 			: undefined;
+	// The session guard's bilingual permission refusal is written
+	// for the end user ("Bạn không có quyền… / You do not have
+	// permission…"); keep it instead of the generic 403 text so a
+	// viewer/demo write attempt explains itself in the API response.
+	const permissionMessage =
+		status === 403 &&
+		typeof rawMessage === "string" &&
+		rawMessage.includes("Bạn không có quyền") &&
+		rawMessage.includes("You do not have permission")
+			? rawMessage.slice(0, 300)
+			: undefined;
 	return {
 		status,
 		code: STATUS_CODES[status] ?? "HTTP_ERROR",
-		message: STATUS_MESSAGES[status] ?? "The request could not be processed",
+		message:
+			permissionMessage ??
+			STATUS_MESSAGES[status] ??
+			"The request could not be processed",
 		details,
 	};
 }

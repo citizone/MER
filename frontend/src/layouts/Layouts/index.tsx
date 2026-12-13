@@ -7,6 +7,7 @@ import BrandingProvider from "@/components/mer/branding/BrandingProvider";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import Footer from "./Footer";
+import { ReadOnlyBanner } from "@/components/mer/shared";
 
 //import actions
 import {
@@ -133,7 +134,10 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
               for every module (POS/CRM/inventory/… used to render bare
               fragments and slid under the header, clipping KPI cards). */}
           <div className="page-content">
-            <div className="container-fluid">{children}</div>
+            <div className="container-fluid">
+              <ReadOnlyBanner />
+              {children}
+            </div>
           </div>
           <Footer />
         </div>

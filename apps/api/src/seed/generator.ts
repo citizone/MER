@@ -25,7 +25,25 @@
  * duplicates core records. Demo records are labelled "[Demo]" /
  * "demo-nganh-hang" and must never be presented as real customers,
  * products or achievements.
+ *
+ * Real-market pack (additive, reform stream A): representative products
+ * actually sold in Vietnam (phones, laptops, tablets, accessories, home
+ * appliances) curated in `./real-catalog.ts` from public listings of
+ * thegioididong.com, phongvu.vn and cellphones.com.vn — factual names,
+ * variant axes, specs and observed VND prices only, with source +
+ * capture date stamped into every product's attributeValues. Own natural
+ * keys (`MER-REAL-*` SKUs, `seed-real-*` orders, `seed-real-po-*`
+ * purchase orders) so re-seeding an existing org only adds this pack;
+ * core/demo generation, order keys and PO chunking stay byte-stable.
  */
+
+import { REAL_PRODUCTS, REAL_SEED_METADATA } from "./real-catalog";
+
+export {
+	REAL_ARTICLES,
+	REAL_PRODUCTS,
+	REAL_SEED_METADATA,
+} from "./real-catalog";
 
 export type SeedProfileName = "small" | "large";
 
@@ -43,6 +61,8 @@ export interface SeedProfileConfig {
 	industryOrders: number;
 	/** Industry demo pack: extra demo-labelled customers. */
 	industryCustomers: number;
+	/** Real-market pack: orders over the curated real catalogue only. */
+	realOrders: number;
 }
 
 /** Demo industries shown in admin so prospects can picture each flow. */
@@ -59,6 +79,7 @@ export const DEMO_INDUSTRIES: DemoIndustry[] = [
 		name: "Bán lẻ tổng hợp",
 		rootSlugs: [
 			"dien-thoai",
+			"may-tinh-bang",
 			"laptop-may-tinh",
 			"gia-dung",
 			"am-thanh-thiet-bi-deo",
@@ -105,6 +126,7 @@ export const SEED_PROFILES: Record<SeedProfileName, SeedProfileConfig> = {
 		industryProductsPerFamily: 6,
 		industryOrders: 140,
 		industryCustomers: 56,
+		realOrders: 120,
 	},
 	// Dashboard stress profile: thousands of transactional records.
 	large: {
@@ -117,6 +139,7 @@ export const SEED_PROFILES: Record<SeedProfileName, SeedProfileConfig> = {
 		industryProductsPerFamily: 12,
 		industryOrders: 420,
 		industryCustomers: 112,
+		realOrders: 360,
 	},
 };
 
@@ -472,6 +495,19 @@ export interface GeneratedDataset {
 	flashItems: GeneratedFlashItem[];
 	segments: { name: string; description: string }[];
 	tags: { slug: string; name: string }[];
+	/** Real-market pack provenance + size (see real-catalog.ts). */
+	realCatalog: {
+		products: number;
+		variants: number;
+		orders: number;
+		capturedAt: string;
+		sources: readonly {
+			key: string;
+			label: string;
+			url: string;
+			scope: string;
+		}[];
+	};
 }
 
 // ── Taxonomy ──────────────────────────────────────────────────────────
@@ -494,6 +530,15 @@ const CATEGORY_TREE: CategoryNode[] = [
 			["sac-cap-du-phong", "Sạc, cáp & pin dự phòng"],
 				],
 			],
+		],
+	],
+	[
+		"may-tinh-bang",
+		"Máy tính bảng",
+		[
+			["tablet-android", "Máy tính bảng Android"],
+			["ipad", "iPad"],
+			["phu-kien-may-tinh-bang", "Phụ kiện máy tính bảng"],
 		],
 	],
 	[
@@ -1073,6 +1118,9 @@ const BRANDS: [string, string][] = [
 	["mer-auto-demo", "MER Auto (demo)"],
 	["mer-build-demo", "MER Build (demo)"],
 	["mer-fashion-demo", "MER Fashion (demo)"],
+	// Real-market pack brands (appended: existing brand order stays stable).
+	["dreame", "Dreame"],
+	["ugreen", "Ugreen"],
 ];
 
 const COMPANIES: GeneratedCompany[] = [
@@ -2587,7 +2635,125 @@ const INDUSTRY_FAMILIES: Family[] = [
 	},
 ];
 
-const ALL_FAMILIES: Family[] = [...FAMILIES, ...INDUSTRY_FAMILIES];
+/**
+ * Real-market families: stock/order/PO behaviour for the curated real
+ * catalogue. Not part of the weighted core generation (FAMILIES) nor the
+ * industry demo pack, so core/demo datasets stay prefix-stable. The
+ * `real-*` supplier groups give opening-stock POs their own key space
+ * (`seed-real-po-*`), mirroring the industry pack's `demo-*` groups.
+ */
+const REAL_FAMILIES: Family[] = [
+	{
+		key: "real-phone",
+		prefix: "RDT",
+		categorySlug: "dien-thoai-android",
+		brands: [
+			"apple",
+			"samsung",
+			"xiaomi",
+			"oppo",
+			"vivo",
+			"realme",
+			"honor",
+		],
+		descriptor: "Điện thoại",
+		priceBand: [3_270_000, 47_990_000],
+		margin: [0.07, 0.14],
+		unit: "cái",
+		warrantyMonths: 12,
+		zoneCode: "A",
+		weight: 1,
+		popularity: 10,
+		qty: [1, 1],
+		stockScale: 16,
+		group: "real-dien-tu",
+		variantAxis: [{ key: "storage", values: ["128GB"], priceSteps: [1] }],
+		attributes: () => ({}),
+	},
+	{
+		key: "real-laptop",
+		prefix: "RLT",
+		categorySlug: "laptop-van-phong",
+		brands: ["asus", "lenovo", "acer"],
+		descriptor: "Laptop",
+		priceBand: [16_990_000, 36_990_000],
+		margin: [0.08, 0.15],
+		unit: "cái",
+		warrantyMonths: 24,
+		zoneCode: "A",
+		weight: 1,
+		popularity: 6,
+		qty: [1, 1],
+		stockScale: 9,
+		group: "real-dien-tu",
+		variantAxis: [{ key: "ram", values: ["16GB"], priceSteps: [1] }],
+		attributes: () => ({}),
+	},
+	{
+		key: "real-tablet",
+		prefix: "RTB",
+		categorySlug: "tablet-android",
+		brands: ["xiaomi", "samsung", "lenovo"],
+		descriptor: "Máy tính bảng",
+		priceBand: [3_690_000, 15_490_000],
+		margin: [0.09, 0.16],
+		unit: "cái",
+		warrantyMonths: 12,
+		zoneCode: "A",
+		weight: 1,
+		popularity: 7,
+		qty: [1, 1],
+		stockScale: 14,
+		group: "real-dien-tu",
+		variantAxis: [{ key: "storage", values: ["128GB"], priceSteps: [1] }],
+		attributes: () => ({}),
+	},
+	{
+		key: "real-accessory",
+		prefix: "RPK",
+		categorySlug: "tai-nghe",
+		brands: ["apple", "sony", "jbl", "anker", "ugreen"],
+		descriptor: "Phụ kiện",
+		priceBand: [290_000, 9_990_000],
+		margin: [0.2, 0.4],
+		unit: "cái",
+		warrantyMonths: 12,
+		zoneCode: "A",
+		weight: 1,
+		popularity: 12,
+		qty: [1, 2],
+		stockScale: 60,
+		group: "real-dien-tu",
+		variantAxis: [{ key: "color", values: ["Đen"], priceSteps: [1] }],
+		attributes: () => ({}),
+	},
+	{
+		key: "real-home",
+		prefix: "RGD",
+		categorySlug: "may-hut-bui",
+		brands: ["xiaomi", "dreame"],
+		descriptor: "Gia dụng",
+		priceBand: [3_790_000, 39_990_000],
+		margin: [0.12, 0.25],
+		unit: "cái",
+		warrantyMonths: 24,
+		zoneCode: "B",
+		weight: 1,
+		popularity: 5,
+		qty: [1, 1],
+		stockScale: 8,
+		group: "real-dien-may",
+		variantAxis: [{ key: "color", values: ["Trắng"], priceSteps: [1] }],
+		attributes: () => ({}),
+		industryKey: "dien-may",
+	},
+];
+
+const ALL_FAMILIES: Family[] = [
+	...FAMILIES,
+	...INDUSTRY_FAMILIES,
+	...REAL_FAMILIES,
+];
 
 const BRAND_NAME = new Map(BRANDS);
 const SERIES = [
@@ -2844,6 +3010,78 @@ function generateIndustryProducts(perFamily: number): GeneratedProduct[] {
 		}
 	});
 	return products;
+}
+
+/**
+ * Real-market products: the curated catalogue from `./real-catalog.ts`
+ * mapped onto GeneratedProduct. Same list in both profiles (the market
+ * does not shrink with the seed profile); orders/stock scale instead.
+ * Source + capture date are stamped into attributeValues so the seeded
+ * catalogue itself carries its provenance (seed metadata).
+ */
+function generateRealProducts(): GeneratedProduct[] {
+	const familyByKey = new Map(REAL_FAMILIES.map((f) => [f.key, f]));
+	return REAL_PRODUCTS.map((spec, productIndex) => {
+		const family = familyByKey.get(spec.family);
+		if (!family) throw new Error(`unknown real family ${spec.family}`);
+		const brandName = BRAND_NAME.get(spec.brandId) ?? spec.brandId;
+		const productSku = `MER-REAL-${spec.code}`;
+		const margin = (family.margin[0] + family.margin[1]) / 2;
+		const variants: GeneratedVariant[] = spec.variants.map(
+			(variant, v) => ({
+				sku: `${productSku}-${String.fromCharCode(65 + v)}`,
+				attributes: { ...variant.attributes },
+				price: variant.price,
+				compareAtPrice: variant.compareAtPrice,
+				costPrice: Math.min(
+					variant.price - 1_000,
+					roundTo(variant.price * (1 - margin), 1_000),
+				),
+				barcode: ean13(900_000 + productIndex * 10 + v + 1),
+				condition: "new",
+				warrantyMonths: spec.warrantyMonths,
+				stockState: "normal",
+			}),
+		);
+		const tags = ["hang-that"];
+		if (productIndex % 3 === 0) tags.push("ban-chay");
+		if (Math.min(...spec.variants.map((x) => x.price)) > 3_000_000)
+			tags.push("tra-gop-0");
+		const specSummary = Object.values(spec.specs).slice(0, 3).join(" · ");
+		const description =
+			`${spec.name}${specSummary ? ` (${specSummary})` : ""}. ` +
+			`Hàng chính hãng tại hệ thống MER, bảo hành ${spec.warrantyMonths} tháng, ` +
+			`đổi trả theo chính sách của hệ thống.`;
+		return {
+			sku: productSku,
+			name: spec.name,
+			brandId: spec.brandId,
+			brandName,
+			categorySlug: spec.categorySlug,
+			description,
+			tags,
+			baseUnit: family.unit,
+			unitConversions: [],
+			attributeValues: {
+				...spec.specs,
+				brand: brandName,
+				category: spec.categorySlug,
+				tags: tags.join(","),
+				description,
+				seedSource: spec.source,
+				seedSourceCapturedAt: REAL_SEED_METADATA.capturedAt,
+				seedPriceBasis: "observed-listing",
+			},
+			condition: "new",
+			warrantyMonths: spec.warrantyMonths,
+			family: family.key,
+			industryKey: family.industryKey ?? "ban-le",
+			isIndustryDemo: false,
+			zoneCode: family.zoneCode,
+			perishable: false,
+			variants,
+		};
+	});
 }
 
 // ── Customers & suppliers ─────────────────────────────────────────────
@@ -3769,6 +4007,301 @@ function generateIndustryOrders(
 	return orders;
 }
 
+/**
+ * Real-market orders: deterministic channel/status cycle over the
+ * curated real catalogue only, reusing core customers (real products
+ * sell to the same retail base). Own key space (`seed-real-*`) so
+ * existing core/demo orders are never rewritten on re-seed; every
+ * lifecycle status and payment state appears in both profiles.
+ * Baskets stay same-family (a phone + its accessory family is the
+ * realistic attach pattern; a fridge + earbuds is not).
+ */
+function generateRealOrders(
+	config: SeedProfileConfig,
+	anchorMs: number,
+	realProducts: GeneratedProduct[],
+	customers: GeneratedCustomer[],
+	warehouses: GeneratedWarehouse[],
+): GeneratedOrder[] {
+	const familyByKey = new Map(REAL_FAMILIES.map((f) => [f.key, f]));
+	const refsByFamily = new Map<string, VariantRef[]>();
+	for (const product of realProducts) {
+		const family = familyByKey.get(product.family);
+		if (!family) continue;
+		const refs = refsByFamily.get(family.key) ?? [];
+		for (const variant of product.variants)
+			refs.push({ product, variant, family });
+		refsByFamily.set(family.key, refs);
+	}
+	const families = REAL_FAMILIES.filter((f) => refsByFamily.has(f.key));
+	if (families.length === 0 || customers.length === 0) return [];
+	const stores = warehouses.filter((w) => w.kind === "store");
+	const central = warehouses[0];
+	const dayWeights: number[] = [];
+	for (let offset = 0; offset < config.historyDays; offset += 1) {
+		dayWeights.push(dayWeight(anchorMs, offset, config.historyDays));
+	}
+	const channelCycle: GeneratedChannel[] = [
+		"pos",
+		"web",
+		"pos",
+		"marketplace",
+		"pos",
+		"web",
+		"social",
+		"pos",
+		"b2b",
+		"web",
+		"pos",
+		"marketplace",
+		"pos",
+		"web",
+		"pos",
+		"social",
+		"pos",
+		"b2b",
+		"web",
+		"pos",
+	];
+	const statusCycle: Record<GeneratedChannel, GeneratedOrderStatus[]> = {
+		pos: [
+			"completed",
+			"completed",
+			"completed",
+			"partially-returned",
+			"completed",
+			"returned",
+			"completed",
+			"refunded",
+		],
+		web: [
+			"delivered",
+			"delivered",
+			"shipping",
+			"confirmed",
+			"delivered",
+			"pending",
+			"cancelled",
+		],
+		marketplace: [
+			"delivered",
+			"shipping",
+			"delivered",
+			"confirmed",
+			"pending",
+			"cancelled",
+		],
+		social: ["delivered", "confirmed", "pending", "delivered", "cancelled"],
+		b2b: ["invoiced", "invoiced", "delivered", "confirmed"],
+	};
+	const orders: GeneratedOrder[] = [];
+	const channelCounters = new Map<GeneratedChannel, number>();
+	for (let index = 0; index < config.realOrders; index += 1) {
+		const rng = rngFor("real-order", index);
+		// Weighted family rotation: phones/accessories sell most often.
+		const family = rng.weighted(
+			families.map((f) => [f, f.popularity] as const),
+		);
+		const refs = refsByFamily.get(family.key) ?? [];
+		if (refs.length === 0) continue;
+		const channel = channelCycle[index % channelCycle.length] ?? "pos";
+		const statuses = statusCycle[channel];
+		const channelIndex = channelCounters.get(channel) ?? 0;
+		channelCounters.set(channel, channelIndex + 1);
+		const status =
+			statuses[channelIndex % statuses.length] ??
+			statuses[0] ??
+			"completed";
+		const dayOffset = rng.weighted(
+			dayWeights.map((weight, offset) => [offset, weight] as const),
+		);
+		const businessDateMs =
+			anchorMs -
+			dayOffset * DAY_MS +
+			rng.int(8, 21) * 3_600_000 +
+			rng.int(0, 59) * 60_000;
+		const warehouse =
+			channel === "pos"
+				? (stores[index % Math.max(1, stores.length)] ?? central)
+				: channel === "b2b"
+					? rng.pick(warehouses)
+					: central;
+		if (!warehouse) continue;
+		const customer =
+			customers[
+				Math.min(
+					customers.length - 1,
+					Math.floor(customers.length * Math.pow(rng.next(), 1.4)),
+				)
+			];
+		if (!customer) continue;
+		const lineCount = rng.weighted([
+			[1, 6],
+			[2, 3],
+			[3, 1],
+		] as const);
+		const lines: GeneratedOrderLine[] = [];
+		const usedSkus = new Set<string>();
+		for (let l = 0; l < lineCount; l += 1) {
+			const ref = rng.pick(refs);
+			if (usedSkus.has(ref.variant.sku)) continue;
+			usedSkus.add(ref.variant.sku);
+			const quantity =
+				channel === "b2b"
+					? rng.int(2, 6)
+					: rng.int(family.qty[0], family.qty[1]);
+			const drift =
+				channel === "marketplace" || channel === "social"
+					? rng.range(0.95, 1)
+					: 1;
+			lines.push({
+				sku: ref.variant.sku,
+				quantity,
+				unitPrice: roundTo(ref.variant.price * drift, 1_000),
+				discountAmount: 0,
+				costPrice: ref.variant.costPrice,
+			});
+		}
+		if (lines.length === 0) continue;
+		let subtotal = lines.reduce(
+			(sum, l) => sum + l.quantity * l.unitPrice,
+			0,
+		);
+		let discountTotal = 0;
+		let voucherCode: string | undefined;
+		if (channel !== "b2b" && index % 5 === 4) {
+			const rate = 0.05;
+			if (channel === "pos") {
+				discountTotal = Math.min(
+					roundTo(subtotal * rate, 1_000),
+					500_000,
+				);
+				let remaining = discountTotal;
+				lines.forEach((line, i) => {
+					const share =
+						i === lines.length - 1
+							? remaining
+							: Math.min(
+									remaining,
+									Math.floor(
+										(discountTotal *
+											line.quantity *
+											line.unitPrice) /
+											subtotal,
+									),
+								);
+					line.discountAmount = share;
+					remaining -= share;
+				});
+			} else {
+				const before = subtotal;
+				for (const line of lines) {
+					line.unitPrice = Math.max(
+						1_000,
+						roundTo(line.unitPrice * (1 - rate), 1_000),
+					);
+				}
+				subtotal = lines.reduce(
+					(sum, l) => sum + l.quantity * l.unitPrice,
+					0,
+				);
+				discountTotal = before - subtotal;
+			}
+			voucherCode = "MERGIAM5";
+		}
+		const total = subtotal - (channel === "pos" ? discountTotal : 0);
+		const paymentMethod: GeneratedOrder["paymentMethod"] =
+			channel === "pos"
+				? rng.weighted([
+						["cash", 35],
+						["card", 40],
+						["bank-transfer", 25],
+					] as const)
+				: channel === "b2b"
+					? "credit"
+					: rng.weighted([
+							["cod", 40],
+							["bank-transfer", 35],
+							["card", 25],
+						] as const);
+		let paymentState: GeneratedPaymentState = "paid";
+		if (status === "pending" || status === "cancelled")
+			paymentState = "unpaid";
+		else if (channel === "b2b" && status !== "invoiced")
+			paymentState = "unpaid";
+		else if (index % 11 === 10) paymentState = "overdue";
+		else if (index % 7 === 6) paymentState = "partial";
+		else if (index % 13 === 12) paymentState = "unpaid";
+		if (channel === "pos") paymentState = "paid";
+		const returnLines: { sku: string; quantity: number }[] = [];
+		let refundAmount = 0;
+		if (status === "returned" || status === "refunded") {
+			for (const line of lines)
+				returnLines.push({ sku: line.sku, quantity: line.quantity });
+			refundAmount = total;
+		} else if (status === "partially-returned") {
+			const first = lines[0];
+			if (first) {
+				const quantity = Math.max(1, Math.ceil(first.quantity / 2));
+				returnLines.push({ sku: first.sku, quantity });
+				refundAmount = Math.round(
+					((first.quantity * first.unitPrice - first.discountAmount) *
+						quantity) /
+						first.quantity,
+				);
+			}
+		}
+		const recognized =
+			channel === "pos" ||
+			status === "delivered" ||
+			status === "shipping" ||
+			status === "confirmed" ||
+			status === "invoiced";
+		const fees = {
+			platform:
+				recognized && channel === "marketplace"
+					? Math.round(total * rng.range(0.04, 0.08))
+					: 0,
+			affiliate:
+				recognized &&
+				(channel === "marketplace" || channel === "social") &&
+				rng.chance(0.35)
+					? Math.round(total * rng.range(0.01, 0.03))
+					: 0,
+			shipping:
+				recognized && channel !== "pos" ? rng.int(15, 45) * 1_000 : 0,
+			ads:
+				recognized && channel !== "pos" && channel !== "b2b"
+					? Math.round(total * rng.range(0.008, 0.025))
+					: 0,
+			card:
+				recognized && paymentMethod === "card"
+					? Math.round(total * 0.011)
+					: 0,
+		};
+		orders.push({
+			key: `seed-real-${channel}-${String(index + 1).padStart(6, "0")}`,
+			channel,
+			status,
+			paymentState,
+			paymentMethod,
+			businessDateMs,
+			dayOffset,
+			customerKey: customer.key,
+			warehouseCode: warehouse.code,
+			lines,
+			subtotal,
+			discountTotal,
+			total,
+			returnLines,
+			refundAmount,
+			fees,
+			voucherCode,
+		});
+	}
+	return orders;
+}
+
 /** Orders whose stock is issued by a domain service when seeded. */
 export function orderIssuesStock(order: GeneratedOrder): boolean {
 	if (order.channel === "pos") return true;
@@ -4045,7 +4578,12 @@ function buildPurchaseOrders(
 	const purchaseOrders: GeneratedPurchaseOrder[] = [];
 	let sequence = 0;
 	const supplierFor = (group: string, salt: number): GeneratedSupplier => {
-		const pool = suppliers.filter((s) => s.group === group);
+		// Real-market groups buy from the same electronics/appliance
+		// distributors as the core catalogue.
+		const supplierGroup = group.startsWith("real-")
+			? group.slice("real-".length)
+			: group;
+		const pool = suppliers.filter((s) => s.group === supplierGroup);
 		const supplier = pool[salt % Math.max(1, pool.length)] ?? suppliers[0];
 		if (!supplier) throw new Error("no suppliers generated");
 		return supplier;
@@ -4054,20 +4592,33 @@ function buildPurchaseOrders(
 	// core PO keys (and the replenishment sequence below) never shift
 	// when the demo pack grows.
 	let demoSequence = 0;
+	let realSequence = 0;
 	for (const [group, lines] of openingByGroup) {
 		const isDemoGroup = group.startsWith("demo-");
+		const isRealGroup = group.startsWith("real-");
 		// Chunk into POs of at most 25 lines.
 		for (let start = 0; start < lines.length; start += 25) {
 			if (isDemoGroup) demoSequence += 1;
+			else if (isRealGroup) realSequence += 1;
 			else sequence += 1;
-			const seq = isDemoGroup ? demoSequence : sequence;
+			const seq = isDemoGroup
+				? demoSequence
+				: isRealGroup
+					? realSequence
+					: sequence;
 			const rng = rngFor(
-				isDemoGroup ? "industry-purchase-order" : "purchase-order",
+				isDemoGroup
+					? "industry-purchase-order"
+					: isRealGroup
+						? "real-purchase-order"
+						: "purchase-order",
 				seq,
 			);
 			purchaseOrders.push({
 				key: isDemoGroup
 					? `seed-demo-po-${String(seq).padStart(4, "0")}`
+					: isRealGroup
+						? `seed-real-po-${String(seq).padStart(4, "0")}`
 					: `seed-rich-po-${String(seq).padStart(4, "0")}`,
 				supplierCode: supplierFor(group, seq).code,
 				warehouseCode: central.code,
@@ -4377,7 +4928,8 @@ export function generateSeedDataset(
 	const industryProducts = generateIndustryProducts(
 		config.industryProductsPerFamily,
 	);
-	const products = [...coreProducts, ...industryProducts];
+	const realProducts = generateRealProducts();
+	const products = [...coreProducts, ...industryProducts, ...realProducts];
 	const coreCustomers = generateCustomers(config.customers);
 	const demoCustomers = generateIndustryCustomers(config.industryCustomers);
 	const customers = [...coreCustomers, ...demoCustomers];
@@ -4395,6 +4947,13 @@ export function generateSeedDataset(
 			anchor,
 			industryProducts,
 			demoCustomers,
+			warehouses,
+		),
+		...generateRealOrders(
+			config,
+			anchor,
+			realProducts,
+			coreCustomers,
 			warehouses,
 		),
 	];
@@ -4432,6 +4991,16 @@ export function generateSeedDataset(
 		vouchers,
 		flashItems,
 		segments: SEGMENTS,
+		realCatalog: {
+			products: realProducts.length,
+			variants: realProducts.reduce(
+				(sum, x) => sum + x.variants.length,
+				0,
+			),
+			orders: config.realOrders,
+			capturedAt: REAL_SEED_METADATA.capturedAt,
+			sources: REAL_SEED_METADATA.sources,
+		},
 		tags: [
 			{ slug: "ban-chay", name: "Bán chạy" },
 			{ slug: "moi", name: "Hàng mới" },
@@ -4439,6 +5008,7 @@ export function generateSeedDataset(
 			{ slug: "tra-gop-0", name: "Trả góp 0%" },
 			{ slug: "flash-sale", name: "Flash sale" },
 			{ slug: "demo-nganh-hang", name: "Demo ngành hàng" },
+			{ slug: "hang-that", name: "Hàng thật thị trường" },
 			{ slug: "my-pham", name: "Mỹ phẩm (demo)" },
 			{ slug: "noi-that", name: "Nội thất (demo)" },
 			{ slug: "fnb", name: "F&B (demo)" },

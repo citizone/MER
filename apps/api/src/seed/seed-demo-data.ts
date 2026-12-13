@@ -1111,6 +1111,15 @@ async function seedRichDataset(
 			tallyState(summary, "demoOrdersByChannel", order.channel);
 			tallyState(summary, "demoOrdersByStatus", order.status);
 		}
+			if (order.key.startsWith("seed-real-")) {
+			tallyState(summary, "realOrdersByChannel", order.channel);
+			tallyState(summary, "realOrdersByStatus", order.status);
+		}
+	}
+	for (const product of dataset.products) {
+		if (product.sku.startsWith("MER-REAL-")) {
+			tallyState(summary, "realProductsByFamily", product.family);
+		}
 	}
 	for (const product of dataset.products) {
 		for (const variant of product.variants) {
@@ -1645,7 +1654,8 @@ async function seedRichDataset(
 				.filter(
 					(po) =>
 						po.note?.startsWith("seed-rich-po-") ||
-						po.note?.startsWith("seed-demo-po-"),
+						po.note?.startsWith("seed-demo-po-") ||
+						po.note?.startsWith("seed-real-po-"),
 				)
 				.map((po) => [po.note as string, po]),
 		);

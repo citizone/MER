@@ -18,11 +18,18 @@ import type {
 	ComboSpec,
 	ProductCondition,
 	ProductStatus,
+	ProductStorefront,
 	ProductType,
 	SkuGenerationRule,
 	UnitConversion,
 	UsedGrade,
+	VariationAttribute,
 } from "../../domain/product"
+import type {
+	GlobalOptionInput,
+	ProductReviewInput,
+	TaxonomyItemInput,
+} from "../../application/product-storefront"
 import { PRODUCT_LIST_PERMISSION } from "./permission"
 
 interface ProductListQuery {
@@ -108,6 +115,9 @@ interface CreateProductBody extends ConditionBody {
 	baseUnit?: string
 	unitConversions?: UnitConversion[]
 	comboSpec?: ComboSpec
+	/** STOREFRONT-01: permalink + Botble-style presentation profile. */
+	slug?: string
+	storefront?: ProductStorefront
 }
 
 interface UpdateProductBody extends ConditionBody {
@@ -123,6 +133,9 @@ interface UpdateProductBody extends ConditionBody {
 	baseUnit?: string
 	unitConversions?: UnitConversion[]
 	comboSpec?: ComboSpec
+	/** STOREFRONT-01: permalink + Botble-style presentation profile. */
+	slug?: string
+	storefront?: ProductStorefront
 }
 
 interface CreateVariantBody extends ConditionBody {
@@ -132,6 +145,10 @@ interface CreateVariantBody extends ConditionBody {
 	price: number
 	compareAtPrice?: number
 	barcode?: string
+	/** STOREFRONT-01 variant presentation fields. */
+	image?: string
+	weightGrams?: number
+	isDefault?: boolean
 }
 
 interface UpdateVariantBody extends ConditionBody {
@@ -140,6 +157,10 @@ interface UpdateVariantBody extends ConditionBody {
 	price?: number
 	compareAtPrice?: number
 	barcode?: string
+	/** STOREFRONT-01 variant presentation fields. */
+	image?: string
+	weightGrams?: number
+	isDefault?: boolean
 }
 
 function parseStatus(value?: string): ProductStatus | undefined {
@@ -214,6 +235,137 @@ export class ProductsController {
 	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
 	async listSkuRules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.products.listSkuRules(orgId) }
+	}
+
+	// ── STOREFRONT-01: global options, taxonomy, review moderation ──
+	// Declared before :productId so the literal segments win.
+
+	@Get("options")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async listOptions(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.products.listGlobalOptions(orgId) }
+	}
+
+	@Post("options")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async createOption(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: GlobalOptionInput,
+	) {
+		return { data: this.products.createGlobalOption(orgId, body ?? {}) }
+	}
+
+	@Patch("options/:optionId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async updateOption(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("optionId", new ParseUUIDPipe()) optionId: string,
+		@Body() body: GlobalOptionInput,
+	) {
+		return {
+			data: this.products.updateGlobalOption(orgId, optionId, body ?? {}),
+		}
+	}
+
+	@Delete("options/:optionId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async deleteOption(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("optionId", new ParseUUIDPipe()) optionId: string,
+	) {
+		return { data: await this.products.deleteGlobalOption(orgId, optionId) }
+	}
+
+	@Get("taxonomies/:kind")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async listTaxonomy(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("kind") kind: string,
+	) {
+		return { data: this.products.listTaxonomyItems(orgId, kind) }
+	}
+
+	@Post("taxonomies/:kind")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async createTaxonomyItem(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("kind") kind: string,
+		@Body() body: TaxonomyItemInput,
+	) {
+		return {
+			data: this.products.createTaxonomyItem(orgId, kind, body ?? {}),
+		}
+	}
+
+	@Patch("taxonomies/:kind/:itemId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async updateTaxonomyItem(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("kind") kind: string,
+		@Param("itemId", new ParseUUIDPipe()) itemId: string,
+		@Body() body: TaxonomyItemInput,
+	) {
+		return {
+			data: this.products.updateTaxonomyItem(orgId, kind, itemId, body ?? {}),
+		}
+	}
+
+	@Delete("taxonomies/:kind/:itemId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async deleteTaxonomyItem(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("kind") kind: string,
+		@Param("itemId", new ParseUUIDPipe()) itemId: string,
+	) {
+		return {
+			data: await this.products.deleteTaxonomyItem(orgId, kind, itemId),
+		}
+	}
+
+	/** Review moderation queue across products (newest first). */
+	@Get("reviews")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async listReviews(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query()
+		query: {
+			productId?: string
+			status?: string
+			q?: string
+			page?: string
+			pageSize?: string
+		},
+	) {
+		return {
+			data: await this.products.listReviews(orgId, {
+				productId: query.productId,
+				status: query.status,
+				search: query.q,
+				page: query.page,
+				pageSize: query.pageSize,
+			}),
+		}
+	}
+
+	@Patch("reviews/:reviewId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async updateReview(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("reviewId", new ParseUUIDPipe()) reviewId: string,
+		@Body() body: { status?: unknown; reply?: unknown },
+	) {
+		return {
+			data: this.products.updateReview(orgId, reviewId, body ?? {}),
+		}
+	}
+
+	@Delete("reviews/:reviewId")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async deleteReview(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("reviewId", new ParseUUIDPipe()) reviewId: string,
+	) {
+		return { data: this.products.deleteReview(orgId, reviewId) }
 	}
 
 	@Get(":productId")
@@ -328,6 +480,74 @@ export class ProductsController {
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 	) {
 		return { data: await this.products.close(orgId, productId) }
+	}
+
+	/** STOREFRONT-01: duplicate product + profile + variations as a draft. */
+	@Post(":productId/duplicate")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async duplicate(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+	) {
+		return { data: await this.products.duplicate(orgId, productId) }
+	}
+
+	/** STOREFRONT-01: materialise variation attribute combinations. */
+	@Post(":productId/variants/generate")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async generateVariants(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body()
+		body: {
+			attributes?: VariationAttribute[]
+			price?: number
+			compareAtPrice?: number
+		},
+	) {
+		return {
+			data: await this.products.generateVariants(orgId, productId, body ?? {}),
+		}
+	}
+
+	/** STOREFRONT-01: reviews of one product (moderation + editor tab). */
+	@Get(":productId/reviews")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async listProductReviews(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Query() query: { status?: string; page?: string; pageSize?: string },
+	) {
+		return {
+			data: await this.products.listReviews(orgId, {
+				productId,
+				status: query.status,
+				page: query.page,
+				pageSize: query.pageSize,
+			}),
+		}
+	}
+
+	/** Storefront review submission; lands as pending for moderation. */
+	@Post(":productId/reviews")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async createReview(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Body() body: ProductReviewInput,
+	) {
+		return {
+			data: await this.products.createReview(orgId, productId, body ?? {}),
+		}
+	}
+
+	@Get(":productId/rating-summary")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	async ratingSummary(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("productId", new ParseUUIDPipe()) productId: string,
+	) {
+		return { data: await this.products.getRatingSummary(orgId, productId) }
 	}
 
 	// ── GAP-01 variants ─────────────────────────────────────────────────

@@ -1,6 +1,9 @@
 export { ContentCmsModule } from "./content-cms.module";
 export { ContentCmsService } from "./application/content-cms.service";
 export type {
+	BlogCategoryInput,
+	BlogPresentationInput,
+	BlogTagInput,
 	CallOptions,
 	ContentCmsServiceDeps,
 	CreateContentTypeInput,
@@ -17,10 +20,13 @@ export {
 	ENTRY_TRANSITIONS,
 } from "./domain/content-cms";
 export type {
+	BlogCategory,
+	BlogTag,
 	ContentEntry,
 	ContentFieldDefinition,
 	ContentFieldType,
 	ContentType,
+	EntrySeo,
 	EntryStatus,
 } from "./domain/content-cms";
 export { CONTENT_CMS_PERMISSION } from "./presentation/http/permission";

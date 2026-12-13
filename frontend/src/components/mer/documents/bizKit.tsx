@@ -18,6 +18,7 @@ import React, { useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import { enumLabel } from "@/lib/mer/systemLabels";
+import { WriteButton } from "@/components/mer/shared";
 import {
   Button,
   Card,
@@ -270,9 +271,9 @@ export function ConfirmModal({
         <Button color="light" onClick={onClose} disabled={busy}>
           {t("mer.documents.cancel")}
         </Button>
-        <Button color={state.color ?? "primary"} onClick={() => void run()} disabled={busy}>
+        <WriteButton color={state.color ?? "primary"} onClick={() => void run()} disabled={busy}>
           {busy ? <Spinner size="sm" /> : state.confirmLabel}
-        </Button>
+        </WriteButton>
       </ModalFooter>
     </Modal>
   );

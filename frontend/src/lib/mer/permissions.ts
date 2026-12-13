@@ -1,4 +1,8 @@
-import { getStoredSession } from "./api";
+import {
+  getStoredSession,
+  isReadOnlyPermissions,
+  isSuperAdminPermissions,
+} from "./api";
 import type { ModuleMenu } from "../../config/module-menus";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,4 +58,35 @@ export function filterModuleMenus(
       ),
     }))
     .filter(mod => mod.submenus.length > 0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reform B: super admin vs viewer/demo.
+// Super admin (owner/admin) CRUDs everything in the tenant; a
+// viewer/demo session (only read-like permissions) is read-only —
+// the API guard and the API client both refuse its writes, and the
+// UI locks write buttons with the bilingual permission tooltip.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export { isReadOnlyPermissions, isSuperAdminPermissions };
+
+export function isSuperAdminSession(): boolean {
+  return isSuperAdminPermissions(getSessionPermissions());
+}
+
+export function isReadOnlySession(): boolean {
+  return isReadOnlyPermissions(getSessionPermissions());
+}
+
+/**
+ * May this session perform a write needing `permission` (when given)?
+ * Super admin: always. Viewer/demo: never. Unknown permissions:
+ * allowed to try — the API guard decides.
+ */
+export function canWrite(permission?: string): boolean {
+  const permissions = getSessionPermissions();
+  if (isSuperAdminPermissions(permissions)) return true;
+  if (isReadOnlyPermissions(permissions)) return false;
+  if (!permission || permissions === null) return true;
+  return permissions.includes(permission);
 }

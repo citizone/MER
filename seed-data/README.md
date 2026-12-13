@@ -72,13 +72,13 @@ It is generated deterministically by
 by `apps/api/src/seed/seed-demo-data.ts` when
 `MER_SEED_PROFILE=small|large` is used (CLI default: `small`).
 
-- `small`: 158 products / 373 variants, 216 customers, 420 orders,
+- `small`: 212 products / 467 variants, 216 customers, 540 orders,
   4 companies and 4 warehouses.
-- `large`: 536 products / 1,221 variants, 1,262 customers, 2,820
+- `large`: 590 products / 1,315 variants, 1,262 customers, 3,180
   orders, 7 companies and 8 warehouses.
-- Both profiles use the same 198-category, 10-industry taxonomy
+- Both profiles use the same 202-category, 10-industry taxonomy
   (bán lẻ, thời trang, điện máy, mỹ phẩm, nội thất, F&B, bất động
-  sản, dịch vụ, ô tô/xe máy, xây dựng) and 58 brand identifiers,
+  sản, dịch vụ, ô tô/xe máy, xây dựng) and 60 brand identifiers,
   with original generated product names, descriptions, customers
   and transactions. The industry demo pack (78/156 products,
   140/420 orders) is labelled demo (`[Demo]`, `MER-DEMO-*`,
@@ -86,6 +86,29 @@ by `apps/api/src/seed/seed-demo-data.ts` when
   the new industries. No copied retailer text, reviews or hotlinked
   images are used, and demo data is never presented as real
   customers or achievements.
+- Real-market pack (additive, both profiles): 54 products / 94
+  variants actually sold in Vietnam — điện thoại, laptop, máy tính
+  bảng, phụ kiện âm thanh/sạc, gia dụng — with real model names,
+  colour/storage/RAM/size/capacity variants and observed VND prices,
+  plus 120 (small) / 360 (large) orders over that catalogue only
+  (`MER-REAL-*` SKUs, `seed-real-*` orders, `seed-real-po-*`
+  purchase orders, multi-warehouse stock). Curated 2026-12-13 from
+  public listings of `thegioididong.com` (phones, home appliances),
+  `phongvu.vn` (laptops) and `cellphones.com.vn` (tablets,
+  accessories): factual names/attributes/prices only, descriptions
+  written by MER, no copied marketing text or images. Provenance is
+  stamped into each product's `attributeValues`
+  (`seedSource`, `seedSourceCapturedAt`) and recorded in
+  `real-seed-metadata.json` next to this file; the source of truth
+  is `apps/api/src/seed/real-catalog.ts`.
+- Construction / real-estate articles (additive): 13 articles in
+  content-cms (type `seed-xay-dung-bai-viet`, slugs
+  `seed-xay-dung-*`) whose topics/categories come from
+  `wecons.vn/tin-tuc` (Cẩm nang xây dựng, Xu hướng thiết kế, Thi
+  công công trình Thương mại & Dịch vụ, bất động sản cho thuê);
+  bodies are rewritten by MER, not copied. Seeded by
+  `apps/api/src/seed/seed-extended.ts` with the same
+  draft/in-review/published lifecycle mix as other CMS entries.
 - The legacy JSON files above remain the small hand-authored demo
   dataset and reference taxonomy; they are seeded first, then the
   rich generated dataset is added on top.

@@ -88,18 +88,18 @@ const MODULE_META = {
   "logistics-fulfilment": { title: "Logistics & Giao vận", icon: "ri-route-line", group: "inventory" },
   "hrm-payroll": { title: "Nhân sự & Lương", icon: "ri-user-star-line", group: "people" },
   performance: { title: "Hiệu suất & Hoa hồng", icon: "ri-line-chart-line", group: "people" },
-  "projects-tasks": { title: "Dự án & Công việc", icon: "ri-task-line", group: "operations" },
-  "reporting-alerts": { title: "Báo cáo & Cảnh báo", icon: "ri-bar-chart-2-line", group: "reports" },
-  "bi-budgeting": { title: "BI & Ngân sách", icon: "ri-pie-chart-2-line", group: "reports" },
-  "documents-approvals": { title: "Tài liệu & Phê duyệt", icon: "ri-file-check-line", group: "operations" },
-  "strategy-okr": { title: "Chiến lược & OKR", icon: "ri-focus-3-line", group: "reports" },
-  "executive-workspace": { title: "Không gian điều hành", icon: "ri-dashboard-3-line", group: "reports" },
+  "projects-tasks": { title: "Dự án & Công việc", icon: "ri-task-line", group: "people" },
+  "reporting-alerts": { title: "Báo cáo & Cảnh báo", icon: "ri-bar-chart-2-line", group: "overview" },
+  "bi-budgeting": { title: "BI & Ngân sách", icon: "ri-pie-chart-2-line", group: "overview" },
+  "documents-approvals": { title: "Tài liệu & Phê duyệt", icon: "ri-file-check-line", group: "finance" },
+  "strategy-okr": { title: "Chiến lược & OKR", icon: "ri-focus-3-line", group: "overview" },
+  "executive-workspace": { title: "Không gian điều hành", icon: "ri-dashboard-3-line", group: "overview" },
   "release-progress": { title: "Tiến độ phát hành", icon: "ri-rocket-2-line", group: "system" },
   "support-warranty": { title: "Hỗ trợ & Bảo hành", icon: "ri-shield-check-line", group: "customers" },
-  "services-booking": { title: "Dịch vụ & Đặt lịch", icon: "ri-calendar-check-line", group: "operations" },
-  "fnb-kitchen": { title: "F&B & Bếp", icon: "ri-restaurant-2-line", group: "operations" },
-  "manufacturing-quality": { title: "Sản xuất & Chất lượng", icon: "ri-factory-line", group: "operations" },
-  "assets-maintenance": { title: "Tài sản & Bảo trì", icon: "ri-tools-line", group: "operations" },
+  "services-booking": { title: "Dịch vụ & Đặt lịch", icon: "ri-calendar-check-line", group: "customers" },
+  "fnb-kitchen": { title: "F&B & Bếp", icon: "ri-restaurant-2-line", group: "sales" },
+  "manufacturing-quality": { title: "Sản xuất & Chất lượng", icon: "ri-factory-line", group: "inventory" },
+  "assets-maintenance": { title: "Tài sản & Bảo trì", icon: "ri-tools-line", group: "inventory" },
   "delivery-cod": { title: "Giao hàng & COD", icon: "ri-e-bike-2-line", group: "inventory" },
   "platform-core": { title: "Lõi nền tảng", icon: "ri-cpu-line", group: "website" },
   "site-builder": { title: "Dựng website", icon: "ri-layout-masonry-line", group: "website" },
@@ -117,15 +117,19 @@ const MODULE_META = {
 
 // Sidebar groups in professional ERP order (the "Tổng quan" header with
 // Dashboard is rendered by LayoutMenuData above these groups).
+// Daily-work groups for a 3–10 store retail chain (reform B): eight
+// groups only, in the order the owner touches them each day. Reports
+// live under Tổng quan, operations modules sit with the team that
+// owns the work (projects→Nhân sự, approvals→Tài chính, bookings→
+// Khách hàng, F&B→Bán hàng, manufacturing/assets→Kho & sản phẩm).
 const GROUP_LABELS = {
+  overview: "Tổng quan",
   sales: "Bán hàng",
   inventory: "Kho & sản phẩm",
   customers: "Khách hàng",
-  finance: "Kế toán & tài chính",
+  finance: "Tài chính",
   people: "Nhân sự",
-  reports: "Báo cáo",
-  operations: "Vận hành",
-  website: "Website & Platform",
+  website: "Website & nội dung",
   system: "Hệ thống",
 };
 
@@ -134,24 +138,21 @@ const GROUP_ORDER = Object.keys(GROUP_LABELS);
 // Module order inside each group, as a human ERP would list them.
 // Modules missing here sort after listed ones (stable, deterministic).
 const MODULE_ORDER = [
+  // Tổng quan (điều hành + báo cáo)
+  "executive-workspace", "reporting-alerts", "bi-budgeting", "strategy-okr",
   // Bán hàng
-  "pos-sales", "omnichannel", "b2b-sales", "social-live-commerce", "trade-in", "marketing-automation",
+  "pos-sales", "omnichannel", "b2b-sales", "social-live-commerce", "trade-in", "fnb-kitchen", "marketing-automation",
   // Kho & sản phẩm
   "catalog", "catalog-inventory", "advanced-warehouse", "purchasing", "supplier-portal",
-  "logistics-fulfilment", "delivery-cod", "product-pim",
+  "logistics-fulfilment", "delivery-cod", "product-pim", "manufacturing-quality", "assets-maintenance",
   // Khách hàng
-  "customer-crm", "customer-self-service", "support-warranty",
-  // Kế toán & tài chính
-  "accounting", "finance-receivables", "integrations-invoicing", "payment-gateways",
+  "customer-crm", "customer-self-service", "services-booking", "support-warranty",
+  // Tài chính
+  "accounting", "finance-receivables", "documents-approvals", "integrations-invoicing", "payment-gateways",
   "wallet-payments", "bank-qr-payments", "multi-company",
   // Nhân sự
-  "hrm-payroll", "performance",
-  // Báo cáo
-  "executive-workspace", "reporting-alerts", "bi-budgeting", "strategy-okr",
-  // Vận hành
-  "projects-tasks", "documents-approvals", "services-booking", "fnb-kitchen",
-  "manufacturing-quality", "assets-maintenance",
-  // Website & Platform
+  "hrm-payroll", "performance", "projects-tasks",
+  // Website & nội dung — MER Platform đứng đầu nhóm, nổi bật
   "mer-platform", "site-builder", "content-cms", "website-packs", "media-publishing", "real-estate",
   "classifieds", "product-seo", "platform-seo", "industry-packs", "customization-engine",
   "headless-api", "extension-sdk", "site-operations", "platform-core",
@@ -1291,6 +1292,8 @@ const LABEL_EN = {
   "Webhooks": "Webhooks",
   "Website": "Websites",
   "Website & Platform": "Website & Platform",
+  "Website & nội dung": "Website & Content",
+  "Tài chính": "Finance",
   "Website đang vận hành": "Live websites",
   "Widget dashboard": "Dashboard widgets",
   "Xem trước nhập dữ liệu": "Import preview",
