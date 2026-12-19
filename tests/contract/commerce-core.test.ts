@@ -23,6 +23,14 @@ function throwsCode(fn: () => unknown, code: string) {
 	);
 }
 
+async function rejectsCode(fn: () => Promise<unknown>, code: string) {
+	await assert.rejects(
+		fn,
+		(error: unknown) => error instanceof ApiError && error.code === code,
+		`expected ApiError ${code}`,
+	);
+}
+
 function makeStack(nowRef = { now: Date.now() }) {
 	const audit = new AuditStore();
 	const now = () => nowRef.now;
@@ -72,9 +80,9 @@ const ADDRESS = {
 	detail: "12 Lê Lợi",
 };
 
-test("cart: guest cart totals, coupon preview, merge into customer cart", () => {
+test("cart: guest cart totals, coupon preview, merge into customer cart", async () => {
 	const { carts } = makeStack();
-	const guest = carts.createCart(TENANT_A, { items: [LAPTOP, MOUSE] });
+	const guest = await carts.createCart(TENANT_A, { items: [LAPTOP, MOUSE] });
 	assert.equal(guest.totals.subtotalVnd, 21_000_000);
 	assert.equal(guest.totals.itemCount, 3);
 	assert.equal(guest.customerId, undefined);
@@ -96,18 +104,18 @@ test("cart: guest cart totals, coupon preview, merge into customer cart", () => 
 	// Tenant isolation.
 	throwsCode(() => carts.getCart(TENANT_B, guest.id), "CART_NOT_FOUND");
 
-	const customerCart = carts.createCart(TENANT_A, {
+	const customerCart = await carts.createCart(TENANT_A, {
 		customerId: "cust-1",
 		items: [{ ...MOUSE, quantity: 1 }],
 	});
-	const merged = carts.mergeGuestCart(TENANT_A, guest.id, "cust-1", {
+	const merged = await carts.mergeGuestCart(TENANT_A, guest.id, "cust-1", {
 		accessToken: guest.accessToken,
 	});
 	assert.equal(merged.id, customerCart.id);
 	assert.equal(merged.totals.itemCount, 4);
 	assert.equal(merged.couponCode, "MER10");
 	assert.equal(carts.getCart(TENANT_A, guest.id).status, "merged");
-	throwsCode(
+	await rejectsCode(
 		() =>
 			carts.addItem(TENANT_A, guest.id, MOUSE, {
 				accessToken: guest.accessToken,
@@ -116,10 +124,10 @@ test("cart: guest cart totals, coupon preview, merge into customer cart", () => 
 	);
 });
 
-test("cart: abandoned sweep issues recovery token and recovery reactivates", () => {
+test("cart: abandoned sweep issues recovery token and recovery reactivates", async () => {
 	const nowRef = { now: Date.now() };
 	const { carts } = makeStack(nowRef);
-	const cart = carts.createCart(TENANT_A, { items: [MOUSE] });
+	const cart = await carts.createCart(TENANT_A, { items: [MOUSE] });
 	nowRef.now += 25 * 3_600_000;
 	const marked = carts.sweepAbandoned(TENANT_A, 24);
 	assert.equal(marked.length, 1);
@@ -134,16 +142,16 @@ test("cart: abandoned sweep issues recovery token and recovery reactivates", () 
 	assert.equal(dashboard.averageCartValueVnd, 1_000_000);
 });
 
-test("checkout: cart -> one-step checkout -> order -> COD collection -> refund guard", () => {
+test("checkout: cart -> one-step checkout -> order -> COD collection -> refund guard", async () => {
 	const { carts, checkout, orders, transactions } = makeStack();
-	const cart = carts.createCart(TENANT_A, { items: [LAPTOP, MOUSE] });
+	const cart = await carts.createCart(TENANT_A, { items: [LAPTOP, MOUSE] });
 	carts.applyCoupon(
 		TENANT_A,
 		cart.id,
 		{ couponCode: "MER10", discountVnd: 1_000_000 },
 		{ accessToken: cart.accessToken },
 	);
-	const session = checkout.createSession(TENANT_A, {
+	const session = await checkout.createSession(TENANT_A, {
 		cartId: cart.id,
 		cartAccessToken: cart.accessToken,
 		customer: CUSTOMER,
@@ -156,7 +164,7 @@ test("checkout: cart -> one-step checkout -> order -> COD collection -> refund g
 	// Server-computed: 21,000,000 - 1,000,000 + 30,000.
 	assert.equal(session.totals.grandTotalVnd, 20_030_000);
 
-	const placed = checkout.placeOrder(
+	const placed = await checkout.placeOrder(
 		TENANT_A,
 		session.id,
 		{ idempotencyKey: "checkout-key-0001" },
@@ -170,7 +178,7 @@ test("checkout: cart -> one-step checkout -> order -> COD collection -> refund g
 	assert.equal(carts.getCart(TENANT_A, cart.id).status, "converted");
 
 	// Idempotent replay returns the same order, no duplicate.
-	const replay = checkout.placeOrder(
+	const replay = await checkout.placeOrder(
 		TENANT_A,
 		session.id,
 		{ idempotencyKey: "checkout-key-0001" },
@@ -219,9 +227,9 @@ test("checkout: cart -> one-step checkout -> order -> COD collection -> refund g
 	assert.equal(settled.refundedAmountVnd, 20_030_000);
 });
 
-test("checkout: buy-now guest checkout with gateway charge confirmation", () => {
+test("checkout: buy-now guest checkout with gateway charge confirmation", async () => {
 	const { checkout, orders, transactions } = makeStack();
-	const session = checkout.createSession(TENANT_A, {
+	const session = await checkout.createSession(TENANT_A, {
 		items: [MOUSE],
 		customer: { name: "Khách Vãng Lai", phone: "+84 912 345 678" },
 		address: ADDRESS,
@@ -229,7 +237,7 @@ test("checkout: buy-now guest checkout with gateway charge confirmation", () => 
 		paymentMethod: "bank-qr",
 	});
 	assert.equal(session.customer?.phone, "0912345678");
-	const placed = checkout.placeOrder(
+	const placed = await checkout.placeOrder(
 		TENANT_A,
 		session.id,
 		{ idempotencyKey: "buy-now-key-0001" },
@@ -252,9 +260,9 @@ test("checkout: buy-now guest checkout with gateway charge confirmation", () => 
 	);
 });
 
-test("orders: lifecycle transitions are guarded and timeline is kept", () => {
+test("orders: lifecycle transitions are guarded and timeline is kept", async () => {
 	const { orders } = makeStack();
-	const order = orders.createOrder(TENANT_A, {
+	const order = await orders.createOrder(TENANT_A, {
 		customer: CUSTOMER,
 		address: ADDRESS,
 		items: [MOUSE],
@@ -294,7 +302,7 @@ test("orders: lifecycle transitions are guarded and timeline is kept", () => {
 	assert.equal(approved.returnRequests[0]!.status, "approved");
 
 	// Cancel needs a reason and a legal state.
-	const second = orders.createOrder(TENANT_A, {
+	const second = await orders.createOrder(TENANT_A, {
 		customer: CUSTOMER,
 		address: ADDRESS,
 		items: [MOUSE],
@@ -328,9 +336,9 @@ test("orders: lifecycle transitions are guarded and timeline is kept", () => {
 	assert.equal(dashboard.byStatus.cancelled, 1);
 });
 
-test("validation: all field errors are collected together", () => {
+test("validation: all field errors are collected together", async () => {
 	const { carts, checkout, orders } = makeStack();
-	assert.throws(
+	await assert.rejects(
 		() =>
 			carts.createCart(TENANT_A, {
 				items: [
@@ -350,7 +358,7 @@ test("validation: all field errors are collected together", () => {
 		},
 	);
 	// Bad phone + missing address fields + bad payment method together.
-	assert.throws(
+	await assert.rejects(
 		() =>
 			checkout.createSession(TENANT_A, {
 				items: [MOUSE],
@@ -371,8 +379,8 @@ test("validation: all field errors are collected together", () => {
 		},
 	);
 	// Placing without customer/address/payment lists every missing part.
-	const session = checkout.createSession(TENANT_A, { items: [MOUSE] });
-	assert.throws(
+	const session = await checkout.createSession(TENANT_A, { items: [MOUSE] });
+	await assert.rejects(
 		() =>
 			checkout.placeOrder(
 				TENANT_A,
@@ -388,7 +396,7 @@ test("validation: all field errors are collected together", () => {
 		},
 	);
 	// Float money is rejected (integer VND only).
-	throwsCode(
+	await rejectsCode(
 		() =>
 			orders.createOrder(TENANT_A, {
 				customer: CUSTOMER,
@@ -400,15 +408,15 @@ test("validation: all field errors are collected together", () => {
 	);
 });
 
-test("tenant isolation across orders, transactions and checkout", () => {
+test("tenant isolation across orders, transactions and checkout", async () => {
 	const { checkout, orders, transactions } = makeStack();
-	const session = checkout.createSession(TENANT_A, {
+	const session = await checkout.createSession(TENANT_A, {
 		items: [MOUSE],
 		customer: CUSTOMER,
 		address: ADDRESS,
 		paymentMethod: "cod",
 	});
-	const placed = checkout.placeOrder(
+	const placed = await checkout.placeOrder(
 		TENANT_A,
 		session.id,
 		{ idempotencyKey: "tenant-key-0001" },
@@ -439,9 +447,9 @@ test("tenant isolation across orders, transactions and checkout", () => {
 	assert.equal(transactions.dashboard(TENANT_B).totalTransactions, 0);
 });
 
-test("transactions: dashboard, reconciliation and idempotent record", () => {
+test("transactions: dashboard, reconciliation and idempotent record", async () => {
 	const { orders, transactions } = makeStack();
-	const order = orders.createOrder(TENANT_A, {
+	const order = await orders.createOrder(TENANT_A, {
 		customer: CUSTOMER,
 		address: ADDRESS,
 		items: [LAPTOP],
@@ -495,10 +503,35 @@ after(async () => {
 
 test("http: guest cart -> checkout -> order, admin dashboard guarded", async () => {
 	const orgId = api.newTenant();
+	// A real catalog product prices the line; the guest claims 1 VND
+	// and the server recomputes to the variant price (500,000 x2).
+	const ownerActor = await api.createActor(orgId, "owner");
+	const productRes = await api.request("POST", `/orgs/${orgId}/products`, {
+		token: ownerActor.token,
+		body: { sku: "MOU-01", name: "Chuột không dây" },
+	});
+	assert.equal(productRes.status, 201, JSON.stringify(productRes.body));
+	const variantRes = await api.request(
+		"POST",
+		`/orgs/${orgId}/products/${productRes.body.data.id}/variants`,
+		{
+			token: ownerActor.token,
+			body: { sku: "MOU-01-V1", price: 500_000 },
+		},
+	);
+	assert.equal(variantRes.status, 201, JSON.stringify(variantRes.body));
+	const mouseLine = {
+		productId: productRes.body.data.id,
+		variantId: variantRes.body.data.id,
+		sku: "MOU-01-V1",
+		name: "Chuột không dây",
+		unitPriceVnd: 1,
+		quantity: 2,
+	};
 	const cartRes = await api.request(
 		"POST",
 		`/orgs/${orgId}/commerce-cart/carts`,
-		{ body: { items: [MOUSE] } },
+		{ body: { items: [mouseLine] } },
 	);
 	assert.equal(cartRes.status, 201, JSON.stringify(cartRes.body));
 	const cart = cartRes.body.data;
@@ -539,11 +572,10 @@ test("http: guest cart -> checkout -> order, admin dashboard guarded", async () 
 		`/orgs/${orgId}/commerce-orders/dashboard`,
 	);
 	assert.ok(anonymous.status === 401 || anonymous.status === 403);
-	const owner = await api.createActor(orgId, "owner");
 	const dashboard = await api.request(
 		"GET",
 		`/orgs/${orgId}/commerce-orders/dashboard`,
-		{ token: owner.token },
+		{ token: ownerActor.token },
 	);
 	assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
 	assert.equal(dashboard.body.data.totalOrders, 1);

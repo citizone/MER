@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.module";
 import { CatalogInventoryService } from "../catalog-inventory/application/catalog-inventory.service";
@@ -19,7 +20,7 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
  * that owns the outbox instance (finance subscribes its handlers).
  */
 @Module({
-	imports: [AuditActivityModule, CatalogInventoryModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogInventoryModule],
 	controllers: [PurchasingController, PurchasingPlanningController],
 	providers: [
 		{
@@ -28,14 +29,6 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
 				registerPersistentStore(
 					"purchasing:InMemoryPurchasingStore",
 					new InMemoryPurchasingStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"purchasing:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -64,7 +57,11 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
 		{
 			// PUR-UP26 planning shares the same store instance.
 			provide: PurchasingPlanningService,
-			inject: [InMemoryPurchasingStore, AuditStore, CatalogInventoryService],
+			inject: [
+				InMemoryPurchasingStore,
+				AuditStore,
+				CatalogInventoryService,
+			],
 			useFactory: (
 				store: InMemoryPurchasingStore,
 				audit: AuditStore,
@@ -73,7 +70,7 @@ import { PurchasingPlanningController } from "./presentation/http/purchasing-pla
 		},
 	],
 	exports: [
-		OutboxStore,
+		SharedOutboxModule,
 		PurchasingService,
 		PurchasingPlanningService,
 		InMemoryPurchasingStore,

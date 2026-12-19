@@ -626,9 +626,15 @@ export default function CeoDashboard() {
         <CardBody>
           <Row className="align-items-center g-3">
             <Col xl={4} lg={12}>
+              <p
+                className="mb-1 fs-11 fw-semibold text-uppercase"
+                style={{ color: "#e8c98a", letterSpacing: "0.08em" }}
+              >
+                {t("mer.ceo.reportTitle")}
+              </p>
               <h4 className="mb-1 text-white">
                 <i className="ri-dashboard-3-line me-2 align-middle"></i>
-                {t("mer.ceo.reportTitle")}
+                {t("mer.dashboard.title")}
               </h4>
               <p className="mb-0 fs-13" style={{ color: "#f3e3c2" }}>
                 {t("mer.ceo.subtitle", {

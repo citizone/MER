@@ -17,6 +17,8 @@ import { CommerceCartService } from "../../commerce-cart/application/commerce-ca
 import { CommerceOrdersService } from "../../commerce-orders/application/commerce-orders.service";
 import type { CommerceOrder } from "../../commerce-orders/domain/commerce-orders";
 import { CommerceTransactionsService } from "../../commerce-transactions/application/commerce-transactions.service";
+import type { CommercePromotionsService } from "../../commerce-promotions/application/commerce-promotions.service";
+import type { CommerceShippingTaxService } from "../../commerce-shipping-tax/application/commerce-shipping-tax.service";
 import {
 	CHECKOUT_PAYMENT_METHODS,
 	CHECKOUT_SESSION_STATUSES,
@@ -33,12 +35,35 @@ import type {
 	CheckoutSessionStatus,
 } from "../domain/commerce-checkout";
 import type { CommerceCheckoutStore } from "./commerce-checkout-store";
+import { applyResolvedPrice } from "../../../shared/commerce-price-authority";
+import type { CommercePriceAuthority } from "../../../shared/commerce-price-authority";
 
 export interface CommerceCheckoutServiceDeps {
 	audit?: AuditStore;
 	carts: CommerceCartService;
 	orders: CommerceOrdersService;
 	transactions: CommerceTransactionsService;
+	/**
+	 * Coupon authority. When wired (production module), the discount is
+	 * recomputed from the coupon at place-order time and redeemed
+	 * exactly once per order; a client-claimed discountVnd without a
+	 * coupon is refused.
+	 */
+	promotions?: CommercePromotionsService;
+	/**
+	 * Shipping/tax authority. When wired and the tenant has configured
+	 * methods/tax classes, the shipping fee must match a live quote and
+	 * tax is recomputed from the named tax class.
+	 */
+	shippingTax?: CommerceShippingTaxService;
+	/**
+	 * Price authority. When wired (production module), session lines
+	 * are repriced from the catalog/storefront at creation and again
+	 * at place-order; a line no authority can price (including a cart
+	 * line flagged manual) is refused — public checkout never sells
+	 * at a client-declared price.
+	 */
+	priceAuthority?: CommercePriceAuthority;
 	now?: () => number;
 }
 
@@ -69,6 +94,7 @@ export interface CheckoutDetailsInput {
 	shippingFeeVnd?: number;
 	paymentMethod?: CheckoutPaymentMethod;
 	taxVnd?: number;
+	taxClassId?: string;
 	/** Overrides the cart coupon preview when explicitly provided. */
 	discountVnd?: number;
 	couponCode?: string;
@@ -130,6 +156,9 @@ function notFound(): ApiError {
  * and converts the source cart.
  */
 export class CommerceCheckoutService {
+	/** In-flight placements by tenant+idempotencyKey. */
+	private readonly inFlight = new Map<string, Promise<PlaceOrderResult>>();
+
 	constructor(
 		private readonly store: CommerceCheckoutStore,
 		private readonly deps: CommerceCheckoutServiceDeps,
@@ -203,13 +232,33 @@ export class CommerceCheckoutService {
 		return session;
 	}
 
+	/**
+	 * Reprice session lines through the authority. Public checkout:
+	 * manual (unverifiable) lines are refused here.
+	 */
+	private async resolvePrices(
+		tenant: string,
+		items: CheckoutItem[],
+	): Promise<void> {
+		if (!this.deps.priceAuthority) return;
+		for (const item of items) {
+			const resolved = await this.deps.priceAuthority.resolveItemPrice(
+				tenant,
+				item,
+				{ allowManual: false },
+			);
+			applyResolvedPrice(item, resolved);
+			item.lineTotalVnd = item.unitPriceVnd * item.quantity;
+		}
+	}
+
 	// ── Session creation / update ──────────────────────────────────────
 
-	createSession(
+	async createSession(
 		tenantId: string,
 		input: CreateSessionInput,
 		options: CallOptions = {},
-	): CheckoutSession {
+	): Promise<CheckoutSession> {
 		const tenant = tenantKey(tenantId);
 		const v = new FieldValidator();
 		let items: CheckoutItem[] | undefined;
@@ -244,6 +293,8 @@ export class CommerceCheckoutService {
 				quantity: item.quantity,
 				imageUrl: item.imageUrl,
 				lineTotalVnd: item.lineTotalVnd,
+				priceSource: item.priceSource,
+				flashSaleId: item.flashSaleId,
 			}));
 			couponCode = cart.couponCode;
 			discountVnd = cart.totals.discountVnd;
@@ -262,6 +313,10 @@ export class CommerceCheckoutService {
 			});
 		}
 		v.throwIfInvalid();
+		// Reprice before the session exists: a forged cart/buy-now price
+		// is corrected (or the unverifiable line refused) up front, so
+		// the shopper sees the real total before placing the order.
+		await this.resolvePrices(tenant, items!);
 
 		const now = this.now();
 		const session: CheckoutSession = {
@@ -307,6 +362,7 @@ export class CommerceCheckoutService {
 			input.shippingFeeVnd !== undefined ||
 			input.paymentMethod ||
 			input.taxVnd !== undefined ||
+			input.taxClassId !== undefined ||
 			input.discountVnd !== undefined ||
 			input.couponCode ||
 			input.customerNote,
@@ -365,6 +421,15 @@ export class CommerceCheckoutService {
 					min: 0,
 					max: MAX_MONEY_VND,
 				});
+			});
+		}
+		if (input?.taxClassId !== undefined) {
+			v.check(() => {
+				session.taxClassId = assertString(
+					input.taxClassId,
+					"taxClassId",
+					{ maxLength: 128 },
+				);
 			});
 		}
 		if (input?.discountVnd !== undefined) {
@@ -440,13 +505,41 @@ export class CommerceCheckoutService {
 
 	// ── Place order (idempotent) ───────────────────────────────────────
 
-	placeOrder(
+	async placeOrder(
 		tenantId: string,
 		sessionId: string,
 		input: { idempotencyKey: string } & CheckoutDetailsInput,
 		options: CallOptions & { accessToken?: string } = {},
-	): PlaceOrderResult {
+	): Promise<PlaceOrderResult> {
 		const tenant = tenantKey(tenantId);
+		// Concurrent placements with the same key join one flight: the
+		// async price re-check must not let a double-submit create two
+		// orders (or reserve the last unit twice).
+		const flightKey =
+			typeof input?.idempotencyKey === "string" && input.idempotencyKey
+				? `${tenant}:${input.idempotencyKey}`
+				: undefined;
+		if (flightKey) {
+			const inFlight = this.inFlight.get(flightKey);
+			if (inFlight) return inFlight;
+			const flight = this.placeOrderOnce(
+				tenant,
+				sessionId,
+				input,
+				options,
+			).finally(() => this.inFlight.delete(flightKey));
+			this.inFlight.set(flightKey, flight);
+			return flight;
+		}
+		return this.placeOrderOnce(tenant, sessionId, input, options);
+	}
+
+	private async placeOrderOnce(
+		tenant: string,
+		sessionId: string,
+		input: { idempotencyKey: string } & CheckoutDetailsInput,
+		options: CallOptions & { accessToken?: string },
+	): Promise<PlaceOrderResult> {
 		const v = new FieldValidator();
 		let idempotencyKey: string | undefined;
 		v.check(() => {
@@ -525,9 +618,32 @@ export class CommerceCheckoutService {
 			);
 		}
 		missing.throwIfInvalid();
+		// Final price authority pass at the moment of sale: catalog
+		// prices may have moved since the session was created, and a
+		// manual/unverifiable line is refused here even if it entered
+		// through the cart.
+		await this.resolvePrices(tenant, session.items);
+		// Another placement may have completed while prices resolved.
+		if (session.status !== "open") {
+			if (session.status === "placed" && session.orderId) {
+				return {
+					session,
+					order: this.deps.orders.getOrder(tenant, session.orderId),
+					replayed: true,
+				};
+			}
+			throw new ApiError(
+				"CHECKOUT_SESSION_NOT_OPEN",
+				`Checkout session is ${session.status}`,
+				409,
+				{ status: session.status },
+			);
+		}
+		this.refresh(session);
+		this.assertTotalsIntegrity(tenant, session);
 		this.refresh(session);
 
-		const order = this.deps.orders.createOrder(
+		const order = await this.deps.orders.createOrder(
 			tenant,
 			{
 				customer: session.customer!,
@@ -540,6 +656,8 @@ export class CommerceCheckoutService {
 					unitPriceVnd: item.unitPriceVnd,
 					quantity: item.quantity,
 					imageUrl: item.imageUrl,
+					priceSource: item.priceSource,
+					flashSaleId: item.flashSaleId,
 				})),
 				paymentMethod: session.paymentMethod!,
 				shippingMethod: session.shippingMethod,
@@ -555,29 +673,86 @@ export class CommerceCheckoutService {
 			options,
 		);
 
-		// Open the first ledger row: COD waits for delivery collection,
-		// every other method waits for provider confirmation. A zero
-		// grand total (fully discounted) needs no ledger row.
-		if (order.totals.grandTotalVnd > 0) {
-			this.deps.transactions.record(
-				tenant,
-				{
-					orderId: order.id,
-					type:
-						session.paymentMethod === "cod"
-							? "cod-collection"
-							: "charge",
-					method: session.paymentMethod!,
-					amountVnd: order.totals.grandTotalVnd,
-					status: "pending",
-					note:
-						session.paymentMethod === "cod"
-							? "COD collection pending delivery"
-							: "Charge pending provider confirmation",
-					idempotencyKey: `checkout:${idempotencyKey}`,
-				},
-				options,
-			);
+		// Post-order steps, rolled back as a unit on failure: flash
+		// claims first (releasable), then the coupon, then the ledger
+		// row. Cancelling the order releases its stock reservation and
+		// flash claims; a redeemed coupon has no un-redeem, so it is
+		// consumed only after the releasable steps succeed.
+		try {
+			if (this.deps.promotions) {
+				const flashQuantities = new Map<string, number>();
+				for (const item of order.items) {
+					if (item.priceSource === "flash-sale" && item.flashSaleId) {
+						flashQuantities.set(
+							item.flashSaleId,
+							(flashQuantities.get(item.flashSaleId) ?? 0) + item.quantity,
+						);
+					}
+				}
+				for (const [flashSaleId, quantity] of flashQuantities) {
+					this.deps.promotions.claimFlashSale(
+						tenant,
+						flashSaleId,
+						{ orderId: order.id, quantity },
+						options,
+					);
+				}
+			}
+
+			// Consume the coupon exactly once for this order (idempotent
+			// per order id, so a retried place-order never double-counts).
+			if (this.deps.promotions && session.couponCode) {
+				this.deps.promotions.redeemCoupon(
+					tenant,
+					{
+						code: session.couponCode,
+						orderId: order.id,
+						customerKey:
+							session.customer!.customerId ?? session.customer!.phone,
+						subtotalVnd: session.totals.subtotalVnd,
+					},
+					options,
+				);
+			}
+
+			// Open the first ledger row: COD waits for delivery collection,
+			// every other method waits for provider confirmation. A zero
+			// grand total (fully discounted) needs no ledger row.
+			if (order.totals.grandTotalVnd > 0) {
+				this.deps.transactions.record(
+					tenant,
+					{
+						orderId: order.id,
+						type:
+							session.paymentMethod === "cod"
+								? "cod-collection"
+								: "charge",
+						method: session.paymentMethod!,
+						amountVnd: order.totals.grandTotalVnd,
+						status: "pending",
+						note:
+							session.paymentMethod === "cod"
+								? "COD collection pending delivery"
+								: "Charge pending provider confirmation",
+						idempotencyKey: `checkout:${idempotencyKey}`,
+					},
+					options,
+				);
+			}
+		} catch (error) {
+			// Roll back: cancel releases stock + flash claims. The
+			// session stays open so the shopper can retry.
+			try {
+				this.deps.orders.cancelOrder(
+					tenant,
+					order.id,
+					"Checkout rollback: a post-order step failed",
+					options,
+				);
+			} catch {
+				// Surface the original failure, not the rollback's.
+			}
+			throw error;
 		}
 
 		session.status = "placed";
@@ -601,6 +776,95 @@ export class CommerceCheckoutService {
 			paymentMethod: session.paymentMethod,
 		});
 		return { session, order, replayed: false };
+	}
+
+	/**
+	 * Money integrity at the moment the order is placed: discount,
+	 * shipping fee and tax are recomputed from their authorities
+	 * (promotions / shipping-tax) instead of trusting the amounts the
+	 * public storefront client posted. Tenants that have not configured
+	 * shipping methods / tax classes keep the manual amounts (the
+	 * pre-configuration behaviour), but once configured, a fee below
+	 * the quoted fee for the chosen method, a discount with no coupon,
+	 * or tax with no tax class is refused.
+	 */
+	private assertTotalsIntegrity(
+		tenant: string,
+		session: CheckoutSession,
+	): void {
+		const subtotalVnd = session.totals.subtotalVnd;
+		if (this.deps.promotions) {
+			if (session.couponCode) {
+				const validation = this.deps.promotions.validateCoupon(tenant, {
+					code: session.couponCode,
+					subtotalVnd,
+					customerKey:
+						session.customer?.customerId ?? session.customer?.phone,
+				});
+				session.couponCode = validation.code;
+				session.discountVnd = validation.discountVnd;
+			} else if (session.discountVnd > 0) {
+				throw new ApiError(
+					"DISCOUNT_REQUIRES_COUPON",
+					"A discount requires a valid coupon code",
+					422,
+					{ discountVnd: session.discountVnd },
+				);
+			}
+		}
+		if (this.deps.shippingTax) {
+			const activeMethods = this.deps.shippingTax
+				.listMethods(tenant)
+				.filter((method) => method.active);
+			if (activeMethods.length > 0) {
+				const quote = this.deps.shippingTax.quoteShipping(tenant, {
+					subtotalVnd,
+					province: session.address?.province,
+				});
+				const quoted = quote.options.filter(
+					(option) => option.name === session.shippingMethod,
+				);
+				const minQuotedFee =
+					quoted.length > 0
+						? Math.min(...quoted.map((option) => option.feeVnd))
+						: undefined;
+				if (
+					minQuotedFee === undefined ||
+					session.shippingFeeVnd < minQuotedFee
+				) {
+					throw new ApiError(
+						"SHIPPING_FEE_MISMATCH",
+						"Shipping fee does not match the quoted fee for the chosen method",
+						422,
+						{
+							shippingMethod: session.shippingMethod ?? null,
+							shippingFeeVnd: session.shippingFeeVnd,
+							quotedFeeVnd: minQuotedFee ?? null,
+						},
+					);
+				}
+			}
+			const taxableVnd = Math.max(0, subtotalVnd - session.discountVnd);
+			if (session.taxClassId) {
+				session.taxVnd = this.deps.shippingTax.calculateTax(tenant, {
+					taxClassId: session.taxClassId,
+					amountVnd: taxableVnd,
+					province: session.address?.province,
+				}).taxVnd;
+			} else if (
+				session.taxVnd > 0 &&
+				this.deps.shippingTax
+					.listTaxClasses(tenant)
+					.some((taxClass) => taxClass.active)
+			) {
+				throw new ApiError(
+					"TAX_CLASS_REQUIRED",
+					"Tax amount requires a tax class to compute from",
+					422,
+					{ taxVnd: session.taxVnd },
+				);
+			}
+		}
 	}
 
 	// ── Parsing helpers ────────────────────────────────────────────────

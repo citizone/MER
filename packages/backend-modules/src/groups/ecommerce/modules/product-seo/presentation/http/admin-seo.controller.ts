@@ -20,11 +20,7 @@ import type {
 	StorefrontConfig,
 	TagInput,
 } from "../../application/product-seo.service";
-import {
-	PRODUCT_SEO_MANAGE,
-	PRODUCT_SEO_PERMISSION,
-	PRODUCT_SEO_READ,
-} from "./permission";
+import { PRODUCT_SEO_PERMISSION } from "./permission";
 
 /**
  * Admin SEO endpoints (SEO-04, SEO-10; ARCH-18 read additions):
@@ -43,7 +39,7 @@ export class AdminSeoController {
 
 	/** Admin publish form: create/re-publish a storefront projection. */
 	@Post("products/publish")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async publishNew(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: PublishProductInput,
@@ -52,7 +48,7 @@ export class AdminSeoController {
 	}
 
 	@Get("products/:productId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async getProduct(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
@@ -61,7 +57,7 @@ export class AdminSeoController {
 	}
 
 	@Post("products/:productId/publish")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async publish(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
@@ -70,7 +66,7 @@ export class AdminSeoController {
 	}
 
 	@Post("products/:productId/unpublish")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async unpublish(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
@@ -79,7 +75,7 @@ export class AdminSeoController {
 	}
 
 	@Put("products/:productId/slug")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async renameSlug(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
@@ -91,13 +87,13 @@ export class AdminSeoController {
 	}
 
 	@Get("audit")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async audit(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.seo.getAuditReport(orgId) };
 	}
 
 	@Get("products")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async listProducts(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query() query: { status?: string; page?: string; pageSize?: string },
@@ -116,18 +112,18 @@ export class AdminSeoController {
 	}
 
 	@Get("categories")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async listCategories(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.seo.listCategoryTree(orgId) };
 	}
 
 	@Get("tags")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async listTags(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.seo.listTagsOverview(orgId) };
 	}
 	@Post("categories")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async createCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CategoryInput,
@@ -136,7 +132,7 @@ export class AdminSeoController {
 	}
 
 	@Patch("categories/:categoryId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async updateCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
@@ -146,7 +142,7 @@ export class AdminSeoController {
 	}
 
 	@Delete("categories/:categoryId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async deleteCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
@@ -156,7 +152,7 @@ export class AdminSeoController {
 	}
 
 	@Post("tags")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async createTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: TagInput,
@@ -165,7 +161,7 @@ export class AdminSeoController {
 	}
 
 	@Get("tags/:tagId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async getTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
@@ -174,7 +170,7 @@ export class AdminSeoController {
 	}
 
 	@Patch("tags/:tagId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async updateTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
@@ -184,7 +180,7 @@ export class AdminSeoController {
 	}
 
 	@Delete("tags/:tagId")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async deleteTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
@@ -194,13 +190,13 @@ export class AdminSeoController {
 	}
 
 	@Get("storefronts")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async listStorefronts(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.seo.listStorefronts(orgId) };
 	}
 
 	@Post("storefronts")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async registerStorefront(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: Omit<StorefrontConfig, "tenantId">,
@@ -211,7 +207,7 @@ export class AdminSeoController {
 	}
 
 	@Get("categories/:categoryId/sitelink-fitness")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async categorySitelinkFitness(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
@@ -222,7 +218,7 @@ export class AdminSeoController {
 	}
 
 	@Post("brands")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async upsertBrandLanding(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -241,7 +237,7 @@ export class AdminSeoController {
 	}
 
 	@Get("brands")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async listBrandLandings(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 	) {
@@ -249,7 +245,7 @@ export class AdminSeoController {
 	}
 
 	@Put("trade-in/config")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async upsertTradeInConfig(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
@@ -271,7 +267,7 @@ export class AdminSeoController {
 	}
 
 	@Get("trade-in/config")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async getTradeInConfig(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		const config = this.seo.getTradeInConfig(orgId);
 		if (!config) {
@@ -285,7 +281,7 @@ export class AdminSeoController {
 	}
 
 	@Get("storefronts/:slug")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
 	async getStorefront(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("slug") slug: string,
@@ -302,21 +298,21 @@ export class AdminSeoController {
 	}
 
 	@Post("bulk-metadata")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async bulkMetadata(@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { productIds?: string[]; overwrite?: boolean }) {
 		return { data: this.seo.bulkGenerateSeoMetadata(orgId, body ?? {}) };
 	}
 
 	@Post("traffic-alerts")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_READ)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async trafficAlerts(@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { current: never[]; previous: never[]; clickDropPct?: number; positionDrop?: number }) {
 		return { data: this.seo.detectSeoTrafficAlerts(orgId, body) };
 	}
 
 	@Post("feed-auto-fix")
-	@SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE)
+	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async feedAutoFix(@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { productIds?: string[] }) {
 		return { data: this.seo.autoFixFeedData(orgId, body ?? {}) };

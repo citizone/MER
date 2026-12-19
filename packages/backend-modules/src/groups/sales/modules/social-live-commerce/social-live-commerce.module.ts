@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { OmnichannelModule } from "../../../ecommerce/modules/omnichannel/omnichannel.module";
 import { OmnichannelService } from "../../../ecommerce/modules/omnichannel/application/omnichannel.service";
@@ -18,7 +19,7 @@ import { SocialLiveCommerceController } from "./presentation/http/social-live-co
  * from the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule, OmnichannelModule],
+	imports: [SharedOutboxModule, AuditActivityModule, OmnichannelModule],
 	controllers: [SocialLiveCommerceController],
 	providers: [
 		{
@@ -27,14 +28,6 @@ import { SocialLiveCommerceController } from "./presentation/http/social-live-co
 				registerPersistentStore(
 					"social-live-commerce:InMemorySocialLiveCommerceStore",
 					new InMemorySocialLiveCommerceStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"social-live-commerce:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -50,8 +43,15 @@ import { SocialLiveCommerceController } from "./presentation/http/social-live-co
 				audit: AuditStore,
 				outbox: OutboxStore,
 				orders: OmnichannelService,
-			) =>
-				new SocialLiveCommerceService(store, { audit, outbox, orders }),
+			) => {
+				const service = new SocialLiveCommerceService(store, {
+					audit,
+					outbox,
+					orders,
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [SocialLiveCommerceService, InMemorySocialLiveCommerceStore],

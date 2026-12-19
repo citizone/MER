@@ -36,6 +36,7 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"architecture-operations.trace.read",
 	"assets-maintenance.manage",
 	"assets-maintenance.read",
+	"audit-activity.manage",
 	"audit-activity.read",
 	"automation-api.manage",
 	"automation-api.read",

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryCustomerStore } from "./application/customer-store";
 import { CustomerCrmService } from "./application/customer-crm.service";
@@ -18,7 +19,7 @@ import { CustomerCrmController } from "./presentation/http/customer-crm.controll
  * own the shared outbox can register the reactivation handlers.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [SharedOutboxModule, AuditActivityModule],
 	controllers: [CustomerCrmController],
 	providers: [
 		{
@@ -30,26 +31,21 @@ import { CustomerCrmController } from "./presentation/http/customer-crm.controll
 				),
 		},
 		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"customer-crm:OutboxStore",
-					new OutboxStore(),
-				),
-		},
-		{
 			provide: CustomerCrmService,
 			inject: [InMemoryCustomerStore, AuditStore, OutboxStore],
 			useFactory: (
 				store: InMemoryCustomerStore,
 				audit: AuditStore,
 				outbox: OutboxStore,
-			) =>
-				new CustomerCrmService(store, {
+			) => {
+				const service = new CustomerCrmService(store, {
 					audit,
 					outbox,
 					winbackNotifier: new MockWinbackNotifier(),
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [CustomerCrmService, InMemoryCustomerStore],

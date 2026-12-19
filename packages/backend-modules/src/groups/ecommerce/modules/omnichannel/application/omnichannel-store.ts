@@ -21,6 +21,7 @@ export interface OmnichannelStore {
 	listChannels(tenantId: string): SalesChannel[];
 	findChannel(tenantId: string, channelId: string): SalesChannel | undefined;
 	insertOrder(order: ImportedOrder): void;
+	removeOrder(tenantId: string, orderId: string): void;
 	listOrders(tenantId: string): ImportedOrder[];
 	findOrder(tenantId: string, orderId: string): ImportedOrder | undefined;
 	findOrderByExternal(
@@ -109,6 +110,15 @@ export class InMemoryOmnichannelStore implements OmnichannelStore {
 
 	insertOrder(order: ImportedOrder): void {
 		this.push(this.orders, order.tenantId, order);
+	}
+	removeOrder(tenantId: string, orderId: string): void {
+		const key = tenantKey(tenantId);
+		this.orders.set(
+			key,
+			(this.orders.get(key) ?? []).filter(
+				(order) => order.id !== orderId,
+			),
+		);
 	}
 	listOrders(tenantId: string): ImportedOrder[] {
 		return this.all(this.orders, tenantId);

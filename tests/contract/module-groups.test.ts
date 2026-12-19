@@ -553,7 +553,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         ),
         route("GET", "/orgs/:orgId/audit-logs/alerts/feed", "audit-activity.read", "UP26"),
         route("POST", "/orgs/:orgId/audit-logs/trace-package", "audit-activity.read", "UP26"),
-        route("POST", "/orgs/:orgId/audit-logs/anomalies/scan", "audit-activity.read", "UP26"),
+        route("POST", "/orgs/:orgId/audit-logs/anomalies/scan", "audit-activity.manage", "UP26"),
         route("GET", "/orgs/:orgId/audit-logs/anomalies", "audit-activity.read", "UP26"),
     ],
     "user-accounts": [
@@ -4133,7 +4133,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route(
             "POST",
             "/orgs/:orgId/automation/api-keys/verify",
-            "automation-api.read",
+            "automation-api.manage",
             "batch-4b",
         ),
         route(

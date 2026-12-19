@@ -34,6 +34,9 @@ export interface CheckoutItem {
 	quantity: number;
 	imageUrl?: string;
 	lineTotalVnd: number;
+	/** Server price authority that priced this line (see commerce-cart). */
+	priceSource?: "catalog" | "storefront" | "flash-sale" | "manual";
+	flashSaleId?: string;
 }
 
 export interface CheckoutCustomer {
@@ -77,6 +80,8 @@ export interface CheckoutSession {
 	shippingFeeVnd: number;
 	paymentMethod?: CheckoutPaymentMethod;
 	taxVnd: number;
+	/** Tax class the tax amount was computed from, when configured. */
+	taxClassId?: string;
 	discountVnd: number;
 	totals: CheckoutTotals;
 	customerNote?: string;

@@ -131,11 +131,18 @@ export class CommerceTransactionsService {
 		const rows = this.store
 			.listByOrder(tenantKey(tenantId), orderId)
 			.filter((row) => row.status === "succeeded");
-		const collectedVnd = rows
-			.filter(
-				(row) => row.type === "charge" || row.type === "cod-collection",
-			)
-			.reduce((sum, row) => sum + row.amountVnd, 0);
+		// Voids cancel collected money: they reduce the collected
+		// balance, so a refund after a void cannot pay out twice.
+		const collectedVnd =
+			rows
+				.filter(
+					(row) =>
+						row.type === "charge" || row.type === "cod-collection",
+				)
+				.reduce((sum, row) => sum + row.amountVnd, 0) -
+			rows
+				.filter((row) => row.type === "void")
+				.reduce((sum, row) => sum + row.amountVnd, 0);
 		const refundedVnd = rows
 			.filter((row) => row.type === "refund")
 			.reduce((sum, row) => sum + row.amountVnd, 0);
@@ -169,13 +176,6 @@ export class CommerceTransactionsService {
 		options: CallOptions = {},
 	): CommerceTransaction {
 		const tenant = tenantKey(tenantId);
-		if (input?.idempotencyKey) {
-			const existing = this.store.findByIdempotencyKey(
-				tenant,
-				input.idempotencyKey,
-			);
-			if (existing) return existing;
-		}
 		const v = new FieldValidator();
 		let orderId: string | undefined;
 		let type: TransactionType | undefined;
@@ -233,11 +233,54 @@ export class CommerceTransactionsService {
 		}
 		v.throwIfInvalid();
 
+		// Idempotent replay returns the original row — but only for the
+		// same payload. Reusing a key for a different order/amount is a
+		// conflict, never a silent success for money that did not move.
+		if (input?.idempotencyKey) {
+			const existing = this.store.findByIdempotencyKey(
+				tenant,
+				input.idempotencyKey,
+			);
+			if (existing) {
+				if (
+					existing.orderId !== orderId ||
+					existing.type !== type ||
+					existing.method !== method ||
+					existing.amountVnd !== amountVnd
+				) {
+					throw new ApiError(
+						"IDEMPOTENCY_KEY_CONFLICT",
+						"Idempotency key was already used for a different transaction",
+						409,
+						{ idempotencyKey: input.idempotencyKey },
+					);
+				}
+				return existing;
+			}
+		}
+
 		// The order must exist in this tenant (404 across orgs).
 		const order = this.deps.orders.getOrder(tenant, orderId!);
 		const resolvedStatus: TransactionStatus =
 			status ?? (type === "charge" ? "pending" : "succeeded");
 
+		if (
+			order.status === "cancelled" &&
+			(type === "charge" || type === "cod-collection")
+		) {
+			throw new ApiError(
+				"ORDER_NOT_PAYABLE",
+				"A cancelled order cannot take a new charge or collection",
+				409,
+				{ orderId: order.id, status: order.status },
+			);
+		}
+		if (
+			(type === "charge" || type === "cod-collection") &&
+			resolvedStatus !== "failed"
+		) {
+			this.assertCollectionWithinOrder(tenant, order, amountVnd!);
+		}
 		if (type === "refund" && resolvedStatus === "succeeded") {
 			this.assertRefundWithinCollected(tenant, orderId!, amountVnd!);
 		}
@@ -281,6 +324,45 @@ export class CommerceTransactionsService {
 			status: transaction.status,
 		});
 		return transaction;
+	}
+
+	/**
+	 * Collected + still-pending charges may never exceed the order
+	 * grand total: two pending full-amount charges cannot both confirm,
+	 * and a COD collection cannot take more than the order is worth.
+	 */
+	private assertCollectionWithinOrder(
+		tenantId: string,
+		order: { id: string; totals: { grandTotalVnd: number } },
+		amountVnd: number,
+		excludeTransactionId?: string,
+	): void {
+		const totals = this.orderTotals(tenantId, order.id);
+		const pendingVnd = this.store
+			.listByOrder(tenantKey(tenantId), order.id)
+			.filter(
+				(row) =>
+					row.status === "pending" &&
+					(row.type === "charge" || row.type === "cod-collection") &&
+					row.id !== excludeTransactionId,
+			)
+			.reduce((sum, row) => sum + row.amountVnd, 0);
+		if (
+			totals.netVnd + pendingVnd + amountVnd >
+			order.totals.grandTotalVnd
+		) {
+			throw new ApiError(
+				"COLLECTION_EXCEEDS_ORDER_TOTAL",
+				"Collected amount would exceed the order grand total",
+				409,
+				{
+					amountVnd,
+					grandTotalVnd: order.totals.grandTotalVnd,
+					netVnd: totals.netVnd,
+					pendingVnd,
+				},
+			);
+		}
 	}
 
 	private assertRefundWithinCollected(
@@ -380,6 +462,44 @@ export class CommerceTransactionsService {
 				transaction.tenantId,
 				transaction.orderId,
 				transaction.amountVnd,
+			);
+		}
+		if (parsed === "succeeded" && transaction.type === "void") {
+			const totals = this.orderTotals(
+				transaction.tenantId,
+				transaction.orderId,
+			);
+			if (transaction.amountVnd > totals.netVnd) {
+				throw new ApiError(
+					"VOID_EXCEEDS_COLLECTED",
+					"Void amount exceeds the collected balance of this order",
+					409,
+					{ amountVnd: transaction.amountVnd, netVnd: totals.netVnd },
+				);
+			}
+		}
+		if (
+			parsed === "succeeded" &&
+			(transaction.type === "charge" ||
+				transaction.type === "cod-collection")
+		) {
+			const order = this.deps.orders.getOrder(
+				transaction.tenantId,
+				transaction.orderId,
+			);
+			if (order.status === "cancelled") {
+				throw new ApiError(
+					"ORDER_NOT_PAYABLE",
+					"A cancelled order cannot take a new charge or collection",
+					409,
+					{ orderId: order.id, status: order.status },
+				);
+			}
+			this.assertCollectionWithinOrder(
+				transaction.tenantId,
+				order,
+				transaction.amountVnd,
+				transaction.id,
 			);
 		}
 		transaction.status = parsed!;

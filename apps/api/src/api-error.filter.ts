@@ -4,7 +4,12 @@ import {
 	ExceptionFilter,
 	HttpException,
 } from "@nestjs/common";
-import { ApiError, REQUEST_ID_HEADER } from "@mer/backend-platform";
+import {
+	ApiError,
+	REQUEST_ID_HEADER,
+	redactText,
+	redactValue,
+} from "@mer/backend-platform";
 import {
 	HardeningRequest,
 	HardeningResponse,
@@ -79,7 +84,7 @@ function sanitizeMessages(value: unknown): string[] | undefined {
 	const list = Array.isArray(value) ? value : [value];
 	const messages = list
 		.filter((item): item is string => typeof item === "string")
-		.map((item) => item.slice(0, 300))
+		.map((item) => redactText(item.slice(0, 300)))
 		.slice(0, 50);
 	return messages.length > 0 ? messages : undefined;
 }
@@ -157,8 +162,14 @@ function mapUnknown(exception: unknown): MappedError {
 		return {
 			status,
 			code: exception.code,
-			message: exception.message,
-			details: exception.details,
+			// Domain messages/details can echo caller input (a bad
+			// credential, an API key, card digits): redact secrets
+			// at the HTTP boundary, keep useful field errors intact.
+			message: redactText(exception.message),
+			details:
+				exception.details === undefined
+					? undefined
+					: redactValue(exception.details),
 			retryAfterSeconds:
 				typeof details?.retryAfterSeconds === "number"
 					? details.retryAfterSeconds
@@ -169,17 +180,19 @@ function mapUnknown(exception: unknown): MappedError {
 	}
 	if (exception instanceof RangeError) {
 		// Domain RangeErrors are input-validation failures (invalid
-		// SKU, missing SEO title, bad tenant id...).
+		// SKU, missing SEO title, bad tenant id...). The message can
+		// echo the offending input, so it is redacted like ApiError.
+		const message = redactText(exception.message);
 		return {
 			status: 400,
 			code: "VALIDATION_FAILED",
-			message: exception.message,
+			message,
 			details: {
 				fields: [
 					{
 						field: "input",
 						code: "INVALID",
-						message: exception.message,
+						message,
 					},
 				],
 			},

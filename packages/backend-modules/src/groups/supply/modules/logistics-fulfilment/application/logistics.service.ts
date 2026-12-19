@@ -505,7 +505,8 @@ export class LogisticsService {
 					(p) =>
 						p.active &&
 						p.carrierId === row.carrierId &&
-						normalizeSearchText(p.zone) === normalizeSearchText(zone),
+						normalizeSearchText(p.zone) ===
+							normalizeSearchText(zone),
 				);
 			quotes.push({
 				carrierId: row.carrierId,
@@ -580,7 +581,8 @@ export class LogisticsService {
 			.filter(
 				(rule) =>
 					zone === undefined ||
-					normalizeSearchText(rule.zone) === normalizeSearchText(zone),
+					normalizeSearchText(rule.zone) ===
+						normalizeSearchText(zone),
 			)
 			.sort(
 				(a, b) =>
@@ -719,16 +721,46 @@ export class LogisticsService {
 			sourceType === "manual"
 				? assertNonEmptyString(input.address, "address")
 				: (input.address ?? "");
-		if (input.carrierId) this.getCarrier(tenantId, input.carrierId);
+		// Relation integrity: the service must belong to the carrier,
+		// the carrier must be active, and a named warehouse must exist
+		// in this tenant (previously all three could be orphans).
+		let carrierId = input.carrierId;
+		if (input.serviceId) {
+			const service = this.store.findService(tenantId, input.serviceId);
+			if (!service) {
+				throw new ApiError(
+					"CARRIER_SERVICE_NOT_FOUND",
+					"Carrier service not found",
+					404,
+				);
+			}
+			if (carrierId && service.carrierId !== carrierId) {
+				throw new ApiError(
+					"CARRIER_SERVICE_MISMATCH",
+					"Carrier service does not belong to this carrier",
+					409,
+					{ carrierId, serviceId: input.serviceId },
+				);
+			}
+			carrierId = service.carrierId;
+		}
+		if (carrierId) {
+			const carrier = this.getCarrier(tenantId, carrierId);
+			if (!carrier.active) {
+				throw new ApiError(
+					"CARRIER_INACTIVE",
+					"Carrier is inactive and cannot take new shipments",
+					409,
+					{ carrierId },
+				);
+			}
+		}
 		if (
-			input.serviceId &&
-			!this.store.findService(tenantId, input.serviceId)
+			input.warehouseId &&
+			sourceType === "manual" &&
+			this.deps.inventory
 		) {
-			throw new ApiError(
-				"CARRIER_SERVICE_NOT_FOUND",
-				"Carrier service not found",
-				404,
-			);
+			this.deps.inventory.getWarehouse(tenantId, input.warehouseId);
 		}
 		const distanceKm = assertPositiveNumber(
 			input.distanceKm ?? 0,
@@ -785,13 +817,13 @@ export class LogisticsService {
 			input.shippingFee !== undefined
 				? assertMoney(input.shippingFee, "shippingFee")
 				: undefined;
-		if (shippingFee === undefined && input.carrierId) {
+		if (shippingFee === undefined && carrierId) {
 			const { quotes } = this.quoteRates(tenantId, {
 				zone,
 				distanceKm,
 				weightGrams,
 				bulky: input.bulky,
-				carrierId: input.carrierId,
+				carrierId: carrierId,
 			});
 			const own = quotes.find(
 				(q) => q.serviceId === input.serviceId || !input.serviceId,
@@ -806,7 +838,7 @@ export class LogisticsService {
 			number: `SH-${String(sequence).padStart(4, "0")}`,
 			sourceType,
 			sourceId: input.sourceId,
-			carrierId: input.carrierId,
+			carrierId: carrierId,
 			serviceId: input.serviceId,
 			warehouseId,
 			zone,
@@ -852,6 +884,7 @@ export class LogisticsService {
 					shippingFee: shipment.shippingFee,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return shipment;
 	}
@@ -964,7 +997,7 @@ export class LogisticsService {
 				400,
 			);
 		}
-		const shipments = input.shipmentIds.map((shipmentId) => {
+		const shipments = [...new Set(input.shipmentIds)].map((shipmentId) => {
 			const shipment = this.getShipment(tenantId, shipmentId);
 			if (shipment.status !== "created") {
 				throw new ApiError(
@@ -1101,16 +1134,53 @@ export class LogisticsService {
 		if (!shipment) {
 			throw new ApiError("SHIPMENT_NOT_FOUND", "Shipment not found", 404);
 		}
+		// A carrier may only move its own shipments, statuses may not
+		// regress along the journey, and every field is validated
+		// before the event id is marked seen — otherwise a rejected
+		// webhook is swallowed as a "duplicate" on redelivery.
+		if (shipment.carrierId !== carrier.id) {
+			throw new ApiError(
+				"SHIPMENT_CARRIER_MISMATCH",
+				"Shipment does not belong to this carrier",
+				409,
+				{ shipmentId: shipment.id },
+			);
+		}
+		const actualFee =
+			input.actualFee !== undefined
+				? assertMoney(input.actualFee, "actualFee")
+				: shipment.actualFee;
+		if (TERMINAL_STATUSES.includes(shipment.status)) {
+			this.store.markWebhookEvent(tenantId, code, eventId);
+			return shipment;
+		}
+		const RANK: Partial<Record<ShipmentStatus, number>> = {
+			created: 0,
+			dispatched: 1,
+			"in-transit": 2,
+			"out-for-delivery": 3,
+			delivered: 4,
+		};
+		const currentRank = RANK[shipment.status];
+		const nextRank = RANK[status];
+		if (
+			currentRank !== undefined &&
+			nextRank !== undefined &&
+			nextRank < currentRank
+		) {
+			throw new ApiError(
+				"SHIPMENT_STATUS_REGRESSION",
+				`Shipment status cannot regress from ${shipment.status} to ${status}`,
+				409,
+				{ shipmentId: shipment.id, status: shipment.status },
+			);
+		}
 		this.store.markWebhookEvent(tenantId, code, eventId);
-		if (TERMINAL_STATUSES.includes(shipment.status)) return shipment;
 		const now = Date.now();
 		const updated: Shipment = {
 			...shipment,
 			status,
-			actualFee:
-				input.actualFee !== undefined
-					? assertMoney(input.actualFee, "actualFee")
-					: shipment.actualFee,
+			actualFee,
 			deliveredAt: status === "delivered" ? now : shipment.deliveredAt,
 			exceptionReason:
 				status === "failed"
@@ -1154,6 +1224,7 @@ export class LogisticsService {
 		if (status === "failed" || status === "returned") {
 			this.emitException(tenantId, updated, options, status);
 		}
+		void this.deps.outbox?.dispatchPending();
 		return updated;
 	}
 
@@ -1259,7 +1330,24 @@ export class LogisticsService {
 			input.remittedAmount,
 			"remittedAmount",
 		);
-		const shipments = input.shipmentIds.map((shipmentId) => {
+		// Duplicate ids count once, and a shipment already reconciled
+		// can never be reconciled again — each reconciliation opens a
+		// finance receivable, so a repeat would double-count the COD.
+		const shipmentIds = [...new Set(input.shipmentIds)];
+		const alreadyReconciled = new Set(
+			this.store
+				.listReconciliations(tenantId)
+				.flatMap((entry) => entry.shipmentIds),
+		);
+		const shipments = shipmentIds.map((shipmentId) => {
+			if (alreadyReconciled.has(shipmentId)) {
+				throw new ApiError(
+					"SHIPMENT_ALREADY_RECONCILED",
+					"Shipment was already included in a COD reconciliation",
+					409,
+					{ shipmentId },
+				);
+			}
 			const shipment = this.getShipment(tenantId, shipmentId);
 			if (shipment.carrierId !== input.carrierId) {
 				throw new ApiError(
@@ -1287,7 +1375,7 @@ export class LogisticsService {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			carrierId: input.carrierId,
-			shipmentIds: [...input.shipmentIds],
+			shipmentIds,
 			expectedAmount,
 			remittedAmount,
 			difference: remittedAmount - expectedAmount,
@@ -1322,6 +1410,7 @@ export class LogisticsService {
 					difference: reconciliation.difference,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return reconciliation;
 	}

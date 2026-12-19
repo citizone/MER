@@ -5,6 +5,7 @@ import {
 	registerPersistentStore,
 } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
@@ -47,6 +48,7 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		CatalogInventoryModule,
 		CustomerCrmModule,
@@ -66,14 +68,6 @@ import { PosSalesController } from "./presentation/http/pos-sales.controller";
 				registerPersistentStore(
 					"pos-sales:InMemoryPosStore",
 					new InMemoryPosStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"pos-sales:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

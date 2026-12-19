@@ -12,7 +12,6 @@ import {
   Collapse,
   Spinner,
 } from "reactstrap";
-import BreadCrumb from "@/components/Common/BreadCrumb";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import CeoDashboard from "@/components/mer/ceo/CeoDashboard";
@@ -276,11 +275,10 @@ function OnboardingPlacement() {
 }
 
 export default function DashboardPage() {
-  const { t } = useTranslation();
   return (
     <div className="page-content">
       <div className="container-fluid">
-        <BreadCrumb title={t("mer.dashboard.title")} pageTitle="MER Admin" />
+        {/* Page title (mer.dashboard.title) lives in the CEO header card. */}
         <CeoDashboard />
         <WorkQueueWidget />
         <OpenAlertsWidget />

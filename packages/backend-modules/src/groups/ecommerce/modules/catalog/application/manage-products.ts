@@ -221,7 +221,12 @@ function assertVariantStorefront(input: VariantStorefrontInput): {
 }
 
 function assertPrice(value: unknown, field: string): number {
-	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+	if (
+		typeof value !== "number" ||
+		!Number.isInteger(value) ||
+		value < 0 ||
+		value > 1_000_000_000_000
+	) {
 		throw new ApiError(
 			"INVALID_PRICE",
 			`${field} must be a non-negative integer amount (VND)`,

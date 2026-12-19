@@ -19,7 +19,7 @@ Khuyến mãi bán hàng kiểu Botble: coupon, khuyến mãi tự động và f
 
 ## API
 
-**22 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**22 route**, base `/api/v1/orgs/:orgId/commerce-promotions` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -63,7 +63,7 @@ Khuyến mãi bán hàng kiểu Botble: coupon, khuyến mãi tự động và f
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-promotions/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-promotions/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-promotions/`, `tests/frontend-api/modules/commerce-promotions/`
 
 [← Mục lục tài liệu](../index.md)

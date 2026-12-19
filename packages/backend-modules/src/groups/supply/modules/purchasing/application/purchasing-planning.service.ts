@@ -706,10 +706,24 @@ export class PurchasingPlanningService {
 					line.sku,
 					(receivedBySku.get(line.sku) ?? 0) + line.quantity,
 				);
+		// Cumulative across every invoice recorded against this PO:
+		// matching each invoice in isolation let the same received
+		// goods be invoiced (and matched) twice.
 		const invoicedBySku = new Map<
 			string,
 			{ quantity: number; unitCost: number }
 		>();
+		for (const other of this.store.listInvoices(tenantId)) {
+			if (other.purchaseOrderId !== order.id || other.id === invoice.id)
+				continue;
+			for (const line of other.lines) {
+				const existing = invoicedBySku.get(line.sku);
+				invoicedBySku.set(line.sku, {
+					quantity: (existing?.quantity ?? 0) + line.quantity,
+					unitCost: line.unitCost,
+				});
+			}
+		}
 		for (const line of invoice.lines) {
 			const existing = invoicedBySku.get(line.sku);
 			invoicedBySku.set(line.sku, {
@@ -731,11 +745,18 @@ export class PurchasingPlanningService {
 		]);
 		const lines: ThreeWayMatchLine[] = [];
 		for (const sku of [...skus].sort()) {
-			const orderLine = order.lines.find((line) => line.sku === sku);
+			// Duplicate PO lines for one SKU aggregate; the price check
+			// accepts any of that SKU's PO line costs.
+			const orderLines = order.lines.filter((entry) => entry.sku === sku);
+			const orderLine = orderLines[0];
+			const orderedQuantity = orderLines.reduce(
+				(sum, entry) => sum + entry.quantity,
+				0,
+			);
 			const invoiced = invoicedBySku.get(sku);
 			const line: ThreeWayMatchLine = {
 				sku,
-				orderedQuantity: orderLine?.quantity ?? 0,
+				orderedQuantity,
 				receivedQuantity: receivedBySku.get(sku) ?? 0,
 				invoicedQuantity: invoiced?.quantity ?? 0,
 				orderUnitCost: orderLine?.unitCost,
@@ -764,17 +785,21 @@ export class PurchasingPlanningService {
 						"INVOICE_QTY_EXCEEDS_RECEIVED",
 						`Invoiced ${invoiced.quantity} of ${sku} but only ${line.receivedQuantity} received`,
 					);
-				if (invoiced.quantity > orderLine.quantity)
+				if (invoiced.quantity > orderedQuantity)
 					flag(
 						"INVOICE_QTY_EXCEEDS_ORDERED",
-						`Invoiced ${invoiced.quantity} of ${sku} but only ${orderLine.quantity} ordered`,
+						`Invoiced ${invoiced.quantity} of ${sku} but only ${orderedQuantity} ordered`,
 					);
-				const allowedDifference =
-					(orderLine.unitCost * priceTolerancePercent) / 100;
-				if (
-					Math.abs(invoiced.unitCost - orderLine.unitCost) >
-					allowedDifference
-				)
+				const priceMatches = invoice.lines
+					.filter((entry) => entry.sku === sku)
+					.every((entry) =>
+						orderLines.some(
+							(poLine) =>
+								Math.abs(entry.unitCost - poLine.unitCost) <=
+								(poLine.unitCost * priceTolerancePercent) / 100,
+						),
+					);
+				if (!priceMatches)
 					flag(
 						"INVOICE_PRICE_DIFFERS",
 						`Invoiced unit cost ${invoiced.unitCost} for ${sku} differs from PO unit cost ${orderLine.unitCost}`,

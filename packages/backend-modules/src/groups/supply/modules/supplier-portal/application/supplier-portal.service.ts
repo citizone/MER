@@ -436,16 +436,25 @@ export class SupplierPortalService {
 				{ status: order.status },
 			);
 		}
-		const lines: PoConfirmationLine[] = (
-			input.lines ??
-			order.lines.map((line) => ({
-				sku: line.sku,
-				quantity: line.quantity,
-			}))
-		).map((line) => ({
-			sku: assertNonEmptyString(line.sku, "sku").toUpperCase(),
-			quantity: assertPositiveQuantity(line.quantity),
-		}));
+		// Merge duplicate SKUs (in the request and on the PO itself)
+		// before comparing against the ordered quantity: per-line
+		// checks let 6+6 confirm against an order of 10.
+		const mergedConfirm = new Map<string, number>();
+		for (const line of input.lines ??
+			order.lines.map((entry) => ({
+				sku: entry.sku,
+				quantity: entry.quantity,
+			}))) {
+			const sku = assertNonEmptyString(line.sku, "sku").toUpperCase();
+			mergedConfirm.set(
+				sku,
+				(mergedConfirm.get(sku) ?? 0) +
+					assertPositiveQuantity(line.quantity),
+			);
+		}
+		const lines: PoConfirmationLine[] = [...mergedConfirm.entries()].map(
+			([sku, quantity]) => ({ sku, quantity }),
+		);
 		if (lines.length === 0) {
 			throw new ApiError(
 				"EMPTY_CONFIRMATION",
@@ -465,33 +474,30 @@ export class SupplierPortalService {
 		}
 		let deviates = false;
 		for (const line of lines) {
-			const orderLine = order.lines.find(
-				(entry) => entry.sku === line.sku,
-			);
-			if (!orderLine) {
+			const ordered = order.lines
+				.filter((entry) => entry.sku === line.sku)
+				.reduce((sum, entry) => sum + entry.quantity, 0);
+			if (ordered === 0) {
 				throw new ApiError(
 					"CONFIRMATION_LINE_NOT_IN_ORDER",
 					`SKU was not part of the purchase order: ${line.sku}`,
 					400,
 				);
 			}
-			if (
-				(confirmedSoFar.get(line.sku) ?? 0) + line.quantity >
-				orderLine.quantity
-			) {
+			if ((confirmedSoFar.get(line.sku) ?? 0) + line.quantity > ordered) {
 				throw new ApiError(
 					"CONFIRMATION_EXCEEDS_ORDER",
 					"Confirmed quantity exceeds the ordered quantity",
 					409,
 					{
 						sku: line.sku,
-						ordered: orderLine.quantity,
+						ordered,
 						alreadyConfirmed: confirmedSoFar.get(line.sku) ?? 0,
 						requested: line.quantity,
 					},
 				);
 			}
-			if (line.quantity !== orderLine.quantity) deviates = true;
+			if (line.quantity !== ordered) deviates = true;
 		}
 		const dateChanged =
 			input.newExpectedDate !== undefined &&
@@ -645,10 +651,13 @@ export class SupplierPortalService {
 			}
 		}
 		for (const line of lines) {
-			const orderLine = order.lines.find(
+			// Aggregate across duplicate PO lines, and count lines
+			// earlier in this same ASN: 6+6 must not announce 12
+			// against an outstanding 10.
+			const matching = order.lines.filter(
 				(entry) => entry.sku === line.sku,
 			);
-			if (!orderLine) {
+			if (matching.length === 0) {
 				throw new ApiError(
 					"ASN_LINE_NOT_IN_ORDER",
 					`SKU was not part of the purchase order: ${line.sku}`,
@@ -656,8 +665,11 @@ export class SupplierPortalService {
 				);
 			}
 			const outstanding =
-				orderLine.quantity -
-				orderLine.receivedQuantity -
+				matching.reduce((sum, entry) => sum + entry.quantity, 0) -
+				matching.reduce(
+					(sum, entry) => sum + entry.receivedQuantity,
+					0,
+				) -
 				(announced.get(line.sku) ?? 0);
 			if (line.quantity > outstanding) {
 				throw new ApiError(
@@ -667,6 +679,10 @@ export class SupplierPortalService {
 					{ sku: line.sku, outstanding, requested: line.quantity },
 				);
 			}
+			announced.set(
+				line.sku,
+				(announced.get(line.sku) ?? 0) + line.quantity,
+			);
 		}
 		const correlationId = options.correlationId ?? createCorrelationId();
 		const sequence = this.store.nextAsnSequence(tenantId);

@@ -20,7 +20,7 @@ Quản lý đơn hàng online kiểu Botble: vòng đời trạng thái, vận �
 
 ## API
 
-**11 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**11 route**, base `/api/v1/orgs/:orgId/commerce-orders` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -52,7 +52,7 @@ Quản lý đơn hàng online kiểu Botble: vòng đời trạng thái, vận �
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-orders/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-orders/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-orders/`, `tests/frontend-api/modules/commerce-orders/`
 
 [← Mục lục tài liệu](../index.md)

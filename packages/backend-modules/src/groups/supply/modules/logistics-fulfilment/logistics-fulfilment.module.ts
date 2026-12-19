@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { DeliveryCodModule } from "../../../industry/modules/delivery-cod/delivery-cod.module";
 import { DeliveryCodService } from "../../../industry/modules/delivery-cod/application/delivery-cod.service";
@@ -21,7 +22,12 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
  * root on the shared outbox (the finance-receivables pattern).
  */
 @Module({
-	imports: [AuditActivityModule, CatalogInventoryModule, DeliveryCodModule],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		CatalogInventoryModule,
+		DeliveryCodModule,
+	],
 	controllers: [LogisticsController],
 	providers: [
 		{
@@ -30,14 +36,6 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
 				registerPersistentStore(
 					"logistics-fulfilment:InMemoryLogisticsStore",
 					new InMemoryLogisticsStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"logistics-fulfilment:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -55,13 +53,16 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
 				outbox: OutboxStore,
 				inventory: CatalogInventoryService,
 				deliveryCod: DeliveryCodService,
-			) =>
-				new LogisticsService(store, {
+			) => {
+				const service = new LogisticsService(store, {
 					audit,
 					outbox,
 					inventory,
 					deliveryCod,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 		{
 			provide: LogisticsUp26Service,

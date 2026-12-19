@@ -225,6 +225,13 @@ describe("product-seo lifecycle", () => {
 		const sitemap = await api.request("GET", `/public/${storefront}/sitemap.xml`);
 		assert.equal(sitemap.status, 200);
 		assert.match(String(sitemap.body), /sitemap/);
+		const sitemapFileName = String(sitemap.body).match(/sitemaps\/([\w.-]+\.xml)/)?.[1];
+		const sitemapFile = await api.request(
+			"GET",
+			`/public/${storefront}/sitemaps/${sitemapFileName ?? "khong-ton-tai.xml"}`,
+		);
+		assert.equal(sitemapFile.status, sitemapFileName ? 200 : 404);
+		if (sitemapFileName) assert.match(String(sitemapFile.body), /<urlset|<sitemapindex/);
 		const robots = await api.request("GET", `/public/${storefront}/robots.txt`);
 		assert.equal(robots.status, 200);
 		assert.match(String(robots.body), /User-agent|Sitemap/);

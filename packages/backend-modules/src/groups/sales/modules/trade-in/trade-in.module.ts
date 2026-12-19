@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
 import { CustomerCrmService } from "../customer-crm/application/customer-crm.service";
@@ -18,7 +19,12 @@ import { TradeInController } from "./presentation/http/trade-in.controller";
  * `tradein.device-collected` on the shared outbox pattern.
  */
 @Module({
-	imports: [AuditActivityModule, CustomerCrmModule, CatalogInventoryModule],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		CustomerCrmModule,
+		CatalogInventoryModule,
+	],
 	controllers: [TradeInController],
 	providers: [
 		{
@@ -27,14 +33,6 @@ import { TradeInController } from "./presentation/http/trade-in.controller";
 				registerPersistentStore(
 					"trade-in:InMemoryTradeInStore",
 					new InMemoryTradeInStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"trade-in:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

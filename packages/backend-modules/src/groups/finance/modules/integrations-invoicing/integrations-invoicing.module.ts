@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { AccountingModule } from "../accounting/accounting.module";
 import { FinanceReceivablesModule } from "../finance-receivables/finance-receivables.module";
@@ -17,7 +18,12 @@ import { IntegrationsInvoicingController } from "./presentation/http/integration
  * outbox.
  */
 @Module({
-	imports: [AuditActivityModule, AccountingModule, FinanceReceivablesModule],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		AccountingModule,
+		FinanceReceivablesModule,
+	],
 	controllers: [IntegrationsInvoicingController],
 	providers: [
 		{
@@ -26,14 +32,6 @@ import { IntegrationsInvoicingController } from "./presentation/http/integration
 				registerPersistentStore(
 					"integrations-invoicing:InMemoryIntegrationsInvoicingStore",
 					new InMemoryIntegrationsInvoicingStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"integrations-invoicing:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

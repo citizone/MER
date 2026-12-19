@@ -556,7 +556,7 @@ function CustomerListScreen({ kind }: { kind: "wishlist" | "compare" }) {
       <Card className="mb-3">
         <CardBody>
           <div className="d-flex gap-2 flex-wrap align-items-center">
-            <div className="flex-grow-1" style={{ minWidth: 260 }}>
+            <div className="flex-grow-1" style={{ minWidth: "min(260px, 100%)" }}>
               <Input
                 type="text"
                 value={customerKey}

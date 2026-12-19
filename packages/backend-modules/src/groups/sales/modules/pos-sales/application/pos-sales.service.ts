@@ -1026,46 +1026,64 @@ export class PosSalesService {
 				400,
 			);
 		}
-		const alreadyReturned = this.returnedQuantities(tenantId, order.id);
-		const alreadyExchanged = this.exchangedQuantities(tenantId, order.id);
-		let returnedSubtotal = 0;
+		// Aggregate duplicate SKUs in the request and on the order
+		// before comparing with what returns/exchanges already took.
+		const aggregated = new Map<string, number>();
 		for (const line of input.returnedLines) {
-			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+			if (!line || !Number.isInteger(line.quantity) || line.quantity <= 0) {
 				throw new ApiError(
 					"INVALID_QUANTITY",
 					"quantity must be a positive integer",
 					400,
 				);
 			}
-			const orderLine = order.lines.find(
+			aggregated.set(
+				line.sku,
+				(aggregated.get(line.sku) ?? 0) + line.quantity,
+			);
+		}
+		const returnedLines = [...aggregated.entries()].map(
+			([sku, quantity]) => ({ sku, quantity }),
+		);
+		const alreadyReturned = this.returnedQuantities(tenantId, order.id);
+		const alreadyExchanged = this.exchangedQuantities(tenantId, order.id);
+		let returnedSubtotal = 0;
+		for (const line of returnedLines) {
+			const matching = order.lines.filter(
 				(entry) => entry.sku === line.sku,
 			);
-			if (!orderLine) {
+			if (matching.length === 0) {
 				throw new ApiError(
 					"EXCHANGE_LINE_NOT_IN_ORDER",
 					`SKU was not part of the order: ${line.sku}`,
 					400,
 				);
 			}
+			const sold = matching.reduce(
+				(sum, entry) => sum + entry.quantity,
+				0,
+			);
+			const soldTotal = matching.reduce(
+				(sum, entry) => sum + entry.lineTotal,
+				0,
+			);
 			const taken =
 				(alreadyReturned.get(line.sku) ?? 0) +
 				(alreadyExchanged.get(line.sku) ?? 0);
-			if (taken + line.quantity > orderLine.quantity) {
+			if (taken + line.quantity > sold) {
 				throw new ApiError(
 					"EXCHANGE_QUANTITY_EXCEEDED",
 					"Exchanged quantity exceeds the sold quantity",
 					409,
 					{
 						sku: line.sku,
-						sold: orderLine.quantity,
+						sold,
 						alreadyReturnedOrExchanged: taken,
 						requested: line.quantity,
 					},
 				);
 			}
-			returnedSubtotal += Math.round(
-				(orderLine.lineTotal * line.quantity) / orderLine.quantity,
-			);
+			returnedSubtotal += Math.round((soldTotal * line.quantity) / sold);
 		}
 		const newTotals = computeOrderTotals(input.newLines, order.vatRate);
 		const returnedVat = Math.round(returnedSubtotal * order.vatRate);
@@ -1078,7 +1096,7 @@ export class PosSalesService {
 			orderId: order.id,
 			category: input.category,
 			policyWindowDays: windowDays,
-			returnedLines: input.returnedLines,
+			returnedLines,
 			newLines: newTotals.lines,
 			returnedSubtotal,
 			returnedVat,

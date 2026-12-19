@@ -509,6 +509,27 @@ class SeedRun {
 		});
 	}
 
+	/** Async twin of section() for services with async price checks. */
+	async sectionAsync(
+		module: string,
+		fn: () => Promise<void>,
+	): Promise<void> {
+		try {
+			await fn();
+		} catch (error) {
+			this.tally(module, "error");
+			if (process.env.MER_SEED_EXT_DEBUG === "1") {
+				console.error(`[seed-extended] ${module} failed:`, error);
+			}
+		}
+		const bucket = this.counts.get(module) ?? {};
+		this.progress.phase(module, {
+			created: bucket.created ?? 0,
+			skipped: bucket.skipped ?? 0,
+			...(bucket.error ? { error: bucket.error } : {}),
+		});
+	}
+
 	/** Modules that failed their section (for the finish line). */
 	errorCount(): number {
 		let errors = 0;
@@ -7675,7 +7696,7 @@ export async function seedExtendedModules(
 		);
 	});
 
-	s.section("commerce-cart", () => {
+	await s.sectionAsync("commerce-cart", async () => {
 		const carts = get(CommerceCartService);
 		const promotions = get(CommercePromotionsService);
 		const cartOf = (customerId: string) =>
@@ -7695,7 +7716,7 @@ export async function seedExtendedModules(
 			);
 		} else {
 			const line = commerceLine(2);
-			const created = carts.createCart(
+			const created = await carts.createCart(
 				org,
 				{
 					customerId: abandonedCustomer,
@@ -7740,7 +7761,7 @@ export async function seedExtendedModules(
 			}
 			const line = commerceLine(spec.lineIndex);
 			const quantity = commerceQty(line, 600_000);
-			let cart = carts.createCart(
+			let cart = await carts.createCart(
 				org,
 				{
 					customerId: spec.customerId,
@@ -7848,7 +7869,7 @@ export async function seedExtendedModules(
 		},
 	];
 
-	s.section("commerce-checkout", () => {
+	await s.sectionAsync("commerce-checkout", async () => {
 		const checkout = get(CommerceCheckoutService);
 		const carts = get(CommerceCartService);
 		const orders = get(CommerceOrdersService);
@@ -7923,6 +7944,7 @@ export async function seedExtendedModules(
 					shippingFeeVnd: shippingOption?.feeVnd ?? 0,
 					paymentMethod: spec.paymentMethod,
 					taxVnd,
+					taxClassId: s.ref.commerceTaxClassId,
 					discountVnd,
 					couponCode,
 					customerNote: `Đơn demo MER (seed) · ${spec.key}`,
@@ -7940,12 +7962,12 @@ export async function seedExtendedModules(
 					const cart =
 						existingCart && existingCart.status === "active"
 							? existingCart
-							: carts.createCart(
+							: await carts.createCart(
 									org,
 									{ customerId: cartCustomer, items: [orderLine] },
 									{ actorId: ACTOR },
 								);
-					session = checkout.createSession(
+					session = await checkout.createSession(
 						org,
 						{
 							cartId: cart.id,
@@ -7956,13 +7978,13 @@ export async function seedExtendedModules(
 					);
 					s.done("commerce-cart", "carts", cart, !existingCart, "converted");
 				} else {
-					session = checkout.createSession(
+					session = await checkout.createSession(
 						org,
 						{ items: [orderLine], ...details },
 						{ actorId: ACTOR },
 					);
 				}
-				const placed = checkout.placeOrder(
+				const placed = await checkout.placeOrder(
 					org,
 					session.id,
 					{ idempotencyKey },
@@ -8083,7 +8105,7 @@ export async function seedExtendedModules(
 				continue;
 			}
 			const line = commerceLine(1);
-			let session = checkout.createSession(
+			let session = await checkout.createSession(
 				org,
 				{
 					items: [{ ...line, quantity: 1 }],

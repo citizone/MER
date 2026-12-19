@@ -40,7 +40,7 @@ export class CommerceCheckoutController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CreateSessionInput,
 	) {
-		return { data: this.checkout.createSession(orgId, body ?? {}) };
+		return { data: await this.checkout.createSession(orgId, body ?? {}) };
 	}
 
 	@Get("sessions/:sessionId")
@@ -87,7 +87,7 @@ export class CommerceCheckoutController {
 		body: { idempotencyKey: string } & CheckoutDetailsInput,
 	) {
 		return {
-			data: this.checkout.placeOrder(orgId, sessionId, body, {
+			data: await this.checkout.placeOrder(orgId, sessionId, body, {
 				accessToken,
 			}),
 		};

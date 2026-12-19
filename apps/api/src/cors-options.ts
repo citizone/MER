@@ -82,15 +82,19 @@ export function isOriginAllowed(
 ): boolean {
 	if (origin === undefined || origin === "") return true;
 	if (allowedOriginsFromEnv(env).includes(origin)) return true;
-	const suffixes = splitList(env.CORS_ALLOWED_ORIGIN_SUFFIXES).map((s) =>
-		s.toLowerCase(),
-	);
+	// Normalise to a leading dot: an operator writing
+	// "shop.example.com" (no dot) must not silently allow the
+	// look-alike host "evilshop.example.com" via a bare endsWith.
+	const suffixes = splitList(env.CORS_ALLOWED_ORIGIN_SUFFIXES).map((s) => {
+		const lower = s.toLowerCase();
+		return lower.startsWith(".") ? lower : `.${lower}`;
+	});
 	if (suffixes.length === 0) return false;
 	if (!origin.startsWith("https://")) return false;
 	const host = originHost(origin);
 	if (!host) return false;
 	return suffixes.some(
-		(suffix) => host === suffix.replace(/^\./, "") || host.endsWith(suffix),
+		(suffix) => host === suffix.slice(1) || host.endsWith(suffix),
 	);
 }
 

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.module";
 import { CatalogInventoryService } from "../catalog-inventory/application/catalog-inventory.service";
@@ -16,7 +17,7 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
  * that owns the shared outbox (receipts → putaway, omni orders → picks).
  */
 @Module({
-	imports: [AuditActivityModule, CatalogInventoryModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogInventoryModule],
 	controllers: [AdvancedWarehouseController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
 				registerPersistentStore(
 					"advanced-warehouse:InMemoryAdvancedWarehouseStore",
 					new InMemoryAdvancedWarehouseStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"advanced-warehouse:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -48,12 +41,15 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
 				audit: AuditStore,
 				outbox: OutboxStore,
 				inventory: CatalogInventoryService,
-			) =>
-				new AdvancedWarehouseService(store, {
+			) => {
+				const service = new AdvancedWarehouseService(store, {
 					audit,
 					outbox,
 					inventory,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [AdvancedWarehouseService, InMemoryAdvancedWarehouseStore],

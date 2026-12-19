@@ -81,6 +81,10 @@ export async function runRouteMatrix(
 			// Staff may legitimately hold some read permissions via job roles;
 			// only assert denial when the permission is not a staff baseline.
 			const staffBaseline = [
+				// Own notifications only (service-scoped to the recipient);
+				// notifications.compose stays owner/admin and is asserted.
+				"notifications.read",
+				"notifications.manage",
 				"user-accounts.read",
 				"user-accounts.onboarding.read",
 				"user-accounts.onboarding.write",

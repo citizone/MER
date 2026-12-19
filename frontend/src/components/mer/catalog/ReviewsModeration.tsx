@@ -178,7 +178,7 @@ export default function ReviewsModeration({
                   <td>
                     <Stars rating={review.rating} />
                   </td>
-                  <td style={{ minWidth: 260 }}>
+                  <td style={{ minWidth: "min(260px, 100%)" }}>
                     {review.title && (
                       <div className="fw-medium">{review.title}</div>
                     )}

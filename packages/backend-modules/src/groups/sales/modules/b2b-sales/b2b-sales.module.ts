@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
 import { CustomerCrmService } from "../customer-crm/application/customer-crm.service";
@@ -23,6 +24,7 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		CustomerCrmModule,
 		CatalogInventoryModule,
@@ -37,14 +39,6 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
 				registerPersistentStore(
 					"b2b-sales:InMemoryB2bSalesStore",
 					new InMemoryB2bSalesStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"b2b-sales:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -66,15 +60,18 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
 				inventory: CatalogInventoryService,
 				accounting: AccountingService,
 				finance: FinanceReceivablesService,
-			) =>
-				new B2bSalesService(store, {
+			) => {
+				const service = new B2bSalesService(store, {
 					audit,
 					outbox,
 					crm,
 					inventory,
 					accounting,
 					finance,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [B2bSalesService, InMemoryB2bSalesStore],

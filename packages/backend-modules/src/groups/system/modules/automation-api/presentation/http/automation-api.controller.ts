@@ -60,8 +60,9 @@ export class AutomationApiController {
 		};
 	}
 
+	// Verify stamps the key's lastUsedAt, so it is a write: manage.
 	@Post("api-keys/verify")
-	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
 	async verifyApiKey(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { apiKey: string },

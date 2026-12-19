@@ -346,6 +346,16 @@ export class CommercePromotionsService {
 		const tenant = tenantKey(tenantId);
 		const existing = this.getCoupon(tenant, couponId);
 		const parsed = this.parseCouponInput({ ...existing, ...input });
+		if (
+			parsed.usageLimit !== null &&
+			parsed.usageLimit < existing.usedCount
+		)
+			throw new ApiError(
+				"COUPON_LIMIT_BELOW_USED",
+				"usageLimit cannot be below the already redeemed count",
+				422,
+				{ usedCount: existing.usedCount },
+			);
 		if (parsed.code !== existing.code)
 			this.assertCodeFree(tenant, parsed.code, couponId);
 		const coupon: Coupon = {

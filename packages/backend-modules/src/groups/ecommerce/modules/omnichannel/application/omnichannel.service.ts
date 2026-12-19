@@ -325,7 +325,9 @@ export class OmnichannelService {
 			...channel,
 			name:
 				patch.name !== undefined
-					? assertNonEmptyString(patch.name, "name", { maxLength: 255 })
+					? assertNonEmptyString(patch.name, "name", {
+							maxLength: 255,
+						})
 					: channel.name,
 			warehouseId: patch.warehouseId ?? channel.warehouseId,
 			stockBuffer: patch.stockBuffer ?? channel.stockBuffer,
@@ -405,7 +407,11 @@ export class OmnichannelService {
 		}
 		const lines: ImportedOrderLine[] = input.lines.map((line) => {
 			if (!line || typeof line !== "object") {
-				throw new ApiError("INVALID_LINE", "Each order line must be an object", 400);
+				throw new ApiError(
+					"INVALID_LINE",
+					"Each order line must be an object",
+					400,
+				);
 			}
 			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
 				throw new ApiError(
@@ -483,33 +489,72 @@ export class OmnichannelService {
 		};
 		this.store.insertOrder(order);
 
-		for (const [sku, quantity] of demand) {
-			this.deps.inventory.issueStock(tenantId, {
-				warehouseId: channel.warehouseId,
-				sku,
-				quantity,
-				referenceType: "omni-order",
-				referenceId: order.id,
-				actorId: options.actorId,
-				correlationId,
-				emitSideEffects: false,
-			});
+		// Compensating rollback: if any leg fails after stock was
+		// issued, return the issued units and drop the imported order
+		// so a retry starts clean instead of finding a half-imported
+		// order that blocks re-import while stock/revenue disagree.
+		const issued: [string, number][] = [];
+		try {
+			for (const [sku, quantity] of demand) {
+				this.deps.inventory.issueStock(tenantId, {
+					warehouseId: channel.warehouseId,
+					sku,
+					quantity,
+					referenceType: "omni-order",
+					referenceId: order.id,
+					actorId: options.actorId,
+					correlationId,
+					emitSideEffects: false,
+				});
+				issued.push([sku, quantity]);
+			}
+			this.deps.crm.recordPurchase(
+				tenantId,
+				{
+					customerId: customer.id,
+					orderId: order.id,
+					total: order.total,
+				},
+				{
+					actorId: options.actorId,
+					correlationId,
+					emitSideEffects: false,
+				},
+			);
+			this.deps.accounting.postSalesRevenue(
+				tenantId,
+				{
+					orderId: externalOrderId,
+					paymentMethod: "bank-transfer",
+					goodsAmount: subtotal,
+					vatAmount,
+				},
+				{
+					actorId: options.actorId,
+					correlationId,
+					emitSideEffects: false,
+				},
+			);
+		} catch (error) {
+			for (const [sku, quantity] of issued) {
+				try {
+					this.deps.inventory.returnStock(tenantId, {
+						warehouseId: channel.warehouseId,
+						sku,
+						quantity,
+						referenceType: "omni-order-rollback",
+						referenceId: order.id,
+						actorId: options.actorId,
+						correlationId,
+						emitSideEffects: false,
+					});
+				} catch {
+					// Best-effort compensation; the original error wins.
+				}
+			}
+			this.store.removeOrder(tenantId, order.id);
+			throw error;
 		}
-		this.deps.accounting.postSalesRevenue(
-			tenantId,
-			{
-				orderId: externalOrderId,
-				paymentMethod: "bank-transfer",
-				goodsAmount: subtotal,
-				vatAmount,
-			},
-			{ actorId: options.actorId, correlationId, emitSideEffects: false },
-		);
-		this.deps.crm.recordPurchase(
-			tenantId,
-			{ customerId: customer.id, orderId: order.id, total: order.total },
-			{ actorId: options.actorId, correlationId, emitSideEffects: false },
-		);
 
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({

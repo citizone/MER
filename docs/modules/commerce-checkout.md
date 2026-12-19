@@ -20,7 +20,7 @@ Thanh toán một bước kiểu Botble: thông tin khách, địa chỉ, vận 
 
 ## API
 
-**7 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**7 route**, base `/api/v1/orgs/:orgId/commerce-checkout` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -47,7 +47,7 @@ Thanh toán một bước kiểu Botble: thông tin khách, địa chỉ, vận 
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-checkout/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-checkout/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-checkout/`, `tests/frontend-api/modules/commerce-checkout/`
 
 [← Mục lục tài liệu](../index.md)

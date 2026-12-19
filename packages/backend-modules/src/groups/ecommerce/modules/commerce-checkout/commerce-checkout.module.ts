@@ -7,6 +7,15 @@ import { CommerceOrdersModule } from "../commerce-orders/commerce-orders.module"
 import { CommerceOrdersService } from "../commerce-orders/application/commerce-orders.service";
 import { CommerceTransactionsModule } from "../commerce-transactions/commerce-transactions.module";
 import { CommerceTransactionsService } from "../commerce-transactions/application/commerce-transactions.service";
+import { CommercePromotionsModule } from "../commerce-promotions/commerce-promotions.module";
+import { CommercePromotionsService } from "../commerce-promotions/application/commerce-promotions.service";
+import { CommerceShippingTaxModule } from "../commerce-shipping-tax/commerce-shipping-tax.module";
+import { CommerceShippingTaxService } from "../commerce-shipping-tax/application/commerce-shipping-tax.service";
+import { CatalogModule } from "../catalog/catalog.module";
+import { ManageProducts } from "../catalog/application/manage-products";
+import { ProductSeoModule } from "../product-seo/product-seo.module";
+import { InMemoryPublishedProductStore } from "../product-seo/domain/published-product";
+import { CatalogPriceAuthority } from "../../shared/commerce-price-authority";
 import { InMemoryCommerceCheckoutStore } from "./application/commerce-checkout-store";
 import { CommerceCheckoutService } from "./application/commerce-checkout.service";
 import { CommerceCheckoutController } from "./presentation/http/commerce-checkout.controller";
@@ -23,6 +32,10 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 		CommerceCartModule,
 		CommerceOrdersModule,
 		CommerceTransactionsModule,
+		CommercePromotionsModule,
+		CommerceShippingTaxModule,
+		CatalogModule,
+		ProductSeoModule,
 	],
 	controllers: [CommerceCheckoutController],
 	providers: [
@@ -42,6 +55,10 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 				CommerceCartService,
 				CommerceOrdersService,
 				CommerceTransactionsService,
+				CommercePromotionsService,
+				CommerceShippingTaxService,
+				ManageProducts,
+				InMemoryPublishedProductStore,
 			],
 			useFactory: (
 				store: InMemoryCommerceCheckoutStore,
@@ -49,12 +66,23 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 				carts: CommerceCartService,
 				orders: CommerceOrdersService,
 				transactions: CommerceTransactionsService,
+				promotions: CommercePromotionsService,
+				shippingTax: CommerceShippingTaxService,
+				catalog: ManageProducts,
+				published: InMemoryPublishedProductStore,
 			) =>
 				new CommerceCheckoutService(store, {
 					audit,
 					carts,
 					orders,
 					transactions,
+					promotions,
+					shippingTax,
+					priceAuthority: new CatalogPriceAuthority({
+						catalog,
+						published,
+						promotions,
+					}),
 				}),
 		},
 	],

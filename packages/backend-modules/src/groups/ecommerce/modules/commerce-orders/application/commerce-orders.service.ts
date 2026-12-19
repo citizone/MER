@@ -34,15 +34,87 @@ import type {
 	ReturnRequestStatus,
 } from "../domain/commerce-orders";
 import type { CommerceOrdersStore } from "./commerce-orders-store";
+import { applyResolvedPrice } from "../../../shared/commerce-price-authority";
+import type { CommercePriceAuthority } from "../../../shared/commerce-price-authority";
+
+/**
+ * Stock slice of catalog-inventory: reserve on order creation,
+ * release on cancel/return. Only SKUs the tenant tracks there (a
+ * balance record exists) are reserved; untracked SKUs sell without a
+ * reservation, mirroring the shipping/tax authority pattern where
+ * unconfigured tenants keep the manual behaviour.
+ */
+export interface OrderStockPort {
+	listBalances(
+		tenantId: string,
+		filter: { sku?: string },
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): {
+		items: Array<{ warehouseId: string; sku: string; available: number }>;
+		total: number;
+	};
+	reserveStock(
+		tenantId: string,
+		input: {
+			warehouseId: string;
+			sku: string;
+			quantity: number;
+			referenceType?: string;
+			referenceId?: string;
+			reason?: string;
+			actorId?: string;
+		},
+	): unknown;
+	releaseStock(
+		tenantId: string,
+		input: {
+			warehouseId: string;
+			sku: string;
+			quantity: number;
+			referenceType?: string;
+			referenceId?: string;
+			reason?: string;
+			actorId?: string;
+		},
+	): unknown;
+}
+
+/** Flash-sale claim release slice (CommercePromotionsService). */
+export interface OrderFlashSalePort {
+	releaseFlashSaleClaim(
+		tenantId: string,
+		flashSaleId: string,
+		input: { orderId: string },
+		options?: { actorId?: string },
+	): unknown;
+}
 
 export interface CommerceOrdersServiceDeps {
 	audit?: AuditStore;
+	/**
+	 * Price authority. When wired (production module), every line is
+	 * repriced from the catalog/storefront record; a client-claimed
+	 * unitPriceVnd for a known product never survives. Unknown lines
+	 * are refused unless the caller is a staff flow passing
+	 * allowManualPrice (admin/manual orders).
+	 */
+	priceAuthority?: CommercePriceAuthority;
+	/** Catalog-inventory stock reservation (see OrderStockPort). */
+	inventory?: OrderStockPort;
+	/** Releases flash-sale claims when an order is cancelled. */
+	promotions?: OrderFlashSalePort;
 	now?: () => number;
 }
 
 export interface CallOptions {
 	actorId?: string;
 	correlationId?: string;
+	/**
+	 * Staff/manual order flow: lines no price authority can price keep
+	 * their declared price, flagged priceSource "manual". Public
+	 * checkout never sets this.
+	 */
+	allowManualPrice?: boolean;
 }
 
 export interface CreateOrderItemInput {
@@ -53,6 +125,13 @@ export interface CreateOrderItemInput {
 	unitPriceVnd: number;
 	quantity: number;
 	imageUrl?: string;
+	/**
+	 * Internal carry-through from checkout's resolved lines. Ignored
+	 * when parsing raw input: the price authority re-decides both
+	 * fields on every order, so a client cannot forge them.
+	 */
+	priceSource?: "catalog" | "storefront" | "flash-sale" | "manual";
+	flashSaleId?: string;
 }
 
 export interface CreateOrderInput {
@@ -132,6 +211,9 @@ function parseMoney(
  * commerce-transactions through applyPaymentTotals.
  */
 export class CommerceOrdersService {
+	/** In-flight creations by tenant+idempotencyKey (async price checks). */
+	private readonly inFlight = new Map<string, Promise<CommerceOrder>>();
+
 	constructor(
 		private readonly store: CommerceOrdersStore,
 		private readonly deps: CommerceOrdersServiceDeps = {},
@@ -183,20 +265,48 @@ export class CommerceOrdersService {
 
 	// ── Creation ───────────────────────────────────────────────────────
 
-	createOrder(
+	async createOrder(
 		tenantId: string,
 		input: CreateOrderInput,
 		options: CallOptions = {},
-	): CommerceOrder {
+	): Promise<CommerceOrder> {
 		const tenant = tenantKey(tenantId);
 		// Idempotent replay: the same key returns the original order.
+		// Concurrent replays join the in-flight creation instead of
+		// racing the async price check into a duplicate order/reserve.
 		if (input?.idempotencyKey) {
 			const existing = this.store.findByIdempotencyKey(
 				tenant,
 				input.idempotencyKey,
 			);
-			if (existing) return existing;
+			// A rollback-cancelled order is not a completed placement:
+			// the same key may be retried into a fresh order.
+			if (
+				existing &&
+				!(
+					existing.status === "cancelled" &&
+					existing.cancelReason?.startsWith("Checkout rollback")
+				)
+			) {
+				return existing;
+			}
+			const flightKey = `${tenant}:${input.idempotencyKey}`;
+			const inFlight = this.inFlight.get(flightKey);
+			if (inFlight) return inFlight;
+			const flight = this.createOrderOnce(tenant, input, options).finally(
+				() => this.inFlight.delete(flightKey),
+			);
+			this.inFlight.set(flightKey, flight);
+			return flight;
 		}
+		return this.createOrderOnce(tenant, input, options);
+	}
+
+	private async createOrderOnce(
+		tenant: string,
+		input: CreateOrderInput,
+		options: CallOptions,
+	): Promise<CommerceOrder> {
 		const v = new FieldValidator();
 		const customer = this.parseCustomer(input?.customer, v);
 		const address = this.parseAddress(input?.address, v);
@@ -250,6 +360,20 @@ export class CommerceOrdersService {
 		}
 		v.throwIfInvalid();
 
+		// Price authority: server price wins for every line the tenant
+		// actually sells; unknown lines are refused for public flows.
+		if (this.deps.priceAuthority) {
+			for (const item of items!) {
+				const resolved = await this.deps.priceAuthority.resolveItemPrice(
+					tenant,
+					item,
+					{ allowManual: options.allowManualPrice === true },
+				);
+				applyResolvedPrice(item, resolved);
+				item.lineTotalVnd = item.unitPriceVnd * item.quantity;
+			}
+		}
+
 		const subtotalVnd = items!.reduce(
 			(sum, item) => sum + item.lineTotalVnd,
 			0,
@@ -300,13 +424,183 @@ export class CommerceOrdersService {
 			toStatus: "pending",
 			actorId: options.actorId,
 		});
-		this.store.insert(order);
+		// Reserve tracked stock atomically with creation: the check and
+		// the reserves run in one synchronous section (no await between
+		// them), so two concurrent checkouts for the last unit cannot
+		// both pass — the second sees available already reduced.
+		order.stockReservations = this.reserveStock(tenant, order, options);
+		try {
+			this.store.insert(order);
+		} catch (error) {
+			this.releaseReservations(tenant, order, options);
+			throw error;
+		}
 		this.audit(order, "commerce-order.created", options, {
 			code: order.code,
 			grandTotalVnd,
 			paymentMethod: order.paymentMethod,
 		});
 		return order;
+	}
+
+	/**
+	 * Reserve every tracked SKU on the order across warehouses.
+	 * Availability for ALL lines is checked before the first reserve,
+	 * and a failure mid-reserve releases the slices already taken, so
+	 * an order never leaves a partial reservation behind. SKUs with no
+	 * balance record are untracked for this tenant and reserve nothing.
+	 */
+	private reserveStock(
+		tenant: string,
+		order: CommerceOrder,
+		options: CallOptions,
+	): CommerceOrder["stockReservations"] {
+		if (!this.deps.inventory) return undefined;
+		const wanted = new Map<string, number>();
+		for (const item of order.items) {
+			const sku = item.sku.trim().toUpperCase();
+			wanted.set(sku, (wanted.get(sku) ?? 0) + item.quantity);
+		}
+		const plans: Array<{
+			sku: string;
+			slices: Array<{ warehouseId: string; quantity: number }>;
+		}> = [];
+		for (const [sku, quantity] of wanted) {
+			const balances = this.deps.inventory.listBalances(
+				tenant,
+				{ sku },
+				{ page: 1, pageSize: 200 },
+			);
+			if (balances.total === 0) continue; // untracked SKU
+			const available = balances.items.reduce(
+				(sum, balance) => sum + Math.max(0, balance.available),
+				0,
+			);
+			if (available < quantity) {
+				throw new ApiError(
+					"INSUFFICIENT_STOCK",
+					`Not enough available stock for SKU ${sku}`,
+					409,
+					{ sku, available, requested: quantity },
+				);
+			}
+			const slices: Array<{ warehouseId: string; quantity: number }> = [];
+			let remaining = quantity;
+			for (const balance of [...balances.items].sort(
+				(a, b) => b.available - a.available,
+			)) {
+				if (remaining === 0) break;
+				const take = Math.min(remaining, Math.max(0, balance.available));
+				if (take > 0) {
+					slices.push({ warehouseId: balance.warehouseId, quantity: take });
+					remaining -= take;
+				}
+			}
+			plans.push({ sku, slices });
+		}
+		const reservations: NonNullable<CommerceOrder["stockReservations"]> = [];
+		try {
+			for (const plan of plans) {
+				for (const slice of plan.slices) {
+					this.deps.inventory.reserveStock(tenant, {
+						warehouseId: slice.warehouseId,
+						sku: plan.sku,
+						quantity: slice.quantity,
+						referenceType: "commerce-order",
+						referenceId: order.id,
+						reason: `Reserve for order ${order.code}`,
+						actorId: options.actorId,
+					});
+					reservations.push({
+						warehouseId: slice.warehouseId,
+						sku: plan.sku,
+						quantity: slice.quantity,
+					});
+				}
+			}
+		} catch (error) {
+			// Roll back the slices already reserved.
+			for (const reservation of reservations) {
+				try {
+					this.deps.inventory.releaseStock(tenant, {
+						warehouseId: reservation.warehouseId,
+						sku: reservation.sku,
+						quantity: reservation.quantity,
+						referenceType: "commerce-order",
+						referenceId: order.id,
+						reason: `Rollback reserve for order ${order.code}`,
+						actorId: options.actorId,
+					});
+				} catch {
+					// Best effort: the original error is the one to surface.
+				}
+			}
+			throw error;
+		}
+		return reservations.length > 0 ? reservations : undefined;
+	}
+
+	/** Release an order's reservations exactly once (cancel/return). */
+	private releaseReservations(
+		tenant: string,
+		order: CommerceOrder,
+		options: CallOptions,
+	): void {
+		if (!this.deps.inventory || !order.stockReservations) return;
+		if (order.stockReleasedAt) return;
+		for (const reservation of order.stockReservations) {
+			try {
+				this.deps.inventory.releaseStock(tenant, {
+					warehouseId: reservation.warehouseId,
+					sku: reservation.sku,
+					quantity: reservation.quantity,
+					referenceType: "commerce-order",
+					referenceId: order.id,
+					reason: `Release reserve for order ${order.code}`,
+					actorId: options.actorId,
+				});
+			} catch (error) {
+				// Already released by hand in inventory: nothing to undo.
+				if (!(error instanceof ApiError && error.code === "INVALID_RELEASE")) {
+					throw error;
+				}
+			}
+		}
+		order.stockReleasedAt = this.now();
+	}
+
+	/** Give flash-sale units back when an order is cancelled/returned. */
+	private releaseFlashClaims(
+		tenant: string,
+		order: CommerceOrder,
+		options: CallOptions,
+	): void {
+		if (!this.deps.promotions) return;
+		const flashSaleIds = new Set(
+			order.items
+				.map((item) => item.flashSaleId)
+				.filter((id): id is string => Boolean(id)),
+		);
+		for (const flashSaleId of flashSaleIds) {
+			try {
+				this.deps.promotions.releaseFlashSaleClaim(
+					tenant,
+					flashSaleId,
+					{ orderId: order.id },
+					{ actorId: options.actorId },
+				);
+			} catch (error) {
+				if (
+					!(
+						error instanceof ApiError &&
+						(error.code === "FLASH_SALE_CLAIM_NOT_FOUND" ||
+							error.code === "FLASH_SALE_NOT_FOUND")
+					)
+				) {
+					throw error;
+				}
+			}
+		}
 	}
 
 	private parseCustomer(
@@ -625,6 +919,12 @@ export class CommerceOrdersService {
 			);
 		}
 		const fromStatus = order.status;
+		if (target === "cancelled" || target === "returned") {
+			// Hoàn tồn + flash quota before the status flips, so a
+			// release failure leaves the order in its previous state.
+			this.releaseReservations(order.tenantId, order, options);
+			this.releaseFlashClaims(order.tenantId, order, options);
+		}
 		order.status = target!;
 		const now = this.now();
 		if (target === "confirmed") order.confirmedAt = now;
@@ -829,13 +1129,41 @@ export class CommerceOrdersService {
 					);
 				});
 				if (quantity !== undefined) {
-					items.push({
-						orderItemId: line.id,
-						sku: line.sku,
-						quantity,
-					});
+					// Duplicate lines for one order item aggregate into a
+					// single return line, so splitting a return across
+					// lines cannot exceed the ordered quantity.
+					const existingLine = items.find(
+						(entry) => entry.orderItemId === line.id,
+					);
+					if (existingLine) existingLine.quantity += quantity;
+					else
+						items.push({
+							orderItemId: line.id,
+							sku: line.sku,
+							quantity,
+						});
 				}
 			});
+		}
+		// Cumulative cap: quantities already claimed by live (non-
+		// rejected) return requests count against the ordered quantity,
+		// so repeated requests cannot return more than was delivered.
+		for (const item of items) {
+			const line = order.items.find(
+				(entry) => entry.id === item.orderItemId,
+			)!;
+			const alreadyClaimed = order.returnRequests
+				.filter((request) => request.status !== "rejected")
+				.flatMap((request) => request.items)
+				.filter((entry) => entry.orderItemId === item.orderItemId)
+				.reduce((sum, entry) => sum + entry.quantity, 0);
+			if (alreadyClaimed + item.quantity > line.quantity) {
+				v.add(
+					"items",
+					"RETURN_EXCEEDS_ORDERED",
+					`Return quantity for SKU ${line.sku} exceeds the ordered quantity`,
+				);
+			}
 		}
 		v.throwIfInvalid();
 		const now = this.now();
@@ -888,6 +1216,27 @@ export class CommerceOrdersService {
 			);
 		});
 		v.throwIfInvalid();
+		const RETURN_TRANSITIONS: Record<
+			ReturnRequestStatus,
+			readonly ReturnRequestStatus[]
+		> = {
+			pending: ["approved", "rejected"],
+			approved: ["received", "rejected"],
+			received: ["completed"],
+			rejected: [],
+			completed: [],
+		};
+		if (
+			status !== request.status &&
+			!RETURN_TRANSITIONS[request.status].includes(status!)
+		) {
+			throw new ApiError(
+				"RETURN_TRANSITION_INVALID",
+				`Return request cannot move from ${request.status} to ${status}`,
+				409,
+				{ fromStatus: request.status, toStatus: status },
+			);
+		}
 		request.status = status!;
 		if (input.adminNote)
 			request.adminNote = input.adminNote.slice(0, 1_000);

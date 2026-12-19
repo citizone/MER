@@ -1093,7 +1093,7 @@ function BlogTaxonomyManager({
                   : t("mer.blog.noTags")}
               </p>
             ) : (
-              <Table size="sm" className="align-middle mb-0">
+              <Table responsive size="sm" className="align-middle mb-0">
                 <tbody>
                   {visible.map(row => (
                     <tr key={row.id}>

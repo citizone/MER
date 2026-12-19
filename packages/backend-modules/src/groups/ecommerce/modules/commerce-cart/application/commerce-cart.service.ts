@@ -24,9 +24,27 @@ import type {
 	CartStatus,
 } from "../domain/commerce-cart";
 import type { CommerceCartStore } from "./commerce-cart-store";
+import type { CommercePromotionsService } from "../../commerce-promotions/application/commerce-promotions.service";
+import { applyResolvedPrice } from "../../../shared/commerce-price-authority";
+import type { CommercePriceAuthority } from "../../../shared/commerce-price-authority";
 
 export interface CommerceCartServiceDeps {
 	audit?: AuditStore;
+	/**
+	 * Coupon authority. When wired (production module), applyCoupon
+	 * recomputes the discount from the coupon itself and ignores any
+	 * client-claimed discountVnd — a storefront caller cannot mint a
+	 * discount by posting a large preview amount or an invented code.
+	 */
+	promotions?: CommercePromotionsService;
+	/**
+	 * Price authority. When wired (production module), every line is
+	 * repriced from the catalog/storefront record — a client-claimed
+	 * unitPriceVnd never survives for a product the tenant sells.
+	 * Lines no authority can price stay in the cart flagged
+	 * priceSource "manual" and are refused at public checkout.
+	 */
+	priceAuthority?: CommercePriceAuthority;
 	/** Clock seam for tests; defaults to Date.now. */
 	now?: () => number;
 }
@@ -223,6 +241,29 @@ export class CommerceCartService {
 		for (const item of cart.items) {
 			item.lineTotalVnd = item.unitPriceVnd * item.quantity;
 		}
+		if (this.deps.promotions && cart.couponCode) {
+			// Keep the preview honest as lines change: a percent coupon
+			// tracks the new subtotal, and a coupon that no longer
+			// applies (min subtotal, exhausted, expired) drops off
+			// instead of discounting at its stale amount.
+			const subtotalVnd = cart.items.reduce(
+				(sum, item) => sum + item.lineTotalVnd,
+				0,
+			);
+			try {
+				cart.couponDiscountVnd =
+					subtotalVnd === 0
+						? 0
+						: this.deps.promotions.validateCoupon(cart.tenantId, {
+								code: cart.couponCode,
+								subtotalVnd,
+								customerKey: cart.customerId,
+							}).discountVnd;
+			} catch {
+				cart.couponCode = undefined;
+				cart.couponDiscountVnd = 0;
+			}
+		}
 		cart.totals = computeCartTotals(cart.items, cart.couponDiscountVnd);
 		return cart;
 	}
@@ -233,6 +274,25 @@ export class CommerceCartService {
 		cart.updatedAt = now;
 		this.refresh(cart);
 		this.store.update(cart);
+	}
+
+	/**
+	 * Reprice parsed lines through the authority (manual allowed in
+	 * the cart, flagged). No authority wired = legacy snapshot.
+	 */
+	private async resolvePrices(
+		tenant: string,
+		lines: Array<NonNullable<ReturnType<typeof parseItemInput>>>,
+	): Promise<void> {
+		if (!this.deps.priceAuthority) return;
+		for (const line of lines) {
+			const resolved = await this.deps.priceAuthority.resolveItemPrice(
+				tenant,
+				line,
+				{ allowManual: true },
+			);
+			applyResolvedPrice(line, resolved);
+		}
 	}
 
 	private requireCart(tenantId: string, cartId: string): Cart {
@@ -271,11 +331,11 @@ export class CommerceCartService {
 
 	// ── Lifecycle ──────────────────────────────────────────────────────
 
-	createCart(
+	async createCart(
 		tenantId: string,
 		input: CreateCartInput = {},
 		options: CallOptions = {},
-	): Cart {
+	): Promise<Cart> {
 		const tenant = tenantKey(tenantId);
 		const v = new FieldValidator();
 		let customerId: string | undefined;
@@ -305,6 +365,12 @@ export class CommerceCartService {
 			}
 		}
 		v.throwIfInvalid();
+		await this.resolvePrices(
+			tenant,
+			parsedItems.filter(
+				(item): item is NonNullable<typeof item> => item !== undefined,
+			),
+		);
 
 		// A signed-in customer keeps one active cart: reuse it instead of
 		// scattering lines across duplicates (Botble behaviour).
@@ -366,7 +432,7 @@ export class CommerceCartService {
 		tenantId: string,
 		customerId: string,
 		options: CallOptions = {},
-	): Cart {
+	): Promise<Cart> {
 		return this.createCart(tenantId, { customerId }, options);
 	}
 
@@ -391,6 +457,8 @@ export class CommerceCartService {
 			existing.sku = parsed.sku;
 			existing.name = parsed.name;
 			existing.unitPriceVnd = parsed.unitPriceVnd;
+			existing.priceSource = parsed.priceSource;
+			existing.flashSaleId = parsed.flashSaleId;
 			existing.imageUrl = parsed.imageUrl ?? existing.imageUrl;
 			existing.updatedAt = now;
 			return existing;
@@ -413,12 +481,12 @@ export class CommerceCartService {
 		return item;
 	}
 
-	addItem(
+	async addItem(
 		tenantId: string,
 		cartId: string,
 		input: CartItemInput,
 		options: CallOptions & { accessToken?: string } = {},
-	): Cart {
+	): Promise<Cart> {
 		const cart = options.accessToken
 			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
 			: this.requireCart(tenantId, cartId);
@@ -426,6 +494,7 @@ export class CommerceCartService {
 		const v = new FieldValidator();
 		const parsed = parseItemInput(input, "item", v);
 		v.throwIfInvalid();
+		await this.resolvePrices(cart.tenantId, [parsed!]);
 		this.mergeLine(cart, parsed!);
 		if (cart.status === "abandoned") this.reactivate(cart);
 		this.touch(cart);
@@ -536,6 +605,22 @@ export class CommerceCartService {
 			);
 		}
 		v.throwIfInvalid();
+		if (this.deps.promotions) {
+			// The coupon engine is the authority: unknown/expired/
+			// exhausted codes throw, and the stored preview is the
+			// recomputed discount, never the client's claim.
+			this.refresh(cart);
+			const validation = this.deps.promotions.validateCoupon(
+				tenantKey(tenantId),
+				{
+					code: couponCode!,
+					subtotalVnd: cart.totals.subtotalVnd,
+					customerKey: cart.customerId,
+				},
+			);
+			discountVnd = validation.discountVnd;
+			couponCode = validation.code;
+		}
 		cart.couponCode = couponCode;
 		// Preview is capped at the subtotal by computeCartTotals.
 		cart.couponDiscountVnd = discountVnd!;
@@ -569,12 +654,12 @@ export class CommerceCartService {
 	 * the same product+variant sum quantities; the guest cart is closed
 	 * as `merged` and can no longer be mutated.
 	 */
-	mergeGuestCart(
+	async mergeGuestCart(
 		tenantId: string,
 		guestCartId: string,
 		customerId: string,
 		options: CallOptions & { accessToken?: string } = {},
-	): Cart {
+	): Promise<Cart> {
 		const guest = options.accessToken
 			? this.requireOwnedCart(tenantId, guestCartId, options.accessToken)
 			: this.requireCart(tenantId, guestCartId);
@@ -593,22 +678,28 @@ export class CommerceCartService {
 				409,
 			);
 		}
-		const target = this.createCart(
+		const target = await this.createCart(
 			tenantId,
 			{ customerId: parsedCustomerId },
 			options,
 		);
 		if (target.id === guest.id) return target;
-		for (const item of guest.items) {
-			this.mergeLine(target, {
-				productId: item.productId,
-				variantId: item.variantId,
-				sku: item.sku,
-				name: item.name,
-				unitPriceVnd: item.unitPriceVnd,
-				quantity: item.quantity,
-				imageUrl: item.imageUrl,
-			});
+		// Reprice on merge: a guest line priced before a catalog change
+		// (or flagged manual) is re-resolved, never carried stale.
+		const guestLines = guest.items.map((item) => ({
+			productId: item.productId,
+			variantId: item.variantId,
+			sku: item.sku,
+			name: item.name,
+			unitPriceVnd: item.unitPriceVnd,
+			quantity: item.quantity,
+			imageUrl: item.imageUrl,
+			priceSource: item.priceSource,
+			flashSaleId: item.flashSaleId,
+		}));
+		await this.resolvePrices(guest.tenantId, guestLines);
+		for (const line of guestLines) {
+			this.mergeLine(target, line);
 		}
 		if (!target.couponCode && guest.couponCode) {
 			target.couponCode = guest.couponCode;

@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
+import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryAccountingStore } from "./application/accounting-store";
 import { AccountingService } from "./application/accounting.service";
@@ -11,7 +13,7 @@ import { AccountingController } from "./presentation/http/accounting.controller"
  * service with an OutboxStore (see the POS checkout orchestration).
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [SharedOutboxModule, AuditActivityModule],
 	controllers: [AccountingController],
 	providers: [
 		{
@@ -24,9 +26,12 @@ import { AccountingController } from "./presentation/http/accounting.controller"
 		},
 		{
 			provide: AccountingService,
-			inject: [InMemoryAccountingStore, AuditStore],
-			useFactory: (store: InMemoryAccountingStore, audit: AuditStore) =>
-				new AccountingService(store, { audit }),
+			inject: [InMemoryAccountingStore, AuditStore, OutboxStore],
+			useFactory: (
+				store: InMemoryAccountingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+			) => new AccountingService(store, { audit, outbox }),
 		},
 	],
 	exports: [AccountingService, InMemoryAccountingStore],

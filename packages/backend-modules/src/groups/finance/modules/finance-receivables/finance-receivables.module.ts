@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { AccountingModule } from "../accounting/accounting.module";
 import { AccountingService } from "../accounting/application/accounting.service";
@@ -16,7 +17,7 @@ import { FinanceReceivablesController } from "./presentation/http/finance-receiv
  * pur.goods-received and b2b.invoice-issued build the subledger.
  */
 @Module({
-	imports: [AuditActivityModule, AccountingModule],
+	imports: [SharedOutboxModule, AuditActivityModule, AccountingModule],
 	controllers: [FinanceReceivablesController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { FinanceReceivablesController } from "./presentation/http/finance-receiv
 				registerPersistentStore(
 					"finance-receivables:InMemoryFinanceReceivablesStore",
 					new InMemoryFinanceReceivablesStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"finance-receivables:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -48,12 +41,15 @@ import { FinanceReceivablesController } from "./presentation/http/finance-receiv
 				audit: AuditStore,
 				outbox: OutboxStore,
 				accounting: AccountingService,
-			) =>
-				new FinanceReceivablesService(store, {
+			) => {
+				const service = new FinanceReceivablesService(store, {
 					audit,
 					outbox,
 					accounting,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [FinanceReceivablesService, InMemoryFinanceReceivablesStore],

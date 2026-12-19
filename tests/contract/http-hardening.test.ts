@@ -321,12 +321,16 @@ test("rate limit: forwarded-for is only trusted when configured", () => {
 		clientIp(req as never, resolveHttpHardeningConfig({})),
 		"10.0.0.1",
 	);
+	// With trust-proxy, the LAST XFF entry wins: our nginx appends
+	// the real client ($proxy_add_x_forwarded_for after
+	// real_ip_recursive); earlier entries are client-claimed and
+	// rotating them must not escape the rate-limit bucket.
 	assert.equal(
 		clientIp(
 			req as never,
 			resolveHttpHardeningConfig({ API_TRUST_PROXY: "true" }),
 		),
-		"203.0.113.1",
+		"10.0.0.2",
 	);
 });
 

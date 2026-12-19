@@ -76,10 +76,7 @@ export class CommerceShippingTaxController {
 	// ── Zones ─────────────────────────────────────────────────────────
 
 	@Post("zones")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async createZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: WithActor<ShippingZoneInput>,
@@ -114,10 +111,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Patch("zones/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async updateZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,
@@ -131,10 +125,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Delete("zones/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async deleteZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,
@@ -145,10 +136,7 @@ export class CommerceShippingTaxController {
 	// ── Methods ───────────────────────────────────────────────────────
 
 	@Post("methods")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async createMethod(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: WithActor<ShippingMethodInput>,
@@ -186,10 +174,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Patch("methods/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async updateMethod(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,
@@ -203,10 +188,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Delete("methods/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async deleteMethod(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,
@@ -217,10 +199,7 @@ export class CommerceShippingTaxController {
 	// ── Tax classes ───────────────────────────────────────────────────
 
 	@Post("tax-classes")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async createTaxClass(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: WithActor<TaxClassInput>,
@@ -255,10 +234,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Patch("tax-classes/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async updateTaxClass(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,
@@ -272,10 +248,7 @@ export class CommerceShippingTaxController {
 	}
 
 	@Delete("tax-classes/:id")
-	@SetMetadata(
-		COMMERCE_SHIPPING_TAX_PERMISSION,
-		"commerce-shipping-tax.manage",
-	)
+	@SetMetadata(COMMERCE_SHIPPING_TAX_PERMISSION, "commerce-shipping-tax.manage")
 	async deleteTaxClass(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("id") id: string,

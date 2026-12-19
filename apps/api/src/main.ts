@@ -28,7 +28,13 @@ async function bootstrap() {
 		set(setting: string, value: unknown): void;
 	};
 	expressApp.disable("x-powered-by");
-	if (hardening.trustProxy) expressApp.set("trust proxy", true);
+	// Exactly one trusted hop (our nginx): req.ip then resolves to
+	// the last X-Forwarded-For entry — the real client our proxy
+	// appended — instead of the leftmost, client-claimed entry
+	// that `trust proxy: true` would honour (rate-limit and
+	// public-form IP buckets were spoofable by rotating a fake
+	// XFF prefix).
+	if (hardening.trustProxy) expressApp.set("trust proxy", 1);
 	// Order matters: request id + security headers first (every
 	// response carries them, errors included), then the public/auth
 	// rate limit, then bounded JSON parsing ahead of routing.

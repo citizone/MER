@@ -788,6 +788,58 @@ export class CatalogInventoryService {
         );
     }
 
+    /**
+     * Pre-flight for multi-line issues (B2B delivery, POS basket):
+     * throws exactly what issueStock would throw for this SKU —
+     * insufficient available, or only expired lots left — without
+     * moving stock, so callers can validate every line before the
+     * first one is issued and never deliver half an order.
+     */
+    assertSellable(
+        tenantId: string,
+        warehouseId: string,
+        sku: string,
+        quantityInput: number,
+    ): StockBalance {
+        const quantity = assertPositiveQuantity(quantityInput);
+        const balance = this.getBalance(tenantId, warehouseId, sku);
+        if (balance.available < quantity) {
+            throw new ApiError(
+                "INSUFFICIENT_STOCK",
+                `Not enough available stock for SKU ${balance.sku}`,
+                409,
+                {
+                    sku: balance.sku,
+                    warehouseId,
+                    available: balance.available,
+                    requested: quantity,
+                },
+            );
+        }
+        const expired = this.expiredLotQuantity(
+            tenantId,
+            warehouseId,
+            balance.sku,
+            Date.now(),
+        );
+        if (expired > 0 && quantity > balance.available - expired) {
+            throw new ApiError(
+                "STOCK_EXPIRED",
+                `Available stock for SKU ${balance.sku} includes ${expired} expired unit(s) that cannot be sold`,
+                409,
+                {
+                    sku: balance.sku,
+                    warehouseId,
+                    available: balance.available,
+                    expiredQuantity: expired,
+                    sellableQuantity: balance.available - expired,
+                    requested: quantity,
+                },
+            );
+        }
+        return balance;
+    }
+
     issueStock(
         tenantId: string,
         input: MovementInput,
@@ -857,14 +909,18 @@ export class CatalogInventoryService {
         }
         assertNonEmptyString(input.reason, "reason");
         const balance = this.getBalance(tenantId, input.warehouseId, input.sku);
-        if (balance.onHand + input.delta < 0) {
+        // Reserved stock is promised to orders: an adjustment may not
+        // pull on-hand below the reserved quantity either, or
+        // `available` goes negative while reservations still stand.
+        if (balance.onHand + input.delta < balance.reserved) {
             throw new ApiError(
                 "INSUFFICIENT_STOCK",
-                "Adjustment would drive on-hand stock below zero",
+                "Adjustment would drive available stock below zero",
                 409,
                 {
                     sku: balance.sku,
                     onHand: balance.onHand,
+                    reserved: balance.reserved,
                     delta: input.delta,
                 },
             );
@@ -1546,6 +1602,7 @@ export class CatalogInventoryService {
                     },
                 });
             }
+            void this.deps.outbox.dispatchPending();
         }
     }
 }

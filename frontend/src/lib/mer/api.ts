@@ -380,13 +380,20 @@ export async function merPage<T>(
   });
   const meta: any = (response as any).meta ?? {};
   const pagination = meta.pagination ?? meta;
-  const items: T[] = Array.isArray(response.data) ? response.data : [];
-  const total = pagination.total ?? items.length;
+  // Two list shapes exist: envelope meta + array data (ARCH-03), and
+  // commerce-style data = { items, total, page, pageSize }.
+  const raw: any = response.data;
+  const items: T[] = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.items)
+      ? raw.items
+      : [];
+  const total = pagination.total ?? raw?.total ?? items.length;
   return {
     items,
     total,
-    page: pagination.page ?? page,
-    pageSize: pagination.pageSize ?? pageSize,
+    page: pagination.page ?? raw?.page ?? page,
+    pageSize: pagination.pageSize ?? raw?.pageSize ?? pageSize,
     totalPages:
       pagination.totalPages ??
       (total > 0 ? Math.ceil(total / (pagination.pageSize ?? pageSize)) : 0),

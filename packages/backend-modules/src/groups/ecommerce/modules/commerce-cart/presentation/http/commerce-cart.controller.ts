@@ -44,7 +44,7 @@ export class CommerceCartController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CreateCartInput,
 	) {
-		return { data: this.carts.createCart(orgId, body ?? {}) };
+		return { data: await this.carts.createCart(orgId, body ?? {}) };
 	}
 
 	@Get("carts/:cartId")
@@ -70,7 +70,7 @@ export class CommerceCartController {
 		@Body() body: CartItemInput,
 	) {
 		return {
-			data: this.carts.addItem(orgId, cartId, body, { accessToken }),
+			data: await this.carts.addItem(orgId, cartId, body, { accessToken }),
 		};
 	}
 
@@ -157,7 +157,7 @@ export class CommerceCartController {
 		@Body() body: { customerId: string },
 	) {
 		return {
-			data: this.carts.mergeGuestCart(orgId, cartId, body?.customerId, {
+			data: await this.carts.mergeGuestCart(orgId, cartId, body?.customerId, {
 				accessToken,
 			}),
 		};

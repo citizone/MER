@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
+import { CommerceOrdersModule } from "../commerce-orders/commerce-orders.module";
+import { CommerceOrdersService } from "../commerce-orders/application/commerce-orders.service";
 import { InMemoryCommerceReviewsStore } from "./application/commerce-reviews-store";
 import { CommerceReviewsService } from "./application/commerce-reviews.service";
 import { CommerceReviewsController } from "./presentation/http/commerce-reviews.controller";
@@ -12,7 +14,7 @@ import { CommerceReviewsController } from "./presentation/http/commerce-reviews.
  * registry so reviews and lists survive API restarts.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [AuditActivityModule, CommerceOrdersModule],
 	controllers: [CommerceReviewsController],
 	providers: [
 		{
@@ -25,11 +27,16 @@ import { CommerceReviewsController } from "./presentation/http/commerce-reviews.
 		},
 		{
 			provide: CommerceReviewsService,
-			inject: [InMemoryCommerceReviewsStore, AuditStore],
+			inject: [
+				InMemoryCommerceReviewsStore,
+				AuditStore,
+				CommerceOrdersService,
+			],
 			useFactory: (
 				store: InMemoryCommerceReviewsStore,
 				audit: AuditStore,
-			) => new CommerceReviewsService(store, { audit }),
+				orders: CommerceOrdersService,
+			) => new CommerceReviewsService(store, { audit, orders }),
 		},
 	],
 	exports: [CommerceReviewsService, InMemoryCommerceReviewsStore],

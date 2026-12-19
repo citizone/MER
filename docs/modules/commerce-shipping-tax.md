@@ -20,7 +20,7 @@ Cấu hình vận chuyển và thuế kiểu Botble cho checkout: vùng, phươn
 
 ## API
 
-**18 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**18 route**, base `/api/v1/orgs/:orgId/commerce-shipping-tax` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -62,7 +62,7 @@ Cấu hình vận chuyển và thuế kiểu Botble cho checkout: vùng, phươn
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-shipping-tax/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-shipping-tax/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-shipping-tax/`, `tests/frontend-api/modules/commerce-shipping-tax/`
 
 [← Mục lục tài liệu](../index.md)

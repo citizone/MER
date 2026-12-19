@@ -74,13 +74,25 @@ export function listBackendRoutes(): BackendRoute[] {
 	// Permission constant objects (e.g. PLATFORM_PERMISSIONS.tenantsRead)
 	// declared in domain files: resolve SetMetadata(KEY, CONST.key).
 	const permissionConstants = new Map<string, string>();
-	for (const file of walk(roots[0]!)) {
-		const src = readFileSync(file, "utf8");
-		for (const obj of src.matchAll(
-			/export const (\w+_PERMISSIONS)\s*=\s*\{([\s\S]*?)\}\s*as const/g,
-		)) {
-			for (const entry of obj[2]!.matchAll(/(\w+):\s*"([^"]+)"/g))
-				permissionConstants.set(`${obj[1]}.${entry[1]}`, entry[2]!);
+	// Bare string constants used as the permission value, e.g.
+	// @SetMetadata(PRODUCT_SEO_PERMISSION, PRODUCT_SEO_MANAGE) where
+	// PRODUCT_SEO_MANAGE = "product-seo.manage" in a permission.ts.
+	const bareConstants = new Map<string, string>();
+	for (const root of roots) {
+		for (const file of walk(root)) {
+			const src = readFileSync(file, "utf8");
+			for (const obj of src.matchAll(
+				/export const (\w+_PERMISSIONS)\s*=\s*\{([\s\S]*?)\}\s*as const/g,
+			)) {
+				for (const entry of obj[2]!.matchAll(/(\w+):\s*"([^"]+)"/g))
+					permissionConstants.set(`${obj[1]}.${entry[1]}`, entry[2]!);
+			}
+			for (const decl of src.matchAll(
+				/export const ([A-Z][A-Z0-9_]*)\s*=\s*"([^"]+)"/g,
+			)) {
+				if (!bareConstants.has(decl[1]!))
+					bareConstants.set(decl[1]!, decl[2]!);
+			}
 		}
 	}
 	const routes: BackendRoute[] = [];
@@ -96,8 +108,11 @@ export function listBackendRoutes(): BackendRoute[] {
 			const base = ctrl ? ctrl[1]! : "";
 			// Walk decorators in order, tracking permission/public metadata
 			// that applies to the next route decorator.
+			// Trailing comma allowed: prettier formats long declarations as
+			// @SetMetadata(\n KEY,\n "module.manage",\n) — missing that
+			// shape reported 50 permissioned routes as permissionless.
 			const tokenRe =
-				/@SetMetadata\(\s*([A-Z_0-9]+)(?:\s*,\s*(?:["'`]([^"'`]+)["'`]|(true|false)|([A-Z_0-9]+\.[A-Za-z]+)))?\s*\)|@Require[A-Za-z]*Permission\(\s*["'`]([^"'`]+)["'`]\s*\)|@(Get|Post|Put|Patch|Delete)\(\s*(?:["'`]([^"'`]*)["'`])?\s*\)/g;
+				/@SetMetadata\(\s*([A-Z_0-9]+)(?:\s*,\s*(?:["'`]([^"'`]+)["'`]|(true|false)|([A-Z_0-9]+\.[A-Za-z]+)|([A-Z][A-Z0-9_]+)))?\s*,?\s*\)|@Require[A-Za-z]*Permission\(\s*["'`]([^"'`]+)["'`]\s*,?\s*\)|@(Get|Post|Put|Patch|Delete)\(\s*(?:["'`]([^"'`]*)["'`])?\s*,?\s*\)/g;
 			// Decorator order in this codebase is @Get(...) then
 			// @SetMetadata(PERMISSION, "...") — metadata follows its route.
 			// Some controllers put metadata first; handle both by attaching
@@ -112,8 +127,9 @@ export function listBackendRoutes(): BackendRoute[] {
 				const declaredPermission =
 					m[2] ??
 					(m[4] ? permissionConstants.get(m[4]) : undefined) ??
-					m[5];
-				if (m[1] || m[5]) {
+					(m[5] ? bareConstants.get(m[5]) : undefined) ??
+					m[6];
+				if (m[1] || m[6]) {
 					const gap = src.slice(lastRouteEnd, m.index);
 					const sameBlock =
 						lastRoute !== null && !/[{};]/.test(gap) && gap.length < 400;
@@ -121,7 +137,7 @@ export function listBackendRoutes(): BackendRoute[] {
 						if (sameBlock) lastRoute!.publicRoute = true;
 						else pendingPublic = true;
 					} else if (
-						(m[5] || m[1]!.includes("PERMISSION")) &&
+						(m[6] || m[1]!.includes("PERMISSION")) &&
 						declaredPermission
 					) {
 						if (sameBlock && !lastRoute!.permission)
@@ -130,8 +146,8 @@ export function listBackendRoutes(): BackendRoute[] {
 					}
 					continue;
 				}
-				const method = m[6]!.toUpperCase();
-				const sub = m[7] ?? "";
+				const method = m[7]!.toUpperCase();
+				const sub = m[8] ?? "";
 				lastRoute = {
 					module,
 					method,

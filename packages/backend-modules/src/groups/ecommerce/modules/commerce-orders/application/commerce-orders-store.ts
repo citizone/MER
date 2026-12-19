@@ -70,10 +70,16 @@ export class InMemoryCommerceOrdersStore implements CommerceOrdersStore {
 		tenantId: string,
 		idempotencyKey: string,
 	): CommerceOrder | undefined {
+		// Prefer a live order: a checkout rollback cancels its order and
+		// a retry with the same key creates a fresh one, which must be
+		// the replay target from then on.
+		let cancelled: CommerceOrder | undefined;
 		for (const order of this.orders.get(orgKey(tenantId))?.values() ?? []) {
-			if (order.idempotencyKey === idempotencyKey) return clone(order);
+			if (order.idempotencyKey !== idempotencyKey) continue;
+			if (order.status !== "cancelled") return clone(order);
+			cancelled ??= order;
 		}
-		return undefined;
+		return cancelled ? clone(cancelled) : undefined;
 	}
 
 	listByTenant(tenantId: string): CommerceOrder[] {

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../../modules/customer-crm/customer-crm.module";
 import { CustomerCrmService } from "../../modules/customer-crm/application/customer-crm.service";
@@ -16,7 +17,7 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
  * shared AuditStore, campaign and flash-sale events go to the outbox.
  */
 @Module({
-	imports: [AuditActivityModule, CustomerCrmModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CustomerCrmModule],
 	controllers: [MarketingAutomationController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
 				registerPersistentStore(
 					"marketing-automation:InMemoryMarketingAutomationStore",
 					new InMemoryMarketingAutomationStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"marketing-automation:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -48,12 +41,15 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
 				audit: AuditStore,
 				outbox: OutboxStore,
 				crm: CustomerCrmService,
-			) =>
-				new MarketingAutomationService(store, {
+			) => {
+				const service = new MarketingAutomationService(store, {
 					audit,
 					outbox,
 					crm,
-				}),
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 		{
 			provide: MarketingUp26Service,

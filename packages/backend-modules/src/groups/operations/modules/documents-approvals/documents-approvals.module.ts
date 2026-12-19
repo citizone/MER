@@ -2,6 +2,10 @@ import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
+import {
+	UserAccountsModule,
+	UserAccountsService,
+} from "../../../system/modules/user-accounts/public";
 import { InMemoryDocumentsApprovalsStore } from "./application/documents-approvals-store";
 import { DocumentsApprovalsService } from "./application/documents-approvals.service";
 import { DocumentsUp26Service } from "./application/up26-p1.service";
@@ -14,7 +18,7 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
  * this module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [AuditActivityModule, UserAccountsModule],
 	controllers: [DocumentsApprovalsController],
 	providers: [
 		{
@@ -35,12 +39,19 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
 		},
 		{
 			provide: DocumentsApprovalsService,
-			inject: [InMemoryDocumentsApprovalsStore, AuditStore, OutboxStore],
+			inject: [
+				InMemoryDocumentsApprovalsStore,
+				AuditStore,
+				OutboxStore,
+				UserAccountsService,
+			],
 			useFactory: (
 				store: InMemoryDocumentsApprovalsStore,
 				audit: AuditStore,
 				outbox: OutboxStore,
-			) => new DocumentsApprovalsService(store, { audit, outbox }),
+				accounts: UserAccountsService,
+			) =>
+				new DocumentsApprovalsService(store, { audit, outbox, accounts }),
 		},
 		{
 			provide: DocumentsUp26Service,

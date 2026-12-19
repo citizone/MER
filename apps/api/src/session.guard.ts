@@ -113,6 +113,20 @@ export class SessionGuard implements CanActivate {
 		@Inject(Reflector) private readonly reflector: Reflector,
 	) {}
 	async canActivate(ctx: ExecutionContext) {
+		const req = ctx.switchToHttp().getRequest<{
+			headers: { authorization?: string; "x-actor-id"?: string };
+			params: { orgId?: string };
+			method?: string;
+			url?: string;
+			originalUrl?: string;
+		}>();
+		// Never trust a client-supplied actor identity: it is only
+		// set below, from the authenticated session row. This strip
+		// runs BEFORE every exemption — public/health handlers and
+		// the actor-identity interceptor must never see a spoofed
+		// x-actor-id / x-actor-permissions header.
+		delete req.headers["x-actor-id"];
+		delete (req.headers as Record<string, unknown>)["x-actor-permissions"];
 		if (
 			ctx.getClass() === HealthController ||
 			ctx.getClass() === PublicSeoController
@@ -123,28 +137,14 @@ export class SessionGuard implements CanActivate {
 		// before any session can exist, so they are exempted by
 		// metadata. The handlers themselves keep their issuance gates
 		// (credential check, MFA enrolment) in the service layer.
+		// Handler-level only: a class-level PUBLIC_ROUTE is NOT
+		// honoured, so one decorator cannot open a whole controller.
 		if (this.reflector.get<boolean>(PUBLIC_ROUTE, ctx.getHandler()))
 			return true;
-		const req = ctx.switchToHttp().getRequest<{
-			headers: { authorization?: string; "x-actor-id"?: string };
-			params: { orgId?: string };
-			method?: string;
-			url?: string;
-			originalUrl?: string;
-		}>();
-		// Never trust a client-supplied actor identity: it is only
-		// set below, from the authenticated session row.
-		delete req.headers["x-actor-id"];
-		delete (req.headers as Record<string, unknown>)["x-actor-permissions"];
 		const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
 			req.headers.authorization ?? "",
 		)?.[1];
 		if (!token) throw new UnauthorizedException();
-		const permission = this.reflector.get<string>(
-			PRODUCT_LIST_PERMISSION,
-			ctx.getHandler(),
-		);
-		if (!permission) throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		const rows = await this.db.query<
 			{
 				tenant_id: string;
@@ -155,8 +155,24 @@ export class SessionGuard implements CanActivate {
 			"SELECT tenant_id, account_id, permissions FROM api_sessions WHERE token_hash = $1 AND expires_at > now()",
 			[createHash("sha256").update(token).digest("hex")],
 		);
-		const session = rows[0];
-		if (!session) throw new UnauthorizedException();
+		const row = rows[0];
+		if (!row) throw new UnauthorizedException();
+		// A corrupt session row must degrade to "no permissions"
+		// (403 below), never crash the guard into a 500.
+		const session = {
+			...row,
+			permissions: Array.isArray(row.permissions)
+				? row.permissions.filter(
+						(permission): permission is string =>
+							typeof permission === "string",
+					)
+				: [],
+		};
+		// orgId is a UUID: normalise case once here so the handler's
+		// tenant key always matches the session tenant (an uppercase
+		// orgId must not address a shadow tenant namespace).
+		if (typeof req.params.orgId === "string")
+			req.params.orgId = req.params.orgId.toLowerCase();
 		// Public demo read-only enforcement (backend, not UI hiding):
 		// a session carrying the demo marker permission — or any
 		// session inside the reserved demo tenant — may only read.
@@ -195,6 +211,19 @@ export class SessionGuard implements CanActivate {
 			if (session.account_id) req.headers["x-actor-id"] = session.account_id;
 			return true;
 		}
+		// Fail-closed permission gate: a route that declares no
+		// permission metadata (handler or controller class) is
+		// refused for EVERY session, super-admin included — a new
+		// module that forgets the decorator must not silently open
+		// an RBAC hole. Checked after session validation so an
+		// invalid token answers 401, not a metadata-leaking 403.
+		// Non-string metadata (a module typo) is likewise a clean
+		// 403, never a TypeError 500.
+		const permission =
+			this.reflector.get<unknown>(PRODUCT_LIST_PERMISSION, ctx.getHandler()) ??
+			this.reflector.get<unknown>(PRODUCT_LIST_PERMISSION, ctx.getClass());
+		if (typeof permission !== "string" || permission.length === 0)
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
 		// Stamp the session's permission set for handlers that re-check
 		// it in the service layer (platform-admin): the value comes

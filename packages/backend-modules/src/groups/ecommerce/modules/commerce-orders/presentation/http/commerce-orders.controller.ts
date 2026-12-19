@@ -52,8 +52,12 @@ export class CommerceOrdersController {
 		@Body() body: CreateOrderInput & { actorId?: string },
 	) {
 		return {
-			data: this.orders.createOrder(orgId, body, {
+			// Staff/manual order (commerce-orders.manage): lines the
+			// price authority cannot price keep their declared price,
+			// flagged manual; catalog lines are still server-priced.
+			data: await this.orders.createOrder(orgId, body, {
 				actorId: body?.actorId,
+				allowManualPrice: true,
 			}),
 		};
 	}

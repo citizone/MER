@@ -25,6 +25,18 @@ import type { DocumentsApprovalsStore } from "./documents-approvals-store";
 export interface DocumentsApprovalsServiceDeps {
 	audit?: AuditStore;
 	outbox?: OutboxStore;
+	/**
+	 * Account lookup (user-accounts) used to refuse approval steps naming
+	 * a non-existent / cross-tenant / suspended approver account, which
+	 * would strand the workflow forever. Optional so service-level hosts
+	 * without user-accounts keep the legacy free-form approver ids.
+	 */
+	accounts?: {
+		getAccount(
+			tenantId: string,
+			accountId: string,
+		): { status: string };
+	};
 }
 
 export interface CallOptions {
@@ -298,6 +310,43 @@ export class DocumentsApprovalsService {
 				status: "pending" as const,
 			};
 		});
+		// Approver account ids are UUIDs (the admin UI sends account ids);
+		// a UUID that is not an active/invited account of this tenant can
+		// never decide, so the workflow would be stranded. Legacy
+		// free-form ids (seed/role-only flows) are left untouched.
+		if (this.deps.accounts) {
+			const uuid =
+				/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+			const fields: { field: string; code: string; message: string }[] = [];
+			steps.forEach((step, index) => {
+				if (!step.approverId || !uuid.test(step.approverId)) return;
+				let status: string | undefined;
+				try {
+					status = this.deps.accounts!.getAccount(
+						tenantId,
+						step.approverId,
+					).status;
+				} catch {
+					status = undefined;
+				}
+				if (status !== "active" && status !== "invited") {
+					fields.push({
+						field: `steps[${index}].approverId`,
+						code: "NOT_FOUND",
+						message:
+							"approverId must be an active account of this organisation",
+					});
+				}
+			});
+			if (fields.length > 0) {
+				throw new ApiError(
+					"VALIDATION_FAILED",
+					"Approval steps reference unknown approvers",
+					400,
+					{ fields },
+				);
+			}
+		}
 		const now = Date.now();
 		const workflow: ApprovalWorkflow = {
 			id: randomUUID(),

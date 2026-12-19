@@ -351,12 +351,13 @@ export class ProductSeoService {
 			!price ||
 			typeof price !== "object" ||
 			typeof price.amount !== "number" ||
-			!Number.isFinite(price.amount) ||
-			price.amount < 0
+			!Number.isInteger(price.amount) ||
+			price.amount < 0 ||
+			price.amount > 1_000_000_000_000
 		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
-				"price.amount must be a non-negative number",
+				"price.amount must be a non-negative integer amount (VND)",
 				400,
 			);
 		}
@@ -374,6 +375,31 @@ export class ProductSeoService {
 			);
 		}
 		const images = this.optionalImages(body.images);
+		// Relation integrity: assigned categories/tags must exist in
+		// this tenant — an orphan or cross-tenant id would publish a
+		// product into a category page that does not exist here.
+		const categoryIds = this.optionalIdList(body.categoryIds, "categoryIds");
+		for (const categoryId of categoryIds) {
+			if (!this.categories.getById(tenantId, categoryId)) {
+				throw new ApiError(
+					"CATEGORY_NOT_FOUND",
+					`Category ${categoryId} does not exist in this tenant`,
+					400,
+					{ categoryId },
+				);
+			}
+		}
+		const tagIds = this.optionalIdList(body.tagIds, "tagIds");
+		for (const tagId of tagIds) {
+			if (!this.tags.getById(tenantId, tagId)) {
+				throw new ApiError(
+					"TAG_NOT_FOUND",
+					`Tag ${tagId} does not exist in this tenant`,
+					400,
+					{ tagId },
+				);
+			}
+		}
 		const existing = this.products
 			.listByTenant(tenantId)
 			.find((product) => product.catalogProductId === catalogProductId);
@@ -408,8 +434,8 @@ export class ProductSeoService {
 			sku,
 			price: { amount: price.amount, currency },
 			availability,
-			categoryIds: this.optionalIdList(body.categoryIds, "categoryIds"),
-			tagIds: this.optionalIdList(body.tagIds, "tagIds"),
+			categoryIds,
+			tagIds,
 			rating: existing?.rating,
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
@@ -517,6 +543,17 @@ export class ProductSeoService {
 			);
 		}
 		this.categories.delete(tenantId, categoryId);
+		// Unlink (set-null) instead of leaving orphan references on
+		// published products.
+		for (const product of this.products.listByTenant(tenantId)) {
+			if (product.categoryIds.includes(categoryId)) {
+				product.categoryIds = product.categoryIds.filter(
+					(entry) => entry !== categoryId,
+				);
+				product.updatedAt = this.now();
+				this.products.upsert(product);
+			}
+		}
 	}
 
 	createTag(tenantId: string, input: TagInput): Tag {
@@ -567,6 +604,15 @@ export class ProductSeoService {
 			throw new ApiError("NOT_FOUND", "Tag not found", 404);
 		}
 		this.tags.delete(tenantId, tagId);
+		for (const product of this.products.listByTenant(tenantId)) {
+			if (product.tagIds.includes(tagId)) {
+				product.tagIds = product.tagIds.filter(
+					(entry) => entry !== tagId,
+				);
+				product.updatedAt = this.now();
+				this.products.upsert(product);
+			}
+		}
 	}
 
 	getTagOverview(tenantId: string, tagId: string): TagOverview {

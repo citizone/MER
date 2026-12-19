@@ -61,6 +61,16 @@ export interface OrderItem {
 	quantity: number;
 	imageUrl?: string;
 	lineTotalVnd: number;
+	/** Server price authority that priced this line (see commerce-cart). */
+	priceSource?: "catalog" | "storefront" | "flash-sale" | "manual";
+	flashSaleId?: string;
+}
+
+/** One warehouse slice of the stock reserved for an order. */
+export interface OrderStockReservation {
+	warehouseId: string;
+	sku: string;
+	quantity: number;
 }
 
 export interface OrderCustomer {
@@ -154,6 +164,13 @@ export interface CommerceOrder {
 	paidAmountVnd: number;
 	/** Amount refunded so far (from commerce-transactions), integer VND. */
 	refundedAmountVnd: number;
+	/**
+	 * Stock reserved in catalog-inventory for this order (only SKUs the
+	 * tenant tracks there; untracked SKUs reserve nothing). Released
+	 * back on cancel/return; stockReleasedAt marks that release.
+	 */
+	stockReservations?: OrderStockReservation[];
+	stockReleasedAt?: number;
 	/** Source cart / checkout session, when placed through checkout. */
 	cartId?: string;
 	checkoutSessionId?: string;

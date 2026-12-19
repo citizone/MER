@@ -222,6 +222,7 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 
 | Tài liệu | Dùng khi nào |
 | --- | --- |
+| [api-test-coverage.md](api-test-coverage.md) | API test coverage matrix |
 | [runbooks/public-demo-admin.md](runbooks/public-demo-admin.md) | Public read-only admin demo — vào 1 chạm, không mật khẩu |
 | [seo-ahrefs-audit.md](seo-ahrefs-audit.md) | Audit SEO theo Ahrefs Site Audit (mercms.shop) |
 

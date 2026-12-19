@@ -226,9 +226,15 @@ test("public routes stay within the audited allowlist", () => {
 	const root = join(process.cwd(), "packages/backend-modules/src");
 	// Audited public surface: storefront SEO, headless (api-key),
 	// site resolve, pre-auth chain, payment webhooks/IPN
-	// (signature-verified before any state change) and mer-platform
-	// published-content delivery (no drafts/tenant identity).
+	// (signature-verified before any state change), mer-platform
+	// published-content delivery (no drafts/tenant identity) and
+	// guest commerce (cart/checkout/order-tracking, access-token
+	// scoped and per-IP rate limited — see http-hardening
+	// GUEST_COMMERCE_SEGMENT).
 	const allowed = new Set([
+		"groups/ecommerce/modules/commerce-cart/presentation/http/commerce-cart.controller.ts",
+		"groups/ecommerce/modules/commerce-checkout/presentation/http/commerce-checkout.controller.ts",
+		"groups/ecommerce/modules/commerce-orders/presentation/http/commerce-orders.controller.ts",
 		"groups/ecommerce/modules/product-seo/presentation/http/public-seo.controller.ts",
 		"groups/finance/modules/bank-qr-payments/presentation/http/bank-qr-payments.controller.ts",
 		"groups/finance/modules/payment-gateways/presentation/http/payment-gateways.controller.ts",

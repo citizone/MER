@@ -204,7 +204,7 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
           {rows.length === 0 ? (
             <p className="text-muted fs-13">{t("mer.optionsTaxonomy.empty")}</p>
           ) : (
-            <Table size="sm" className="align-middle">
+            <Table responsive size="sm" className="align-middle">
               <tbody>
                 {rows.map(item => (
                   <tr key={item.id}>
@@ -375,7 +375,7 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
           {visibleOptions.length === 0 ? (
             <p className="text-muted fs-13">{t("mer.optionsTaxonomy.empty")}</p>
           ) : (
-            <Table size="sm" className="align-middle">
+            <Table responsive size="sm" className="align-middle">
               <thead>
                 <tr>
                   <th>{t("mer.optionsTaxonomy.name")}</th>

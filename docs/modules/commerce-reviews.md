@@ -20,7 +20,7 @@
 
 ## API
 
-**17 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**17 route**, base `/api/v1/orgs/:orgId/commerce-reviews` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -60,7 +60,7 @@
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-reviews/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-reviews/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-reviews/`, `tests/frontend-api/modules/commerce-reviews/`
 
 [← Mục lục tài liệu](../index.md)

@@ -214,6 +214,20 @@ export class ProductPimService {
 		options: CallOptions = {},
 	): AttributeSet {
 		const set = this.getAttributeSet(tenantId, setId);
+		if (patch.name !== undefined) {
+			const name = assertNonEmptyString(patch.name, "name");
+			const duplicate = this.store
+				.listAttributeSets(tenantId)
+				.find((entry) => entry.name === name && entry.id !== setId);
+			if (duplicate) {
+				throw new ApiError(
+					"ATTRIBUTE_SET_NAME_TAKEN",
+					`An attribute set named ${name} already exists`,
+					409,
+					{ name },
+				);
+			}
+		}
 		if (patch.attributes !== undefined) {
 			this.assertAttributeDefinitions(patch.attributes);
 		}

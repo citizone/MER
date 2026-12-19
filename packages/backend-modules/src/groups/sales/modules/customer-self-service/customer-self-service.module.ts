@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { OmnichannelModule } from "../../../ecommerce/modules/omnichannel/omnichannel.module";
 import { OmnichannelService } from "../../../ecommerce/modules/omnichannel/application/omnichannel.service";
 import { ServicesBookingModule } from "../../../industry/modules/services-booking/services-booking.module";
@@ -32,6 +33,7 @@ import { Up26SelfServiceService } from "./application/up26-self-service.service"
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		CustomerCrmModule,
 		PosSalesModule,
@@ -49,14 +51,6 @@ import { Up26SelfServiceService } from "./application/up26-self-service.service"
 				registerPersistentStore(
 					"customer-self-service:InMemoryCustomerSelfServiceStore",
 					new InMemoryCustomerSelfServiceStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"customer-self-service:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

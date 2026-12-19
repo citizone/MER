@@ -32,10 +32,7 @@ export class CommerceTransactionsController {
 	) {}
 
 	@Post("transactions")
-	@SetMetadata(
-		COMMERCE_TRANSACTIONS_PERMISSION,
-		"commerce-transactions.manage",
-	)
+	@SetMetadata(COMMERCE_TRANSACTIONS_PERMISSION, "commerce-transactions.manage")
 	async record(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: RecordTransactionInput & { actorId?: string },
@@ -109,10 +106,7 @@ export class CommerceTransactionsController {
 	}
 
 	@Post("orders/:orderId/cod-collection")
-	@SetMetadata(
-		COMMERCE_TRANSACTIONS_PERMISSION,
-		"commerce-transactions.manage",
-	)
+	@SetMetadata(COMMERCE_TRANSACTIONS_PERMISSION, "commerce-transactions.manage")
 	async recordCodCollection(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
@@ -139,10 +133,7 @@ export class CommerceTransactionsController {
 	}
 
 	@Post("orders/:orderId/refunds")
-	@SetMetadata(
-		COMMERCE_TRANSACTIONS_PERMISSION,
-		"commerce-transactions.manage",
-	)
+	@SetMetadata(COMMERCE_TRANSACTIONS_PERMISSION, "commerce-transactions.manage")
 	async refund(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
@@ -165,10 +156,7 @@ export class CommerceTransactionsController {
 	}
 
 	@Patch("transactions/:transactionId/status")
-	@SetMetadata(
-		COMMERCE_TRANSACTIONS_PERMISSION,
-		"commerce-transactions.manage",
-	)
+	@SetMetadata(COMMERCE_TRANSACTIONS_PERMISSION, "commerce-transactions.manage")
 	async updateStatus(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
@@ -190,10 +178,7 @@ export class CommerceTransactionsController {
 	}
 
 	@Post("transactions/:transactionId/reconcile")
-	@SetMetadata(
-		COMMERCE_TRANSACTIONS_PERMISSION,
-		"commerce-transactions.manage",
-	)
+	@SetMetadata(COMMERCE_TRANSACTIONS_PERMISSION, "commerce-transactions.manage")
 	async reconcile(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,

@@ -16,13 +16,19 @@ import { Observable } from "rxjs";
  * the real account from the Bearer token and stamps it into the
  * `x-actor-id` header (deleting any client-supplied value first).
  *
- * This interceptor runs after the guard: whenever the guard stamped
- * an actor, it overwrites `body.actorId` with that identity, so the
- * body can never impersonate another account. Requests without a
- * stamped actor (public routes, account-less API sessions) keep
- * their body untouched — those routes do not rely on actorId for
- * authorization, and changing them here would break legitimate
- * pre-auth flows.
+ * This interceptor runs after the guard:
+ *  - stamped actor present: `body.actorId` is overwritten with the
+ *    session identity, so the body can never impersonate another
+ *    account (`actor_id` alias is removed for the same reason);
+ *  - no bearer token at all (public/guest route): a guest-supplied
+ *    `actorId` is pure attribution spoofing — guest checkout, order
+ *    tracking and public forms have no actor — so it is stripped
+ *    before the handler runs;
+ *  - bearer token but no stamp (legacy account-less API session):
+ *    body kept untouched, those routes do not rely on actorId for
+ *    authorization (high-risk actions require the stamp via
+ *    requireSessionActor) and changing them would break the
+ *    pre-existing attribution flow.
  */
 @Injectable()
 export class ActorIdentityInterceptor implements NestInterceptor {
@@ -31,15 +37,20 @@ export class ActorIdentityInterceptor implements NestInterceptor {
 			headers: Record<string, string | string[] | undefined>;
 			body?: unknown;
 		}>();
-		const actorId = request.headers["x-actor-id"];
 		if (
-			typeof actorId === "string" &&
-			actorId.length > 0 &&
 			request.body !== null &&
 			typeof request.body === "object" &&
 			!Array.isArray(request.body)
 		) {
-			(request.body as Record<string, unknown>).actorId = actorId;
+			const body = request.body as Record<string, unknown>;
+			const actorId = request.headers["x-actor-id"];
+			if (typeof actorId === "string" && actorId.length > 0) {
+				body.actorId = actorId;
+				delete body.actor_id;
+			} else if (!request.headers.authorization) {
+				delete body.actorId;
+				delete body.actor_id;
+			}
 		}
 		return next.handle();
 	}

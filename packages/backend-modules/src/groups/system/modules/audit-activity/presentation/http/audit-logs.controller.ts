@@ -39,7 +39,8 @@ function parseTimestamp(value?: string): number | undefined {
  * Audit trail read API (AUD-03, AUD-04; ARCH-18 additions). Read-only by
  * design: the audit store is append-only, so this controller exposes
  * queries, single-event lookup, the sensitive-action alerts and the user
- * behaviour timeline — never a mutation endpoint.
+ * behaviour timeline. The one mutation is anomalies/scan, which
+ * persists detected anomalies and therefore requires manage.
  */
 @Controller({ path: "orgs/:orgId/audit-logs", version: "1" })
 export class AuditLogsController {
@@ -113,8 +114,10 @@ export class AuditLogsController {
 		return { data: this.up26.tracePackage(orgId, body ?? {}) };
 	}
 
+	// Scan persists detected anomalies (listAnomalies reads them back),
+	// so it is a write: manage, not read.
 	@Post("anomalies/scan")
-	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.manage")
 	async scanAnomalies(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: Parameters<Up26AuditService["scanAnomalies"]>[1],

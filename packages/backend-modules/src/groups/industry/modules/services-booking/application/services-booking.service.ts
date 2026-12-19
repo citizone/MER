@@ -265,6 +265,24 @@ export class ServicesBookingService {
 			this.deps.crm.resolveCustomer(tenantId, input.customerId);
 		}
 		const startsAt = assertTimestamp(input.startsAt, "startsAt");
+		// A booking cannot start in the past (15-minute grace for walk-ins
+		// booked at the counter while the slot is already beginning).
+		if (startsAt < Date.now() - 15 * 60_000) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"startsAt must not be in the past",
+				400,
+				{
+					fields: [
+						{
+							field: "startsAt",
+							code: "IN_THE_PAST",
+							message: "startsAt must not be in the past",
+						},
+					],
+				},
+			);
+		}
 		const endsAt = startsAt + offering.durationMinutes * 60_000;
 		this.assertSlotFree(tenantId, {
 			employeeId: input.employeeId,

@@ -22,8 +22,17 @@ export interface CartItem {
 	sku: string;
 	/** Display-name snapshot at add-to-cart time. */
 	name: string;
-	/** Integer VND snapshot of the unit price. */
+	/** Integer VND snapshot of the unit price (server-resolved). */
 	unitPriceVnd: number;
+	/**
+	 * Where the price came from: catalog/storefront/flash-sale are
+	 * server authorities; "manual" is a client-declared price no
+	 * authority could verify (flagged here, refused at public
+	 * checkout). Absent on lines created before price authority.
+	 */
+	priceSource?: "catalog" | "storefront" | "flash-sale" | "manual";
+	/** Flash sale the price was taken from, when priceSource is flash-sale. */
+	flashSaleId?: string;
 	quantity: number;
 	imageUrl?: string;
 	/** unitPriceVnd * quantity, recomputed on every change. */

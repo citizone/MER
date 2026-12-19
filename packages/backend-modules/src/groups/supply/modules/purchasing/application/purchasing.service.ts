@@ -189,7 +189,9 @@ export class PurchasingService {
 			taxCode: input.taxCode,
 			contactName: input.contactName,
 			email:
-				input.email === undefined ? undefined : assertEmail(input.email),
+				input.email === undefined
+					? undefined
+					: assertEmail(input.email),
 			phone: input.phone,
 			address: input.address,
 			paymentTermDays,
@@ -297,7 +299,9 @@ export class PurchasingService {
 			taxCode: patch.taxCode ?? supplier.taxCode,
 			contactName: patch.contactName ?? supplier.contactName,
 			email:
-				patch.email === undefined ? supplier.email : assertEmail(patch.email),
+				patch.email === undefined
+					? supplier.email
+					: assertEmail(patch.email),
 			phone: patch.phone ?? supplier.phone,
 			address: patch.address ?? supplier.address,
 			paymentTermDays: patch.paymentTermDays ?? supplier.paymentTermDays,
@@ -693,41 +697,66 @@ export class PurchasingService {
 					assertPositiveQuantity(line.quantity),
 			);
 		}
+		// A PO may carry the same SKU on several lines (different costs).
+		// Validate and price against the aggregate, then distribute the
+		// received quantity across those lines in order — matching only
+		// the first line both rejected valid receipts and, in the
+		// update below, double-counted receivedQuantity on every line.
+		const allocations = new Map<number, number>();
+		const receiptLines: {
+			sku: string;
+			quantity: number;
+			unitCost: number;
+			vatRate: number;
+		}[] = [];
 		for (const [sku, quantity] of requested) {
-			const orderLine = order.lines.find((line) => line.sku === sku);
-			if (!orderLine) {
+			const lineIndexes = order.lines
+				.map((line, index) => ({ line, index }))
+				.filter(({ line }) => line.sku === sku);
+			if (lineIndexes.length === 0) {
 				throw new ApiError(
 					"RECEIPT_LINE_NOT_IN_ORDER",
 					`SKU was not part of the purchase order: ${sku}`,
 					400,
 				);
 			}
-			if (orderLine.receivedQuantity + quantity > orderLine.quantity) {
+			const ordered = lineIndexes.reduce(
+				(sum, { line }) => sum + line.quantity,
+				0,
+			);
+			const alreadyReceived = lineIndexes.reduce(
+				(sum, { line }) => sum + line.receivedQuantity,
+				0,
+			);
+			if (alreadyReceived + quantity > ordered) {
 				throw new ApiError(
 					"RECEIPT_EXCEEDS_ORDER",
 					"Received quantity exceeds the ordered quantity",
 					409,
-					{
-						sku,
-						ordered: orderLine.quantity,
-						alreadyReceived: orderLine.receivedQuantity,
-						requested: quantity,
-					},
+					{ sku, ordered, alreadyReceived, requested: quantity },
 				);
+			}
+			let remaining = quantity;
+			for (const { line, index } of lineIndexes) {
+				if (remaining === 0) break;
+				const take = Math.min(
+					remaining,
+					line.quantity - line.receivedQuantity,
+				);
+				if (take <= 0) continue;
+				allocations.set(index, take);
+				receiptLines.push({
+					sku,
+					quantity: take,
+					unitCost: line.unitCost,
+					vatRate: line.vatRate,
+				});
+				remaining -= take;
 			}
 		}
 
 		const correlationId = options.correlationId ?? createCorrelationId();
 		const receiptId = randomUUID();
-		const receiptLines = [...requested.entries()].map(([sku, quantity]) => {
-			const orderLine = order.lines.find((line) => line.sku === sku)!;
-			return {
-				sku,
-				quantity,
-				unitCost: orderLine.unitCost,
-				vatRate: orderLine.vatRate,
-			};
-		});
 		let subtotal = 0;
 		let vatAmount = 0;
 		for (const line of receiptLines) {
@@ -752,10 +781,10 @@ export class PurchasingService {
 			});
 		}
 
-		const updatedLines = order.lines.map((line) => ({
+		const updatedLines = order.lines.map((line, index) => ({
 			...line,
 			receivedQuantity:
-				line.receivedQuantity + (requested.get(line.sku) ?? 0),
+				line.receivedQuantity + (allocations.get(index) ?? 0),
 		}));
 		const fullyReceived = updatedLines.every(
 			(line) => line.receivedQuantity >= line.quantity,

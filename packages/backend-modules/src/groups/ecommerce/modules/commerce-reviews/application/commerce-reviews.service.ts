@@ -23,9 +23,17 @@ import {
 	type WishlistItem,
 } from "../domain/commerce-reviews";
 import type { CommerceReviewsStore } from "./commerce-reviews-store";
+import type { CommerceOrdersService } from "../../commerce-orders/application/commerce-orders.service";
 
 export interface CommerceReviewsServiceDeps {
 	audit?: AuditStore;
+	/**
+	 * Orders authority. When wired (production module), a verified-
+	 * purchase badge must trace to a delivered order of the same
+	 * customer containing the reviewed product; an orphan order id or
+	 * another customer's order is refused.
+	 */
+	orders?: CommerceOrdersService;
 }
 
 export interface CallOptions {
@@ -161,6 +169,25 @@ export class CommerceReviewsService {
 	): ProductReview {
 		const tenant = tenantKey(tenantId);
 		const parsed = this.parseReviewInput(input);
+		this.assertVerifiedPurchase(tenant, parsed);
+		if (
+			this.store
+				.listReviews(tenant)
+				.some(
+					(review) =>
+						review.productId === parsed.productId &&
+						review.customerKey === parsed.customerKey &&
+						review.orderId === parsed.orderId &&
+						review.status !== "rejected",
+				)
+		) {
+			throw new ApiError(
+				"REVIEW_DUPLICATE",
+				"This customer already reviewed this product for this order",
+				409,
+				{ productId: parsed.productId },
+			);
+		}
 		const now = Date.now();
 		const review: ProductReview = {
 			id: randomUUID(),
@@ -247,6 +274,7 @@ export class CommerceReviewsService {
 		const tenant = tenantKey(tenantId);
 		const existing = this.getReview(tenant, reviewId);
 		const parsed = this.parseReviewInput({ ...existing, ...input });
+		this.assertVerifiedPurchase(tenant, parsed);
 		const review: ProductReview = {
 			...existing,
 			...parsed,
@@ -359,6 +387,48 @@ export class CommerceReviewsService {
 			},
 		);
 		return review;
+	}
+
+	private assertVerifiedPurchase(
+		tenant: string,
+		parsed: {
+			productId: string;
+			customerKey: string;
+			orderId: string | null;
+			verifiedPurchase: boolean;
+		},
+	): void {
+		if (!this.deps.orders || !parsed.orderId) return;
+		let order;
+		try {
+			order = this.deps.orders.getOrder(tenant, parsed.orderId);
+		} catch {
+			throw new ApiError(
+				"REVIEW_ORDER_NOT_VERIFIED",
+				"Review order does not exist in this tenant",
+				422,
+				{ orderId: parsed.orderId },
+			);
+		}
+		const customerMatches =
+			order.customer.customerId === parsed.customerKey ||
+			order.customer.phone === parsed.customerKey ||
+			order.customer.email === parsed.customerKey;
+		const productMatches = order.items.some(
+			(item) => item.productId === parsed.productId,
+		);
+		if (
+			!customerMatches ||
+			!productMatches ||
+			(parsed.verifiedPurchase && order.status !== "delivered")
+		) {
+			throw new ApiError(
+				"REVIEW_ORDER_NOT_VERIFIED",
+				"Verified purchase must trace to a delivered order of this customer containing the product",
+				422,
+				{ orderId: parsed.orderId, productId: parsed.productId },
+			);
+		}
 	}
 
 	private parseReviewInput(

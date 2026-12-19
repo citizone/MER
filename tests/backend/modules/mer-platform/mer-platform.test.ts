@@ -7,7 +7,7 @@ import {
 	type TestActor,
 	type TestApi,
 } from "../../../support/api-harness";
-import { assertEnvelope } from "../../../support/route-matrix";
+import { assertEnvelope, runRouteMatrix } from "../../../support/route-matrix";
 
 /**
  * Backend HTTP contract for mer-platform: auth/permission gates,
@@ -375,7 +375,17 @@ test("media upload, public raw delivery, cover image use, delete", async () => {
 	assert.ok(String(detail.body.data.dataUrl).startsWith("data:image/png;base64,"));
 
 	// Raw bytes, cacheable, correct content type.
-	const raw = await req("GET", publicPath);
+	const raw = await req(
+		"GET",
+		`/public/mer-platform/${siteKey}/media/${mediaId}`,
+	);
+	assert.equal(raw.status, 200, JSON.stringify(raw.body));
+	// Media is bound to its site: another siteKey cannot read it.
+	const crossSite = await req(
+		"GET",
+		`/public/mer-platform/site-khac/media/${mediaId}`,
+	);
+	assert.equal(crossSite.status, 404, JSON.stringify(crossSite.body));
 	assert.equal(raw.status, 200, JSON.stringify(raw.body));
 	assert.equal(raw.headers.get("content-type"), "image/png");
 	assert.match(raw.headers.get("cache-control") ?? "", /immutable/);
@@ -417,6 +427,44 @@ test("media upload, public raw delivery, cover image use, delete", async () => {
 		owner.token,
 	);
 	assert.equal(cleanSvg.status, 201, JSON.stringify(cleanSvg.body));
+
+	// Entity-encoded / whitespace-split script URLs and event handlers
+	// must not slip past the SVG inspection (stored-XSS via media).
+	const maliciousSvgs: Array<[string, string]> = [
+		["decimal entity", '<svg xmlns="http://www.w3.org/2000/svg"><a href="&#106;avascript:alert(1)"><rect width="10" height="10"/></a></svg>'],
+		["hex entity", '<svg xmlns="http://www.w3.org/2000/svg"><a href="&#x6a;avascript:alert(1)"><rect width="10" height="10"/></a></svg>'],
+		["tab-split scheme", '<svg xmlns="http://www.w3.org/2000/svg"><a href="java&#x09;script:alert(1)"><rect width="10" height="10"/></a></svg>'],
+		["double-encoded", '<svg xmlns="http://www.w3.org/2000/svg"><a href="&amp;#106;avascript:alert(1)"><rect width="10" height="10"/></a></svg>'],
+		["onload handler", '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="10" height="10"/></svg>'],
+		["xlink href", '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="javascript:alert(1)"><rect width="10" height="10"/></a></svg>'],
+		["protocol-relative href", '<svg xmlns="http://www.w3.org/2000/svg"><image href="//evil.example/x.png"/></svg>'],
+		["external href", '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x.png"/></svg>'],
+	];
+	for (const [label, svg] of maliciousSvgs) {
+		const res = await req(
+			"POST",
+			`${base}/media`,
+			{
+				filename: "evil.svg",
+				dataUrl: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+			},
+			owner.token,
+		);
+		assert.equal(res.status, 400, `${label}: ${JSON.stringify(res.body)}`);
+	}
+	// A clean SVG with an internal fragment reference still uploads.
+	const fragmentSvg = await req(
+		"POST",
+		`${base}/media`,
+		{
+			filename: "gradient.svg",
+			dataUrl: `data:image/svg+xml;base64,${Buffer.from(
+				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#d6b36a"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/></svg>',
+			).toString("base64")}`,
+		},
+		owner.token,
+	);
+	assert.equal(fragmentSvg.status, 201, JSON.stringify(fragmentSvg.body));
 
 	// An article cover can point at the public media URL.
 	const article = await req(
@@ -490,6 +538,17 @@ test("seed defaults cover articles, draft projects, page SEO; idempotent", async
 	);
 	assert.equal(pricingSeo.status, 200, JSON.stringify(pricingSeo.body));
 	assert.match(String(pricingSeo.body.data.title), /Bảng giá/);
+});
+
+// Matrix runs last: its owner probes mutate settings/seed state
+// (PUT settings {}, POST seed-defaults) which earlier tests depend on.
+test("route matrix: every mer-platform route", async () => {
+	const routes = await runRouteMatrix(api, "mer-platform", {
+		owner,
+		staff,
+		otherTenantOwner: other,
+	});
+	assert.equal(routes.length, 26);
 });
 
 test("service unit: rate-limit window, oversized media, inbox bounds", async () => {

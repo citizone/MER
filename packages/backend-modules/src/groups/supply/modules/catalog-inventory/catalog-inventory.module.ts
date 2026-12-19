@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
+import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogModule } from "../../../ecommerce/modules/catalog/catalog.module";
 import { ManageProducts } from "../../../ecommerce/modules/catalog/application/manage-products";
@@ -32,7 +34,7 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
  * against renaming in the catalog.
  */
 @Module({
-	imports: [AuditActivityModule, CatalogModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogModule],
 	controllers: [CatalogInventoryController, BarcodeLabelController],
 	providers: [
 		{
@@ -62,12 +64,18 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 		},
 		{
 			provide: CatalogInventoryService,
-			inject: [InMemoryInventoryStore, AuditStore, ManageProducts],
+			inject: [
+				InMemoryInventoryStore,
+				AuditStore,
+				ManageProducts,
+				OutboxStore,
+			],
 			useFactory: (
 				store: InMemoryInventoryStore,
 				audit: AuditStore,
 				catalog: ManageProducts,
-			) => new CatalogInventoryService(store, { audit, catalog }),
+				outbox: OutboxStore,
+			) => new CatalogInventoryService(store, { audit, catalog, outbox }),
 		},
 		{
 			provide: "CATALOG_FACET_STOCK_LOOKUP_WIRING",
@@ -112,7 +120,8 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 						labels.registerBarcode(tenantId, sku, code);
 					},
 					replaceCode: (tenantId, sku, rejectedCode) =>
-						labels.replaceBarcode(tenantId, sku, rejectedCode).barcode,
+						labels.replaceBarcode(tenantId, sku, rejectedCode)
+							.barcode,
 					ownerOf: (tenantId, code) =>
 						labels.findSkuByBarcode(tenantId, code),
 				});

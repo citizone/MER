@@ -287,7 +287,8 @@ export class TestApi {
 				displayName: "Test Customer",
 				password,
 			});
-			accountId = view.id;
+			// registerCustomer returns { account, verificationToken }.
+			accountId = view.account.id;
 		} else {
 			const view: any = accounts.registerStaff(tenantId, {
 				email,

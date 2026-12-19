@@ -18,10 +18,10 @@
         "db:seed": "node --max-old-space-size=1536 --import tsx database/seed.ts",
         "db:seed:local": "node --max-old-space-size=1536 --env-file=.env.local --import tsx database/seed.ts",
         "mfa:reset": "node --import tsx database/mfa-reset.ts",
-        "test:backend:modules": "node --import tsx --test tests/backend/coverage-manifest.test.ts \"tests/backend/modules/**/*.test.ts\"",
+        "test:backend:modules": "node --import tsx --test \"tests/backend/*.test.ts\" \"tests/backend/modules/**/*.test.ts\"",
         "test:frontend-api": "node --import tsx --test \"tests/frontend-api/modules/**/*.test.ts\"",
         "docs:modules": "node scripts/generate-module-docs.mjs",
-        "test:all": "node --import tsx --test tests/contract/*.test.ts tests/backend/coverage-manifest.test.ts \"tests/backend/modules/**/*.test.ts\" \"tests/frontend-api/modules/**/*.test.ts\""
+        "test:all": "node --import tsx --test tests/contract/*.test.ts \"tests/backend/*.test.ts\" \"tests/backend/modules/**/*.test.ts\" \"tests/frontend-api/modules/**/*.test.ts\""
     },
     "devDependencies": {
         "typescript": "5.9.3",

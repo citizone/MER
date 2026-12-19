@@ -20,7 +20,7 @@ Giỏ hàng kiểu Botble cho khách vãng lai và khách hàng: thêm/sửa/xó
 
 ## API
 
-**15 route** (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**15 route**, base `/api/v1/orgs/:orgId/commerce-cart` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -55,7 +55,7 @@ Giỏ hàng kiểu Botble cho khách vãng lai và khách hàng: thêm/sửa/xó
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-cart/`
-- Admin: chưa có menu riêng trong `frontend/src/config/module-menus.ts`
-- Test: chưa có thư mục test riêng
+- Admin: menu `/modules/commerce-cart/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/commerce-cart/`, `tests/frontend-api/modules/commerce-cart/`
 
 [← Mục lục tài liệu](../index.md)

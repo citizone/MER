@@ -84,13 +84,13 @@ after(async () => {
 	await api.close();
 });
 
-test("route matrix: 51 routes, auth, tenant isolation, staff denial, owner never forbidden", async () => {
+test("route matrix: 53 routes, auth, tenant isolation, staff denial, owner never forbidden", async () => {
 	const routes = await runRouteMatrix(api, "user-accounts", {
 		owner,
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 51);
+	assert.equal(routes.length, 53);
 });
 
 test("owner holds full tenant catalog and no platform scope", async () => {

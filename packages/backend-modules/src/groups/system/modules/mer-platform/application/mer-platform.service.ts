@@ -184,6 +184,89 @@ const COMMERCE_CATEGORIES: Partial<
 };
 const SCRIPT_PATTERN = /<\s*script|javascript\s*:|on\w+\s*=/i;
 
+/**
+ * Decode XML/HTML entities the way a browser would before it ever
+ * sees an attribute value: numeric (decimal/hex, semicolon optional
+ * for defence in depth) plus the named entities that can hide inside
+ * a URL scheme. Repeated so double-encoded payloads
+ * (&amp;#106;avascript:) collapse to their final form. Only used to
+ * INSPECT uploaded SVG markup — the stored bytes are untouched.
+ */
+function decodeEntitiesForInspection(text: string): string {
+	const named: Record<string, string> = {
+		amp: "&",
+		lt: "<",
+		gt: ">",
+		quot: '"',
+		apos: "'",
+		tab: "\t",
+		newline: "\n",
+		colon: ":",
+		sol: "/",
+		bsol: "\\",
+		lpar: "(",
+		rpar: ")",
+		semi: ";",
+		equals: "=",
+	};
+	let decoded = text;
+	for (let pass = 0; pass < 3; pass++) {
+		const next = decoded
+			.replace(/&#x([0-9a-fA-F]+);?/g, (_m, hex: string) =>
+				String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)),
+			)
+			.replace(/&#(\d+);?/g, (_m, dec: string) =>
+				String.fromCodePoint(Math.min(parseInt(dec, 10), 0x10ffff)),
+			)
+			.replace(/&([A-Za-z]+);/g, (match, name: string) =>
+				named[name.toLowerCase()] ?? match,
+			);
+		if (next === decoded) break;
+		decoded = next;
+	}
+	return decoded;
+}
+
+/**
+ * Script-free SVG check for uploads. The markup is inspected after
+ * entity decoding with tab/newline/CR removed (browsers strip those
+ * inside URLs, so `java&#x09;script:` IS a javascript: URL), which
+ * closes entity-encoded and whitespace/control-split schemes that a
+ * raw-text scan misses. Rejects: script/foreignObject/iframe/object/
+ * embed elements, on* event-handler attributes, javascript:/vbscript:
+ * anywhere, and href/xlink:href pointing at http(s):, data:, file:,
+ * blob: or protocol-relative URLs (external references). Fragment and
+ * relative hrefs stay allowed.
+ */
+function isScriptFreeSvg(text: string): boolean {
+	const decoded = decodeEntitiesForInspection(text);
+	// Browsers remove ASCII tab/newline/CR from URLs before scheme
+	// parsing; mirror that so split schemes cannot hide.
+	const compact = decoded.replace(/[\t\n\r]/g, "");
+	if (
+		/<\s*(script|foreignobject|iframe|object|embed)/i.test(compact) ||
+		/[\s/]on[a-z]+\s*=/i.test(compact) ||
+		/javascript\s*:/i.test(compact) ||
+		/vbscript\s*:/i.test(compact) ||
+		/data\s*:\s*text\/html/i.test(compact)
+	) {
+		return false;
+	}
+	// Every href-like attribute value, quoted or bare.
+	const hrefPattern =
+		/(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+	for (const match of compact.matchAll(hrefPattern)) {
+		const raw = (match[1] ?? match[2] ?? match[3] ?? "")
+			// Leading C0 controls/space are stripped by URL parsers.
+			.replace(/^[\u0000-\u0020\u007f]+/, "");
+		if (/^(?:https?|data|file|blob|javascript|vbscript)\s*:/i.test(raw)) {
+			return false;
+		}
+		if (raw.startsWith("//")) return false;
+	}
+	return true;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -1451,14 +1534,7 @@ export class MerPlatformService {
 				const text = bytes.toString("utf8").replace(/^\uFEFF/, "").trimStart();
 				const head = text.slice(0, 2_000).toLowerCase();
 				if (!head.includes("<svg")) return false;
-				if (
-					SCRIPT_PATTERN.test(text) ||
-					/<\s*(script|foreignobject|iframe|object|embed)/i.test(text) ||
-					/href\s*=\s*["']\s*(https?:|data:)/i.test(text)
-				) {
-					return false;
-				}
-				return true;
+				return isScriptFreeSvg(text);
 			}
 		}
 	}

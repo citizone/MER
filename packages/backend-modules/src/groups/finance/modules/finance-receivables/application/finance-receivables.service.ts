@@ -15,7 +15,7 @@ import type {
 	DomainEventEnvelope,
 	LogisticsCodReconciledPayload,
 } from "@mer/backend-platform/src/events/event-registry";
-import { AccountingService } from "../../accounting/public";
+import { AccountingService, periodOf } from "../../accounting/public";
 import {
 	AGING_BUCKETS,
 	agencyCommission,
@@ -601,9 +601,17 @@ export class FinanceReceivablesService {
 				400,
 			);
 		}
+		const counterpartyId = assertNonEmptyString(
+			input.counterpartyId,
+			"counterpartyId",
+		);
 		const expectedDirection: FinanceDirection =
 			input.direction === "in" ? "receivable" : "payable";
-		const documents = input.allocations.map((allocation) => {
+		// Aggregate duplicate allocations per document first: validating
+		// each line in isolation let two lines that each fit the
+		// outstanding balance overpay the document together.
+		const aggregated = new Map<string, number>();
+		for (const allocation of input.allocations) {
 			if (!allocation || typeof allocation !== "object") {
 				throw new ApiError(
 					"ALLOCATION_INVALID",
@@ -615,7 +623,26 @@ export class FinanceReceivablesService {
 				allocation.amount,
 				"allocation.amount",
 			);
-			const document = this.getDocument(tenantId, allocation.documentId);
+			const documentId = assertNonEmptyString(
+				allocation.documentId,
+				"allocation.documentId",
+			);
+			aggregated.set(
+				documentId,
+				(aggregated.get(documentId) ?? 0) + allocated,
+			);
+		}
+		const documents = [...aggregated.entries()].map(
+			([documentId, allocated]) => {
+			const document = this.getDocument(tenantId, documentId);
+			if (document.counterpartyId !== counterpartyId) {
+				throw new ApiError(
+					"ALLOCATION_COUNTERPARTY_MISMATCH",
+					`Document ${document.id} belongs to a different counterparty`,
+					409,
+					{ documentId: document.id },
+				);
+			}
 			if (document.direction !== expectedDirection) {
 				throw new ApiError(
 					"ALLOCATION_DIRECTION_MISMATCH",
@@ -643,7 +670,8 @@ export class FinanceReceivablesService {
 				);
 			}
 			return { document, amount: allocated };
-		});
+			},
+		);
 		const allocatedTotal = documents.reduce(
 			(sum, entry) => sum + entry.amount,
 			0,
@@ -660,15 +688,22 @@ export class FinanceReceivablesService {
 			);
 		}
 
+		// The cash journal posts after the payment/document writes, so a
+		// locked period must be refused up front — otherwise the caller
+		// sees an error while the debt was already settled (no rollback).
+		if (this.deps.accounting.isPeriodLocked(tenantId, periodOf(Date.now()))) {
+			throw new ApiError(
+				"PERIOD_LOCKED",
+				"The current accounting period is locked",
+				409,
+			);
+		}
 		const correlationId = options.correlationId ?? createCorrelationId();
 		const payment: FinancePayment = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
 			direction: input.direction,
-			counterpartyId: assertNonEmptyString(
-				input.counterpartyId,
-				"counterpartyId",
-			),
+			counterpartyId,
 			method: input.method,
 			amount,
 			allocations: documents.map((entry) => ({
@@ -764,6 +799,9 @@ export class FinanceReceivablesService {
 				correlationId,
 				after: { amount, allocations: payment.allocations },
 			});
+			// Deliver to subscribers (B2B invoice status, supplier
+			// portal notifications) on the shared outbox.
+			void this.deps.outbox?.dispatchPending();
 		}
 		return payment;
 	}

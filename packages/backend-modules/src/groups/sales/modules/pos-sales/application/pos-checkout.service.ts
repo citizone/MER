@@ -161,6 +161,57 @@ export class PosCheckoutService {
 				clientOrderId,
 			);
 			if (existing) {
+				// Same key, different basket is a client bug (or a
+				// collision), not a replay: refuse instead of silently
+				// returning an order for goods the caller did not ask
+				// for. Combo lines store the catalog price, so price is
+				// only compared when the caller sent one and it differs
+				// from every stored line for that SKU.
+				const aggregate = (
+					lines: { sku: string; quantity: number }[],
+				) => {
+					const map = new Map<string, number>();
+					for (const line of lines ?? [])
+						map.set(
+							line.sku,
+							(map.get(line.sku) ?? 0) + line.quantity,
+						);
+					return map;
+				};
+				const wanted = aggregate(input.lines ?? []);
+				const stored = aggregate(existing.lines);
+				const sameBasket =
+					wanted.size === stored.size &&
+					[...wanted.entries()].every(
+						([sku, quantity]) => stored.get(sku) === quantity,
+					);
+				const priceMismatch = (input.lines ?? []).some(
+					(line) =>
+						line.unitPrice !== undefined &&
+						!existing.lines.some(
+							(entry) =>
+								entry.sku === line.sku &&
+								(entry.unitPrice === line.unitPrice ||
+									entry.comboComponents !== undefined),
+						),
+				);
+				if (
+					!sameBasket ||
+					priceMismatch ||
+					(input.warehouseId !== undefined &&
+						input.warehouseId !== existing.warehouseId) ||
+					(input.shiftId !== undefined &&
+						input.shiftId !== existing.shiftId) ||
+					(input.customerId !== undefined &&
+						input.customerId !== existing.customerId)
+				) {
+					throw new ApiError(
+						"IDEMPOTENCY_CONFLICT",
+						"clientOrderId was already used with a different payload",
+						409,
+						{ clientOrderId, orderId: existing.id },
+					);
+				}
 				return {
 					order: existing,
 					journalEntryId: this.journalByOrder.get(existing.id),
@@ -209,7 +260,11 @@ export class PosCheckoutService {
 		}
 		const expandedLines: OrderLineInput[] = [];
 		for (const line of input.lines) {
-			if (!line || typeof line !== "object" || typeof line.sku !== "string") {
+			if (
+				!line ||
+				typeof line !== "object" ||
+				typeof line.sku !== "string"
+			) {
 				throw new ApiError(
 					"INVALID_LINE",
 					"Each order line needs a sku",
@@ -929,43 +984,71 @@ export class PosCheckoutService {
 				400,
 			);
 		}
-		const alreadyReturned = pos.returnedQuantities(tenantId, order.id);
-		let refundSubtotal = 0;
+		// Aggregate duplicate SKUs in the request and on the order, and
+		// count exchanged units as taken (the exchange flow already
+		// counts returns): per-line checks let 2+2 return against 2
+		// sold, and a return after an exchange refunded the same unit
+		// twice while inflating stock.
+		const aggregated = new Map<string, number>();
 		for (const line of input.lines) {
-			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+			if (
+				!line ||
+				!Number.isInteger(line.quantity) ||
+				line.quantity <= 0
+			) {
 				throw new ApiError(
 					"INVALID_QUANTITY",
 					"quantity must be a positive integer",
 					400,
 				);
 			}
-			const orderLine = order.lines.find(
+			aggregated.set(
+				line.sku,
+				(aggregated.get(line.sku) ?? 0) + line.quantity,
+			);
+		}
+		const returnLines = [...aggregated.entries()].map(
+			([sku, quantity]) => ({ sku, quantity }),
+		);
+		const alreadyReturned = pos.returnedQuantities(tenantId, order.id);
+		const alreadyExchanged = pos.exchangedQuantities(tenantId, order.id);
+		let refundSubtotal = 0;
+		for (const line of returnLines) {
+			const matching = order.lines.filter(
 				(entry) => entry.sku === line.sku,
 			);
-			if (!orderLine) {
+			if (matching.length === 0) {
 				throw new ApiError(
 					"RETURN_LINE_NOT_IN_ORDER",
 					`SKU was not part of the order: ${line.sku}`,
 					400,
 				);
 			}
-			const returned = alreadyReturned.get(line.sku) ?? 0;
-			if (returned + line.quantity > orderLine.quantity) {
+			const sold = matching.reduce(
+				(sum, entry) => sum + entry.quantity,
+				0,
+			);
+			const soldTotal = matching.reduce(
+				(sum, entry) => sum + entry.lineTotal,
+				0,
+			);
+			const taken =
+				(alreadyReturned.get(line.sku) ?? 0) +
+				(alreadyExchanged.get(line.sku) ?? 0);
+			if (taken + line.quantity > sold) {
 				throw new ApiError(
 					"RETURN_QUANTITY_EXCEEDED",
 					"Returned quantity exceeds the sold quantity",
 					409,
 					{
 						sku: line.sku,
-						sold: orderLine.quantity,
-						alreadyReturned: returned,
+						sold,
+						alreadyReturned: taken,
 						requested: line.quantity,
 					},
 				);
 			}
-			refundSubtotal += Math.round(
-				(orderLine.lineTotal * line.quantity) / orderLine.quantity,
-			);
+			refundSubtotal += Math.round((soldTotal * line.quantity) / sold);
 		}
 		if (accounting.isPeriodLocked(tenantId, periodOf(Date.now()))) {
 			throw new ApiError(
@@ -977,7 +1060,7 @@ export class PosCheckoutService {
 		const vatRefund = Math.round(refundSubtotal * order.vatRate);
 		const returnId = randomUUID();
 
-		for (const line of input.lines) {
+		for (const line of returnLines) {
 			// PIM-02: returning a combo restores its components by
 			// the sale-time snapshot — exactly the quantities the
 			// sale issued, never the combo SKU itself.
@@ -1021,7 +1104,7 @@ export class PosCheckoutService {
 		const record = pos.recordReturn(tenantId, {
 			id: returnId,
 			orderId: order.id,
-			lines: input.lines,
+			lines: returnLines,
 			refundSubtotal,
 			vatRefund,
 			reason,

@@ -460,8 +460,16 @@ export function buildCeoDashboard(
 
 	// ── Filters apply identically to current and previous period ───
 	const channelFilter = query.channel?.trim() || undefined;
+	// A known channel vocabulary is valid even when the tenant has no
+	// orders on it yet (empty dashboard, not a 400); only truly
+	// unknown channel names are rejected.
+	const KNOWN_CHANNELS = new Set([
+		"pos", "b2b", "website", "web", "omnichannel", "marketplace",
+		"shopee", "tiktok", "tiktok-shop", "lazada", "facebook", "social",
+	]);
 	if (
 		channelFilter !== undefined &&
+		!KNOWN_CHANNELS.has(channelFilter.toLowerCase()) &&
 		!orders.some((o) => o.channelKeys.includes(channelFilter)) &&
 		!channelNames.has(channelFilter)
 	) {

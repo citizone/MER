@@ -198,6 +198,14 @@ export function applySecurityHeaders(
 	config: HttpHardeningConfig = resolveHttpHardeningConfig(),
 ): void {
 	res.setHeader("x-content-type-options", "nosniff");
+	// JSON-only API, plus inline media (incl. SVG) served from this
+	// origin: a sandboxed CSP stops a stored SVG's script from
+	// executing when the media URL is opened directly, and closes
+	// framing/sniffing surface for every other response.
+	res.setHeader(
+		"content-security-policy",
+		"default-src 'none'; sandbox; frame-ancestors 'none'",
+	);
 	res.setHeader("x-frame-options", "DENY");
 	res.setHeader("referrer-policy", "no-referrer");
 	res.setHeader(
@@ -437,15 +445,30 @@ export class PostgresRateLimiter implements RateLimiterLike {
 const AUTH_SENSITIVE_SEGMENT =
 	/\/(auth|mfa|otp|register|accept-invite|verify-email|forgot-password|reset-password|change-password|device-change)(\/|$|\?)/;
 
+/**
+ * Guest (PUBLIC_ROUTE) commerce surfaces that live under orgs/…
+ * instead of public/…: cart/checkout writes and order tracking.
+ * Without a scope they were the only unauthenticated write surface
+ * with no per-IP brake (cart/order spam, tracking-code probing).
+ * The admin/… siblings stay unthrottled.
+ */
+const GUEST_COMMERCE_SEGMENT =
+	/\/(commerce-cart\/carts|commerce-checkout\/sessions|commerce-orders\/track)(\/|$)/;
+
 /** Scope a request falls under for rate limiting, or null. */
 export function rateLimitScope(url: string | undefined): string | null {
 	const path = (url ?? "").split("?")[0] ?? "";
-	if (path.includes("/public/")) return "public";
 	// Credential-free demo auto-login gets its own, much tighter
 	// per-IP scope (see demoRateLimitMax) instead of the auth scope.
 	if (/\/auth\/demo-(ticket|session)(\/|$)/.test(path))
 		return "demo-auth";
+	if (path.includes("/public/")) return "public";
+	if (GUEST_COMMERCE_SEGMENT.test(path)) return "public";
 	if (AUTH_SENSITIVE_SEGMENT.test(path)) return "auth";
+	// Session issuance (login-proof exchange) is the last step of
+	// the pre-auth chain and carries no /auth/ segment.
+	if (/\/user-accounts\/[0-9a-f-]{36}\/sessions$/i.test(path))
+		return "auth";
 	return null;
 }
 
@@ -455,9 +478,17 @@ export function clientIp(
 ): string {
 	if (config.trustProxy) {
 		const forwarded = req.headers["x-forwarded-for"];
-		const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-		const candidate = first?.split(",")[0]?.trim();
-		if (candidate) return candidate;
+		const joined = Array.isArray(forwarded)
+			? forwarded.join(",")
+			: forwarded;
+		// Our nginx appends the real client LAST
+		// ($proxy_add_x_forwarded_for, after real_ip_recursive has
+		// resolved it); every earlier entry is client-claimed, so
+		// keying on the first entry let an attacker rotate fake
+		// prefixes to escape the auth/demo buckets entirely.
+		const candidate = joined?.split(",").pop()?.trim();
+		if (candidate && /^[0-9a-fA-F:.]{2,45}$/.test(candidate))
+			return candidate;
 	}
 	return req.ip ?? req.socket?.remoteAddress ?? "unknown";
 }
@@ -557,6 +588,49 @@ function hasBody(req: HardeningRequest): boolean {
 	return headerValue(req, "transfer-encoding") !== undefined;
 }
 
+const DANGEROUS_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_JSON_DEPTH = 64;
+const MAX_JSON_NODES = 200_000;
+
+/**
+ * Structural guard for every parsed JSON body, before any module
+ * sees it: prototype-pollution keys (`__proto__`/`constructor`/
+ * `prototype`) at any depth, nesting deeper than 64 levels (a
+ * stack-exhaustion vector for recursive service walkers/merges)
+ * and absurd node counts are refused with a clean 400. Field-level
+ * validation stays with each module (assertSafeObject etc.); this
+ * is the floor that holds even for modules that forget it.
+ * Iterative walk: the guard itself must not recurse on hostile
+ * input.
+ */
+export function isStructurallySafeJson(root: unknown): boolean {
+	let nodes = 0;
+	const stack: { value: unknown; depth: number }[] = [
+		{ value: root, depth: 1 },
+	];
+	while (stack.length > 0) {
+		const { value, depth } = stack.pop() as {
+			value: unknown;
+			depth: number;
+		};
+		nodes += 1;
+		if (nodes > MAX_JSON_NODES) return false;
+		if (value === null || typeof value !== "object") continue;
+		if (depth > MAX_JSON_DEPTH) return false;
+		if (Array.isArray(value)) {
+			for (const item of value) stack.push({ value: item, depth: depth + 1 });
+		} else {
+			for (const [key, child] of Object.entries(
+				value as Record<string, unknown>,
+			)) {
+				if (DANGEROUS_JSON_KEYS.has(key)) return false;
+				stack.push({ value: child, depth: depth + 1 });
+			}
+		}
+	}
+	return true;
+}
+
 /**
  * Bounded JSON body parser replacing Express' default. The API is
  * JSON-only (no multipart/urlencoded endpoints), so a non-JSON body
@@ -583,7 +657,7 @@ export function createJsonBodyMiddleware(
 			.map((part) => part.trim().toLowerCase());
 		const isJson =
 			mediaType === "application/json" ||
-			(mediaType ?? "").endsWith("+json");
+			/^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(mediaType ?? "");
 		const charset = params
 			.find((param) => param.startsWith("charset="))
 			?.slice("charset=".length)
@@ -694,6 +768,18 @@ export function createJsonBodyMiddleware(
 					400,
 					"VALIDATION_FAILED",
 					"The JSON body must be an object or array",
+					undefined,
+					config,
+				);
+				return;
+			}
+			if (!isStructurallySafeJson(parsed)) {
+				sendErrorEnvelope(
+					req,
+					res,
+					400,
+					"VALIDATION_FAILED",
+					"The JSON body contains disallowed keys or excessive nesting",
 					undefined,
 					config,
 				);

@@ -619,6 +619,21 @@ export class PaymentGatewaysService {
 
 	deleteConnection(orgId: string, connectionId: string, options: CallOptions = {}) {
 		const connection = this.findConnectionOr404(orgId, connectionId);
+		// Transactions keep referencing the connection for webhook
+		// signature verification, provider query and refunds; deleting
+		// it would orphan them (a pending payment could never settle).
+		// Disable instead — deletion is only for unused connections.
+		const inUse = this.store
+			.listTransactions(orgId)
+			.some((tx) => tx.connectionId === connectionId);
+		if (inUse) {
+			throw new ApiError(
+				"CONNECTION_IN_USE",
+				"Connection has transactions and cannot be deleted; disable it instead",
+				409,
+				{ connectionId },
+			);
+		}
 		this.store.deleteConnection(orgId, connectionId);
 		this.audit(orgId, options, "payment-gateways.connection.deleted", connectionId, {
 			provider: connection.provider,

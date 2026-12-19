@@ -6,7 +6,11 @@ import {
 	type TestActor,
 	type TestApi,
 } from "../../../support/api-harness";
-import { assertEnvelope, routesForModule } from "../../../support/route-matrix";
+import {
+	assertEnvelope,
+	routesForModule,
+	runRouteMatrix,
+} from "../../../support/route-matrix";
 import { NotificationsService } from "../../../../packages/backend-modules/src/groups/system/modules/notifications/application/notifications.service";
 import { InMemoryNotificationsStore } from "../../../../packages/backend-modules/src/groups/system/modules/notifications/application/notifications-store";
 
@@ -42,6 +46,15 @@ before(async () => {
 	staff = await api.createActor(owner.tenantId, "staff");
 	otherStaff = await api.createActor(owner.tenantId, "staff");
 	otherTenant = await api.createActor(api.newTenant(), "owner");
+});
+
+test("route matrix: every notifications route (systematic)", async () => {
+	const routes = await runRouteMatrix(api, "notifications", {
+		owner,
+		staff,
+		otherTenantOwner: otherTenant,
+	});
+	assert.equal(routes.length, 11);
 });
 
 test("route matrix: 11 routes, unauth 401, cross-tenant 403, owner/admin/staff scoping", async () => {
@@ -282,6 +295,12 @@ test("list: tab/category/status filters, accent-insensitive search, pagination, 
 		"?tab=wrong&category=wrong&status=wrong&page=0&pageSize=9999",
 	);
 	assert.equal(bad.status, 400);
+	// Prototype-pollution keys are rejected at the JSON middleware
+	// before service validation (global hardening 19/12/2026).
+	const proto = await req(owner, "POST", "", {
+		metadata: { ["__proto__"]: { polluted: true } },
+	});
+	assert.equal(proto.status, 400);
 	const fields = bad.body.error.details.fields.map((f: any) => f.field);
 	for (const field of ["tab", "category", "status", "page", "pageSize"]) {
 		assert.ok(fields.includes(field), `missing ${field}: ${fields}`);
@@ -510,6 +529,12 @@ test("preferences: defaults, partial patch, validation, per-recipient isolation"
 		},
 	});
 	assert.equal(bad.status, 400);
+	// Prototype-pollution keys are rejected at the JSON middleware
+	// before service validation (global hardening 19/12/2026).
+	const proto = await req(owner, "POST", "", {
+		metadata: { ["__proto__"]: { polluted: true } },
+	});
+	assert.equal(proto.status, 400);
 	const fields = bad.body.error.details.fields.map((f: any) => f.field);
 	assert.ok(fields.includes("categories.wrong"));
 	assert.ok(fields.includes("categories.order.sms"));
@@ -530,9 +555,14 @@ test("compose validation: all errors together, XSS stripped, open redirect refus
 		actionUrl: "https://evil.example/phish",
 		actorAvatarUrl: "javascript:alert(1)",
 		dedupeKey: "bad key!",
-		metadata: { ["__proto__"]: { polluted: true } },
 	});
 	assert.equal(bad.status, 400);
+	// Prototype-pollution keys are rejected at the JSON middleware
+	// before service validation (global hardening 19/12/2026).
+	const proto = await req(owner, "POST", "", {
+		metadata: { ["__proto__"]: { polluted: true } },
+	});
+	assert.equal(proto.status, 400);
 	const fields = bad.body.error.details.fields.map((f: any) => f.field);
 	for (const field of [
 		"tab",

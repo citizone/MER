@@ -604,6 +604,7 @@ export class B2bSalesService {
 					total: order.total,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return order;
 	}
@@ -670,25 +671,16 @@ export class B2bSalesService {
 		const demand = new Map<string, number>();
 		for (const line of order.lines)
 			demand.set(line.sku, (demand.get(line.sku) ?? 0) + line.quantity);
+		// Validate every line the way issueStock will (available AND
+		// not-only-expired-lots) before issuing the first one, so a
+		// blocked later line never leaves a half-delivered order.
 		for (const [sku, quantity] of demand) {
-			const balance = this.deps.inventory.getBalance(
+			this.deps.inventory.assertSellable(
 				tenantId,
 				order.warehouseId,
 				sku,
+				quantity,
 			);
-			if (balance.available < quantity) {
-				throw new ApiError(
-					"INSUFFICIENT_STOCK",
-					`Available stock is insufficient for SKU ${sku}`,
-					409,
-					{
-						sku,
-						warehouseId: order.warehouseId,
-						available: balance.available,
-						requested: quantity,
-					},
-				);
-			}
 		}
 		const correlationId = options.correlationId ?? createCorrelationId();
 		for (const [sku, quantity] of demand) {
@@ -848,6 +840,7 @@ export class B2bSalesService {
 					dueDate: invoice.dueDate,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return withDocument;
 	}
@@ -1353,6 +1346,7 @@ export class B2bSalesService {
 					total: order.total,
 				},
 			});
+			void this.deps.outbox?.dispatchPending();
 		}
 		return order;
 	}
