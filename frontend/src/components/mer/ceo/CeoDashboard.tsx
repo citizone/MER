@@ -256,7 +256,7 @@ function ProgressRows({
       {rows.map((row, i) => (
         <div key={`${row.label}-${i}`} className={i > 0 ? "mt-3" : ""}>
           <div className="d-flex justify-content-between align-items-center fs-13 mb-1">
-            <span className="fw-medium text-truncate me-2">{row.label}</span>
+            <span className="fw-medium me-2" style={{ flex: "1 1 7rem", minWidth: 0 }}>{row.label}</span>
             <span className="text-muted flex-shrink-0">
               <span
                 className="fw-medium text-body"
@@ -345,20 +345,11 @@ export default function CeoDashboard() {
     return [
       {
         label: t("mer.ceo.kpi.grossRevenue"),
-        icon: "bx bx-dollar-circle",
-        color: CEO_COLORS.wood,
+        icon: "bx bx-bar-chart-alt-2",
+        color: CEO_COLORS.gold,
         value: fmtVndCompact(k.grossRevenue),
         title: fmtVndFull(k.grossRevenue),
         delta: fmtDeltaPct(k.deltas.grossRevenuePct),
-        sub: prevSub,
-      },
-      {
-        label: t("mer.ceo.kpi.netRevenue"),
-        icon: "bx bx-wallet",
-        color: CEO_COLORS.green,
-        value: fmtVndCompact(k.netRevenue),
-        title: fmtVndFull(k.netRevenue),
-        delta: fmtDeltaPct(k.deltas.netRevenuePct),
         sub: prevSub,
       },
       {
@@ -373,7 +364,7 @@ export default function CeoDashboard() {
       {
         label: t("mer.ceo.kpi.expenses"),
         icon: "bx bx-receipt",
-        color: CEO_COLORS.gold,
+        color: CEO_COLORS.clay,
         value: fmtVndCompact(k.expenses),
         title: fmtVndFull(k.expenses),
         delta: fmtDeltaPct(k.deltas.expensesPct),
@@ -381,19 +372,28 @@ export default function CeoDashboard() {
         sub: prevSub,
       },
       {
+        label: t("mer.ceo.kpi.netRevenue"),
+        icon: "bx bx-wallet",
+        color: CEO_COLORS.green,
+        value: fmtVndCompact(k.netRevenue),
+        title: fmtVndFull(k.netRevenue),
+        delta: fmtDeltaPct(k.deltas.netRevenuePct),
+        sub: prevSub,
+      },
+      {
         label: t("mer.ceo.kpi.totalOrders"),
         icon: "bx bx-shopping-bag",
-        color: CEO_COLORS.clay,
+        color: CEO_COLORS.gold,
         value: fmtNum(k.totalOrders),
-        delta: null,
-        sub: t("mer.ceo.actualOrdersSub", { value: fmtNum(k.actualOrders) }),
+        delta: fmtDeltaPct(k.deltas.totalOrdersPct),
+        sub: t("mer.ceo.aovSub") + " " + fmtVndCompact(k.aov),
       },
       {
         label: t("mer.ceo.kpi.actualOrders"),
         icon: "bx bx-check-shield",
         color: CEO_COLORS.green,
         value: fmtNum(k.actualOrders),
-        delta: null,
+        delta: fmtDeltaPct(k.deltas.actualOrdersPct),
         sub:
           k.totalOrders > 0
             ? t("mer.ceo.ofTotalOrders", {
@@ -402,25 +402,22 @@ export default function CeoDashboard() {
             : t("mer.ceo.noOrdersInPeriod"),
       },
       {
-        label: t("mer.ceo.kpi.cancelRefundRate"),
+        label: t("mer.ceo.summary.cancelled"),
         icon: "bx bx-undo",
         color: CEO_COLORS.red,
+        value: fmtNum(k.cancelledOrders),
+        delta: fmtDeltaPct(k.deltas.cancelledOrdersPct),
+        invertDelta: true,
+        sub: t("mer.ceo.summary.returned") + " " + fmtNum(k.returnedOrders),
+      },
+      {
+        label: t("mer.ceo.kpi.cancelRefundRate"),
+        icon: "bx bx-pie-chart-alt-2",
+        color: CEO_COLORS.clay,
         value: fmtPct(k.cancelRefundRate),
         delta: fmtDeltaPoints(k.deltas.cancelRefundRatePoints),
         invertDelta: true,
-        sub: t("mer.ceo.cancelledReturnedSub", {
-          cancelled: fmtNum(k.cancelledOrders),
-          returned: fmtNum(k.returnedOrders),
-        }),
-      },
-      {
-        label: t("mer.ceo.kpi.aov"),
-        icon: "bx bx-cart",
-        color: CEO_COLORS.wood,
-        value: fmtVndCompact(k.aov),
-        title: fmtVndFull(k.aov),
-        delta: null,
-        sub: t("mer.ceo.aovSub"),
+        sub: prevSub,
       },
     ];
   }, [data, t]);
@@ -472,6 +469,18 @@ export default function CeoDashboard() {
           color: CEO_COLORS.red,
           href: "/modules/omnichannel/orders",
           linkLabel: t("mer.ceo.action.viewOmnichannelOrders"),
+        },
+        {
+          label: t("mer.ceo.summary.cancelled"),
+          value: t("mer.ceo.ordersUnit", {
+            value: fmtNum(data.actionQueue.cancelledOrders ?? data.kpis.cancelledOrders),
+          }),
+          title: undefined,
+          raw: data.actionQueue.cancelledOrders ?? data.kpis.cancelledOrders,
+          icon: "ri-close-circle-line",
+          color: CEO_COLORS.red,
+          href: "/modules/commerce-orders/orders",
+          linkLabel: t("mer.ceo.viewOrders"),
         },
         {
           label: t("mer.ceo.action.unsettled"),
@@ -553,8 +562,58 @@ export default function CeoDashboard() {
       ]
     : [];
 
+  const exportCsv = () => {
+    if (!data) return;
+    const rows: (string | number)[][] = [
+      [t("mer.ceo.reportTitle"), `${range.from} - ${range.to}`],
+      [t("mer.ceo.kpi.grossRevenue"), data.kpis.grossRevenue],
+      [t("mer.ceo.kpi.grossProfit"), data.kpis.grossProfit],
+      [t("mer.ceo.kpi.expenses"), data.kpis.expenses],
+      [t("mer.ceo.kpi.netRevenue"), data.kpis.netRevenue],
+      [t("mer.ceo.kpi.totalOrders"), data.kpis.totalOrders],
+      [t("mer.ceo.kpi.actualOrders"), data.kpis.actualOrders],
+      [t("mer.ceo.summary.cancelled"), data.kpis.cancelledOrders],
+      [t("mer.ceo.kpi.cancelRefundRate"), data.kpis.cancelRefundRate],
+      [],
+      [t("mer.ceo.revenueByChannel"), t("mer.ceo.kpi.netRevenue"), t("mer.dashboard.chart.orders"), "%"],
+      ...data.byChannel.map(r => [channelLabel(r.channel), r.revenue, r.orders, r.sharePct]),
+      [],
+      [t("mer.ceo.revenueOrdersByDay"), t("mer.ceo.kpi.grossRevenue"), t("mer.dashboard.chart.orders")],
+      ...data.timeSeries.map(r => [r.date, r.grossRevenue, r.orders]),
+    ];
+    const csv = rows
+      .map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const url = URL.createObjectURL(
+      new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" })
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mer-ceo-${range.from}-${range.to}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const overviewNav = [
+    { label: t("mer.ceo.nav.ceo"), href: "/dashboard", icon: "ri-dashboard-3-line" },
+    { label: t("mer.ceo.nav.finance"), href: "/modules/accounting/ledger", icon: "ri-bank-line" },
+    { label: t("mer.ceo.nav.customers"), href: "/modules/customer-crm/customers", icon: "ri-team-line" },
+    { label: t("mer.ceo.nav.products"), href: "/modules/catalog/products", icon: "ri-box-3-line" },
+    { label: t("mer.ceo.nav.sales"), href: "/modules/omnichannel/orders", icon: "ri-shopping-cart-line" },
+    { label: t("mer.ceo.nav.marketing"), href: "/modules/marketing-automation/campaigns", icon: "ri-megaphone-line" },
+    { label: t("mer.ceo.nav.warehouse"), href: "/modules/catalog-inventory/warehouses", icon: "ri-store-2-line" },
+    { label: t("mer.ceo.nav.shipping"), href: "/modules/logistics-fulfilment/shipments", icon: "ri-truck-line" },
+    { label: t("mer.ceo.nav.returns"), href: "/modules/customer-self-service/returns", icon: "ri-arrow-go-back-line" },
+    { label: t("mer.ceo.nav.customReports"), href: "/modules/reporting-alerts/reports", icon: "ri-file-chart-line" },
+  ];
+  const utilityNav = [
+    { label: t("mer.ceo.nav.alerts"), href: "/modules/reporting-alerts/alerts", icon: "ri-notification-3-line" },
+    { label: t("mer.ceo.nav.notes"), href: "/modules/executive-workspace/action-items", icon: "ri-sticky-note-line" },
+    { label: t("mer.ceo.nav.settings"), href: "/modules/mer-platform/settings", icon: "ri-settings-3-line" },
+  ];
+
   return (
-    <React.Fragment>
+    <div className="mer-ceo-board mb-3">
       {/* Header + filters */}
       <Card
         className="mb-3 border-0"
@@ -569,7 +628,7 @@ export default function CeoDashboard() {
             <Col xl={4} lg={12}>
               <h4 className="mb-1 text-white">
                 <i className="ri-dashboard-3-line me-2 align-middle"></i>
-                {t("mer.dashboard.title")}
+                {t("mer.ceo.reportTitle")}
               </h4>
               <p className="mb-0 fs-13" style={{ color: "#f3e3c2" }}>
                 {t("mer.ceo.subtitle", {
@@ -715,6 +774,54 @@ export default function CeoDashboard() {
         </CardBody>
       </Card>
 
+      <div className="mer-ceo-nav d-flex flex-wrap gap-2 mb-3" aria-label={t("mer.ceo.nav.overview")}>
+        {overviewNav.map(item => (
+          <Link key={item.href + item.label} href={item.href} className="btn btn-soft-primary btn-sm">
+            <i className={`${item.icon} me-1 align-middle`}></i>
+            {item.label}
+          </Link>
+        ))}
+        <span className="flex-grow-1"></span>
+        {utilityNav.map(item => (
+          <Link key={item.href} href={item.href} className="btn btn-soft-primary btn-sm">
+            <i className={`${item.icon} me-1 align-middle`}></i>
+            {item.label}
+          </Link>
+        ))}
+        <Button color="warning" size="sm" disabled={!data} onClick={exportCsv}>
+          <i className="ri-download-2-line me-1 align-middle"></i>
+          {t("mer.ceo.nav.export")}
+        </Button>
+      </div>
+      {data && data.filters.channels.length > 0 && (
+        <div className="mer-ceo-nav d-flex flex-wrap gap-2 mb-3" aria-label={t("mer.ceo.nav.channels")}>
+          <span className="fs-12 text-uppercase fw-semibold align-self-center" style={{ color: "#f3d894" }}>
+            {t("mer.ceo.nav.channels")}
+          </span>
+          <Button
+            size="sm"
+            color="light"
+            className="mer-ceo-channel-chip"
+            aria-pressed={channel === ""}
+            onClick={() => setChannel("")}
+          >
+            {t("mer.ceo.allChannels")}
+          </Button>
+          {data.filters.channels.map(option => (
+            <Button
+              key={option.value}
+              size="sm"
+              color="light"
+              className="mer-ceo-channel-chip"
+              aria-pressed={channel === option.value}
+              onClick={() => setChannel(option.value)}
+            >
+              {channelLabel(option.label)}
+            </Button>
+          ))}
+        </div>
+      )}
+
       {loading && !data ? (
         <DashboardSkeleton />
       ) : error && !data ? (
@@ -768,7 +875,7 @@ export default function CeoDashboard() {
                 )}
               </SectionCard>
             </Col>
-            <Col xl={8} className="mb-3">
+            <Col xl={5} className="mb-3">
               <SectionCard
                 title={t("mer.ceo.revenueOrdersByDay")}
                 icon="ri-bar-chart-grouped-line"
@@ -785,11 +892,27 @@ export default function CeoDashboard() {
                 )}
               </SectionCard>
             </Col>
+            <Col xl={3} className="mb-3">
+              <SectionCard
+                title={t("mer.ceo.revenueByStore")}
+                icon="ri-shop-line"
+              >
+                <ProgressRows
+                  rows={data.byStore.map(row => ({
+                    label: row.store,
+                    revenue: row.revenue,
+                    orders: row.orders,
+                    sharePct: row.sharePct,
+                  }))}
+                  emptyMessage={t("mer.ceo.noStoreRevenue")}
+                />
+              </SectionCard>
+            </Col>
           </Row>
 
-          {/* Channel / store mix + cost structure */}
+          {/* Channel mix + cost structure */}
           <Row>
-            <Col xl={4} md={6} className="mb-3">
+            <Col xl={6} md={6} className="mb-3">
               <SectionCard
                 title={t("mer.ceo.revenueByChannel")}
                 icon="ri-store-2-line"
@@ -807,23 +930,7 @@ export default function CeoDashboard() {
                 />
               </SectionCard>
             </Col>
-            <Col xl={4} md={6} className="mb-3">
-              <SectionCard
-                title={t("mer.ceo.revenueByStore")}
-                icon="ri-shop-line"
-              >
-                <ProgressRows
-                  rows={data.byStore.map(row => ({
-                    label: row.store,
-                    revenue: row.revenue,
-                    orders: row.orders,
-                    sharePct: row.sharePct,
-                  }))}
-                  emptyMessage={t("mer.ceo.noStoreRevenue")}
-                />
-              </SectionCard>
-            </Col>
-            <Col xl={4} className="mb-3">
+            <Col xl={6} className="mb-3">
               <SectionCard
                 title={t("mer.ceo.costStructure")}
                 icon="ri-money-dollar-circle-line"
@@ -1044,6 +1151,6 @@ export default function CeoDashboard() {
           </Card>
         </div>
       ) : null}
-    </React.Fragment>
+    </div>
   );
 }

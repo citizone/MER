@@ -95,6 +95,9 @@ function normalize(raw: any): CeoDashboardData {
         expensesPct: numOrNull(d.expensesPct),
         netRevenuePct: numOrNull(d.netRevenuePct),
         cancelRefundRatePoints: numOrNull(d.cancelRefundRatePoints),
+        totalOrdersPct: numOrNull(d.totalOrdersPct),
+        actualOrdersPct: numOrNull(d.actualOrdersPct),
+        cancelledOrdersPct: numOrNull(d.cancelledOrdersPct),
       },
     },
     composition: {
@@ -141,6 +144,7 @@ function normalize(raw: any): CeoDashboardData {
     },
     actionQueue: {
       cancelledRevenue: num(queue.cancelledRevenue),
+      cancelledOrders: num(queue.cancelledOrders),
       unsettledOrders: num(queue.unsettledOrders),
       skuMissingCost: num(queue.skuMissingCost),
       refundAmount: num(queue.refundAmount),

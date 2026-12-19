@@ -811,3 +811,55 @@ html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
     margin: 0.4rem 0.35rem;
   }
 }
+
+// 13) CEO ecommerce multichannel board (2026-12-19 reference layout):
+//     premium dark espresso surface inside the Velzon admin, MER
+//     wood/gold/cream accents, equal cards, readable contrast.
+//     Scoped to .mer-ceo-board so other modules keep their theme.
+.mer-ceo-board {
+  background:
+    radial-gradient(1100px 420px at 85% -10%, rgba(214, 169, 79, 0.22), transparent 60%),
+    linear-gradient(160deg, #17100a 0%, #241408 55%, #2b1a0c 100%);
+  border-radius: 1rem;
+  padding: 1rem;
+  color: #fff8ec;
+  .card {
+    background: rgba(255, 248, 236, 0.045);
+    border: 1px solid rgba(214, 169, 79, 0.22);
+    color: #fff8ec;
+    box-shadow: none;
+  }
+  .card-header {
+    background: transparent;
+    border-bottom: 1px solid rgba(214, 169, 79, 0.16);
+  }
+  .card-title, h4, .text-body { color: #fff8ec !important; }
+  .text-muted { color: #d9c8a6 !important; }
+  .border-bottom { border-bottom-color: rgba(214, 169, 79, 0.16) !important; }
+  .progress { background-color: rgba(255, 248, 236, 0.12) !important; }
+  .btn-soft-primary {
+    background: rgba(214, 169, 79, 0.16);
+    color: #f3d894;
+    border: 1px solid rgba(214, 169, 79, 0.35);
+    &:hover, &:focus { background: rgba(214, 169, 79, 0.3); color: #fff8ec; }
+  }
+  .mer-ceo-nav .btn { white-space: nowrap; }
+  .mer-ceo-channel-chip[aria-pressed="true"] {
+    background: #d6a94f;
+    color: #241408;
+    border-color: #d6a94f;
+    font-weight: 600;
+  }
+  input, select {
+    background-color: #fffdf6;
+    color: #241408;
+  }
+  @media (max-width: 575.98px) {
+    padding: 0.625rem;
+    border-radius: 0.75rem;
+  }
+}
+.mer-ceo-board {
+  .mer-kpi-label, .mer-kpi-hint { white-space: normal; }
+  .mer-kpi-label { min-height: 2.7em; }
+}

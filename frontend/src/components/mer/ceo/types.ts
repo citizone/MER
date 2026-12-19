@@ -44,6 +44,9 @@ export interface CeoKpis {
     netRevenuePct: number | null;
     /** Percentage-point change of the cancel/refund rate. */
     cancelRefundRatePoints: number | null;
+    totalOrdersPct?: number | null;
+    actualOrdersPct?: number | null;
+    cancelledOrdersPct?: number | null;
   };
 }
 
@@ -93,6 +96,7 @@ export interface CeoOrderSummary {
 export interface CeoActionQueue {
   /** Revenue tied up in cancelled orders, VND. */
   cancelledRevenue: number;
+  cancelledOrders?: number;
   /** Orders not yet settled with the platform/carrier. */
   unsettledOrders: number;
   /** SKUs sold without a cost price. */

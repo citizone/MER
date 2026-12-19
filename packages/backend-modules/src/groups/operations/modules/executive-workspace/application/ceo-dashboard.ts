@@ -63,6 +63,14 @@ export interface CeoDashboardDeps {
 			page: { page: number; pageSize: number },
 		): Page<unknown>;
 	};
+	/** Website storefront orders (commerce-orders) → channel "website". */
+	commerceOrders?: {
+		listOrders(
+			tenantId: string,
+			filter: Record<string, unknown>,
+			page: { page: number; pageSize: number },
+		): Page<unknown>;
+	};
 	inventory?: {
 		listWarehouses(
 			tenantId: string,
@@ -225,6 +233,10 @@ function normalize(
 		unsettled:
 			kind === "actual" &&
 			(order.settled === false ||
+				(channel === "website" &&
+					["unpaid", "partially-paid"].includes(
+						str(order.paymentStatus).toLowerCase(),
+					)) ||
 				(channel === "b2b" &&
 					[
 						"confirmed",
@@ -410,6 +422,33 @@ export function buildCeoDashboard(
 		}
 	}
 
+	if (deps.commerceOrders) {
+		const commerce = deps.commerceOrders;
+		for (const raw of readAll((page) =>
+			commerce.listOrders(tenantId, {}, page),
+		)) {
+			const order = raw as AnyRecord;
+			const totalsRec = (order.totals ?? {}) as AnyRecord;
+			orders.push(
+				normalize(
+					{
+						...order,
+						total:
+							firstNum(order, ["total"]) ??
+							num(totalsRec.grandTotalVnd),
+						lines: Array.isArray(order.items) ? order.items : order.lines,
+						refundAmount:
+							firstNum(order, ["refundAmount", "refundTotal"]) ??
+							num(order.refundedAmountVnd),
+					},
+					"website",
+					["website", "web"],
+				),
+			);
+			channelNames.add("website");
+		}
+	}
+
 	const warehouses = deps.inventory?.listWarehouses(tenantId) ?? [];
 	const warehouseName = new Map(
 		warehouses.map((w) => [w.id, w.name || w.code || w.id]),
@@ -421,6 +460,17 @@ export function buildCeoDashboard(
 
 	// ── Filters apply identically to current and previous period ───
 	const channelFilter = query.channel?.trim() || undefined;
+	if (
+		channelFilter !== undefined &&
+		!orders.some((o) => o.channelKeys.includes(channelFilter)) &&
+		!channelNames.has(channelFilter)
+	) {
+		throw new ApiError(
+			"INVALID_CHANNEL",
+			`unknown sales channel: ${channelFilter}`,
+			400,
+		);
+	}
 	const branchFilter = query.branchId?.trim() || undefined;
 	const matches = (order: NormalizedOrder): boolean =>
 		(channelFilter === undefined ||
@@ -485,7 +535,7 @@ export function buildCeoDashboard(
 			for (const sku of order.skusMissingCost) skuMissingCost.add(sku);
 		}
 		if (order.unsettled) unsettledOrders += 1;
-		if (order.adsUnassigned) adsUnassigned += 1;
+		if (order.adsUnassigned) adsUnassigned += order.adsCost;
 	}
 
 	return {
@@ -518,6 +568,12 @@ export function buildCeoDashboard(
 				netRevenuePct: deltaPct(cur.netRevenue, prev.netRevenue),
 				cancelRefundRatePoints: round2(
 					cur.cancelRefundRate - prev.cancelRefundRate,
+				),
+				totalOrdersPct: deltaPct(cur.totalOrders, prev.totalOrders),
+				actualOrdersPct: deltaPct(cur.actualOrders, prev.actualOrders),
+				cancelledOrdersPct: deltaPct(
+					cur.cancelledOrders,
+					prev.cancelledOrders,
 				),
 			},
 		},
@@ -555,6 +611,7 @@ export function buildCeoDashboard(
 		},
 		actionQueue: {
 			cancelledRevenue: cur.cancelledRevenue,
+			cancelledOrders: cur.cancelledOrders,
 			unsettledOrders,
 			skuMissingCost: skuMissingCost.size,
 			refundAmount: cur.refundAmount,

@@ -206,6 +206,9 @@ describe("ceo-dashboard aggregate", { concurrency: false }, () => {
 			expensesPct: 3400,
 			netRevenuePct: 220,
 			cancelRefundRatePoints: 18.99,
+			totalOrdersPct: 250,
+			actualOrdersPct: 100,
+			cancelledOrdersPct: 100,
 		});
 		assert.deepEqual(d.orderSummary, {
 			total: 7,
@@ -216,10 +219,11 @@ describe("ceo-dashboard aggregate", { concurrency: false }, () => {
 		});
 		assert.deepEqual(d.actionQueue, {
 			cancelledRevenue: 1_000_000,
+			cancelledOrders: 2,
 			unsettledOrders: 1,
 			skuMissingCost: 1,
 			refundAmount: 500_000,
-			adsUnassigned: 1,
+			adsUnassigned: 30_000,
 		});
 		assert.deepEqual(d.ratios, {
 			grossProfitOnNetPct: 53.13,
@@ -289,12 +293,69 @@ describe("ceo-dashboard aggregate", { concurrency: false }, () => {
 		assert.equal(byBranch.kpis.grossRevenue, 5_600_000);
 		assert.equal(byBranch.kpis.netRevenue, 4_400_000);
 		assert.equal(byBranch.kpis.deltas.grossRevenuePct, 180); // prev wh-1 gross 2.0M
-		const none = buildCeoDashboard(deps as any, TENANT, {
+		assert.throws(
+			() =>
+				buildCeoDashboard(deps as any, TENANT, {
+					...RANGE,
+					channel: "nope",
+				}),
+			/unknown sales channel/,
+		);
+	});
+
+	test("website commerce orders join the aggregate", () => {
+		const deps = {
+			commerceOrders: {
+				listOrders: (
+					tenantId: string,
+					_f: unknown,
+					p: { page: number; pageSize: number },
+				) => {
+					const items =
+						tenantId === TENANT
+							? [
+									{
+										id: "w1",
+										status: "delivered",
+										paymentStatus: "unpaid",
+										totals: { grandTotalVnd: 900_000 },
+										items: [{ sku: "A", quantity: 1 }],
+										refundedAmountVnd: 0,
+										createdAt: at("2026-12-02"),
+									},
+									{
+										id: "w2",
+										status: "cancelled",
+										paymentStatus: "unpaid",
+										totals: { grandTotalVnd: 100_000 },
+										items: [],
+										refundedAmountVnd: 0,
+										createdAt: at("2026-12-03"),
+									},
+								]
+							: [];
+					return {
+						items: items.slice(
+							(p.page - 1) * p.pageSize,
+							p.page * p.pageSize,
+						),
+						total: items.length,
+					};
+				},
+			},
+		};
+		const d = buildCeoDashboard(deps as any, TENANT, RANGE);
+		assert.equal(d.kpis.grossRevenue, 1_000_000);
+		assert.equal(d.kpis.netRevenue, 900_000);
+		assert.equal(d.actionQueue.unsettledOrders, 1);
+		assert.deepEqual(d.byChannel, [
+			{ channel: "website", revenue: 900_000, orders: 1, sharePct: 100 },
+		]);
+		const filtered = buildCeoDashboard(deps as any, TENANT, {
 			...RANGE,
-			channel: "nope",
+			channel: "website",
 		});
-		assert.equal(none.kpis.grossRevenue, 0);
-		assert.deepEqual(none.byChannel, []);
+		assert.equal(filtered.kpis.totalOrders, 2);
 	});
 
 	test("tenant isolation and empty tenant yield zeros", () => {

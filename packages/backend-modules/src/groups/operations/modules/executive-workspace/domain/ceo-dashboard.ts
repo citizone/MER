@@ -1,7 +1,7 @@
 /**
  * CEO dashboard aggregate (executive-workspace): one server-side
  * aggregation over ALL of the tenant's orders in the requested date
- * range — POS sales, omnichannel imported orders and B2B orders —
+ * range — POS sales, website storefront orders, omnichannel imported orders (marketplace/social channels) and B2B orders —
  * never a latest-100/200 sample. Money is integer VND as stored on
  * the order records; ratios/deltas are percentages rounded to 2dp.
  *
@@ -93,6 +93,9 @@ export interface CeoDashboard {
 			expensesPct: number;
 			netRevenuePct: number;
 			cancelRefundRatePoints: number;
+			totalOrdersPct: number;
+			actualOrdersPct: number;
+			cancelledOrdersPct: number;
 		};
 	};
 	composition: {
@@ -129,6 +132,7 @@ export interface CeoDashboard {
 	};
 	actionQueue: {
 		cancelledRevenue: number;
+		cancelledOrders: number;
 		unsettledOrders: number;
 		skuMissingCost: number;
 		refundAmount: number;

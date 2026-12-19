@@ -11,6 +11,8 @@ import { StrategyOkrModule } from "../strategy-okr/strategy-okr.module";
 import { StrategyOkrService } from "../strategy-okr/application/strategy-okr.service";
 import { OmnichannelModule } from "../../../ecommerce/modules/omnichannel/omnichannel.module";
 import { OmnichannelService } from "../../../ecommerce/modules/omnichannel/application/omnichannel.service";
+import { CommerceOrdersModule } from "../../../ecommerce/modules/commerce-orders/commerce-orders.module";
+import { CommerceOrdersService } from "../../../ecommerce/modules/commerce-orders/application/commerce-orders.service";
 import { B2bSalesModule } from "../../../sales/modules/b2b-sales/b2b-sales.module";
 import { B2bSalesService } from "../../../sales/modules/b2b-sales/application/b2b-sales.service";
 import { PosSalesModule } from "../../../sales/modules/pos-sales/pos-sales.module";
@@ -41,6 +43,7 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 		PosSalesModule,
 		OmnichannelModule,
 		B2bSalesModule,
+		CommerceOrdersModule,
 		CatalogInventoryModule,
 	],
 	controllers: [ExecutiveWorkspaceController],
@@ -65,6 +68,7 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 				PosSalesService,
 				OmnichannelService,
 				B2bSalesService,
+				CommerceOrdersService,
 				CatalogInventoryService,
 			],
 			useFactory: (
@@ -77,6 +81,7 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 				posSales: PosSalesService,
 				omnichannel: OmnichannelService,
 				b2bSales: B2bSalesService,
+				commerceOrders: CommerceOrdersService,
 				inventory: CatalogInventoryService,
 			) =>
 				new ExecutiveWorkspaceService(store, {
@@ -85,7 +90,7 @@ import { ExecutiveWorkspaceController } from "./presentation/http/executive-work
 					finance,
 					documents,
 					okr,
-					ceoDashboard: { posSales, omnichannel, b2bSales, inventory },
+					ceoDashboard: { posSales, omnichannel, b2bSales, commerceOrders, inventory },
 				}),
 		},
 	],

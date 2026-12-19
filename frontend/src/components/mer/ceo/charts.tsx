@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import ReactApexChart from "react-apexcharts";
 import { fmtDateShort, fmtNum, fmtVndCompact, fmtVndFull } from "./format";
 import type { CeoComposition, CeoTimePoint } from "./types";
@@ -25,23 +25,9 @@ export const CEO_COLORS = {
 
 /** Follow the Velzon light/dark mode so axes/legends stay readable. */
 function useChartTheme(): "light" | "dark" {
-  const [mode, setMode] = useState<"light" | "dark">("light");
-  useEffect(() => {
-    const read = () =>
-      setMode(
-        document.documentElement.getAttribute("data-bs-theme") === "dark"
-          ? "dark"
-          : "light"
-      );
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-bs-theme"],
-    });
-    return () => observer.disconnect();
-  }, []);
-  return mode;
+  // The CEO board surface is premium dark espresso in both admin
+  // themes (reference layout), so charts always render dark.
+  return "dark";
 }
 
 const foreColor = (mode: "light" | "dark") =>
@@ -93,10 +79,10 @@ export function CompositionDonut({
             size: "68%",
             labels: {
               show: true,
-              name: { show: true, color: foreColor(mode), fontSize: "12px" },
+              name: { show: true, color: "#d9c8a6", fontSize: "12px" },
               value: {
                 show: true,
-                color: mode === "dark" ? "#fff8ec" : "#2a1706",
+                color: "#fff8ec",
                 fontSize: "17px",
                 fontWeight: 600,
                 formatter: () => fmtVndCompact(total),
@@ -104,7 +90,7 @@ export function CompositionDonut({
               total: {
                 show: true,
                 label: t("mer.ceo.chart.totalRevenue"),
-                color: foreColor(mode),
+                color: "#d9c8a6",
                 formatter: () => fmtVndCompact(total),
               },
             },
