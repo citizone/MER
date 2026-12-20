@@ -83,7 +83,7 @@ test("standards: public routes are an explicit, reviewed allowlist", () => {
 		"commerce-checkout/presentation/http/commerce-checkout.controller.ts:5",
 		"commerce-orders/presentation/http/commerce-orders.controller.ts:1",
 		"headless-api/presentation/http/headless-public.controller.ts:3",
-		"mer-platform/presentation/http/mer-platform-public.controller.ts:5",
+		"mer-platform/presentation/http/mer-platform-public.controller.ts:14",
 		"payment-gateways/presentation/http/payment-gateways.controller.ts:2",
 		"product-seo/presentation/http/public-seo.controller.ts:9",
 		"site-builder/presentation/http/public-site.controller.ts:1",

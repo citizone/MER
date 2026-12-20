@@ -24,6 +24,12 @@ import {
 	submitMerSubmission,
 	type SubmissionFailure,
 } from "./submissions";
+import {
+	postClassifiedListing,
+	reportClassifiedListing,
+	trackMerOrder,
+	type TrackedOrder,
+} from "./storefront-api";
 
 const HONEYPOT_STYLE: React.CSSProperties = {
 	position: "absolute",
@@ -161,6 +167,8 @@ export function OrderForm({
 		quantity: "1",
 		address: "",
 		note: "",
+		slotDate: "",
+		slotTime: "",
 	});
 	const savingRef = useRef(false);
 
@@ -243,6 +251,9 @@ export function OrderForm({
 					form.address.trim()
 						? `${pick(copy.addressLabel)}: ${form.address.trim()}`
 						: "",
+					pillarKind === "food" && (form.slotDate || form.slotTime)
+						? `${pick({ vi: "Giờ giao mong muốn", en: "Preferred delivery slot" })}: ${[form.slotDate, form.slotTime].filter(Boolean).join(" ")}`
+						: "",
 					form.note.trim()
 						? `${pick({ vi: "Ghi chú", en: "Note" })}: ${form.note.trim()}`
 						: "",
@@ -252,8 +263,14 @@ export function OrderForm({
 				channel: "form",
 				locale: language,
 				honeypot,
+				preferredDate: form.slotDate || undefined,
+				preferredTime: form.slotTime || undefined,
 				payload: {
 					pillar: pillarKind === "tech" ? "mer-tech" : "mer-an-vat",
+					deliverySlot:
+						pillarKind === "food"
+							? [form.slotDate, form.slotTime].filter(Boolean).join(" ")
+							: "",
 					itemSlug: selectedItem?.slug ?? "",
 					itemTitle: selectedItem?.title ?? "",
 					priceVnd: selectedItem?.priceVnd ?? null,
@@ -366,6 +383,30 @@ export function OrderForm({
 						onChange={update("address")}
 					/>
 				</label>
+				{pillarKind === "food" ? (
+					<>
+						<label>
+							<span>
+								{pick({ vi: "Ngày giao mong muốn", en: "Preferred delivery date" })}
+							</span>
+							<input
+								type="date"
+								value={form.slotDate}
+								onChange={update("slotDate")}
+							/>
+						</label>
+						<label>
+							<span>
+								{pick({ vi: "Giờ giao mong muốn", en: "Preferred delivery time" })}
+							</span>
+							<input
+								type="time"
+								value={form.slotTime}
+								onChange={update("slotTime")}
+							/>
+						</label>
+					</>
+				) : null}
 				<label className={pillar.full}>
 					<span>
 						{pick({ vi: "Ghi chú thêm", en: "Extra note" })}
@@ -537,33 +578,32 @@ export function ListingForm() {
 		setStatus("saving");
 		setFailure(null);
 		try {
-			const result = await submitMerSubmission({
-				kind: "listing",
-				name: form.name,
-				phone: form.phone,
-				subject: `${pick({ vi: "Đăng tin rao vặt", en: "Classified listing" })}: ${form.title.trim().slice(0, 90)}`,
-				message: [
-					`${pick({ vi: "Tiêu đề tin", en: "Listing title" })}: ${form.title.trim()}`,
-					`${pick({ vi: "Danh mục", en: "Category" })}: ${category ? pick(category.label) : form.category}`,
-					`${pick({ vi: "Giá mong muốn", en: "Asking price" })}: ${priceVnd ? formatVnd(priceVnd) : pick({ vi: "Thương lượng", en: "Negotiable" })}`,
-					`${pick({ vi: "Khu vực", en: "Area" })}: ${form.area.trim()}`,
-					`${pick({ vi: "Mô tả", en: "Description" })}: ${form.description.trim()}`,
-				].join("\n"),
-				channel: "form",
+			// P0-3MANG: creates a real pending classifieds listing
+			// (admin moderation) plus inbox submission + CRM lead.
+			// Success only when the API returns the listing id.
+			const result = await postClassifiedListing({
+				title: form.title.trim(),
+				category: form.category,
+				priceVnd,
+				area: form.area.trim(),
+				description: form.description.trim(),
+				name: form.name.trim(),
+				phone: form.phone.trim(),
 				locale: language,
 				honeypot,
-				payload: {
-					pillar: "mer-rao-vat",
-					listingTitle: form.title.trim(),
-					category: form.category,
-					categoryLabel: category?.label.vi ?? form.category,
-					priceVnd,
-					area: form.area.trim(),
-					description: form.description.trim(),
-				},
 			});
 			setStatus(result.ok ? "saved" : "failed");
-			setFailure(result.ok ? null : result);
+			setFailure(
+				result.ok
+					? null
+					: {
+							ok: false,
+							error: result.status === 0 ? "network" : "http",
+							httpStatus: result.status || undefined,
+							code: result.code || undefined,
+							message: result.code || "listing failed",
+						},
+			);
 		} finally {
 			savingRef.current = false;
 		}
@@ -727,6 +767,288 @@ export function ListingForm() {
 								)
 							: t("mer.landing.submitFailed")}
 					</p>
+				) : null}
+			</form>
+		</div>
+	);
+}
+
+/** Report an approved Rao Vặt listing to MER moderation. */
+export function ReportListingForm({ slug }: { slug: string }) {
+	const { pick } = useLanguage();
+	const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+	const [status, setStatus] = useState<SaveStatus>("idle");
+	const [code, setCode] = useState("");
+	const [honeypot, setHoneypot] = useState("");
+	const [form, setForm] = useState({ reason: "", phone: "" });
+	const savingRef = useRef(false);
+	const reasonError =
+		form.reason.trim().length < 10
+			? pick({
+					vi: "Hãy ghi rõ lý do báo cáo (ít nhất 10 ký tự).",
+					en: "Please describe the issue (at least 10 characters).",
+				})
+			: "";
+	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (savingRef.current || reasonError) {
+			document.getElementById(`mer-report-${uid}-reason`)?.focus();
+			return;
+		}
+		savingRef.current = true;
+		setStatus("saving");
+		setCode("");
+		try {
+			const result = await reportClassifiedListing(slug, {
+				reason: form.reason.trim(),
+				phone: form.phone.trim() || undefined,
+				honeypot,
+			});
+			setStatus(result.ok ? "saved" : "failed");
+			setCode(result.code);
+		} finally {
+			savingRef.current = false;
+		}
+	};
+	return (
+		<div className={pillar.formCard}>
+			<h3>{pick({ vi: "Báo cáo tin này", en: "Report this listing" })}</h3>
+			<p className={pillar.formLead}>
+				{pick({
+					vi: "Tin sai sự thật, hàng cấm hoặc có dấu hiệu lừa đảo? Gửi báo cáo để MER kiểm tra và xử lý trong quản trị.",
+					en: "Misleading, prohibited or suspicious? Send a report and MER moderation will review it.",
+				})}
+			</p>
+			<form className={pillar.form} onSubmit={handleSubmit} noValidate>
+				<Honeypot value={honeypot} onChange={setHoneypot} />
+				<label className={pillar.full}>
+					<span>{pick({ vi: "Lý do báo cáo", en: "Reason" })} *</span>
+					<textarea
+						id={`mer-report-${uid}-reason`}
+						rows={3}
+						value={form.reason}
+						onChange={(event) =>
+							setForm((current) => ({
+								...current,
+								reason: event.target.value,
+							}))
+						}
+						placeholder={pick({
+							vi: "Ví dụ: giá đăng khác giá khi liên hệ, yêu cầu chuyển khoản trước…",
+							en: "E.g. price differs when contacted, asks for advance transfer…",
+						})}
+					/>
+					{status === "failed" && reasonError ? (
+						<p className={pillar.fieldError} role="alert">
+							{reasonError}
+						</p>
+					) : null}
+				</label>
+				<label>
+					<span>
+						{pick({
+							vi: "Số điện thoại của bạn (không bắt buộc)",
+							en: "Your phone (optional)",
+						})}
+					</span>
+					<input
+						type="tel"
+						inputMode="tel"
+						autoComplete="tel"
+						value={form.phone}
+						onChange={(event) =>
+							setForm((current) => ({
+								...current,
+								phone: event.target.value.replace(/[^0-9+\s.()-]/g, ""),
+							}))
+						}
+					/>
+				</label>
+				<div className={pillar.formActions}>
+					<button
+						type="submit"
+						className={styles.btnBrown}
+						disabled={status === "saving"}
+					>
+						{status === "saving"
+							? pick({ vi: "Đang gửi…", en: "Sending…" })
+							: pick({ vi: "Gửi báo cáo", en: "Send report" })}
+					</button>
+				</div>
+				{status === "saved" ? (
+					<p className={`${pillar.full} ${pillar.formSent}`} role="status">
+						{pick({
+							vi: "MER đã nhận báo cáo và sẽ kiểm tra tin này. Cảm ơn bạn.",
+							en: "MER received your report and will review this listing. Thank you.",
+						})}
+					</p>
+				) : null}
+				{status === "failed" && !reasonError ? (
+					<p className={`${pillar.full} ${pillar.formFailed}`} role="alert">
+						{code === "REPORT_DUPLICATE"
+							? pick({
+									vi: "Bạn đã báo cáo tin này rồi, MER đang xử lý.",
+									en: "You already reported this listing; MER is handling it.",
+								})
+							: pick({
+									vi: "Chưa gửi được báo cáo. Hãy thử lại hoặc nhắn Zalo cho MER.",
+									en: "The report could not be sent. Please retry or message MER on Zalo.",
+								})}
+					</p>
+				) : null}
+			</form>
+		</div>
+	);
+}
+
+const ORDER_STATUS_LABEL: Record<string, Localized> = {
+	pending: { vi: "Đang chờ xác nhận", en: "Pending confirmation" },
+	confirmed: { vi: "Đã xác nhận", en: "Confirmed" },
+	processing: { vi: "Đang chuẩn bị hàng", en: "Preparing" },
+	packed: { vi: "Đã đóng gói", en: "Packed" },
+	shipped: { vi: "Đang giao hàng", en: "Shipped" },
+	delivered: { vi: "Đã giao hàng", en: "Delivered" },
+	completed: { vi: "Hoàn thành", en: "Completed" },
+	cancelled: { vi: "Đã hủy", en: "Cancelled" },
+	returned: { vi: "Đã hoàn trả", en: "Returned" },
+};
+
+/** MER Tech order tracking by order code + checkout phone. */
+export function OrderTrackForm() {
+	const { pick } = useLanguage();
+	const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+	const [status, setStatus] = useState<SaveStatus>("idle");
+	const [order, setOrder] = useState<TrackedOrder | null>(null);
+	const [form, setForm] = useState({ code: "", phone: "" });
+	const savingRef = useRef(false);
+	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (savingRef.current) return;
+		if (form.code.trim().length < 3 || !isValidVnPhone(form.phone)) {
+			setStatus("failed");
+			setOrder(null);
+			return;
+		}
+		savingRef.current = true;
+		setStatus("saving");
+		setOrder(null);
+		try {
+			const result = await trackMerOrder(form.code.trim(), form.phone.trim());
+			if (result.ok) {
+				setOrder(result.order);
+				setStatus("saved");
+			} else {
+				setStatus("failed");
+			}
+		} finally {
+			savingRef.current = false;
+		}
+	};
+	const statusLabel = order
+		? (ORDER_STATUS_LABEL[order.status] ?? {
+				vi: order.status,
+				en: order.status,
+			})
+		: null;
+	return (
+		<div className={pillar.formCard}>
+			<h3>{pick({ vi: "Tra cứu đơn hàng MER Tech", en: "Track your MER Tech order" })}</h3>
+			<p className={pillar.formLead}>
+				{pick({
+					vi: "Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem trạng thái, vận đơn và tổng tiền. Thông tin chỉ hiện khi cả hai khớp đúng đơn.",
+					en: "Enter your order code and the phone used at checkout to see status, tracking and total. Details appear only when both match the order.",
+				})}
+			</p>
+			<form className={pillar.form} onSubmit={handleSubmit} noValidate>
+				<label>
+					<span>{pick({ vi: "Mã đơn hàng", en: "Order code" })} *</span>
+					<input
+						id={`mer-track-${uid}-code`}
+						type="text"
+						autoComplete="off"
+						placeholder={pick({ vi: "Ví dụ: ORD-2026-0001", en: "E.g. ORD-2026-0001" })}
+						value={form.code}
+						onChange={(event) =>
+							setForm((current) => ({ ...current, code: event.target.value }))
+						}
+					/>
+				</label>
+				<label>
+					<span>{pick({ vi: "Số điện thoại đặt hàng", en: "Checkout phone" })} *</span>
+					<input
+						type="tel"
+						inputMode="tel"
+						autoComplete="tel"
+						value={form.phone}
+						onChange={(event) =>
+							setForm((current) => ({
+								...current,
+								phone: event.target.value.replace(/[^0-9+\s.()-]/g, ""),
+							}))
+						}
+					/>
+				</label>
+				<div className={pillar.formActions}>
+					<button
+						type="submit"
+						className={styles.btnGold}
+						disabled={status === "saving"}
+					>
+						{status === "saving"
+							? pick({ vi: "Đang tra cứu…", en: "Looking up…" })
+							: pick({ vi: "Tra cứu đơn", en: "Track order" })}
+					</button>
+				</div>
+				{status === "failed" ? (
+					<p className={`${pillar.full} ${pillar.formFailed}`} role="alert">
+						{pick({
+							vi: "Không tìm thấy đơn khớp mã và số điện thoại này. Hãy kiểm tra lại, hoặc nhắn Zalo 093.878.8091 để MER hỗ trợ.",
+							en: "No order matches this code and phone. Please check again, or message MER on Zalo 093.878.8091.",
+						})}
+					</p>
+				) : null}
+				{order && statusLabel ? (
+					<div className={pillar.full} role="status">
+						<p>
+							<strong>{order.code}</strong> — {pick(statusLabel)}
+							{order.trackingCode
+								? ` · ${pick({ vi: "Vận đơn", en: "Tracking" })}: ${order.trackingCode}${order.carrier ? ` (${order.carrier})` : ""}`
+								: ""}
+						</p>
+						{order.items.length > 0 ? (
+							<ul>
+								{order.items.map((item, index) => (
+									<li key={`${item.sku}-${index}`}>
+										{item.name} × {item.quantity}
+										{item.lineTotalVnd
+											? ` — ${formatVnd(item.lineTotalVnd)}`
+											: ""}
+									</li>
+								))}
+							</ul>
+						) : null}
+						{order.grandTotalVnd !== null ? (
+							<p>
+								{pick({ vi: "Tổng tiền", en: "Grand total" })}:{" "}
+								<strong>{formatVnd(order.grandTotalVnd)}</strong>
+								{order.paidAmountVnd !== null
+									? ` · ${pick({ vi: "Đã thanh toán", en: "Paid" })}: ${formatVnd(order.paidAmountVnd)}`
+									: ""}
+							</p>
+						) : null}
+						{order.timeline.length > 0 ? (
+							<ul>
+								{order.timeline.map((entry, index) => (
+									<li key={index}>
+										{entry.createdAt
+											? `${new Date(entry.createdAt).toLocaleString("vi-VN")} — `
+											: ""}
+										{entry.message || entry.type}
+									</li>
+								))}
+							</ul>
+						) : null}
+					</div>
 				) : null}
 			</form>
 		</div>

@@ -50,6 +50,7 @@ import {
   getCustomer,
   getPointsBalance,
   listChainTransfers,
+  listCrmLeads,
   listCustomers,
   listPointTransactions,
   listPurchases,
@@ -58,10 +59,13 @@ import {
   listWinbackOutreaches,
   mergeCustomers,
   runWinbackCampaign,
+  updateCrmLead,
   updateCustomer,
   type ChainConfig,
   type ChainSettlement,
   type ChainTransfer,
+  type CrmLead,
+  type CrmLeadStatus,
   type Customer,
   type CustomerBenefits,
   type CustomerClv,
@@ -1628,11 +1632,294 @@ function ChainsSection() {
   );
 }
 
+
+// ── Leads (P0-3MANG) ───────────────────────────────────────────────────────
+const LEAD_STATUSES: CrmLeadStatus[] = [
+  "new",
+  "contacted",
+  "qualified",
+  "closed",
+  "cancelled",
+];
+const LEAD_TRANSITIONS: Record<CrmLeadStatus, CrmLeadStatus[]> = {
+  new: ["contacted", "qualified", "closed", "cancelled"],
+  contacted: ["qualified", "closed", "cancelled", "new"],
+  qualified: ["closed", "cancelled", "contacted"],
+  closed: ["contacted"],
+  cancelled: ["new"],
+};
+
+function LeadsSection() {
+  const { t } = useTranslation();
+  const orgId = useOrgId(crmOrgId);
+  const [page, setPage] = useState<PageResult<CrmLead> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [pillar, setPillar] = useState("");
+  const [pageNo, setPageNo] = useState(1);
+  const [selected, setSelected] = useState<CrmLead | null>(null);
+  const [editStatus, setEditStatus] = useState<CrmLeadStatus>("new");
+  const [editNote, setEditNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    listCrmLeads(
+      orgId,
+      {
+        search: search || undefined,
+        status: status || undefined,
+        pillar: pillar || undefined,
+      },
+      pageNo,
+      20
+    )
+      .then(setPage)
+      .catch(e => setError(errText(e, t("mer.crm.leadLoadFailed"))));
+  }, [orgId, search, status, pillar, pageNo, t]);
+
+  useEffect(load, [load]);
+
+  const pillarLabel = (value: string) =>
+    value === "tech"
+      ? t("mer.crm.pillarTech")
+      : value === "market"
+        ? t("mer.crm.pillarMarket")
+        : t("mer.crm.pillarPlatform");
+  const statusLabel = (value: string) =>
+    t(
+      `mer.crm.leadStatus${value.charAt(0).toUpperCase()}${value.slice(1)}`
+    );
+
+  const openLead = (lead: CrmLead) => {
+    setSelected(lead);
+    setEditStatus(lead.status);
+    setEditNote(lead.note || "");
+    setNotice(null);
+    setError(null);
+  };
+
+  const saveLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await updateCrmLead(orgId, selected.id, {
+        status: editStatus !== selected.status ? editStatus : undefined,
+        note: editNote,
+      });
+      setSelected(updated);
+      setNotice(t("mer.crm.leadSaved"));
+      load();
+    } catch (err) {
+      setError(errText(err, t("mer.crm.leadSaveFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <React.Fragment>
+      <BreadCrumb
+        title={t("mer.crm.leadsTitle")}
+        pageTitle={t("mer.crm.crmCustomers")}
+      />
+      <ErrorNotice error={error} />
+      <SuccessNotice message={notice} />
+      <Row>
+        <Col lg={selected ? 7 : 12}>
+          <Card>
+            <CardBody>
+              <p className="text-muted">{t("mer.crm.leadsLead")}</p>
+              <Row className="g-2 mb-3">
+                <Col md={5}>
+                  <Input
+                    value={search}
+                    onChange={e => {
+                      setSearch(e.target.value);
+                      setPageNo(1);
+                    }}
+                    placeholder={t("mer.crm.leadSearch")}
+                  />
+                </Col>
+                <Col md={3}>
+                  <Input
+                    type="select"
+                    value={pillar}
+                    onChange={e => {
+                      setPillar(e.target.value);
+                      setPageNo(1);
+                    }}
+                  >
+                    <option value="">{t("mer.crm.leadAllPillars")}</option>
+                    <option value="platform">{t("mer.crm.pillarPlatform")}</option>
+                    <option value="tech">{t("mer.crm.pillarTech")}</option>
+                    <option value="market">{t("mer.crm.pillarMarket")}</option>
+                  </Input>
+                </Col>
+                <Col md={4}>
+                  <Input
+                    type="select"
+                    value={status}
+                    onChange={e => {
+                      setStatus(e.target.value);
+                      setPageNo(1);
+                    }}
+                  >
+                    <option value="">{t("mer.crm.leadAllStatuses")}</option>
+                    {LEAD_STATUSES.map(value => (
+                      <option key={value} value={value}>
+                        {statusLabel(value)}
+                      </option>
+                    ))}
+                  </Input>
+                </Col>
+              </Row>
+              <Table responsive className="table-striped align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>{t("mer.crm.leadCreated")}</th>
+                    <th>{t("mer.crm.leadCustomer")}</th>
+                    <th>{t("mer.crm.leadPillar")}</th>
+                    <th>{t("mer.crm.leadKind")}</th>
+                    <th>{t("mer.crm.leadSubject")}</th>
+                    <th>{t("mer.crm.leadStatus")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(page?.items ?? []).map(lead => (
+                    <tr
+                      key={lead.id}
+                      onClick={() => openLead(lead)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <td>{fmtTime(lead.createdAt)}</td>
+                      <td>
+                        {lead.name}
+                        <br />
+                        <small className="text-muted">{lead.phone}</small>
+                      </td>
+                      <td>
+                        <Badge color="info">{pillarLabel(lead.pillar)}</Badge>
+                      </td>
+                      <td>{lead.kind}</td>
+                      <td>{lead.subject || "—"}</td>
+                      <td>
+                        <Badge color={lead.status === "new" ? "warning" : "secondary"}>
+                          {statusLabel(lead.status)}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                  {page && page.items.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="text-center text-muted">
+                        {t("mer.crm.leadEmpty")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </Table>
+              {page ? <Pager page={page} onChange={setPageNo} /> : null}
+            </CardBody>
+          </Card>
+        </Col>
+        {selected ? (
+          <Col lg={5}>
+            <Card>
+              <CardBody>
+                <h5 className="card-title mb-3">{t("mer.crm.leadDetail")}</h5>
+                <p>
+                  <strong>{selected.name}</strong> ·{" "}
+                  <a href={`tel:${selected.phone}`}>{selected.phone}</a>
+                  {selected.email ? ` · ${selected.email}` : ""}
+                </p>
+                <p className="text-muted">
+                  {pillarLabel(selected.pillar)} · {selected.kind} ·{" "}
+                  {selected.sourcePath || "—"} · {fmtTime(selected.createdAt)}
+                </p>
+                <p>
+                  <strong>{t("mer.crm.leadSubject")}:</strong>{" "}
+                  {selected.subject || "—"}
+                </p>
+                <p style={{ whiteSpace: "pre-wrap" }}>
+                  <strong>{t("mer.crm.leadMessage")}:</strong>
+                  {"\n"}
+                  {selected.message || "—"}
+                </p>
+                <Form onSubmit={saveLead}>
+                  <FormGroup>
+                    <Label>{t("mer.crm.leadStatus")}</Label>
+                    <Input
+                      type="select"
+                      value={editStatus}
+                      onChange={e =>
+                        setEditStatus(e.target.value as CrmLeadStatus)
+                      }
+                    >
+                      <option value={selected.status}>
+                        {statusLabel(selected.status)}
+                      </option>
+                      {LEAD_TRANSITIONS[selected.status].map(value => (
+                        <option key={value} value={value}>
+                          {statusLabel(value)}
+                        </option>
+                      ))}
+                    </Input>
+                  </FormGroup>
+                  <FormGroup>
+                    <Label>{t("mer.crm.leadNote")}</Label>
+                    <Input
+                      type="textarea"
+                      rows={3}
+                      value={editNote}
+                      onChange={e => setEditNote(e.target.value)}
+                    />
+                  </FormGroup>
+                  <Button color="primary" type="submit" disabled={busy}>
+                    {busy ? <Spinner size="sm" /> : t("mer.crm.leadSave")}
+                  </Button>{" "}
+                  <Button
+                    color="success"
+                    tag="a"
+                    href={`https://zalo.me/${selected.phone.replace(/[^0-9]/g, "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Zalo
+                  </Button>
+                </Form>
+                {selected.history.length > 0 ? (
+                  <div className="mt-3">
+                    <h6>{t("mer.crm.leadHistory")}</h6>
+                    <ul className="mb-0">
+                      {selected.history.map((entry, index) => (
+                        <li key={index}>
+                          {fmtTime(entry.at)} — {entry.action}
+                          {entry.note ? `: ${entry.note}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
+          </Col>
+        ) : null}
+      </Row>
+    </React.Fragment>
+  );
+}
+
 // ── Dispatcher ─────────────────────────────────────────────────────────────
 export default function CrmSection({ section }: { section: string }) {
   switch (section) {
     case "customers":
       return <CustomersSection />;
+    case "leads":
+      return <LeadsSection />;
     case "segments":
       return <SegmentsSection />;
     case "merge":

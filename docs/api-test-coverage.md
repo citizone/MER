@@ -9,8 +9,8 @@ public route lacks a bespoke test, or when a non-public route declares
 no permission.
 
 - Modules: 67
-- Routes: 1542 (covered 1541, uncovered 1)
-- Public routes: 50 (bespoke-tested 50)
+- Routes: 1554 (covered 1553, uncovered 1)
+- Public routes: 59 (bespoke-tested 59)
 - Routes without permission: 0
 
 Coverage kinds: `matrix` = `runRouteMatrix` probes every route of the
@@ -53,7 +53,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | people | hrm-payroll | 49 | 0 | yes | 48 | 0 | covered |
 | people | performance | 33 | 0 | yes | 31 | 0 | covered |
 | sales | b2b-sales | 21 | 0 | yes | 21 | 0 | covered |
-| sales | customer-crm | 34 | 0 | yes | 33 | 0 | covered |
+| sales | customer-crm | 37 | 0 | yes | 36 | 0 | covered |
 | sales | customer-self-service | 20 | 0 | yes | 20 | 0 | covered |
 | sales | marketing-automation | 34 | 0 | yes | 34 | 0 | covered |
 | sales | pos-sales | 22 | 0 | yes | 22 | 0 | covered |
@@ -76,7 +76,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | headless-api | 6 | 3 | yes | 6 | 0 | covered |
 | system | industry-packs | 13 | 0 | yes | 3 | 0 | covered |
 | system | media-publishing | 19 | 0 | yes | 9 | 0 | covered |
-| system | mer-platform | 26 | 5 | yes | 23 | 0 | covered |
+| system | mer-platform | 35 | 14 | yes | 32 | 0 | covered |
 | system | multi-company | 15 | 0 | yes | 14 | 0 | covered |
 | system | notifications | 11 | 0 | yes | 0 | 0 | covered |
 | system | platform-admin | 22 | 0 | yes | 22 | 0 | covered |

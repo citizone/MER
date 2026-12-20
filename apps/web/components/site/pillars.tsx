@@ -21,7 +21,12 @@ import styles from "../landing/landing.module.css";
 import pillar from "./pillars.module.css";
 import { useLanguage } from "./language";
 import { PageHero, SectionHead, ZALO_URL } from "./ui";
-import { ListingForm, OrderForm } from "./pillar-forms";
+import {
+	ListingForm,
+	OrderForm,
+	OrderTrackForm,
+	ReportListingForm,
+} from "./pillar-forms";
 import { addToTechCart, TechCartButton } from "./tech-cart";
 import {
 	fetchMerPlatformContent,
@@ -1902,6 +1907,10 @@ export function TechView({
 						/>
 					</div>
 				</div>
+			</Section>
+
+			<Section id="tra-cuu-don">
+				<OrderTrackForm />
 			</Section>
 
 			<Section tint>
@@ -3824,6 +3833,45 @@ export function TechDetailView({
 				</div>
 			</Section>
 
+			{product.variants && product.variants.length > 0 ? (
+				<Section>
+					<SectionHead
+						kicker={pick({ vi: "Phiên bản & tồn kho", en: "Variants & stock" })}
+						title={pick({
+							vi: "Các phiên bản đang bán",
+							en: "Available variants",
+						})}
+						lead={pick({
+							vi: "Giá và tồn kho lấy trực tiếp từ hệ thống catalog/kho của MER; MER vẫn xác nhận lại trước khi chốt đơn.",
+							en: "Price and stock come directly from MER's catalog/inventory system; MER still re-confirms before finalising.",
+						})}
+					/>
+					<ul>
+						{product.variants.map((variant) => (
+							<li key={variant.id}>
+								<strong>{variant.sku}</strong>
+								{Object.entries(variant.attributes).length > 0
+									? ` — ${Object.entries(variant.attributes)
+											.map(([key, value]) => `${key}: ${value}`)
+											.join(", ")}`
+									: ""}
+								{` — ${formatVnd(variant.priceVnd)}`}
+								{variant.availableQuantity !== null
+									? ` · ${pick({ vi: "Còn", en: "Available" })}: ${variant.availableQuantity}`
+									: ` · ${pick({ vi: "Tồn kho xác nhận khi đặt", en: "Stock confirmed on order" })}`}
+							</li>
+						))}
+					</ul>
+					{product.availableQuantity !== null &&
+					product.availableQuantity !== undefined ? (
+						<p>
+							{pick({ vi: "Tổng tồn khả dụng", en: "Total available" })}:{" "}
+							<strong>{product.availableQuantity}</strong>
+						</p>
+					) : null}
+				</Section>
+			) : null}
+
 			<Section id="dat-hang" tint>
 				<SectionHead
 					kicker={pick({
@@ -4370,6 +4418,10 @@ export function ListingDetailView({
 						</div>
 					</aside>
 				</div>
+			</Section>
+
+			<Section>
+				<ReportListingForm slug={listing.slug} />
 			</Section>
 
 			{related.length > 0 ? (

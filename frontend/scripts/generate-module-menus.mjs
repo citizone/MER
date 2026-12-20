@@ -711,7 +711,7 @@ const MENU_ALLOWLIST = {
   "delivery-cod": ["deliveries", "cod", "fee-tables"],
   "product-pim": ["profiles", "variants", "attribute-sets", "price-lists"],
   // Khách hàng
-  "customer-crm": ["customers", "segments", "winback-campaigns"],
+  "customer-crm": ["customers", "leads", "segments", "winback-campaigns"],
   "customer-self-service": ["orders", "returns", "loyalty"],
   "support-warranty": ["claims", "tickets", "serials", "centers", "policy"],
   // Kế toán & tài chính

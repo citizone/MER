@@ -21,6 +21,7 @@ import { TAGS } from "../components/site/tags";
 import { PROJECTS } from "../components/site/projects";
 import { MODULE_ARTICLES } from "../components/site/module-articles";
 import { SITE_MODIFIED_DATE, SITE_URL } from "../components/site/seo";
+import { fetchSitemapSlugs } from "../components/site/storefront-api";
 
 /**
  * Every public, indexable route — and only those. /da-luu is
@@ -31,7 +32,46 @@ import { SITE_MODIFIED_DATE, SITE_URL } from "../components/site/seo";
  * trust it as a recrawl signal. Page artwork is declared as image
  * sitemap entries to help Google Images index the illustrations.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+	// P0-3MANG: dynamic slugs from the live backends (catalog tech
+	// products, CMS food items/articles, approved classifieds). The
+	// fetch is total — API empty/down still returns the full static
+	// sitemap below, never an error.
+	const dynamic = await fetchSitemapSlugs();
+	const dynamicEntries = [
+		...dynamic.tech.map((row) => ({
+			path: `/mer-tech/${row.slug}`,
+			priority: 0.8,
+			changeFrequency: "weekly" as const,
+			...(row.updatedAt
+				? { lastModified: new Date(row.updatedAt).toISOString() }
+				: {}),
+		})),
+		...dynamic.food.map((row) => ({
+			path: `/mer-market/an-vat/${row.slug}`,
+			priority: 0.8,
+			changeFrequency: "weekly" as const,
+			...(row.updatedAt
+				? { lastModified: new Date(row.updatedAt).toISOString() }
+				: {}),
+		})),
+		...dynamic.classified.map((row) => ({
+			path: `/mer-market/rao-vat/${row.slug}`,
+			priority: 0.7,
+			changeFrequency: "daily" as const,
+			...(row.updatedAt
+				? { lastModified: new Date(row.updatedAt).toISOString() }
+				: {}),
+		})),
+		...dynamic.articles.map((row) => ({
+			path: `/bai-viet/${row.slug}`,
+			priority: 0.7,
+			changeFrequency: "monthly" as const,
+			...(row.updatedAt
+				? { lastModified: new Date(row.updatedAt).toISOString() }
+				: {}),
+		})),
+	];
 	type Entry = {
 		path: string;
 		priority: number;
@@ -147,6 +187,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			changeFrequency: "monthly" as const,
 			images: img(lookupImage(projectImage, item.slug).src),
 		})),
+		...dynamicEntries,
 	];
 	const seen = new Set<string>();
 	return entries

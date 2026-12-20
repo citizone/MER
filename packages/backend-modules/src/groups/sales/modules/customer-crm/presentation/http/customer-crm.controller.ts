@@ -76,6 +76,56 @@ export class CustomerCrmController {
 		}
 	}
 
+
+	// P0-3MANG: CRM leads captured from public submissions (static
+	// routes, before :customerId). Admin works them here; creation is
+	// internal (public intake), never a public write on this surface.
+	@Get("leads")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async listLeads(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: string,
+		@Query("pillar") pillar?: string,
+		@Query("kind") kind?: string,
+		@Query("search") search?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.customers.listLeads(orgId, {
+				status,
+				pillar,
+				kind,
+				search,
+				page,
+				pageSize,
+			}),
+		}
+	}
+
+	@Get("leads/:leadId")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getLead(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("leadId") leadId: string,
+	) {
+		return { data: this.customers.getLead(orgId, leadId) }
+	}
+
+	@Patch("leads/:leadId")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.manage")
+	async updateLead(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("leadId") leadId: string,
+		@Body() body: { status?: unknown; note?: unknown; actorId?: string },
+	) {
+		return {
+			data: this.customers.updateLead(orgId, leadId, body ?? {}, {
+				actorId: body?.actorId,
+			}),
+		}
+	}
+
 	// CRM-UP26: churn-risk list (static route, before :customerId).
 	@Get("at-risk")
 	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")

@@ -638,3 +638,88 @@ export interface ProductRatingSummary {
 	/** Mean of approved ratings, one decimal; null when none approved. */
 	average: number | null
 }
+
+// ── P0-3MANG: public catalog read model (MER Tech storefront) ───────
+
+/**
+ * Public catalog query. All filters optional; search/category/brand
+ * matching is accent-insensitive (MER search standard). Prices are
+ * integer VND from active variants; products without an active
+ * variant carry priceVnd null and never match a price bound.
+ */
+export interface PublicCatalogQuery {
+	q?: string
+	/** Matches categoryId or any storefront.categoryIds entry. */
+	category?: string
+	brand?: string
+	condition?: string
+	priceMin?: unknown
+	priceMax?: unknown
+	inStock?: boolean
+	sort?: string
+	page?: unknown
+	pageSize?: unknown
+}
+
+export const PUBLIC_CATALOG_SORTS = [
+	"newest",
+	"price-asc",
+	"price-desc",
+	"name-asc",
+	"name-desc",
+] as const
+
+export type PublicCatalogSort = (typeof PUBLIC_CATALOG_SORTS)[number]
+
+export interface PublicCatalogVariant {
+	id: string
+	sku: string
+	attributes: Record<string, string>
+	priceVnd: number
+	compareAtPriceVnd: number | null
+	condition: ProductCondition
+	grading?: UsedGrade
+	warrantyMonths?: number
+	image?: string
+	isDefault: boolean
+	/** Known available quantity; null when inventory has no record. */
+	availableQuantity: number | null
+}
+
+export interface PublicCatalogProduct {
+	id: string
+	slug: string
+	sku: string
+	name: string
+	brandId?: string
+	brandName?: string
+	categoryId?: string
+	categoryIds: string[]
+	condition: ProductCondition
+	grading?: UsedGrade
+	warrantyMonths?: number
+	productType: ProductType
+	/** Short storefront description (sanitised rich text), when published. */
+	description?: string
+	/** Long storefront content (sanitised rich text), when published. */
+	content?: string
+	featuredImage?: string
+	galleryImages: string[]
+	tags: string[]
+	attributes: Record<string, string>
+	/** Lowest active-variant price; null when no active variant is priced. */
+	priceVnd: number | null
+	compareAtPriceVnd: number | null
+	/**
+	 * Sum of known variant quantities when every active variant has an
+	 * inventory record; null when availability is unknown (never
+	 * invented).
+	 */
+	availableQuantity: number | null
+	stockStatus: "in-stock" | "out-of-stock" | "unknown"
+	variants: PublicCatalogVariant[]
+	seo?: ProductSeo
+	faqs: ProductFaq[]
+	createdAt?: number
+	updatedAt?: number
+}

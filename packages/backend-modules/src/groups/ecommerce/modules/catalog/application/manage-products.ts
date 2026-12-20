@@ -10,6 +10,7 @@ import {
 import type { PaginatedResult } from "@mer/backend-platform"
 import {
 	FACET_SORTS,
+	PUBLIC_CATALOG_SORTS,
 	PRODUCT_CONDITIONS,
 	PRODUCT_REVIEW_STATUSES,
 	PRODUCT_TYPES,
@@ -33,6 +34,9 @@ import type {
 	ProductRatingSummary,
 	ProductRecord,
 	ProductReview,
+	PublicCatalogProduct,
+	PublicCatalogQuery,
+	PublicCatalogVariant,
 	ProductReviewStatus,
 	ProductStorefront,
 	ProductTaxonomyItem,
@@ -1337,6 +1341,309 @@ export class ManageProducts {
 			})
 		}
 		return groups
+	}
+
+
+	// ── P0-3MANG: public catalog (MER Tech storefront, read-only) ──
+
+	/**
+	 * Public product list for one tenant: active products whose
+	 * storefront page is published (absent publishStatus = published
+	 * for pre-STOREFRONT-01 records, per the domain rule; draft and
+	 * pending never leak). Price/stock come from active variants and
+	 * the wired inventory lookup; unknown stock stays null.
+	 */
+	async publicCatalogList(
+		tenantId: string,
+		query: PublicCatalogQuery = {},
+	): Promise<PaginatedResult<PublicCatalogProduct>> {
+		const parsed = this.parsePublicCatalogQuery(query)
+		const views = await this.collectPublicCatalog(tenantId)
+		const rows = views
+			.filter((view) => this.matchesPublicCatalogQuery(view, parsed))
+			.sort((a, b) => this.comparePublicCatalog(a, b, parsed.sort))
+		const page = parsePageQuery({ page: query.page, pageSize: query.pageSize })
+		return paginate(
+			rows.slice((page.page - 1) * page.pageSize, page.page * page.pageSize),
+			rows.length,
+			page,
+		)
+	}
+
+	/** Public detail by permalink slug; unpublished/closed is a 404. */
+	async publicCatalogDetail(
+		tenantId: string,
+		slug: string,
+	): Promise<PublicCatalogProduct> {
+		const wanted = typeof slug === "string" ? slug.trim().toLowerCase() : ""
+		if (!wanted || wanted.length > 220) {
+			throw new ApiError("PRODUCT_NOT_FOUND", "Product not found", 404, {
+				slug: wanted,
+			})
+		}
+		const views = await this.collectPublicCatalog(tenantId)
+		const found =
+			views.find((view) => view.slug === wanted) ??
+			views.find((view) => view.sku.toLowerCase() === wanted)
+		if (!found) {
+			throw new ApiError("PRODUCT_NOT_FOUND", "Product not found", 404, {
+				slug: wanted,
+			})
+		}
+		return found
+	}
+
+	private parsePublicCatalogQuery(query: PublicCatalogQuery): {
+		q?: string
+		category?: string
+		brand?: string
+		condition?: ProductCondition
+		priceMin?: number
+		priceMax?: number
+		inStock: boolean
+		sort: string
+	} {
+		const invalid = (field: string, message: string) =>
+			new ApiError("VALIDATION_FAILED", message, 400, {
+				fields: [{ field, code: "INVALID_VALUE", message }],
+			})
+		const text = (value: unknown, field: string, max: number) => {
+			if (value === undefined || value === null || value === "") return undefined
+			if (typeof value !== "string" || value.trim().length > max) {
+				throw invalid(field, `${field} must be text of at most ${max} characters`)
+			}
+			return value.trim()
+		}
+		const sort = text(query.sort, "sort", 20) ?? "newest"
+		if (!PUBLIC_CATALOG_SORTS.includes(sort as (typeof PUBLIC_CATALOG_SORTS)[number])) {
+			throw invalid(
+				"sort",
+				`sort must be one of: ${PUBLIC_CATALOG_SORTS.join(", ")}`,
+			)
+		}
+		const condition = text(query.condition, "condition", 20)
+		if (
+			condition !== undefined &&
+			!PRODUCT_CONDITIONS.includes(condition as ProductCondition)
+		) {
+			throw invalid(
+				"condition",
+				`condition must be one of: ${PRODUCT_CONDITIONS.join(", ")}`,
+			)
+		}
+		const priceBound = (value: unknown, field: string) => {
+			if (value === undefined || value === null || value === "") return undefined
+			const amount = typeof value === "number" ? value : Number(value)
+			if (!Number.isInteger(amount) || amount < 0 || amount > 1_000_000_000_000) {
+				throw invalid(field, `${field} must be a non-negative integer (VND)`)
+			}
+			return amount
+		}
+		const priceMin = priceBound(query.priceMin, "priceMin")
+		const priceMax = priceBound(query.priceMax, "priceMax")
+		if (priceMin !== undefined && priceMax !== undefined && priceMin > priceMax) {
+			throw invalid("priceMax", "priceMax must be at least priceMin")
+		}
+		return {
+			q: text(query.q, "q", 200),
+			category: text(query.category, "category", 120),
+			brand: text(query.brand, "brand", 120),
+			condition: condition as ProductCondition | undefined,
+			priceMin,
+			priceMax,
+			inStock: query.inStock === true || (query.inStock as unknown) === "true",
+			sort,
+		}
+	}
+
+	private async collectPublicCatalog(
+		tenantId: string,
+	): Promise<PublicCatalogProduct[]> {
+		const tenant = tenantId.trim().toLowerCase()
+		const views: PublicCatalogProduct[] = []
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenant,
+				{ status: "active" },
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				const publishStatus = product.storefront?.publishStatus
+				if (publishStatus !== undefined && publishStatus !== "published") {
+					continue
+				}
+				views.push(await this.publicCatalogView(tenant, product))
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+		return views
+	}
+
+	private async publicCatalogView(
+		tenant: string,
+		product: ProductRecord,
+	): Promise<PublicCatalogProduct> {
+		const variants: PublicCatalogVariant[] = []
+		for (const variant of await this.products.listVariants(tenant, product.id)) {
+			if (variant.status !== "active") continue
+			const availableQuantity = this.stockLookup
+				? ((await this.stockLookup.availableQuantity(tenant, variant.sku)) ??
+					null)
+				: null
+			variants.push({
+				id: variant.id,
+				sku: variant.sku,
+				attributes: { ...variant.attributes },
+				priceVnd: variant.price,
+				compareAtPriceVnd: variant.compareAtPrice ?? null,
+				condition: variant.condition ?? product.condition ?? "new",
+				grading: variant.grading ?? product.grading,
+				warrantyMonths: variant.warrantyMonths ?? product.warrantyMonths,
+				image: variant.image,
+				isDefault: variant.isDefault === true,
+				availableQuantity,
+			})
+		}
+		variants.sort(
+			(a, b) =>
+				Number(b.isDefault) - Number(a.isDefault) ||
+				a.priceVnd - b.priceVnd ||
+				a.sku.localeCompare(b.sku),
+		)
+		const cheapest = variants.reduce<PublicCatalogVariant | undefined>(
+			(best, variant) =>
+				!best || variant.priceVnd < best.priceVnd ? variant : best,
+			undefined,
+		)
+		const knownStock =
+			variants.length > 0 &&
+			variants.every((variant) => variant.availableQuantity !== null)
+		const availableQuantity = knownStock
+			? variants.reduce((sum, variant) => sum + (variant.availableQuantity ?? 0), 0)
+			: null
+		const storefront = product.storefront
+		return {
+			id: product.id,
+			slug:
+				product.slug ??
+				(slugifyProductName(product.name) || product.sku.toLowerCase()),
+			sku: product.sku,
+			name: product.name,
+			brandId: product.brandId,
+			brandName: product.brandName,
+			categoryId: product.categoryId,
+			categoryIds: [
+				...new Set([
+					...(product.categoryId ? [product.categoryId] : []),
+					...(storefront?.categoryIds ?? []),
+				]),
+			],
+			condition: product.condition ?? "new",
+			grading: product.grading,
+			warrantyMonths: product.warrantyMonths,
+			productType: product.productType ?? "standard",
+			description: storefront?.description,
+			content: storefront?.content,
+			featuredImage: storefront?.featuredImage,
+			galleryImages: storefront?.galleryImages ?? [],
+			tags: storefront?.tagIds ?? [],
+			attributes: { ...(product.attributeValues ?? {}) },
+			priceVnd: cheapest ? cheapest.priceVnd : null,
+			compareAtPriceVnd: cheapest?.compareAtPriceVnd ?? null,
+			availableQuantity,
+			stockStatus:
+				availableQuantity === null
+					? "unknown"
+					: availableQuantity > 0
+						? "in-stock"
+						: "out-of-stock",
+			variants,
+			seo: storefront?.seo,
+			faqs: storefront?.faqs ?? [],
+			createdAt: product.createdAt,
+			updatedAt: product.updatedAt,
+		}
+	}
+
+	private matchesPublicCatalogQuery(
+		view: PublicCatalogProduct,
+		query: ReturnType<ManageProducts["parsePublicCatalogQuery"]>,
+	): boolean {
+		if (
+			!matchesSearch(
+				query.q,
+				view.name,
+				view.sku,
+				view.brandName ?? "",
+				view.slug,
+				...Object.values(view.attributes),
+				...view.variants.flatMap((variant) => [
+					variant.sku,
+					...Object.values(variant.attributes),
+				]),
+			)
+		) {
+			return false
+		}
+		if (query.category) {
+			const wanted = normalizeSearchText(query.category)
+			const matches = view.categoryIds.some(
+				(categoryId) => normalizeSearchText(categoryId) === wanted,
+			)
+			if (!matches) return false
+		}
+		if (query.brand) {
+			const wanted = normalizeSearchText(query.brand)
+			if (
+				normalizeSearchText(view.brandName ?? "") !== wanted &&
+				normalizeSearchText(view.brandId ?? "") !== wanted
+			) {
+				return false
+			}
+		}
+		if (query.condition && view.condition !== query.condition) return false
+		if (
+			query.priceMin !== undefined &&
+			(view.priceVnd === null || view.priceVnd < query.priceMin)
+		) {
+			return false
+		}
+		if (
+			query.priceMax !== undefined &&
+			(view.priceVnd === null || view.priceVnd > query.priceMax)
+		) {
+			return false
+		}
+		if (
+			query.inStock &&
+			(view.availableQuantity === null || view.availableQuantity <= 0)
+		) {
+			return false
+		}
+		return true
+	}
+
+	private comparePublicCatalog(
+		a: PublicCatalogProduct,
+		b: PublicCatalogProduct,
+		sort: string,
+	): number {
+		if (sort === "price-asc" || sort === "price-desc") {
+			const direction = sort === "price-asc" ? 1 : -1
+			if (a.priceVnd === null && b.priceVnd === null) return a.slug.localeCompare(b.slug)
+			if (a.priceVnd === null) return 1
+			if (b.priceVnd === null) return -1
+			return (a.priceVnd - b.priceVnd) * direction || a.slug.localeCompare(b.slug)
+		}
+		if (sort === "name-asc" || sort === "name-desc") {
+			const direction = sort === "name-asc" ? 1 : -1
+			return a.name.localeCompare(b.name) * direction || a.slug.localeCompare(b.slug)
+		}
+		return (
+			(b.createdAt ?? 0) - (a.createdAt ?? 0) || a.slug.localeCompare(b.slug)
+		)
 	}
 
 	// ── GAP-16: build-to-order evaluation ───────────────────────────

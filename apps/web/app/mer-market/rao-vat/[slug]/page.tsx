@@ -11,14 +11,32 @@ import {
 	selectPillarItems,
 } from "../../../../components/site/pillars-data";
 import { SITE_URL, pageMetadata } from "../../../../components/site/seo";
+import {
+	fetchClassifiedListing,
+	fetchClassifiedListings,
+	mergeClassifiedListings,
+} from "../../../../components/site/storefront-api";
 import { JsonLd } from "../../../../components/site/jsonld";
 
 const FALLBACK_IMAGE = "/images/mer-wide-img-classifieds.svg";
 
 async function loadListing(slug: string) {
-	const content = await fetchMerPlatformContent();
-	const listings = classifiedListings(content);
-	return { listings, listing: findPillarItem(listings, slug, "vi") };
+	const [content, backend, detail] = await Promise.all([
+		fetchMerPlatformContent(),
+		fetchClassifiedListings(),
+		fetchClassifiedListing(slug),
+	]);
+	const merged = mergeClassifiedListings(
+		classifiedListings(content),
+		backend,
+	);
+	const listings = detail
+		? [detail, ...merged.filter((item) => item.slug !== detail.slug)]
+		: merged;
+	return {
+		listings,
+		listing: detail ?? findPillarItem(listings, slug, "vi"),
+	};
 }
 
 export async function generateMetadata({
@@ -80,6 +98,13 @@ export default async function MerRaoVatListingPage({
 							priceCurrency: "VND",
 							price: listing.priceVnd,
 							availability: "https://schema.org/InStock",
+						...(listing.expiresAt
+							? {
+									validThrough: new Date(
+										listing.expiresAt,
+									).toISOString(),
+								}
+							: {}),
 						},
 					}}
 				/>

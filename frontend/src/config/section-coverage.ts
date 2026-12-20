@@ -22,7 +22,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "user-accounts": ["user-accounts", "invite", "register", "accept-invite", "verify-email", "auth", "job-roles", "onboarding", "role-templates", "permissions", "roles"],
   "product-seo": ["products", "categories", "tags", "storefronts", "brands", "trade-in", "root", "audit"],
   "catalog-inventory": ["warehouses", "balances", "receipts", "issues", "adjustments", "transfers", "reservations", "lots", "fefo-suggestion", "label-print-jobs", "barcodes", "thresholds", "expiry-thresholds", "label-templates", "movements", "expiry-report", "expiry-scan"],
-  "customer-crm": ["customers", "merge", "winback-campaigns", "chains", "segments"],
+  "customer-crm": ["customers", "leads", "merge", "winback-campaigns", "chains", "segments"],
   "customer-self-service": ["accounts", "orders", "returns", "loyalty", "warranty", "bookings", "notification-preferences"],
   "reporting-alerts": ["reports", "revenue", "metrics", "purchase-suggestions", "suggestion-quality", "definitions", "schedules", "alert-rules", "alert-tasks", "digests", "runs", "alerts"],
   "bi-budgeting": ["budgets", "scenarios", "kpis", "widgets", "forecasts"],

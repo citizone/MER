@@ -21,21 +21,25 @@ Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên h
 
 ## API
 
-**32 route**, base `/api/v1/orgs/:orgId/customers` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**35 route**, base `/api/v1/orgs/:orgId/customers` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `:customerId` | 19 | `GET /api/v1/orgs/:orgId/customers/:customerId` |
 | `(gốc)` | 2 | `POST /api/v1/orgs/:orgId/customers` |
 | `chains` | 4 | `POST /api/v1/orgs/:orgId/customers/chains` |
+| `leads` | 3 | `GET /api/v1/orgs/:orgId/customers/leads` |
 | `merge` | 1 | `POST /api/v1/orgs/:orgId/customers/merge` |
 | `segments` | 2 | `POST /api/v1/orgs/:orgId/customers/segments` |
 | `winback-campaigns` | 4 | `POST /api/v1/orgs/:orgId/customers/winback-campaigns` |
 
-<details><summary>Toàn bộ 32 route</summary>
+<details><summary>Toàn bộ 35 route</summary>
 
 - `POST /api/v1/orgs/:orgId/customers`
 - `GET /api/v1/orgs/:orgId/customers`
+- `GET /api/v1/orgs/:orgId/customers/leads`
+- `GET /api/v1/orgs/:orgId/customers/leads/:leadId`
+- `PATCH /api/v1/orgs/:orgId/customers/leads/:leadId`
 - `POST /api/v1/orgs/:orgId/customers/segments`
 - `GET /api/v1/orgs/:orgId/customers/segments`
 - `POST /api/v1/orgs/:orgId/customers/merge`

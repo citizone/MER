@@ -11,6 +11,11 @@ import {
 	techProducts,
 } from "../../../components/site/pillars-data";
 import { SITE_URL, pageMetadata } from "../../../components/site/seo";
+import {
+	fetchCatalogProduct,
+	fetchCatalogProducts,
+	mergeTechProducts,
+} from "../../../components/site/storefront-api";
 import { JsonLd } from "../../../components/site/jsonld";
 
 const FALLBACK_IMAGE = "/images/mer-wide-img-electronics.svg";
@@ -30,9 +35,19 @@ const ITEM_CONDITION: Record<string, string> = {
 };
 
 async function loadProduct(slug: string) {
-	const content = await fetchMerPlatformContent();
-	const products = techProducts(content);
-	return { products, product: findPillarItem(products, slug, "vi") };
+	const [content, catalog, detail] = await Promise.all([
+		fetchMerPlatformContent(),
+		fetchCatalogProducts(),
+		fetchCatalogProduct(slug),
+	]);
+	const merged = mergeTechProducts(techProducts(content), catalog);
+	const products = detail
+		? [detail, ...merged.filter((item) => item.slug !== detail.slug)]
+		: merged;
+	return {
+		products,
+		product: detail ?? findPillarItem(products, slug, "vi"),
+	};
 }
 
 export async function generateMetadata({
@@ -89,6 +104,7 @@ export default async function MerTechProductPage({
 					description: product.summary || product.title,
 					url: productUrl,
 					image: imageUrl,
+					...(product.sku ? { sku: product.sku } : {}),
 					...(product.brand
 						? {
 								brand: {

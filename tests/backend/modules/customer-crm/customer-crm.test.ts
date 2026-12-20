@@ -44,7 +44,7 @@ test("route matrix: auth, cross-tenant, staff permission, owner probes", async (
 		staff,
 		otherTenantOwner: otherOwner,
 	});
-	assert.equal(routes.length, 34);
+	assert.equal(routes.length, 37);
 });
 
 test("customer CRUD lifecycle, duplicate phone, search, pagination newest-first", async () => {

@@ -668,3 +668,60 @@ export async function redeemChainVoucher(
     { chainId }
   );
 }
+
+// ── Leads (P0-3MANG: captured from public submissions) ────────────────────
+export type CrmLeadPillar = "platform" | "tech" | "market";
+export type CrmLeadStatus =
+  | "new"
+  | "contacted"
+  | "qualified"
+  | "closed"
+  | "cancelled";
+
+export interface CrmLead {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  submissionId: string;
+  kind: string;
+  pillar: CrmLeadPillar;
+  sourcePath: string;
+  channel: string;
+  name: string;
+  phone: string;
+  email?: string;
+  subject: string;
+  message: string;
+  status: CrmLeadStatus;
+  note: string;
+  history: { at: number; action: string; note?: string }[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function listCrmLeads(
+  orgId: string,
+  filter: { status?: string; pillar?: string; kind?: string; search?: string } = {},
+  page = 1,
+  pageSize = 20
+): Promise<PageResult<CrmLead>> {
+  const data: any = await merGet<any>(`${base(orgId)}/leads`, {
+    params: { ...filter, page, pageSize },
+  });
+  return toPage<CrmLead>(data, page, pageSize);
+}
+
+export async function getCrmLead(
+  orgId: string,
+  leadId: string
+): Promise<CrmLead> {
+  return merGet<CrmLead>(`${base(orgId)}/leads/${leadId}`);
+}
+
+export async function updateCrmLead(
+  orgId: string,
+  leadId: string,
+  body: { status?: CrmLeadStatus; note?: string }
+): Promise<CrmLead> {
+  return merPatch<CrmLead>(`${base(orgId)}/leads/${leadId}`, body);
+}

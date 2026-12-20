@@ -6,6 +6,7 @@ import {
 	assertPhoneVN,
 	paginate,
 	parsePageQuery,
+	matchesSearch,
 	normalizeSearchText,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
@@ -17,6 +18,7 @@ import {
 	LISTING_STATUSES,
 	LISTING_TTL_MS,
 	MAX_PENDING_PER_POSTER,
+	PUBLIC_CLASSIFIED_CATEGORIES,
 	REFRESH_INTERVAL_MS,
 	REPORT_STATUSES,
 	SLUG_PATTERN,
@@ -66,7 +68,9 @@ export interface CreateListingInput {
 	images?: unknown;
 	attributes?: unknown;
 	posterId?: unknown;
+	posterName?: unknown;
 	posterPhone?: unknown;
+	sourceSubmissionId?: unknown;
 }
 
 export interface ListListingsQuery {
@@ -91,11 +95,50 @@ export interface ListReportsQuery {
 	pageSize?: unknown;
 }
 
+export interface PublicListingsQuery {
+	categoryCode?: string;
+	province?: string;
+	search?: string;
+	priceMin?: unknown;
+	priceMax?: unknown;
+	sort?: string;
+	page?: unknown;
+	pageSize?: unknown;
+}
+
+/** Public listing view: approved only, moderation internals stripped. */
+export interface PublicListing {
+	id: string;
+	slug: string;
+	categoryCode: string;
+	title: string;
+	description: string;
+	priceVnd: number | null;
+	province: string;
+	images: string[];
+	attributes: Record<string, unknown>;
+	posterName: string;
+	posterPhone: string;
+	status: "approved";
+	approvedAt?: number;
+	expiresAt?: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface PublicListingCategory {
+	code: string;
+	name: string;
+	parentCode?: string;
+	attributes: CategoryAttribute[];
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isValidImageUrl(value: string): boolean {
+	if (value.startsWith("/") && !value.startsWith("//")) return value.length <= 2048;
 	try {
 		const url = new URL(value);
 		return url.protocol === "http:" || url.protocol === "https:";
@@ -111,6 +154,26 @@ function isValidImageUrl(value: string): boolean {
  */
 export function normalizeListingTitle(title: string): string {
 	return normalizeSearchText(title);
+}
+
+/** Slugified title base for a listing permalink (no id suffix). */
+export function slugifyListingTitle(title: string): string {
+	const slug = normalizeSearchText(title)
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 120)
+		.replace(/-+$/g, "");
+	return slug || "tin-dang";
+}
+
+/**
+ * Stable public slug for a listing: the stored slug when present,
+ * otherwise derived deterministically from title + id so legacy
+ * listings resolve at the same URL on every read.
+ */
+export function listingSlug(listing: Pick<Listing, "id" | "slug" | "title">): string {
+	if (listing.slug && SLUG_PATTERN.test(listing.slug)) return listing.slug;
+	return `${slugifyListingTitle(listing.title)}-${listing.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}`;
 }
 
 /**
@@ -391,6 +454,18 @@ export class ClassifiedsService {
 		options: CallOptions = {},
 	): Listing {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		// P0-3MANG idempotency: a public form retry carrying the same
+		// submission id returns the listing it already created.
+		const sourceSubmissionId =
+			typeof input?.sourceSubmissionId === "string"
+				? input.sourceSubmissionId.trim().slice(0, 80)
+				: "";
+		if (sourceSubmissionId) {
+			const existing = this.store
+				.listListings(tenant)
+				.find((listing) => listing.sourceSubmissionId === sourceSubmissionId);
+			if (existing) return this.materializeExpiry(tenant, existing);
+		}
 		const validator = new FieldValidator();
 
 		const categoryCode =
@@ -418,6 +493,9 @@ export class ClassifiedsService {
 		const title =
 			typeof input?.title === "string" ? input.title.trim() : "";
 		if (!title) validator.add("title", "REQUIRED", "title is required");
+		if (title.length > 200) {
+			validator.add("title", "TOO_LONG", "title must be at most 200 characters");
+		}
 
 		const description =
 			typeof input?.description === "string"
@@ -425,6 +503,13 @@ export class ClassifiedsService {
 				: "";
 		if (!description) {
 			validator.add("description", "REQUIRED", "description is required");
+		}
+		if (description.length > 5_000) {
+			validator.add(
+				"description",
+				"TOO_LONG",
+				"description must be at most 5000 characters",
+			);
 		}
 
 		let priceVnd: number | undefined;
@@ -449,6 +534,13 @@ export class ClassifiedsService {
 			typeof input?.province === "string" ? input.province.trim() : "";
 		if (!province)
 			validator.add("province", "REQUIRED", "province is required");
+		if (province.length > 120) {
+			validator.add(
+				"province",
+				"TOO_LONG",
+				"province must be at most 120 characters",
+			);
+		}
 
 		const images: string[] = [];
 		if (input?.images !== undefined) {
@@ -458,6 +550,8 @@ export class ClassifiedsService {
 					"INVALID_TYPE",
 					"images must be an array URL image",
 				);
+			} else if (input.images.length > 10) {
+				validator.add("images", "TOO_MANY", "images accepts at most 10 URLs");
 			} else {
 				input.images.forEach((image, index) => {
 					if (
@@ -553,9 +647,15 @@ export class ClassifiedsService {
 			);
 		}
 
+		const listingId = randomUUID();
+		const posterName =
+			typeof input?.posterName === "string"
+				? input.posterName.trim().slice(0, 120)
+				: "";
 		const listing: Listing = {
-			id: randomUUID(),
+			id: listingId,
 			tenantId: tenant,
+			slug: `${slugifyListingTitle(title)}-${listingId.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}`,
 			categoryCode,
 			title,
 			description,
@@ -564,7 +664,9 @@ export class ClassifiedsService {
 			images,
 			attributes,
 			posterId,
+			...(posterName ? { posterName } : {}),
 			posterPhone,
+			...(sourceSubmissionId ? { sourceSubmissionId } : {}),
 			status: "pending",
 			createdAt: now,
 			updatedAt: now,
@@ -648,6 +750,296 @@ export class ClassifiedsService {
 			filtered.length,
 			page,
 		);
+	}
+
+
+	// ── P0-3MANG: public Rao Vặt surface ───────────────────────────
+
+	/**
+	 * Public categories: the tenant's curated categories merged with
+	 * the MER Rao Vặt defaults (virtual until first posting persists
+	 * them), so the public form always has a real vocabulary.
+	 */
+	publicCategories(tenantId: string): PublicListingCategory[] {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const existing = this.listCategories(tenant);
+		const byCode = new Map(existing.map((category) => [category.code, category]));
+		for (const fallback of PUBLIC_CLASSIFIED_CATEGORIES) {
+			if (!byCode.has(fallback.code)) {
+				byCode.set(fallback.code, {
+					id: "",
+					tenantId: tenant,
+					code: fallback.code,
+					name: fallback.name,
+					attributes: [],
+					createdAt: 0,
+					updatedAt: 0,
+				});
+			}
+		}
+		return [...byCode.values()]
+			.sort((a, b) => a.code.localeCompare(b.code))
+			.map((category) => ({
+				code: category.code,
+				name: category.name,
+				...(category.parentCode ? { parentCode: category.parentCode } : {}),
+				attributes: category.attributes,
+			}));
+	}
+
+	/** Persist any missing default categories (idempotent). */
+	ensurePublicCategories(tenantId: string): void {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		for (const fallback of PUBLIC_CLASSIFIED_CATEGORIES) {
+			if (!this.store.getCategory(tenant, fallback.code)) {
+				this.createCategory(tenant, {
+					code: fallback.code,
+					name: fallback.name,
+					attributes: [],
+				});
+			}
+		}
+	}
+
+	private publicListingView(listing: Listing): PublicListing {
+		return {
+			id: listing.id,
+			slug: listingSlug(listing),
+			categoryCode: listing.categoryCode,
+			title: listing.title,
+			description: listing.description,
+			priceVnd: listing.priceVnd ?? null,
+			province: listing.province,
+			images: [...listing.images],
+			attributes: { ...listing.attributes },
+			posterName: listing.posterName ?? "",
+			posterPhone: listing.posterPhone,
+			status: "approved",
+			approvedAt: listing.approvedAt,
+			expiresAt: listing.expiresAt,
+			createdAt: listing.createdAt,
+			updatedAt: listing.updatedAt,
+		};
+	}
+
+	private approvedListings(tenant: string): Listing[] {
+		const now = this.now();
+		return this.store
+			.listListings(tenant)
+			.map((listing) => this.materializeExpiry(tenant, listing))
+			.filter(
+				(listing) =>
+					listing.status === "approved" &&
+					(listing.expiresAt === undefined || listing.expiresAt > now),
+			);
+	}
+
+	/**
+	 * Public list: approved, unexpired listings of this tenant only.
+	 * Search is accent-insensitive; sort is newest (default, refreshed
+	 * first), price-asc or price-desc (negotiable prices last).
+	 */
+	publicListings(
+		tenantId: string,
+		query: PublicListingsQuery = {},
+	): PaginatedResult<PublicListing> {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const validator = new FieldValidator();
+		const sort = query.sort ?? "newest";
+		if (!["newest", "price-asc", "price-desc"].includes(sort)) {
+			validator.add(
+				"sort",
+				"INVALID_ENUM",
+				"sort must be one of: newest, price-asc, price-desc",
+			);
+		}
+		const priceBound = (value: unknown, field: string): number | undefined => {
+			if (value === undefined || value === null || value === "") return undefined;
+			const amount = typeof value === "number" ? value : Number(value);
+			if (!Number.isInteger(amount) || amount < 0 || amount > 1_000_000_000_000) {
+				validator.add(
+					field,
+					"INVALID_PRICE",
+					`${field} must be a non-negative integer (VND)`,
+				);
+				return undefined;
+			}
+			return amount;
+		};
+		const priceMin = priceBound(query.priceMin, "priceMin");
+		const priceMax = priceBound(query.priceMax, "priceMax");
+		if (priceMin !== undefined && priceMax !== undefined && priceMin > priceMax) {
+			validator.add("priceMax", "INVALID_RANGE", "priceMax must be at least priceMin");
+		}
+		if (query.search !== undefined && query.search.length > 200) {
+			validator.add("search", "TOO_LONG", "search must be at most 200 characters");
+		}
+		if (
+			query.categoryCode &&
+			!SLUG_PATTERN.test(query.categoryCode.trim().toLowerCase())
+		) {
+			validator.add("categoryCode", "INVALID_SLUG", "categoryCode must be a slug");
+		}
+		validator.throwIfInvalid();
+		const categoryCode = query.categoryCode?.trim().toLowerCase();
+		const rows = this.approvedListings(tenant)
+			.filter((listing) => !categoryCode || listing.categoryCode === categoryCode)
+			.filter(
+				(listing) =>
+					!query.province ||
+					normalizeSearchText(listing.province) ===
+						normalizeSearchText(query.province) ||
+					matchesSearch(query.province, listing.province),
+			)
+			.filter(
+				(listing) =>
+					priceMin === undefined ||
+					(listing.priceVnd !== undefined && listing.priceVnd >= priceMin),
+			)
+			.filter(
+				(listing) =>
+					priceMax === undefined ||
+					(listing.priceVnd !== undefined && listing.priceVnd <= priceMax),
+			)
+			.filter((listing) =>
+				matchesSearch(
+					query.search,
+					listing.title,
+					listing.description,
+					listing.province,
+					listing.categoryCode,
+				),
+			)
+			.sort((a, b) => {
+				if (sort === "price-asc" || sort === "price-desc") {
+					const direction = sort === "price-asc" ? 1 : -1;
+					if (a.priceVnd === undefined && b.priceVnd === undefined) return 0;
+					if (a.priceVnd === undefined) return 1;
+					if (b.priceVnd === undefined) return -1;
+					return (a.priceVnd - b.priceVnd) * direction;
+				}
+				return (
+					(b.refreshedAt ?? b.createdAt) - (a.refreshedAt ?? a.createdAt) ||
+					b.createdAt - a.createdAt ||
+					b.id.localeCompare(a.id)
+				);
+			});
+		const page = parsePageQuery(query);
+		return paginate(
+			rows
+				.slice((page.page - 1) * page.pageSize, page.page * page.pageSize)
+				.map((listing) => this.publicListingView(listing)),
+			rows.length,
+			page,
+		);
+	}
+
+	/** Public detail by slug (or id); non-approved is indistinguishable from absent. */
+	publicListing(tenantId: string, slugOrId: string): PublicListing {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const wanted = typeof slugOrId === "string" ? slugOrId.trim().toLowerCase() : "";
+		const found = this.approvedListings(tenant).find(
+			(listing) => listing.id === wanted || listingSlug(listing) === wanted,
+		);
+		if (!found) {
+			throw new ApiError(
+				"LISTING_NOT_FOUND",
+				"Listing does not exist or is not approved",
+				404,
+				{ slug: wanted },
+			);
+		}
+		return this.publicListingView(found);
+	}
+
+	/**
+	 * Public posting: creates a PENDING listing for admin moderation.
+	 * The poster identity is the verified-shape phone number (no
+	 * account system on the public board yet); anti-spam gates
+	 * (duplicate, pending cap, poster block) apply unchanged.
+	 */
+	createPublicListing(
+		tenantId: string,
+		input: {
+			categoryCode?: unknown;
+			title?: unknown;
+			description?: unknown;
+			priceVnd?: unknown;
+			province?: unknown;
+			images?: unknown;
+			attributes?: unknown;
+			posterName?: unknown;
+			posterPhone?: unknown;
+			sourceSubmissionId?: unknown;
+		},
+	): { id: string; slug: string; status: ListingStatus } {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		this.ensurePublicCategories(tenant);
+		const phone =
+			typeof input?.posterPhone === "string" ? input.posterPhone.trim() : "";
+		const listing = this.createListing(tenant, {
+			categoryCode:
+				typeof input?.categoryCode === "string"
+					? input.categoryCode.trim().toLowerCase()
+					: input?.categoryCode,
+			title: input?.title,
+			description: input?.description,
+			priceVnd: input?.priceVnd,
+			province: input?.province,
+			images: input?.images,
+			attributes: input?.attributes,
+			posterId: phone ? `phone:${phone.replace(/[\s.()-]/g, "")}` : "",
+			posterName: input?.posterName,
+			posterPhone: input?.posterPhone,
+			sourceSubmissionId: input?.sourceSubmissionId,
+		});
+		return { id: listing.id, slug: listingSlug(listing), status: listing.status };
+	}
+
+	/**
+	 * Public violation report against an approved listing. Reporter
+	 * identity is their phone when given, else a caller-supplied
+	 * opaque reporter key (the public controller passes a hashed IP
+	 * bucket) — duplicate open reports from the same reporter are
+	 * refused by createReport.
+	 */
+	createPublicReport(
+		tenantId: string,
+		slugOrId: string,
+		input: { reason?: unknown; reporterPhone?: unknown; reporterKey?: string },
+	): { id: string; status: ReportStatus } {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const listing = this.publicListing(tenant, slugOrId);
+		const phone =
+			typeof input?.reporterPhone === "string"
+				? input.reporterPhone.trim().replace(/[\s.()-]/g, "")
+				: "";
+		const reporterId = phone
+			? `phone:${phone}`
+			: (input.reporterKey ?? "").trim();
+		const reason = typeof input?.reason === "string" ? input.reason.trim() : "";
+		if (reason.length > 1_000) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"reason must be at most 1000 characters",
+				400,
+				{
+					fields: [
+						{
+							field: "reason",
+							code: "TOO_LONG",
+							message: "reason must be at most 1000 characters",
+						},
+					],
+				},
+			);
+		}
+		const report = this.createReport(tenant, {
+			listingId: listing.id,
+			reporterId,
+			reason,
+		});
+		return { id: report.id, status: report.status };
 	}
 
 	// ── Moderation (CLS-02) ────────────────────────────────────────

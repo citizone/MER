@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (67 modules,
-// 1498 routes, 483 declared sections). Each
+// 1510 routes, 484 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (244 curated business functions) appear in the sidebar;
+// (245 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5256,7 +5256,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-team-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/customers",
-    "routeCount": 32,
+    "routeCount": 35,
     "submenus": [
       {
         "id": "customers",
@@ -5369,6 +5369,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/customers/:customerId/voucher-wallet/:voucherId/redeem",
+            "permission": "customer-crm.manage"
+          }
+        ]
+      },
+      {
+        "id": "leads",
+        "label": "Interested customers",
+        "labelKey": "mer.menu.section.customer-crm.leads",
+        "kind": "functions",
+        "path": "/modules/customer-crm/leads",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/leads",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/leads/:leadId",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customers/leads/:leadId",
             "permission": "customer-crm.manage"
           }
         ]
@@ -8511,7 +8536,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/mer-platform",
-    "routeCount": 26,
+    "routeCount": 35,
     "submenus": [
       {
         "id": "dashboard",
@@ -8879,6 +8904,51 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/public/mer-platform/:siteKey/seo",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/catalog/products",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/catalog/products/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/classifieds/categories",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/classifieds/listings",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/classifieds/listings/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "POST",
+            "path": "/public/mer-platform/:siteKey/classifieds/listings",
+            "permission": "public"
+          },
+          {
+            "method": "POST",
+            "path": "/public/mer-platform/:siteKey/classifieds/listings/:slug/report",
+            "permission": "public"
+          },
+          {
+            "method": "POST",
+            "path": "/public/mer-platform/:siteKey/orders/track",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/sitemap-slugs",
             "permission": "public"
           }
         ]
@@ -12002,7 +12072,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/automation/api-keys/verify",
-            "permission": "automation-api.read"
+            "permission": "automation-api.manage"
           },
           {
             "method": "POST",
@@ -13005,7 +13075,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/audit-logs/anomalies/scan",
-            "permission": "audit-activity.read"
+            "permission": "audit-activity.manage"
           },
           {
             "method": "GET",

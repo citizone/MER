@@ -3,6 +3,7 @@ import type {
 	ChainConfig,
 	ChainTransfer,
 	ChainVoucher,
+	CrmLead,
 	Customer,
 	CustomerSegment,
 	PointLot,
@@ -22,6 +23,11 @@ export interface CustomerStore {
 	updateCustomer(customer: Customer): void
 	listCustomers(tenantId: string): Customer[]
 	findCustomer(tenantId: string, customerId: string): Customer | undefined
+	/** P0-3MANG: CRM leads captured from public submissions. */
+	insertLead(lead: CrmLead): void
+	updateLead(lead: CrmLead): void
+	listLeads(tenantId: string): CrmLead[]
+	findLead(tenantId: string, leadId: string): CrmLead | undefined
 	insertSegment(segment: CustomerSegment): void
 	listSegments(tenantId: string): CustomerSegment[]
 	findSegment(
@@ -75,6 +81,7 @@ function tenantKey(tenantId: string): string {
 /** In-memory CustomerStore keyed by tenant. */
 export class InMemoryCustomerStore implements CustomerStore {
 	private readonly customers = new Map<string, Customer[]>()
+	private readonly leads = new Map<string, CrmLead[]>()
 	private readonly segments = new Map<string, CustomerSegment[]>()
 	private readonly purchases = new Map<string, PurchaseRecord[]>()
 	private readonly pointLots = new Map<string, PointLot[]>()
@@ -107,6 +114,27 @@ export class InMemoryCustomerStore implements CustomerStore {
 		return this.listCustomers(tenantId).find(
 			(customer) => customer.id === customerId,
 		)
+	}
+
+	insertLead(lead: CrmLead): void {
+		const key = tenantKey(lead.tenantId)
+		const list = this.leads.get(key) ?? []
+		list.push(lead)
+		this.leads.set(key, list)
+	}
+
+	updateLead(lead: CrmLead): void {
+		const list = this.leads.get(tenantKey(lead.tenantId)) ?? []
+		const index = list.findIndex((entry) => entry.id === lead.id)
+		if (index >= 0) list[index] = lead
+	}
+
+	listLeads(tenantId: string): CrmLead[] {
+		return [...(this.leads.get(tenantKey(tenantId)) ?? [])]
+	}
+
+	findLead(tenantId: string, leadId: string): CrmLead | undefined {
+		return this.listLeads(tenantId).find((lead) => lead.id === leadId)
 	}
 
 	insertSegment(segment: CustomerSegment): void {

@@ -36,6 +36,7 @@ import {
 	type MerPlatformLocale,
 	type MerPlatformMediaAsset,
 	type MerPlatformMediaMime,
+	type MerPlatformPillar,
 	type MerPlatformSettings,
 	type MerPlatformSubmission,
 	type MerPlatformSubmissionChannel,
@@ -45,7 +46,67 @@ import {
 } from "../domain/mer-platform";
 import type { MerPlatformStore } from "./mer-platform-store";
 
+/**
+ * P0-3MANG composition ports. The mer-platform module wires the real
+ * catalog / classifieds / customer-crm / commerce-orders services
+ * in; structural types keep this service testable without importing
+ * those modules (and avoid import cycles). Every port is optional:
+ * an unwired port makes its public surface answer 503, never fake
+ * data, and submission intake still records the enquiry.
+ */
+export interface MerPlatformCrmPort {
+	captureLead(
+		tenantId: string,
+		input: {
+			submissionId: string;
+			kind: string;
+			pillar: MerPlatformPillar;
+			sourcePath?: string;
+			channel?: string;
+			name: string;
+			phone: string;
+			email?: string;
+			subject?: string;
+			message?: string;
+		},
+	): { id: string; customerId: string };
+}
+
+export interface MerPlatformCatalogPort {
+	publicCatalogList(
+		tenantId: string,
+		query: Record<string, unknown>,
+	): Promise<unknown>;
+	publicCatalogDetail(tenantId: string, slug: string): Promise<unknown>;
+}
+
+export interface MerPlatformClassifiedsPort {
+	publicCategories(tenantId: string): unknown;
+	publicListings(
+		tenantId: string,
+		query: Record<string, unknown>,
+	): unknown;
+	publicListing(tenantId: string, slug: string): unknown;
+	createPublicListing(
+		tenantId: string,
+		input: Record<string, unknown>,
+	): { id: string; slug: string; status: string };
+	createPublicReport(
+		tenantId: string,
+		slug: string,
+		input: { reason?: unknown; reporterPhone?: unknown; reporterKey?: string },
+	): { id: string; status: string };
+}
+
+export interface MerPlatformOrdersPort {
+	trackOrder(tenantId: string, code: string, phone: string): unknown;
+}
+
 export interface MerPlatformServiceDeps {
+	crm?: MerPlatformCrmPort;
+	catalog?: MerPlatformCatalogPort;
+	classifieds?: MerPlatformClassifiedsPort;
+	orders?: MerPlatformOrdersPort;
 	audit?: AuditStore;
 	/** Clock override for tests; defaults to Date.now. */
 	now?: () => number;
@@ -82,6 +143,7 @@ export interface MerPlatformSubmissionInput {
 export interface ListMerPlatformSubmissionsQuery {
 	kind?: string;
 	status?: string;
+	pillar?: string;
 	/** Free-text search over name/phone/email/subject/message. */
 	search?: string;
 	page?: unknown;
@@ -144,6 +206,7 @@ export interface MerPlatformDashboard {
 		total: number;
 		byStatus: Record<string, number>;
 		byKind: Record<string, number>;
+		byPillar: Record<string, number>;
 	};
 	mediaCount: number;
 	mediaBytes: number;
@@ -319,9 +382,18 @@ export class MerPlatformService {
 		const byKind: Record<string, number> = {};
 		for (const status of MER_PLATFORM_SUBMISSION_STATUSES) byStatus[status] = 0;
 		for (const kind of MER_PLATFORM_SUBMISSION_KINDS) byKind[kind] = 0;
+		const byPillar: Record<string, number> = {
+			platform: 0,
+			tech: 0,
+			market: 0,
+		};
 		for (const row of submissions) {
 			byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
 			byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
+			const pillar =
+				row.pillar ??
+				this.derivePillar(row.kind, row.sourcePath, row.payload ?? {});
+			byPillar[pillar] = (byPillar[pillar] ?? 0) + 1;
 		}
 		const media = this.store.listMedia(tenant);
 		return {
@@ -335,7 +407,7 @@ export class MerPlatformService {
 				JSON.stringify(settings.published ?? null),
 			itemCounts,
 			statusCounts,
-			submissionCounts: { total: submissions.length, byStatus, byKind },
+			submissionCounts: { total: submissions.length, byStatus, byKind, byPillar },
 			mediaCount: media.length,
 			mediaBytes: media.reduce((sum, asset) => sum + asset.size, 0),
 			recentHistory: this.listHistory(tenant).slice(0, 10),
@@ -766,12 +838,21 @@ export class MerPlatformService {
 		siteKey: string,
 		input: unknown,
 		meta: { ip?: string } = {},
-	): { id: string; status: MerPlatformSubmissionStatus } {
+	): {
+		id: string;
+		status: MerPlatformSubmissionStatus;
+		pillar: MerPlatformPillar;
+		crmLeadId?: string;
+		crmCustomerId?: string;
+		classifiedListingId?: string;
+		classifiedListingSlug?: string;
+		classifiedStatus?: string;
+	} {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		if (isRecord(input)) {
 			const honeypot = input.website;
 			if (typeof honeypot === "string" && honeypot.trim() !== "") {
-				return { id: randomUUID(), status: "new" };
+				return { id: randomUUID(), status: "new", pillar: "platform" };
 			}
 		}
 		const validator = new FieldValidator();
@@ -802,10 +883,12 @@ export class MerPlatformService {
 			}
 		}
 		const now = this.now();
+		const pillar = this.derivePillar(parsed.kind, parsed.sourcePath, parsed.payload);
 		const submission: MerPlatformSubmission = {
 			id: randomUUID(),
 			tenantId: tenant,
 			...parsed,
+			pillar,
 			status: "new",
 			note: "",
 			history: [{ at: now, action: "created", to: "new" }],
@@ -813,15 +896,54 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.insertSubmission(submission);
+		// P0-3MANG downstream records: a CRM lead for every kind, plus
+		// a pending classifieds listing for listing submissions that
+		// carry listing fields. The submission is already stored, so a
+		// downstream failure is recorded on its history for the admin
+		// instead of failing the visitor (a retry would duplicate the
+		// enquiry); capture itself is idempotent by submission id.
+		const downstream = this.captureDownstream(tenant, submission);
+		if (Object.keys(downstream.patch).length > 0 || downstream.notes.length > 0) {
+			const updated: MerPlatformSubmission = {
+				...submission,
+				...downstream.patch,
+				history: [
+					...submission.history,
+					...downstream.notes.map((note) => ({
+						at: this.now(),
+						action: "note" as const,
+						note,
+					})),
+				].slice(-100),
+				updatedAt: this.now(),
+			};
+			this.store.updateSubmission(updated);
+			Object.assign(submission, updated);
+		}
 		this.record(
 			tenant,
 			{},
 			"submission.created",
 			"submission",
 			submission.id,
-			`New ${submission.kind} submission from ${submission.name} (${submission.phone})`,
+			`New ${submission.kind} submission (${pillar}) from ${submission.name} (${submission.phone})`,
 		);
-		return { id: submission.id, status: submission.status };
+		return {
+			id: submission.id,
+			status: submission.status,
+			pillar,
+			...(submission.crmLeadId ? { crmLeadId: submission.crmLeadId } : {}),
+			...(submission.crmCustomerId
+				? { crmCustomerId: submission.crmCustomerId }
+				: {}),
+			...(submission.classifiedListingId
+				? {
+						classifiedListingId: submission.classifiedListingId,
+						classifiedListingSlug: submission.classifiedListingSlug,
+						classifiedStatus: "pending",
+					}
+				: {}),
+		};
 	}
 
 	listSubmissions(
@@ -968,9 +1090,9 @@ export class MerPlatformService {
 			return `"${text.replace(/"/g, '""')}"`;
 		};
 		const header = [
-			"id", "createdAt", "kind", "status", "name", "phone", "email",
+			"id", "createdAt", "kind", "pillar", "status", "name", "phone", "email",
 			"subject", "message", "preferredDate", "preferredTime", "channel",
-			"sourcePath", "locale", "note", "payload",
+			"sourcePath", "locale", "crmLeadId", "classifiedListingSlug", "note", "payload",
 		];
 		const lines = [header.map(cell).join(",")];
 		for (const row of rows) {
@@ -979,6 +1101,7 @@ export class MerPlatformService {
 					row.id,
 					new Date(row.createdAt).toISOString(),
 					row.kind,
+					row.pillar ?? "",
 					row.status,
 					row.name,
 					row.phone,
@@ -990,6 +1113,8 @@ export class MerPlatformService {
 					row.channel,
 					row.sourcePath,
 					row.locale,
+					row.crmLeadId ?? "",
+					row.classifiedListingSlug ?? "",
 					row.note,
 					JSON.stringify(row.payload),
 				]
@@ -1030,11 +1155,28 @@ export class MerPlatformService {
 				`status must be one of: ${MER_PLATFORM_SUBMISSION_STATUSES.join(", ")}`,
 			);
 		}
+		if (
+			query.pillar &&
+			!["platform", "tech", "market"].includes(query.pillar)
+		) {
+			validator.add(
+				"pillar",
+				"INVALID_ENUM",
+				"pillar must be one of: platform, tech, market",
+			);
+		}
 		validator.throwIfInvalid();
 		return this.store
 			.listSubmissions(tenant)
 			.filter((row) => !query.kind || row.kind === query.kind)
 			.filter((row) => !query.status || row.status === query.status)
+			.filter(
+				(row) =>
+					!query.pillar ||
+					(row.pillar ??
+						this.derivePillar(row.kind, row.sourcePath, row.payload ?? {})) ===
+						query.pillar,
+			)
 			.filter((row) =>
 				matchesSearch(
 					query.search,
@@ -1044,6 +1186,9 @@ export class MerPlatformService {
 					row.subject,
 					row.message,
 					row.kind,
+					row.pillar ?? "",
+					row.crmLeadId ?? "",
+					row.classifiedListingSlug ?? "",
 				),
 			)
 			.sort((a, b) => b.createdAt - a.createdAt);
@@ -1623,6 +1768,517 @@ export class MerPlatformService {
 			canonicalUrl:
 				typeof seoItem?.data.canonicalUrl === "string" ? seoItem.data.canonicalUrl : "",
 			noIndex: seoItem?.data.noIndex === true,
+		};
+	}
+
+
+	// ── P0-3MANG: pillar derivation + downstream capture ───────────
+
+	/**
+	 * Business line for a submission, derived server-side: listing is
+	 * always Market; an explicit payload.pillar from the pillar forms
+	 * (mer-tech / mer-an-vat / mer-rao-vat) wins next; then the source
+	 * path; booking/contact/estimate default to Platform.
+	 */
+	derivePillar(
+		kind: MerPlatformSubmissionKind,
+		sourcePath: string,
+		payload: Record<string, unknown>,
+	): MerPlatformPillar {
+		if (kind === "listing") return "market";
+		const declared =
+			typeof payload?.pillar === "string"
+				? payload.pillar.trim().toLowerCase()
+				: "";
+		if (declared === "mer-tech" || declared === "tech") return "tech";
+		if (
+			declared === "mer-an-vat" ||
+			declared === "mer-rao-vat" ||
+			declared === "mer-market" ||
+			declared === "market" ||
+			declared === "food"
+		) {
+			return "market";
+		}
+		if (declared === "platform" || declared === "mer-platform") {
+			return "platform";
+		}
+		const path = (sourcePath ?? "").toLowerCase();
+		if (path.startsWith("/mer-tech")) return "tech";
+		if (path.startsWith("/mer-market")) return "market";
+		if (kind === "order") return "tech";
+		return "platform";
+	}
+
+	private captureDownstream(
+		tenant: string,
+		submission: MerPlatformSubmission,
+	): {
+		patch: Partial<MerPlatformSubmission>;
+		notes: string[];
+	} {
+		const patch: Partial<MerPlatformSubmission> = {};
+		const notes: string[] = [];
+		if (this.deps.crm) {
+			try {
+				const lead = this.deps.crm.captureLead(tenant, {
+					submissionId: submission.id,
+					kind: submission.kind,
+					pillar: submission.pillar ?? "platform",
+					sourcePath: submission.sourcePath,
+					channel: submission.channel,
+					name: submission.name,
+					phone: submission.phone,
+					email: submission.email || undefined,
+					subject: submission.subject,
+					message: submission.message,
+				});
+				patch.crmLeadId = lead.id;
+				patch.crmCustomerId = lead.customerId;
+			} catch (error) {
+				notes.push(
+					`CRM lead capture failed: ${error instanceof ApiError ? error.code : "INTERNAL_ERROR"}`,
+				);
+			}
+		}
+		if (submission.kind === "listing" && this.deps.classifieds) {
+			const payload = submission.payload ?? {};
+			const title =
+				typeof payload.listingTitle === "string"
+					? payload.listingTitle.trim()
+					: typeof payload.title === "string"
+						? payload.title.trim()
+						: "";
+			const category =
+				typeof payload.category === "string" ? payload.category.trim() : "";
+			if (title && category) {
+				try {
+					const listing = this.deps.classifieds.createPublicListing(tenant, {
+						categoryCode: category,
+						title,
+						description:
+							typeof payload.description === "string" && payload.description.trim()
+								? payload.description
+								: submission.message,
+						priceVnd:
+							typeof payload.priceVnd === "number" ? payload.priceVnd : undefined,
+						province:
+							typeof payload.area === "string" && payload.area.trim()
+								? payload.area
+								: typeof payload.province === "string"
+									? payload.province
+									: "",
+						images: Array.isArray(payload.images) ? payload.images : undefined,
+						posterName: submission.name,
+						posterPhone: submission.phone,
+						sourceSubmissionId: submission.id,
+					});
+					patch.classifiedListingId = listing.id;
+					patch.classifiedListingSlug = listing.slug;
+				} catch (error) {
+					notes.push(
+						`Classified listing creation failed: ${error instanceof ApiError ? error.code : "INTERNAL_ERROR"}`,
+					);
+				}
+			}
+		}
+		return { patch, notes };
+	}
+
+	// ── P0-3MANG: public storefront surfaces (site-key scoped) ─────
+
+	/**
+	 * Fixed-window public rate limit per tenant + IP + bucket. Reads
+	 * get a generous bucket; order tracking and reports are tighter
+	 * because they probe private-ish data / write moderation rows.
+	 */
+	assertPublicRateLimit(
+		tenant: string,
+		ip: string,
+		bucket: string,
+		max: number,
+		windowMs = 60_000,
+	): void {
+		const now = this.now();
+		const cutoff = now - windowMs;
+		const key = `${tenant}|public:${bucket}|ip:${ip || "unknown"}`;
+		const hits = (this.submissionHits.get(key) ?? []).filter(
+			(at) => at > cutoff,
+		);
+		if (hits.length >= max) {
+			throw new ApiError(
+				"RATE_LIMITED",
+				"Too many requests; please wait before trying again",
+				429,
+				{
+					retryAfterSeconds: Math.max(
+						1,
+						Math.ceil((hits[0]! + windowMs - now) / 1000),
+					),
+				},
+			);
+		}
+		hits.push(now);
+		this.submissionHits.set(key, hits);
+	}
+
+	private requirePort<T>(port: T | undefined, surface: string): T {
+		if (!port) {
+			throw new ApiError(
+				"MER_PLATFORM_SURFACE_UNAVAILABLE",
+				`The ${surface} surface is not available on this site yet`,
+				503,
+				{ surface },
+			);
+		}
+		return port;
+	}
+
+	/** MER Tech public catalog list (published/active only). */
+	async publicCatalog(
+		siteKey: string,
+		query: Record<string, unknown>,
+		meta: { ip?: string } = {},
+	): Promise<unknown> {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		return this.requirePort(this.deps.catalog, "catalog").publicCatalogList(
+			tenant,
+			query ?? {},
+		);
+	}
+
+	async publicCatalogDetail(
+		siteKey: string,
+		slug: string,
+		meta: { ip?: string } = {},
+	): Promise<unknown> {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		return this.requirePort(this.deps.catalog, "catalog").publicCatalogDetail(
+			tenant,
+			slug,
+		);
+	}
+
+	publicClassifiedCategories(
+		siteKey: string,
+		meta: { ip?: string } = {},
+	): unknown {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "classifieds", 240);
+		return this.requirePort(
+			this.deps.classifieds,
+			"classifieds",
+		).publicCategories(tenant);
+	}
+
+	publicClassifiedListings(
+		siteKey: string,
+		query: Record<string, unknown>,
+		meta: { ip?: string } = {},
+	): unknown {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "classifieds", 240);
+		return this.requirePort(
+			this.deps.classifieds,
+			"classifieds",
+		).publicListings(tenant, query ?? {});
+	}
+
+	publicClassifiedListing(
+		siteKey: string,
+		slug: string,
+		meta: { ip?: string } = {},
+	): unknown {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "classifieds", 240);
+		return this.requirePort(this.deps.classifieds, "classifieds").publicListing(
+			tenant,
+			slug,
+		);
+	}
+
+	/**
+	 * Public Rao Vặt posting. Goes through the same submission intake
+	 * as every other form (honeypot, rate limit, inbox record, CRM
+	 * lead) and additionally creates the pending classifieds listing
+	 * the admin moderates. Returns the listing identity so the form
+	 * can confirm "queued for review" honestly.
+	 */
+	publicCreateClassifiedListing(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): {
+		id: string;
+		slug: string;
+		status: string;
+		submissionId: string;
+	} {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(
+			tenant,
+			meta.ip ?? "unknown",
+			"classified-create",
+			20,
+			10 * 60_000,
+		);
+		if (!isRecord(input)) {
+			throw new ApiError("VALIDATION_FAILED", "listing must be an object", 400, {
+				fields: [
+					{ field: "listing", code: "INVALID_TYPE", message: "listing must be an object" },
+				],
+			});
+		}
+		const text = (value: unknown) =>
+			typeof value === "string" ? value.trim() : "";
+		const title = text(input.title);
+		const category = text(input.categoryCode ?? input.category).toLowerCase();
+		const description = text(input.description);
+		const province = text(input.province ?? input.area);
+		const priceVnd =
+			typeof input.priceVnd === "number" ? input.priceVnd : undefined;
+		const result = this.submitPublic(
+			siteKey,
+			{
+				kind: "listing",
+				name: text(input.name ?? input.posterName),
+				phone: text(input.phone ?? input.posterPhone),
+				subject: `Đăng tin rao vặt: ${title.slice(0, 90)}`,
+				message: description,
+				channel: "web",
+				sourcePath: "/mer-market/rao-vat",
+				locale: input.locale === "en" ? "en" : "vi",
+				website: input.website,
+				payload: {
+					pillar: "mer-rao-vat",
+					listingTitle: title,
+					category,
+					priceVnd: priceVnd ?? null,
+					area: province,
+					description,
+					images: Array.isArray(input.images) ? input.images.slice(0, 10) : [],
+				},
+			},
+			meta,
+		);
+		if (!result.classifiedListingId || !result.classifiedListingSlug) {
+			// The enquiry is safely in the inbox + CRM, but the listing
+			// row could not be created (e.g. invalid category): surface
+			// that instead of pretending the tin is queued.
+			throw new ApiError(
+				"CLASSIFIED_LISTING_NOT_CREATED",
+				"Your enquiry was received, but the listing could not be queued; MER will contact you to complete it",
+				422,
+				{ submissionId: result.id },
+			);
+		}
+		return {
+			id: result.classifiedListingId,
+			slug: result.classifiedListingSlug,
+			status: result.classifiedStatus ?? "pending",
+			submissionId: result.id,
+		};
+	}
+
+	publicReportClassifiedListing(
+		siteKey: string,
+		slug: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): { id: string; status: string } {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(
+			tenant,
+			meta.ip ?? "unknown",
+			"classified-report",
+			20,
+			10 * 60_000,
+		);
+		const body = isRecord(input) ? input : {};
+		if (typeof body.website === "string" && body.website.trim() !== "") {
+			return { id: randomUUID(), status: "open" };
+		}
+		return this.requirePort(
+			this.deps.classifieds,
+			"classifieds",
+		).createPublicReport(tenant, slug, {
+			reason: body.reason,
+			reporterPhone: body.reporterPhone ?? body.phone,
+			reporterKey: `ip:${meta.ip ?? "unknown"}`,
+		});
+	}
+
+	/**
+	 * Public order tracking by code + checkout phone (both must match,
+	 * enforced by commerce-orders). The response is a sanitised view:
+	 * no admin notes, no internal ids beyond the order code, no
+	 * timeline actor ids.
+	 */
+	publicOrderTrack(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): Record<string, unknown> {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(
+			tenant,
+			meta.ip ?? "unknown",
+			"order-track",
+			30,
+			10 * 60_000,
+		);
+		const body = isRecord(input) ? input : {};
+		const code = typeof body.code === "string" ? body.code.trim() : "";
+		const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+		if (!code || code.length > 64 || !phone || phone.length > 32) {
+			throw new ApiError(
+				"ORDER_NOT_FOUND",
+				"Order not found for this code and phone",
+				404,
+				{},
+			);
+		}
+		const order = this.requirePort(this.deps.orders, "orders").trackOrder(
+			tenant,
+			code,
+			phone,
+		) as Record<string, unknown>;
+		const items = Array.isArray(order.items) ? order.items : [];
+		const timeline = Array.isArray(order.timeline) ? order.timeline : [];
+		return {
+			code: order.code,
+			status: order.status,
+			paymentStatus: order.paymentStatus,
+			paymentMethod: order.paymentMethod,
+			trackingCode: order.trackingCode ?? null,
+			carrier: order.carrier ?? null,
+			items: items.map((item) => {
+				const row = isRecord(item) ? item : {};
+				return {
+					sku: row.sku,
+					name: row.name,
+					quantity: row.quantity,
+					unitPriceVnd: row.unitPriceVnd,
+					lineTotalVnd: row.lineTotalVnd,
+				};
+			}),
+			totals: order.totals,
+			paidAmountVnd: order.paidAmountVnd,
+			timeline: timeline.map((entry) => {
+				const row = isRecord(entry) ? entry : {};
+				return {
+					type: row.type,
+					message: row.message,
+					fromStatus: row.fromStatus,
+					toStatus: row.toStatus,
+					createdAt: row.createdAt,
+				};
+			}),
+			createdAt: order.createdAt,
+			updatedAt: order.updatedAt,
+		};
+	}
+
+	/**
+	 * Dynamic sitemap slugs for the public site: catalog Tech
+	 * products, approved classified listings, and published CMS
+	 * food/classified/article/tech items. Empty surfaces return []
+	 * so the sitemap never errors on a fresh site.
+	 */
+	async publicSitemapSlugs(
+		siteKey: string,
+		meta: { ip?: string } = {},
+	): Promise<{
+		tech: { slug: string; updatedAt?: number }[];
+		food: { slug: string; updatedAt?: number }[];
+		classified: { slug: string; updatedAt?: number }[];
+		articles: { slug: string; updatedAt?: number }[];
+	}> {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "sitemap", 120);
+		const cmsSlugs = (kind: MerPlatformItemKind) => {
+			const seen = new Map<string, number | undefined>();
+			for (const item of this.store.listItems(tenant)) {
+				if (item.kind !== kind || item.status !== "published") continue;
+				const current = seen.get(item.slug);
+				if (current === undefined || (item.updatedAt ?? 0) > current) {
+					seen.set(item.slug, item.updatedAt);
+				}
+			}
+			return [...seen.entries()].map(([slug, updatedAt]) => ({
+				slug,
+				updatedAt,
+			}));
+		};
+		const tech = new Map<string, number | undefined>(
+			cmsSlugs("tech-product").map((row) => [row.slug, row.updatedAt]),
+		);
+		if (this.deps.catalog) {
+			try {
+				const page = (await this.deps.catalog.publicCatalogList(tenant, {
+					page: 1,
+					pageSize: 200,
+				})) as {
+					items?: { slug?: string; updatedAt?: number }[];
+					totalPages?: number;
+				};
+				for (const item of page.items ?? []) {
+					if (item.slug) tech.set(item.slug, item.updatedAt);
+				}
+				const totalPages = Math.min(page.totalPages ?? 1, 25);
+				for (let pageNo = 2; pageNo <= totalPages; pageNo += 1) {
+					const next = (await this.deps.catalog.publicCatalogList(tenant, {
+						page: pageNo,
+						pageSize: 200,
+					})) as { items?: { slug?: string; updatedAt?: number }[] };
+					for (const item of next.items ?? []) {
+						if (item.slug) tech.set(item.slug, item.updatedAt);
+					}
+				}
+			} catch {
+				// Catalog unavailable: CMS slugs still ship.
+			}
+		}
+		const classified = new Map<string, number | undefined>(
+			cmsSlugs("classified-listing").map((row) => [row.slug, row.updatedAt]),
+		);
+		if (this.deps.classifieds) {
+			try {
+				const page = this.deps.classifieds.publicListings(tenant, {
+					page: 1,
+					pageSize: 200,
+				}) as {
+					items?: { slug?: string; updatedAt?: number }[];
+					totalPages?: number;
+				};
+				for (const item of page.items ?? []) {
+					if (item.slug) classified.set(item.slug, item.updatedAt);
+				}
+				const totalPages = Math.min(page.totalPages ?? 1, 25);
+				for (let pageNo = 2; pageNo <= totalPages; pageNo += 1) {
+					const next = this.deps.classifieds.publicListings(tenant, {
+						page: pageNo,
+						pageSize: 200,
+					}) as { items?: { slug?: string; updatedAt?: number }[] };
+					for (const item of next.items ?? []) {
+						if (item.slug) classified.set(item.slug, item.updatedAt);
+					}
+				}
+			} catch {
+				// Classifieds unavailable: CMS slugs still ship.
+			}
+		}
+		const toRows = (map: Map<string, number | undefined>) =>
+			[...map.entries()]
+				.map(([slug, updatedAt]) => ({ slug, updatedAt }))
+				.sort((a, b) => a.slug.localeCompare(b.slug));
+		return {
+			tech: toRows(tech),
+			food: cmsSlugs("food-item"),
+			classified: toRows(classified),
+			articles: cmsSlugs("article"),
 		};
 	}
 

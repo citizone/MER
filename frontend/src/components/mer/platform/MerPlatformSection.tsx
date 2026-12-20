@@ -545,6 +545,7 @@ function InboxSection() {
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [pillarFilter, setPillarFilter] = useState("");
   const [detail, setDetail] = useState<PlatformRow | null>(null);
   const [detailStatus, setDetailStatus] = useState("new");
   const [detailNote, setDetailNote] = useState("");
@@ -598,6 +599,7 @@ function InboxSection() {
       rows.filter(row => {
         if (kindFilter && rowStr(row, "kind", "type") !== kindFilter) return false;
         if (statusFilter && rowStr(row, "status") !== statusFilter) return false;
+        if (pillarFilter && rowStr(row, "pillar") !== pillarFilter) return false;
         return matchesSearch(
           search,
           submissionName(row),
@@ -606,17 +608,25 @@ function InboxSection() {
           rowStr(row, "company", "companyName", "organization"),
           submissionMessage(row),
           rowStr(row, "subject", "sourcePath", "channel", "preferredDate"),
-          rowStr(row, "kind", "type", "status", "source"),
+          rowStr(row, "kind", "type", "status", "source", "pillar", "classifiedListingSlug"),
           JSON.stringify(row.payload ?? row.data ?? "")
         );
       }),
-    [rows, search, kindFilter, statusFilter]
+    [rows, search, kindFilter, statusFilter, pillarFilter]
   );
 
   const kindLabel = (kind: string) =>
     SUBMISSION_KIND_KEYS[kind] ? t(SUBMISSION_KIND_KEYS[kind]) : kind || "—";
   const statusLabel = (status: string) =>
     SUBMISSION_STATUS_KEYS[status] ? t(SUBMISSION_STATUS_KEYS[status]) : status || "—";
+  const pillarLabel = (pillar: string) =>
+    pillar === "tech"
+      ? t("mer.merPlatform.pillarTech")
+      : pillar === "market"
+        ? t("mer.merPlatform.pillarMarket")
+        : pillar === "platform"
+          ? t("mer.merPlatform.pillarPlatform")
+          : pillar || "—";
 
   const openDetail = (row: PlatformRow) => {
     setDetail(row);
@@ -694,6 +704,11 @@ function InboxSection() {
       note: "mer.merPlatform.adminNote",
       adminNote: "mer.merPlatform.adminNote",
       internalNote: "mer.merPlatform.adminNote",
+      pillar: "mer.merPlatform.submissionPillar",
+      crmLeadId: "mer.merPlatform.crmLead",
+      crmCustomerId: "mer.merPlatform.crmCustomer",
+      classifiedListingId: "mer.merPlatform.classifiedListing",
+      classifiedListingSlug: "mer.merPlatform.classifiedListing",
     };
     return keys[key] ? t(keys[key]) : key;
   };
@@ -705,6 +720,7 @@ function InboxSection() {
     }
     if (key === "kind" || key === "type") return kindLabel(String(value));
     if (key === "status") return statusLabel(String(value));
+    if (key === "pillar") return pillarLabel(String(value));
     if (typeof value === "boolean") {
       return value ? t("mer.platform.yes") : t("mer.platform.no");
     }
@@ -824,7 +840,21 @@ function InboxSection() {
                 ))}
               </Input>
             </Col>
-            <Col md={4} className="d-flex flex-wrap gap-2 justify-content-md-end">
+            <Col md={2}>
+              <Label htmlFor="mp-inbox-pillar">{t("mer.merPlatform.submissionPillar")}</Label>
+              <Input
+                id="mp-inbox-pillar"
+                type="select"
+                value={pillarFilter}
+                onChange={e => setPillarFilter(e.target.value)}
+              >
+                <option value="">{t("mer.merPlatform.allPillars")}</option>
+                <option value="platform">{t("mer.merPlatform.pillarPlatform")}</option>
+                <option value="tech">{t("mer.merPlatform.pillarTech")}</option>
+                <option value="market">{t("mer.merPlatform.pillarMarket")}</option>
+              </Input>
+            </Col>
+            <Col md={2} className="d-flex flex-wrap gap-2 justify-content-md-end">
               <Button color="light" disabled={loading} onClick={() => void load()}>
                 <i className="ri-refresh-line align-bottom me-1"></i>
                 {t("mer.platform.reload")}
@@ -844,6 +874,7 @@ function InboxSection() {
                 <th>{t("mer.merPlatform.customer")}</th>
                 <th>{t("mer.merPlatform.phone")} / {t("mer.merPlatform.email")}</th>
                 <th>{t("mer.merPlatform.submissionKind")}</th>
+                <th>{t("mer.merPlatform.submissionPillar")}</th>
                 <th>{t("mer.merPlatform.message")}</th>
                 <th>{t("mer.platform.status")}</th>
                 <th></th>
@@ -852,7 +883,7 @@ function InboxSection() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-muted">
+                  <td colSpan={8} className="text-muted">
                     {loading ? t("mer.merPlatform.loading") : t("mer.merPlatform.emptyInbox")}
                   </td>
                 </tr>
@@ -889,6 +920,7 @@ function InboxSection() {
                         )}
                       </td>
                       <td>{kindLabel(rowStr(row, "kind", "type"))}</td>
+                      <td>{pillarLabel(rowStr(row, "pillar"))}</td>
                       <td>
                         <span className="d-inline-block text-truncate" style={{ maxWidth: 320 }}>
                           {rowStr(row, "subject") || submissionMessage(row) || "—"}

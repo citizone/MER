@@ -241,12 +241,31 @@ export interface PillarItemBase {
 	featured: boolean;
 }
 
+export interface TechVariant {
+	id: string;
+	sku: string;
+	attributes: Record<string, string>;
+	priceVnd: number;
+	compareAtPriceVnd: number | null;
+	condition: string;
+	availableQuantity: number | null;
+	isDefault: boolean;
+}
+
 export interface TechProduct extends PillarItemBase {
 	brand: string;
 	compareAtPriceVnd: number | null;
 	stockStatus: string;
 	condition: string;
 	warranty: string;
+	/** "catalog" = live catalog API, "cms" = MER Platform CMS item. */
+	source?: "catalog" | "cms";
+	sku?: string;
+	/** Known available quantity from inventory; null = unknown. */
+	availableQuantity?: number | null;
+	variants?: TechVariant[];
+	galleryImages?: string[];
+	attributes?: Record<string, string>;
 }
 
 export interface FoodItem extends PillarItemBase {
@@ -260,6 +279,12 @@ export interface ClassifiedListing extends PillarItemBase {
 	condition: string;
 	sellerLabel: string;
 	contactPhone: string;
+	/** "classifieds" = approved backend listing, "cms" = CMS item. */
+	source?: "classifieds" | "cms";
+	listingId?: string;
+	expiresAt?: number;
+	galleryImages?: string[];
+	attributes?: Record<string, string>;
 }
 
 function text(value: unknown): string {
@@ -507,10 +532,16 @@ export const PILLARS: Pillar[] = [
 			en: "Components, laptops, PCs, desktops, phones and tablets — honest advice, custom builds, upgrades and repairs.",
 		},
 		image: "/images/mer-wide-img-electronics.svg",
-		links: TECH_CATEGORIES.map((category) => ({
-			href: `/mer-tech?danh-muc=${category.slug}`,
-			label: category.label,
-		})),
+		links: [
+			...TECH_CATEGORIES.map((category) => ({
+				href: `/mer-tech?danh-muc=${category.slug}`,
+				label: category.label,
+			})),
+			{
+				href: "/mer-tech#tra-cuu-don",
+				label: { vi: "Tra cứu đơn hàng", en: "Track your order" },
+			},
+		],
 	},
 	{
 		id: "market",

@@ -339,6 +339,19 @@ export type MerPlatformSubmissionChannel =
 export const MER_PLATFORM_SUBMISSION_CHANNELS: readonly MerPlatformSubmissionChannel[] =
 	["web", "zalo", "messenger", "facebook", "phone", "email", "other"];
 
+/**
+ * P0-3MANG: which MER business line a submission belongs to —
+ * platform (website systems), tech (MER Tech) or market (MER Ăn Vặt /
+ * Rao Vặt). Derived server-side from kind + sourcePath + payload,
+ * never trusted from the client beyond those validated fields.
+ */
+export type MerPlatformPillar = "platform" | "tech" | "market";
+export const MER_PLATFORM_PILLARS: readonly MerPlatformPillar[] = [
+	"platform",
+	"tech",
+	"market",
+];
+
 export interface MerPlatformSubmissionHistoryEntry {
 	at: number;
 	action: "created" | "status" | "note";
@@ -367,6 +380,15 @@ export interface MerPlatformSubmission {
 	sourcePath: string;
 	locale: MerPlatformLocale;
 	payload: Record<string, unknown>;
+	/** Business line derived at intake (absent on legacy rows). */
+	pillar?: MerPlatformPillar;
+	/** CRM lead captured from this submission, when capture succeeded. */
+	crmLeadId?: string;
+	/** CRM customer the lead belongs to (phone-deduped). */
+	crmCustomerId?: string;
+	/** Classifieds listing created from a listing submission (pending). */
+	classifiedListingId?: string;
+	classifiedListingSlug?: string;
 	status: MerPlatformSubmissionStatus;
 	/** Internal admin note; never exposed on the public API. */
 	note: string;

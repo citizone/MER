@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **67 module** thuộc **8 nhóm (A–H)**, tổng **1498 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **67 module** thuộc **8 nhóm (A–H)**, tổng **1510 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -17,11 +17,11 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | A | Điều hành & chiến lược | Ban điều hành theo dõi mục tiêu/OKR, chỉ số tổng hợp và tiến độ phát hành để ra quyết định. | 3 | 50 |
 | B | Nhân sự | Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất. | 2 | 82 |
 | C | Tài chính & kế toán | Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính. | 6 | 126 |
-| D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 15 | 299 |
+| D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 15 | 302 |
 | E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 12 | 293 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
 | G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 319 |
-| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 176 |
+| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 185 |
 
 ### Nhóm A — Điều hành & chiến lược (3 module)
 
@@ -66,7 +66,7 @@ Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các ngh
 | [Commerce Checkout — Commerce Checkout — Thanh toán một bước](modules/commerce-checkout.md) | core | 7 | Thanh toán một bước kiểu Botble: thông tin khách, địa chỉ, vận chuyển và thanh toán trên một trang, đặt hàng chống trùng. |
 | [Commerce Orders — Commerce Orders — Đơn hàng online](modules/commerce-orders.md) | core | 11 | Quản lý đơn hàng online kiểu Botble: vòng đời trạng thái, vận đơn, đổi/trả, hủy đơn và dashboard doanh thu. |
 | [Commerce Transactions — Commerce Transactions — Giao dịch](modules/commerce-transactions.md) | core | 9 | Sổ giao dịch gắn đơn hàng kiểu Botble: thu tiền, hoàn tiền, thu COD, đối soát và liên kết cổng thanh toán. |
-| [Customer CRM — CRM — Khách hàng](modules/customer-crm.md) | core | 32 | Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên hệ, phân khúc, điểm thưởng, hạng thành viên và lịch sử mua hàng. |
+| [Customer CRM — CRM — Khách hàng](modules/customer-crm.md) | core | 35 | Quản lý hồ sơ khách hàng dùng chung cho mọi kênh bán, gồm liên hệ, phân khúc, điểm thưởng, hạng thành viên và lịch sử mua hàng. |
 | [Customer Self-Service — Cổng khách hàng](modules/customer-self-service.md) | extended | 20 | Cung cấp cổng tự phục vụ để khách hàng chỉ xem và thao tác trên dữ liệu của chính mình, gồm đơn hàng, điểm thưởng, bảo hành và lịch hẹn. |
 | [Delivery & COD — Giao hàng & COD](modules/delivery-cod.md) | extended | 26 | Quản lý chặng giao cuối cho đơn POS, B2B và đa kênh, kèm bằng chứng giao hàng và dòng tiền COD của từng shipper. |
 | [F&B & Kitchen — F&B & Bếp](modules/fnb-kitchen.md) | extended | 16 | Vận hành khu vực phục vụ, bàn ăn và phiếu bếp cho quán cà phê, nhà hàng, gắn đơn tại bàn với POS và tồn nguyên liệu. |
@@ -139,7 +139,7 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | [Extension SDK — SDK mở rộng (plugin)](modules/extension-sdk.md) | extended | 10 | Cách tùy biến sâu cho một khách khi cấu hình không đủ, bằng plugin đăng ký theo site thay vì fork lõi. Plugin gắn hook sự kiện và điểm mở rộng admin dùng chung, theo chính sách phiên bản API công khai. |
 | [Headless Delivery API — API Headless](modules/headless-api.md) | core | 6 | Cửa ngõ API công khai để frontend riêng của từng khách đọc nội dung đã xuất bản và theme của site. Truy cập được kiểm soát bằng khóa API theo site, scope và giới hạn tần suất. |
 | [Media Publishing — Tòa soạn điện tử](modules/media-publishing.md) | industry | 19 | Nghiệp vụ xuất bản tin tức cho website báo/tạp chí trên nền CMS dùng chung: chuyên mục, tin nóng, bố cục trang chủ và quy trình phân công biên tập. Kèm blueprint gói tin tức tòa soạn để dựng site nhanh. |
-| [MER Platform — Quản trị website](modules/mer-platform.md) | core | 26 | Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code. |
+| [MER Platform — Quản trị website](modules/mer-platform.md) | core | 35 | Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code. |
 | [MER Platform Core — Lõi nền tảng](modules/platform-core.md) | core | 19 | Kernel của MER Platform: quản lý registry module và trạng thái bật/tắt theo từng site mà không cần deploy lại hay mất dữ liệu. Đây là lớp CORE bắt buộc để ghép module thành website cho từng khách. |
 | [Real Estate — Bất động sản](modules/real-estate.md) | industry | 23 | Nghiệp vụ website bất động sản: dự án, bất động sản, tin bán/cho thuê có kiểm duyệt và khách quan tâm (lead). Kèm blueprint gói bất động sản để dựng site cho sàn/môi giới. |
 | [Site & Theme Engine — Dựng site](modules/site-builder.md) | core | 10 | Quản lý các site khách trên cùng một nền tảng: domain, thương hiệu, theme và trạng thái xuất bản. Cung cấp hợp đồng bàn giao Figma để frontend riêng của từng khách bám đúng dữ liệu và giao diện đã chốt. |

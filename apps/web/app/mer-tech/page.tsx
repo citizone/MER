@@ -6,6 +6,10 @@ import {
 	techProducts,
 } from "../../components/site/pillars-data";
 import { pageMetadata } from "../../components/site/seo";
+import {
+	fetchCatalogProducts,
+	mergeTechProducts,
+} from "../../components/site/storefront-api";
 import { JsonLd, collectionJsonLd } from "../../components/site/jsonld";
 
 const TITLE = "MER Tech — Linh kiện, laptop, PC, điện thoại | MER";
@@ -30,7 +34,13 @@ export default async function MerTechPage({
 	const category = params["danh-muc"];
 	// No locale filter: the view resolves vi/en client-side, so both
 	// languages of every published product arrive in one payload.
-	const content = await fetchMerPlatformContent();
+	const [content, catalog] = await Promise.all([
+		fetchMerPlatformContent(),
+		fetchCatalogProducts(),
+	]);
+	// Live catalog (price/stock/variants) wins by slug; CMS items are
+	// the fallback when the catalog API is empty or unreachable.
+	const products = mergeTechProducts(techProducts(content), catalog);
 	return (
 		<>
 			<JsonLd
@@ -45,7 +55,7 @@ export default async function MerTechPage({
 				})}
 			/>
 			<TechView
-				products={techProducts(content)}
+				products={products}
 				initialCategory={
 					typeof category === "string" ? category : undefined
 				}

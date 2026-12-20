@@ -378,6 +378,7 @@ interface RouteEntry {
     | "NOTIF"
     | "commerce"
     | "commerce-plus"
+    | "P0-3MANG"
 }
 
 const route = (
@@ -1069,6 +1070,9 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
     "customer-crm": [
         route("POST", "/orgs/:orgId/customers", "customer-crm.manage"),
         route("GET", "/orgs/:orgId/customers", "customer-crm.read"),
+        route("GET", "/orgs/:orgId/customers/leads", "customer-crm.read", "P0-3MANG"),
+        route("GET", "/orgs/:orgId/customers/leads/:leadId", "customer-crm.read", "P0-3MANG"),
+        route("PATCH", "/orgs/:orgId/customers/leads/:leadId", "customer-crm.manage", "P0-3MANG"),
         route("POST", "/orgs/:orgId/customers/segments", "customer-crm.manage"),
         route("GET", "/orgs/:orgId/customers/segments", "customer-crm.read"),
         route("POST", "/orgs/:orgId/customers/merge", "customer-crm.manage"),
@@ -5037,6 +5041,15 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/public/mer-platform/:siteKey/submissions", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/media/:mediaId", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/seo", "public", "PLAT"),
+        route("GET", "/public/mer-platform/:siteKey/catalog/products", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/catalog/products/:slug", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/classifieds/categories", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/classifieds/listings", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/classifieds/listings/:slug", "public", "P0-3MANG"),
+        route("POST", "/public/mer-platform/:siteKey/classifieds/listings", "public", "P0-3MANG"),
+        route("POST", "/public/mer-platform/:siteKey/classifieds/listings/:slug/report", "public", "P0-3MANG"),
+        route("POST", "/public/mer-platform/:siteKey/orders/track", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/sitemap-slugs", "public", "P0-3MANG"),
     ],
     "commerce-shipping-tax": [
         route("GET", "/orgs/:orgId/commerce-shipping-tax/dashboard", "commerce-shipping-tax.read", "commerce-plus"),

@@ -6,6 +6,10 @@ import {
 	classifiedListings,
 } from "../../../components/site/pillars-data";
 import { pageMetadata } from "../../../components/site/seo";
+import {
+	fetchClassifiedListings,
+	mergeClassifiedListings,
+} from "../../../components/site/storefront-api";
 import { JsonLd, collectionJsonLd } from "../../../components/site/jsonld";
 
 const TITLE = "MER Rao Vặt — Đăng tin mua bán quanh bạn | MER Market";
@@ -28,7 +32,16 @@ export default async function MerRaoVatPage({
 }) {
 	const params = await searchParams;
 	const category = params["danh-muc"];
-	const content = await fetchMerPlatformContent();
+	const [content, backend] = await Promise.all([
+		fetchMerPlatformContent(),
+		fetchClassifiedListings(),
+	]);
+	// Approved classifieds listings win by slug; CMS items remain the
+	// fallback when the backend board is empty or unreachable.
+	const listings = mergeClassifiedListings(
+		classifiedListings(content),
+		backend,
+	);
 	return (
 		<>
 			<JsonLd
@@ -43,7 +56,7 @@ export default async function MerRaoVatPage({
 				})}
 			/>
 			<ClassifiedView
-				listings={classifiedListings(content)}
+				listings={listings}
 				initialCategory={
 					typeof category === "string" ? category : undefined
 				}

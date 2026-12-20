@@ -439,3 +439,83 @@ export interface CustomerBenefits {
 	birthdayVoucherClaimedThisYear: boolean
 	audience?: CustomerAudience
 }
+
+/**
+ * P0-3MANG: CRM lead captured from a public website submission
+ * (booking / contact / estimate / order / listing). One lead per
+ * submission (dedupe by submissionId); the customer master record is
+ * deduplicated by normalised phone through createCustomer, so repeat
+ * enquiries from the same person accumulate on one customer while
+ * each enquiry keeps its own lead with pillar/source/status for the
+ * admin to work. `pillar` is which MER business line the enquiry
+ * belongs to: platform (website systems), tech (MER Tech) or market
+ * (MER Ăn Vặt / Rao Vặt).
+ */
+export type CrmLeadPillar = "platform" | "tech" | "market"
+
+export const CRM_LEAD_PILLARS: readonly CrmLeadPillar[] = [
+	"platform",
+	"tech",
+	"market",
+]
+
+export type CrmLeadStatus =
+	| "new"
+	| "contacted"
+	| "qualified"
+	| "closed"
+	| "cancelled"
+
+export const CRM_LEAD_STATUSES: readonly CrmLeadStatus[] = [
+	"new",
+	"contacted",
+	"qualified",
+	"closed",
+	"cancelled",
+]
+
+export const CRM_LEAD_TRANSITIONS: Readonly<
+	Record<CrmLeadStatus, readonly CrmLeadStatus[]>
+> = {
+	new: ["contacted", "qualified", "closed", "cancelled"],
+	contacted: ["qualified", "closed", "cancelled", "new"],
+	qualified: ["closed", "cancelled", "contacted"],
+	closed: ["contacted"],
+	cancelled: ["new"],
+}
+
+export interface CrmLeadHistoryEntry {
+	at: number
+	action: "created" | "status" | "note"
+	from?: CrmLeadStatus
+	to?: CrmLeadStatus
+	note?: string
+	actorId?: string
+}
+
+export interface CrmLead {
+	id: string
+	tenantId: string
+	/** Customer master record this lead belongs to (phone-deduped). */
+	customerId: string
+	/** Public submission that created the lead; unique per tenant. */
+	submissionId: string
+	/** Submission kind: booking | contact | estimate | order | listing. */
+	kind: string
+	pillar: CrmLeadPillar
+	/** Site path the form was submitted from, e.g. /mer-tech. */
+	sourcePath: string
+	channel: string
+	name: string
+	/** Normalised Vietnamese mobile (0xxxxxxxxx). */
+	phone: string
+	email: string
+	subject: string
+	message: string
+	status: CrmLeadStatus
+	/** Internal admin note. */
+	note: string
+	history: CrmLeadHistoryEntry[]
+	createdAt: number
+	updatedAt: number
+}

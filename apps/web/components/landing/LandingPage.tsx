@@ -1,4 +1,5 @@
 "use client";
+import { API_ROUTE_COUNT } from "../site/platform-stats";
 
 /**
  * MER Platform public landing page (apex - mercms.shop).
@@ -347,7 +348,7 @@ const LandingPage = ({
 							<dd>{t("mer.landing.statModules")}</dd>
 						</div>
 						<div>
-							<dt><CountUp value={1498} /></dt>
+							<dt><CountUp value={API_ROUTE_COUNT} /></dt>
 							<dd>{t("mer.landing.statRoutes")}</dd>
 						</div>
 						<div>
@@ -750,7 +751,7 @@ const LandingPage = ({
 					<dl className={styles.evidenceGrid}>
 						<div><dt><CountUp value={24} /></dt><dd>{t("mer.landing.statProjects")}</dd></div>
 						<div><dt><CountUp value={67} /></dt><dd>{t("mer.landing.statModules")}</dd></div>
-						<div><dt><CountUp value={1498} /></dt><dd>{t("mer.landing.statRoutes")}</dd></div>
+						<div><dt><CountUp value={API_ROUTE_COUNT} /></dt><dd>{t("mer.landing.statRoutes")}</dd></div>
 						<div><dt><CountUp value={18} /></dt><dd>{t("mer.landing.bentoStatIndustries")}</dd></div>
 					</dl>
 					<p className={styles.evidenceCtas}>

@@ -158,6 +158,7 @@ export class MerPlatformController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("kind") kind?: string,
 		@Query("status") status?: string,
+		@Query("pillar") pillar?: string,
 		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
@@ -166,6 +167,7 @@ export class MerPlatformController {
 			data: this.platform.listSubmissions(orgId, {
 				kind,
 				status,
+				pillar,
 				search,
 				page,
 				pageSize,
@@ -186,9 +188,15 @@ export class MerPlatformController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("kind") kind?: string,
 		@Query("status") status?: string,
+		@Query("pillar") pillar?: string,
 		@Query("search") search?: string,
 	) {
-		return this.platform.exportSubmissionsCsv(orgId, { kind, status, search });
+		return this.platform.exportSubmissionsCsv(orgId, {
+			kind,
+			status,
+			pillar,
+			search,
+		});
 	}
 
 	@Get("submissions/:submissionId")

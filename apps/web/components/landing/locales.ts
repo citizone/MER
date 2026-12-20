@@ -9,6 +9,11 @@
  * bespoke Figma frontend). Every visible string on the landing page
  * lives here so vi/en parity is reviewable in one place.
  */
+import {
+	MODULE_COUNT,
+	formatRouteCount,
+} from "../site/platform-stats";
+
 export const landingText = {
 	vi: {
 		"mer.landing.seoTitle": "MER Platform — Backend chắc, website nhanh",
@@ -731,7 +736,7 @@ export const landingText = {
 		"mer.landing.bento1Title": "Code tay theo Figma",
 		"mer.landing.bento1Text": "Frontend riêng từng khách, pixel-perfect, responsive mobile → desktop, SEO chuẩn Google ngay từ cấu trúc.",
 		"mer.landing.bento2Title": "Backend & ERP thật",
-		"mer.landing.bento2Text": "67 module, 1.498 route API: POS, kho, CRM, thanh toán, đa kênh — dữ liệu thật, không mock.",
+		"mer.landing.bento2Text": `${MODULE_COUNT} module, ${formatRouteCount("vi")} route API: POS, kho, CRM, thanh toán, đa kênh — dữ liệu thật, không mock.`,
 		"mer.landing.bento3Title": "QA & bảo mật",
 		"mer.landing.bento3Text": "Test contract hàng nghìn trường hợp, rào điều kiện đầu vào, phân quyền và sao lưu.",
 		"mer.landing.bento4Title": "Bảo trì dài hạn",
@@ -868,7 +873,7 @@ export const landingText = {
 		"mer.landing.why1Title": "Code tay theo Figma, không WordPress",
 		"mer.landing.why1Text": "Frontend riêng từng khách, đúng bản thiết kế desktop và mobile, tốc độ và SEO chuẩn Google ngay từ cấu trúc.",
 		"mer.landing.why2Title": "Backend & ERP thật, dữ liệu thật",
-		"mer.landing.why2Text": "67 module, 1.498 route API: POS, kho, CRM, thanh toán, đa kênh — chạy trên cơ sở dữ liệu thật, không dữ liệu giả.",
+		"mer.landing.why2Text": `${MODULE_COUNT} module, ${formatRouteCount("vi")} route API: POS, kho, CRM, thanh toán, đa kênh — chạy trên cơ sở dữ liệu thật, không dữ liệu giả.`,
 		"mer.landing.why3Title": "Đội đủ Design · Dev · QA",
 		"mer.landing.why3Text": "Một đội làm trọn từ thiết kế tới kiểm thử và vận hành; bạn gặp trực tiếp người viết code, không qua trung gian.",
 		"mer.landing.why4Title": "QA & bảo mật chủ động",
@@ -888,7 +893,7 @@ export const landingText = {
 		"mer.landing.techLead": "Frontend nhanh, backend chắc, dữ liệu an toàn: MER chọn công nghệ theo bài toán thật của từng dự án, không chạy theo trào lưu.",
 		"mer.landing.evidenceKicker": "Bằng chứng thật",
 		"mer.landing.evidenceTitle": "Số liệu kiểm chứng được, không nói suông",
-		"mer.landing.evidenceLead": "24 dự án đã triển khai từ 2020, nền tảng 67 module với 1.498 route API và 18 ngành nghề — bấm vào từng dự án, module để xem chi tiết thật.",
+		"mer.landing.evidenceLead": `24 dự án đã triển khai từ 2020, nền tảng ${MODULE_COUNT} module với ${formatRouteCount("vi")} route API và 18 ngành nghề — bấm vào từng dự án, module để xem chi tiết thật.`,
 		"mer.landing.statProjects": "Dự án đã triển khai",
 		"mer.landing.seoTagDescSuffix": "Xem module, ngành nghề, ví dụ, bài viết và hướng dẫn liên quan trên MER Platform.",
 	},
@@ -1615,7 +1620,7 @@ export const landingText = {
 		"mer.landing.bento1Title": "Hand-coded from Figma",
 		"mer.landing.bento1Text": "A bespoke frontend per client, pixel-perfect, responsive mobile to desktop, Google-ready SEO from the structure up.",
 		"mer.landing.bento2Title": "Real backend & ERP",
-		"mer.landing.bento2Text": "67 modules, 1,498 API routes: POS, inventory, CRM, payments, omnichannel — real data, no mocks.",
+		"mer.landing.bento2Text": `${MODULE_COUNT} modules, ${formatRouteCount("en")} API routes: POS, inventory, CRM, payments, omnichannel — real data, no mocks.`,
 		"mer.landing.bento3Title": "QA & security",
 		"mer.landing.bento3Text": "Thousands of contract test cases, input barriers, permissions and backups.",
 		"mer.landing.bento4Title": "Long-term maintenance",
@@ -1752,7 +1757,7 @@ export const landingText = {
 		"mer.landing.why1Title": "Hand-coded from Figma, no WordPress",
 		"mer.landing.why1Text": "A bespoke frontend per client, true to the desktop and mobile design, with speed and Google-ready SEO from the structure up.",
 		"mer.landing.why2Title": "Real backend & ERP, real data",
-		"mer.landing.why2Text": "67 modules and 1,498 API routes: POS, inventory, CRM, payments, omnichannel — running on a real database, never mock data.",
+		"mer.landing.why2Text": `${MODULE_COUNT} modules and ${formatRouteCount("en")} API routes: POS, inventory, CRM, payments, omnichannel — running on a real database, never mock data.`,
 		"mer.landing.why3Title": "Design · Dev · QA in one team",
 		"mer.landing.why3Text": "One team from design through testing to operations; you meet the people who write the code, with no middlemen.",
 		"mer.landing.why4Title": "QA & proactive security",
@@ -1772,7 +1777,7 @@ export const landingText = {
 		"mer.landing.techLead": "Fast frontend, strong backend, safe data: MER picks technology for each project real problem, not for trends.",
 		"mer.landing.evidenceKicker": "Real evidence",
 		"mer.landing.evidenceTitle": "Verifiable numbers, no empty claims",
-		"mer.landing.evidenceLead": "24 projects delivered since 2020, a 67-module platform with 1,498 API routes across 18 industries — open any project or module to see the real detail.",
+		"mer.landing.evidenceLead": `24 projects delivered since 2020, a ${MODULE_COUNT}-module platform with ${formatRouteCount("en")} API routes across 18 industries — open any project or module to see the real detail.`,
 		"mer.landing.statProjects": "Projects delivered",
 		"mer.landing.seoTagDescSuffix": "Browse related modules, industries, examples, articles and guides on MER Platform.",
 	},

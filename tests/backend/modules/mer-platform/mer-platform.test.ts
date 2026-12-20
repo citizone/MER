@@ -187,7 +187,14 @@ test("public submissions inbox: intake, validation, honeypot, admin flow, csv", 
 	});
 	assert.equal(booking.status, 201, JSON.stringify(booking.body));
 	assert.equal(booking.body.data.status, "new");
-	assert.deepEqual(Object.keys(booking.body.data).sort(), ["id", "status"]);
+	assert.deepEqual(Object.keys(booking.body.data).sort(), [
+		"crmCustomerId",
+		"crmLeadId",
+		"id",
+		"pillar",
+		"status",
+	]);
+	assert.equal(booking.body.data.pillar, "platform");
 	const bookingId = booking.body.data.id as string;
 
 	const estimate = await req("POST", `/public/mer-platform/${siteKey}/submissions`, {
@@ -548,7 +555,7 @@ test("route matrix: every mer-platform route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 26);
+	assert.equal(routes.length, 35);
 });
 
 test("service unit: rate-limit window, oversized media, inbox bounds", async () => {

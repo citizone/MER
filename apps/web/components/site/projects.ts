@@ -4,6 +4,7 @@
  * entries live on Fiverr (linked from the projects page).
  */
 import type { Localized } from "./content";
+import { MODULE_COUNT, formatRouteCount } from "./platform-stats";
 
 export interface SiteProject {
 	slug: string;
@@ -131,12 +132,12 @@ export const PROJECTS: SiteProject[] = [
     year: "2026",
     started: "01/2026",
     summary: {
-      vi: "Nền tảng CMS/ERP và thương mại điện tử với 67 module, 1.498 route API, gồm quản trị, POS, bán đa kênh và thanh toán. MER xây theo công thức lõi bắt buộc cộng gói ngành và frontend riêng theo Figma, song ngữ Việt–Anh.",
-      en: "A CMS/ERP and e-commerce platform with 67 modules and 1,498 API routes, covering administration, POS, multi-channel sales and payments. MER is built as a mandatory core plus industry packs and a bespoke Figma frontend, in Vietnamese and English.",
+      vi: `Nền tảng CMS/ERP và thương mại điện tử với ${MODULE_COUNT} module, ${formatRouteCount("vi")} route API, gồm quản trị, POS, bán đa kênh và thanh toán. MER xây theo công thức lõi bắt buộc cộng gói ngành và frontend riêng theo Figma, song ngữ Việt–Anh.`,
+      en: `A CMS/ERP and e-commerce platform with ${MODULE_COUNT} modules and ${formatRouteCount("en")} API routes, covering administration, POS, multi-channel sales and payments. MER is built as a mandatory core plus industry packs and a bespoke Figma frontend, in Vietnamese and English.`,
     },
     scope: {
-      vi: ["Nền tảng quản trị nội dung, sự kiện và vận hành", "67 module nghiệp vụ và 1.498 route API", "Admin, POS, bán đa kênh và thanh toán", "Lõi bắt buộc, gói ngành và frontend theo Figma"],
-      en: ["Content, event and operations administration platform", "67 business modules and 1,498 API routes", "Admin, POS, multi-channel sales and payments", "Mandatory core, industry packs and Figma-based frontend"],
+      vi: ["Nền tảng quản trị nội dung, sự kiện và vận hành", `${MODULE_COUNT} module nghiệp vụ và ${formatRouteCount("vi")} route API`, "Admin, POS, bán đa kênh và thanh toán", "Lõi bắt buộc, gói ngành và frontend theo Figma"],
+      en: ["Content, event and operations administration platform", `67 business modules and ${formatRouteCount("en")} API routes`, "Admin, POS, multi-channel sales and payments", "Mandatory core, industry packs and Figma-based frontend"],
     },
     tech: ["React", "Next.js", "Node.js", "Tailwind CSS", "Figma"],
     highlights: {
@@ -146,11 +147,11 @@ export const PROJECTS: SiteProject[] = [
     body: {
       vi: [
         "MER ra đời từ nhu cầu không phải xây lại backend và trang quản trị cho mỗi dự án khách hàng. Nền tảng gồm lõi bắt buộc dùng chung, các gói ngành cho từng loại hình kinh doanh và lớp tùy biến, trong khi frontend được thiết kế riêng theo Figma của từng khách để mỗi website vẫn có cá tính riêng.",
-        "Hệ thống hiện có 67 module và 1.498 route API, bao phủ quản trị nội dung, sự kiện, bán hàng tại quầy, đa kênh và thanh toán, với giao diện song ngữ Việt–Anh. Website mercms.shop giới thiệu nền tảng, các giải pháp theo ngành và danh mục module để khách hàng tham khảo trước khi triển khai.",
+        `Hệ thống hiện có ${MODULE_COUNT} module và ${formatRouteCount("vi")} route API, bao phủ quản trị nội dung, sự kiện, bán hàng tại quầy, đa kênh và thanh toán, với giao diện song ngữ Việt–Anh. Website mercms.shop giới thiệu nền tảng, các giải pháp theo ngành và danh mục module để khách hàng tham khảo trước khi triển khai.`,
       ],
       en: [
         "MER grew out of the need to stop rebuilding the backend and admin for every client project. The platform combines a shared mandatory core, industry packs for each business type and a customisation layer, while the frontend is designed per client in Figma so every website keeps its own character.",
-        "The system currently has 67 modules and 1,498 API routes covering content and event administration, point of sale, multi-channel selling and payments, with a Vietnamese–English bilingual interface. The mercms.shop website presents the platform, industry solutions and module catalogue for customers to explore before deployment.",
+        `The system currently has ${MODULE_COUNT} modules and ${formatRouteCount("en")} API routes covering content and event administration, point of sale, multi-channel selling and payments, with a Vietnamese–English bilingual interface. The mercms.shop website presents the platform, industry solutions and module catalogue for customers to explore before deployment.`,
       ],
     },
     link: "https://mercms.shop",

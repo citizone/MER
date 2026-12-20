@@ -73,6 +73,13 @@ export const LISTING_STATUSES: readonly ListingStatus[] = [
 export interface Listing {
 	id: string;
 	tenantId: string;
+	/**
+	 * P0-3MANG: public permalink slug (slugified title + short id),
+	 * assigned at creation. Legacy listings without one get the same
+	 * deterministic slug derived on public read, so old rows keep a
+	 * stable public URL without a data migration.
+	 */
+	slug?: string;
 	categoryCode: string;
 	title: string;
 	description: string;
@@ -83,8 +90,12 @@ export interface Listing {
 	/** Values keyed by the category's attribute definitions. */
 	attributes: Record<string, unknown>;
 	posterId: string;
+	/** Display name the poster gave on the public form, when known. */
+	posterName?: string;
 	/** Normalized Vietnamese mobile (0xxxxxxxxx). */
 	posterPhone: string;
+	/** Public submission that created this listing, when it came via the site form. */
+	sourceSubmissionId?: string;
 	status: ListingStatus;
 	rejectReason?: string;
 	approvedAt?: number;
@@ -133,6 +144,26 @@ export interface PosterBlock {
 	blockedBy?: string;
 	updatedAt: number;
 }
+
+/**
+ * P0-3MANG: the MER Rao Vặt public category vocabulary (mirrors the
+ * CMS classified-listing categories). Public posting ensures these
+ * exist for the site tenant so the form works before an admin has
+ * curated categories; existing tenant categories are never touched.
+ */
+export const PUBLIC_CLASSIFIED_CATEGORIES: readonly {
+	code: string;
+	name: string;
+}[] = [
+	{ code: "dien-tu", name: "Điện tử" },
+	{ code: "xe-co", name: "Xe cộ" },
+	{ code: "nha-dat", name: "Nhà đất" },
+	{ code: "do-gia-dung", name: "Đồ gia dụng" },
+	{ code: "thoi-trang", name: "Thời trang" },
+	{ code: "viec-lam", name: "Việc làm" },
+	{ code: "dich-vu", name: "Dịch vụ" },
+	{ code: "khac", name: "Khác" },
+];
 
 /** Approved listing lifetime before it auto-expires (CLS-03). */
 export const LISTING_TTL_DAYS = 30;

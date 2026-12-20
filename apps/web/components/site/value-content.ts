@@ -7,11 +7,12 @@
  * solves it → what measurable benefit → what real proof → next step.
  *
  * Honesty rules: only real known numbers (24 real projects, 67
- * modules, 1,498 routes, reference budget ranges mirrored from
+ * modules/routes from platform-stats, reference budget ranges mirrored from
  * pricing.ts / the estimator). No invented testimonials, no promised
  * percentages, no competitor names.
  */
 import type { Localized } from "./language";
+import { MODULE_COUNT, formatRouteCount } from "./platform-stats";
 
 export type { Localized };
 const L = (vi: string, en: string): Localized => ({ vi, en });
@@ -192,7 +193,7 @@ export const INVESTMENT_LEVELS: InvestmentLevel[] = [
 export const PROOF_STATS = [
 	{ value: "24", label: L("dự án thật đã làm cho khách", "real client projects delivered"), href: "/du-an" },
 	{ value: "67", label: L("module nghiệp vụ đã xây dựng", "business modules built"), href: "/san-pham" },
-	{ value: "1.498", label: L("màn hình/chức năng (route) trong hệ thống", "screens/features (routes) in the system"), href: "/san-pham" },
+	{ value: `${formatRouteCount("vi")}`, label: L("màn hình/chức năng (route) trong hệ thống", "screens/features (routes) in the system"), href: "/san-pham" },
 	{ value: "3", label: L("vai trò đủ trong team: Design · Dev · QA", "roles in-house: Design · Dev · QA"), href: "/gioi-thieu" },
 ];
 export const PROOF_CARDS = [

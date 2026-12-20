@@ -307,7 +307,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
-		routes: 37,
+		routes: 35,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -331,7 +331,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
-		routes: 17,
+		routes: 35,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "noi-that-gia-dung", "salon-spa", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -547,7 +547,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 8,
+		routes: 16,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien", "bat-dong-san", "sach-van-phong-pham"],
 	},
 	{
@@ -571,7 +571,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 26,
+		routes: 35,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien"],
 	},
 	{
@@ -595,7 +595,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "core",
-		routes: 32,
+		routes: 37,
 		categories: ["ban-le-erp", "my-pham-lam-dep", "fnb-dich-vu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -763,7 +763,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm C — Tài chính & kế toán",
 		groupEn: "Group C — Finance & accounting",
 		tier: "core",
-		routes: 37,
+		routes: 34,
 		categories: ["ban-le-erp", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -787,7 +787,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
-		routes: 16,
+		routes: 20,
 		categories: ["fnb-dich-vu", "ban-le-erp"],
 	},
 	{
@@ -907,7 +907,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm C — Tài chính & kế toán",
 		groupEn: "Group C — Finance & accounting",
 		tier: "extended",
-		routes: 25,
+		routes: 26,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -955,7 +955,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
-		routes: 17,
+		routes: 18,
 		categories: ["ban-le-erp", "my-pham-lam-dep"],
 	},
 	{
@@ -1075,7 +1075,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
-		routes: 22,
+		routes: 25,
 		categories: ["thuong-mai-dien-tu", "ban-le-erp", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "dien-thoai-dien-may", "noi-that-gia-dung", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -1195,7 +1195,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm G — Nền tảng hệ thống & tăng trưởng",
 		groupEn: "Group G — System platform & growth",
 		tier: "extended",
-		routes: 76,
+		routes: 77,
 		categories: ["nen-tang-tuy-bien", "tin-tuc-noi-dung", "bat-dong-san"],
 	},
 	{
@@ -1267,7 +1267,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "extended",
-		routes: 26,
+		routes: 36,
 		categories: ["thuong-mai-dien-tu", "nen-tang-tuy-bien", "tin-tuc-noi-dung", "thoi-trang"],
 	},
 	{
@@ -1411,7 +1411,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
-		routes: 23,
+		routes: 21,
 		categories: ["fnb-dich-vu", "my-pham-lam-dep", "ban-le-erp", "salon-spa", "gara-o-to-xe-may"],
 	},
 	{
@@ -1483,7 +1483,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
-		routes: 30,
+		routes: 31,
 		categories: ["thuong-mai-dien-tu", "my-pham-lam-dep", "ban-le-erp", "thoi-trang", "salon-spa", "me-va-be"],
 	},
 	{
@@ -1555,7 +1555,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm F — Vận hành & quản trị nội bộ",
 		groupEn: "Group F — Internal operations & management",
 		tier: "core",
-		routes: 28,
+		routes: 27,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "nha-thuoc", "dien-thoai-dien-may", "gara-o-to-xe-may"],
 	},
 	{
@@ -1579,7 +1579,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm D — Bán hàng & khách hàng",
 		groupEn: "Group D — Sales & customers",
 		tier: "extended",
-		routes: 11,
+		routes: 10,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "dien-thoai-dien-may"],
 	},
 	{
@@ -1603,7 +1603,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm G — Nền tảng hệ thống & tăng trưởng",
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
-		routes: 50,
+		routes: 53,
 		categories: ["ban-le-erp", "nen-tang-tuy-bien", "dang-tin-rao-vat", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{

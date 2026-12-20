@@ -15,6 +15,9 @@ export type {
 export { InMemoryCustomerStore } from "./application/customer-store"
 export type { CustomerStore } from "./application/customer-store"
 export {
+	CRM_LEAD_PILLARS,
+	CRM_LEAD_STATUSES,
+	CRM_LEAD_TRANSITIONS,
 	DEFAULT_TIER_CATEGORY_DISCOUNTS,
 	POINTS_PER_VND,
 	SPEND_TIER_THRESHOLDS,
@@ -31,6 +34,10 @@ export type {
 	ChainVoucher,
 	ChainVoucherStatus,
 	ConsentChannel,
+	CrmLead,
+	CrmLeadHistoryEntry,
+	CrmLeadPillar,
+	CrmLeadStatus,
 	Customer,
 	CustomerAtRisk,
 	CustomerConsent,

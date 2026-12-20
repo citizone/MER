@@ -19,6 +19,9 @@ import type {
 	PosOrderCompletedPayload,
 } from "@mer/backend-platform/src/events/event-registry"
 import {
+	CRM_LEAD_PILLARS,
+	CRM_LEAD_STATUSES,
+	CRM_LEAD_TRANSITIONS,
 	DEFAULT_TIER_CATEGORY_DISCOUNTS,
 	POINTS_PER_VND,
 	WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS,
@@ -38,6 +41,9 @@ import type {
 	CustomerAudience,
 	CustomerBenefits,
 	CustomerClv,
+	CrmLead,
+	CrmLeadPillar,
+	CrmLeadStatus,
 	CustomerSegment,
 	CustomerType,
 	LoyaltyConfig,
@@ -166,6 +172,28 @@ export interface CallOptions {
 	emitSideEffects?: boolean
 }
 
+export interface CaptureLeadInput {
+	submissionId: string
+	kind: string
+	pillar: CrmLeadPillar
+	sourcePath?: string
+	channel?: string
+	name: string
+	phone: string
+	email?: string
+	subject?: string
+	message?: string
+}
+
+export interface ListLeadsQuery {
+	status?: string
+	pillar?: string
+	kind?: string
+	search?: string
+	page?: unknown
+	pageSize?: unknown
+}
+
 const WALK_IN_NAME = "Walk-in customer"
 
 const DAY_MS = 86_400_000
@@ -284,6 +312,251 @@ export class CustomerCrmService {
 			}
 		}
 		return customer
+	}
+
+
+	// ── P0-3MANG: CRM leads from public submissions ─────────────────
+
+	/**
+	 * Capture one public submission as a CRM lead. Idempotent by
+	 * submissionId (a retried capture returns the existing lead,
+	 * flagged duplicated); the customer master record is deduplicated
+	 * by normalised phone through createCustomer, so the same person
+	 * enquiring about Tech and Market stays one customer with two
+	 * leads. Validation errors propagate — the caller (public intake)
+	 * decides whether a CRM failure may fail the submission.
+	 */
+	captureLead(
+		tenantId: string,
+		input: CaptureLeadInput,
+		options: CallOptions = {},
+	): CrmLead & { duplicated?: boolean } {
+		const tenant = tenantId.trim().toLowerCase()
+		const submissionId = assertNonEmptyString(
+			input.submissionId,
+			"submissionId",
+		)
+		const existing = this.store
+			.listLeads(tenant)
+			.find((lead) => lead.submissionId === submissionId)
+		if (existing) return { ...existing, duplicated: true }
+		if (!CRM_LEAD_PILLARS.includes(input.pillar)) {
+			throw new ApiError(
+				"INVALID_LEAD_PILLAR",
+				`pillar must be one of: ${CRM_LEAD_PILLARS.join(", ")}`,
+				400,
+			)
+		}
+		const customer = this.createCustomer(
+			tenant,
+			{
+				type: "individual",
+				name: input.name,
+				phone: input.phone,
+				email: input.email || undefined,
+			},
+			options,
+		)
+		const now = Date.now()
+		const lead: CrmLead = {
+			id: randomUUID(),
+			tenantId: tenant,
+			customerId: customer.id,
+			submissionId,
+			kind: assertNonEmptyString(input.kind, "kind").slice(0, 40),
+			pillar: input.pillar,
+			sourcePath: (input.sourcePath ?? "").slice(0, 500),
+			channel: (input.channel ?? "web").slice(0, 40),
+			name: customer.name,
+			phone: customer.phone ?? input.phone,
+			email: customer.email ?? "",
+			subject: (input.subject ?? "").slice(0, 200),
+			message: (input.message ?? "").slice(0, 5_000),
+			status: "new",
+			note: "",
+			history: [{ at: now, action: "created", to: "new" }],
+			createdAt: now,
+			updatedAt: now,
+		}
+		this.store.insertLead(lead)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenant,
+				actorId: options.actorId ?? "system",
+				action: "crm.lead-created",
+				objectType: "crm-lead",
+				objectId: lead.id,
+				correlationId: options.correlationId,
+				after: {
+					kind: lead.kind,
+					pillar: lead.pillar,
+					customerId: lead.customerId,
+					submissionId,
+				},
+			})
+		}
+		return lead
+	}
+
+	listLeads(
+		tenantId: string,
+		query: ListLeadsQuery = {},
+	): PaginatedResult<CrmLead> {
+		const tenant = tenantId.trim().toLowerCase()
+		const validator = new FieldValidator()
+		if (
+			query.status &&
+			!CRM_LEAD_STATUSES.includes(query.status as CrmLeadStatus)
+		) {
+			validator.add(
+				"status",
+				"INVALID_ENUM",
+				`status must be one of: ${CRM_LEAD_STATUSES.join(", ")}`,
+			)
+		}
+		if (
+			query.pillar &&
+			!CRM_LEAD_PILLARS.includes(query.pillar as CrmLeadPillar)
+		) {
+			validator.add(
+				"pillar",
+				"INVALID_ENUM",
+				`pillar must be one of: ${CRM_LEAD_PILLARS.join(", ")}`,
+			)
+		}
+		validator.throwIfInvalid()
+		const rows = this.store
+			.listLeads(tenant)
+			.filter((lead) => !query.status || lead.status === query.status)
+			.filter((lead) => !query.pillar || lead.pillar === query.pillar)
+			.filter((lead) => !query.kind || lead.kind === query.kind)
+			.filter((lead) =>
+				matchesSearch(
+					query.search,
+					lead.name,
+					lead.phone,
+					lead.email,
+					lead.subject,
+					lead.message,
+					lead.kind,
+					lead.pillar,
+					lead.sourcePath,
+				),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
+		const page = parsePageQuery({ page: query.page, pageSize: query.pageSize })
+		return paginate(
+			rows.slice((page.page - 1) * page.pageSize, page.page * page.pageSize),
+			rows.length,
+			page,
+		)
+	}
+
+	getLead(tenantId: string, leadId: string): CrmLead {
+		const tenant = tenantId.trim().toLowerCase()
+		const lead = this.store.findLead(
+			tenant,
+			assertNonEmptyString(leadId, "leadId"),
+		)
+		if (!lead) {
+			throw new ApiError(
+				"CRM_LEAD_NOT_FOUND",
+				"Lead does not exist in this organisation",
+				404,
+				{ leadId },
+			)
+		}
+		return lead
+	}
+
+	/** Work a lead: guarded status transition and/or internal note. */
+	updateLead(
+		tenantId: string,
+		leadId: string,
+		input: { status?: unknown; note?: unknown },
+		options: CallOptions = {},
+	): CrmLead {
+		const tenant = tenantId.trim().toLowerCase()
+		const existing = this.getLead(tenant, leadId)
+		const validator = new FieldValidator()
+		let status = existing.status
+		if (input?.status !== undefined) {
+			if (!CRM_LEAD_STATUSES.includes(input.status as CrmLeadStatus)) {
+				validator.add(
+					"status",
+					"INVALID_ENUM",
+					`status must be one of: ${CRM_LEAD_STATUSES.join(", ")}`,
+				)
+			} else {
+				status = input.status as CrmLeadStatus
+			}
+		}
+		let note = existing.note
+		if (input?.note !== undefined) {
+			if (typeof input.note !== "string" || input.note.length > 2_000) {
+				validator.add(
+					"note",
+					"INVALID_TYPE",
+					"note must be text of at most 2000 characters",
+				)
+			} else {
+				note = input.note.trim()
+			}
+		}
+		if (input?.status === undefined && input?.note === undefined) {
+			validator.add("status", "REQUIRED", "status or note is required")
+		}
+		validator.throwIfInvalid()
+		if (
+			status !== existing.status &&
+			!CRM_LEAD_TRANSITIONS[existing.status].includes(status)
+		) {
+			throw new ApiError(
+				"INVALID_TRANSITION",
+				`Cannot move a ${existing.status} lead to ${status}`,
+				409,
+				{ from: existing.status, to: status },
+			)
+		}
+		const now = Date.now()
+		const history = [...existing.history]
+		if (status !== existing.status) {
+			history.push({
+				at: now,
+				action: "status",
+				from: existing.status,
+				to: status,
+				actorId: options.actorId,
+			})
+		}
+		if (note !== existing.note) {
+			history.push({
+				at: now,
+				action: "note",
+				note,
+				actorId: options.actorId,
+			})
+		}
+		const next: CrmLead = {
+			...existing,
+			status,
+			note,
+			history: history.slice(-100),
+			updatedAt: now,
+		}
+		this.store.updateLead(next)
+		if (options.emitSideEffects !== false) {
+			this.deps.audit?.append({
+				tenantId: tenant,
+				actorId: options.actorId ?? "system",
+				action: "crm.lead-updated",
+				objectType: "crm-lead",
+				objectId: next.id,
+				correlationId: options.correlationId,
+				after: { status: next.status, pillar: next.pillar },
+			})
+		}
+		return next
 	}
 
 	/**

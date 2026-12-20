@@ -20,7 +20,7 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 
 ## API
 
-**26 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**35 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -28,12 +28,12 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 | `history` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/history` |
 | `items` | 6 | `POST /api/v1/orgs/:orgId/mer-platform/items` |
 | `media` | 4 | `POST /api/v1/orgs/:orgId/mer-platform/media` |
-| `mer-platform` | 5 | `GET /api/v1/public/mer-platform/:siteKey/content` |
+| `mer-platform` | 14 | `GET /api/v1/public/mer-platform/:siteKey/content` |
 | `seed-defaults` | 1 | `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults` |
 | `settings` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/settings` |
 | `submissions` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/submissions` |
 
-<details><summary>Toàn bộ 26 route</summary>
+<details><summary>Toàn bộ 35 route</summary>
 
 - `GET /api/v1/orgs/:orgId/mer-platform/dashboard`
 - `GET /api/v1/orgs/:orgId/mer-platform/settings`
@@ -61,6 +61,15 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 - `POST /api/v1/public/mer-platform/:siteKey/submissions`
 - `GET /api/v1/public/mer-platform/:siteKey/media/:mediaId`
 - `GET /api/v1/public/mer-platform/:siteKey/seo`
+- `GET /api/v1/public/mer-platform/:siteKey/catalog/products`
+- `GET /api/v1/public/mer-platform/:siteKey/catalog/products/:slug`
+- `GET /api/v1/public/mer-platform/:siteKey/classifieds/categories`
+- `GET /api/v1/public/mer-platform/:siteKey/classifieds/listings`
+- `GET /api/v1/public/mer-platform/:siteKey/classifieds/listings/:slug`
+- `POST /api/v1/public/mer-platform/:siteKey/classifieds/listings`
+- `POST /api/v1/public/mer-platform/:siteKey/classifieds/listings/:slug/report`
+- `POST /api/v1/public/mer-platform/:siteKey/orders/track`
+- `GET /api/v1/public/mer-platform/:siteKey/sitemap-slugs`
 
 </details>
 
