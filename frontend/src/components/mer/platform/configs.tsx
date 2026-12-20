@@ -2126,6 +2126,11 @@ const merPlatformArticleFields = (): PlatformField[] => [
     valueFrom: "data.tags",
     helpText: t("mer.merPlatform.tagsHelp"),
   }),
+  text("relatedProductSlugs", t("mer.merPlatform.relatedProductSlugs"), {
+    valueFrom: "data.relatedProductSlugs",
+    helpText: t("mer.merPlatform.relatedProductSlugsHelp"),
+    col: 12,
+  }),
   {
     name: "sortOrder",
     label: t("mer.merPlatform.sortOrder"),
@@ -2159,6 +2164,10 @@ const merPlatformArticleBody = (
       tags: str("tags")
         .split(",")
         .map(tag => tag.trim())
+        .filter(Boolean),
+      relatedProductSlugs: str("relatedProductSlugs")
+        .split(",")
+        .map(slug => slug.trim().toLowerCase())
         .filter(Boolean),
     },
   };
@@ -2352,6 +2361,11 @@ const merPlatformCommerceFields = (
   text("tags", t("mer.merPlatform.tags"), {
     valueFrom: "data.tags",
     helpText: t("mer.merPlatform.tagsHelp"),
+  }),
+  text("relatedProductSlugs", t("mer.merPlatform.relatedProductSlugs"), {
+    valueFrom: "data.relatedProductSlugs",
+    helpText: t("mer.merPlatform.relatedProductSlugsHelp"),
+    col: 12,
   }),
   {
     name: "sortOrder",

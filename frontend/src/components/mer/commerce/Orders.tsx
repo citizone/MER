@@ -14,7 +14,7 @@ import {
   Table,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
-import { ErrorNotice, SuccessNotice, errText } from "@/components/mer/shared";
+import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -514,6 +514,15 @@ export function OrdersListScreen() {
       moduleTitleKey="mer.menu.module.commerce-orders"
       titleKey="mer.menu.section.commerce-orders.orders"
     >
+      <RelatedActions
+        actions={[
+          { label: t("mer.shared.crmCustomers"), href: "/modules/customer-crm/customers", icon: "ri-user-line" },
+          { label: t("mer.platform.openCatalog"), href: "/modules/catalog/products", icon: "ri-archive-line" },
+          { label: t("mer.catalog.inventory"), href: "/modules/catalog-inventory/balances", icon: "ri-inbox-archive-line" },
+          { label: t("mer.shared.inbox"), href: "/modules/mer-platform/inbox", icon: "ri-inbox-line" },
+          { label: t("mer.shared.finance"), href: "/modules/finance-receivables/receivables", icon: "ri-money-dollar-circle-line" },
+        ]}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <CrudDataTable

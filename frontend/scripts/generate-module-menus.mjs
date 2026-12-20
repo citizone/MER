@@ -64,7 +64,7 @@ const MODULE_META = {
   "automation-api": { title: "Tự động hoá & API", icon: "ri-robot-line", group: "system" },
   "ai-copilot": { title: "AI Copilot", icon: "ri-sparkling-2-line", group: "system" },
   "growth-ai": { title: "Growth AI — Tăng trưởng", icon: "ri-line-chart-line", group: "system" },
-  catalog: { title: "Danh mục sản phẩm", icon: "ri-archive-line", group: "inventory" },
+  catalog: { title: "Kho & sản phẩm", icon: "ri-archive-line", group: "inventory" },
   "product-pim": { title: "PIM — Thuộc tính & nội dung", icon: "ri-database-2-line", group: "inventory" },
   "product-seo": { title: "SEO sản phẩm", icon: "ri-search-eye-line", group: "website" },
   omnichannel: { title: "Omnichannel — Đa kênh", icon: "ri-global-line", group: "sales" },
@@ -702,7 +702,7 @@ const MENU_ALLOWLIST = {
   "trade-in": ["valuations", "condition-grades", "subsidies"],
   "marketing-automation": ["campaigns", "vouchers", "flash-sales", "journeys"],
   // Kho & sản phẩm
-  catalog: ["products"],
+  catalog: ["products", "categories", "brands", "tags", "attributes", "collections", "labels"],
   "catalog-inventory": ["balances", "receipts", "issues", "transfers", "adjustments", "warehouses", "movements"],
   "advanced-warehouse": ["pick-tasks", "count-sessions", "assignments", "zones", "bins"],
   purchasing: ["orders", "suppliers", "receipts", "invoices"],
@@ -857,6 +857,23 @@ const SYNTHETIC_SECTIONS = {
       ],
     },
   ],
+  // CATALOG-FIX-2012: taxonomy registry screens ride the taxonomies
+  // endpoints; the sidebar groups them under Kho & sản phẩm next to
+  // Products (Inventory stays in catalog-inventory, same group).
+  catalog: ["categories", "brands", "tags", "attributes", "collections", "labels"].map(
+    id => ({
+      id,
+      kind: "functions",
+      sourceSegment: "taxonomies",
+      suppressSource: true,
+      endpoints: [
+        { method: "GET", path: "/orgs/:orgId/products/taxonomies/:kind", permission: "catalog.product.read" },
+        { method: "POST", path: "/orgs/:orgId/products/taxonomies/:kind", permission: "catalog.product.manage" },
+        { method: "PATCH", path: "/orgs/:orgId/products/taxonomies/:kind/:itemId", permission: "catalog.product.manage" },
+        { method: "DELETE", path: "/orgs/:orgId/products/taxonomies/:kind/:itemId", permission: "catalog.product.manage" },
+      ],
+    })
+  ),
   "mer-platform": [
     {
       id: "inbox",
@@ -958,7 +975,14 @@ const MENU_LABEL_OVERRIDES = {
   "mer-platform:dashboard": "Tổng quan website",
   "mer-platform:inbox": "Hộp thư khách hàng",
   "mer-platform:articles": "Bài viết",
-  "mer-platform:tech-products": "MER Tech — Sản phẩm",
+  "mer-platform:tech-products": "MER Tech — Sản phẩm (Catalog)",
+  "catalog:products": "Sản phẩm",
+  "catalog:categories": "Danh mục",
+  "catalog:brands": "Thương hiệu",
+  "catalog:tags": "Thẻ",
+  "catalog:attributes": "Thuộc tính",
+  "catalog:collections": "Bộ sưu tập",
+  "catalog:labels": "Nhãn",
   "mer-platform:food-items": "MER Ăn Vặt — Món ăn",
   "mer-platform:classified-listings": "MER Rao Vặt — Tin đăng",
   "mer-platform:media": "Hình ảnh",
@@ -1122,6 +1146,14 @@ const LABEL_EN = {
   "Danh mục module": "Module catalogue",
   "Danh mục rao vặt": "Classified categories",
   "Danh mục sản phẩm": "Product catalogue",
+  "Kho & sản phẩm": "Warehouse & products",
+  "Danh mục": "Categories",
+  "Thương hiệu": "Brands",
+  "Thẻ": "Tags",
+  "Thuộc tính": "Attributes",
+  "Bộ sưu tập": "Collections",
+  "Nhãn": "Labels",
+  "MER Tech — Sản phẩm (Catalog)": "MER Tech — Products (Catalog)",
   "Dashboard so sánh kỳ": "Period comparison dashboard",
   "Doanh thu": "Revenue",
   "Dòng thời gian": "Timeline",

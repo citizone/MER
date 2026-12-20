@@ -266,6 +266,14 @@ export interface TechProduct extends PillarItemBase {
 	variants?: TechVariant[];
 	galleryImages?: string[];
 	attributes?: Record<string, string>;
+	/** Canonical catalog taxonomy (CATALOG-FIX-2012). */
+	brandSlug?: string;
+	categorySlug?: string;
+	categorySlugs?: string[];
+	relatedSlugs?: string[];
+	upSellSlugs?: string[];
+	crossSellSlugs?: string[];
+	rating?: { average: number | null; count: number };
 }
 
 export interface FoodItem extends PillarItemBase {

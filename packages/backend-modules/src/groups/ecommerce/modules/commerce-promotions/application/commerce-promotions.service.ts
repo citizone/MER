@@ -22,6 +22,7 @@ import {
 	type Promotion,
 	type PromotionEvaluation,
 	type PromotionKind,
+	type PromotionScope,
 	type PromotionsDashboard,
 } from "../domain/commerce-promotions";
 import type { CommercePromotionsStore } from "./commerce-promotions-store";
@@ -62,11 +63,13 @@ export interface PromotionInput {
 	endsAt?: number | null;
 	active?: boolean;
 	sortOrder?: number;
+	scope?: PromotionScope;
 }
 
 export interface FlashSaleInput {
 	productId: string;
 	productName?: string | null;
+	variantSku?: string | null;
 	salePriceVnd: number;
 	originalPriceVnd?: number | null;
 	quantityLimit: number;
@@ -232,6 +235,61 @@ function inWindow(
  * subtotal, and flash sales with oversell-proof idempotent claims.
  * Writes are validated as a whole, tenant-scoped and audited.
  */
+
+const PROMOTION_SCOPE_TYPES = ["all", "product", "category", "brand", "variant"] as const;
+
+function parsePromotionScope(
+	v: FieldValidator,
+	value: unknown,
+): PromotionScope {
+	if (value === undefined || value === null) return { type: "all", refs: [] };
+	if (!isRecord(value)) {
+		v.add("scope", "INVALID", "scope must be an object");
+		return { type: "all", refs: [] };
+	}
+	const type = PROMOTION_SCOPE_TYPES.includes(
+		value.type as (typeof PROMOTION_SCOPE_TYPES)[number],
+	)
+		? (value.type as PromotionScope["type"])
+		: "all";
+	if (value.type !== undefined && type === "all" && value.type !== "all") {
+		v.add("scope.type", "INVALID_ENUM", "scope.type must be all|product|category|brand|variant");
+	}
+	const refsRaw = Array.isArray(value.refs) ? value.refs : [];
+	const refs = [
+		...new Set(
+			refsRaw
+				.filter((ref): ref is string => typeof ref === "string")
+				.map((ref) => ref.trim())
+				.filter(Boolean),
+		),
+	].slice(0, 200);
+	if (type !== "all" && refs.length === 0) {
+		v.add("scope.refs", "REQUIRED", "scope.refs is required for scoped promotions");
+	}
+	return { type, refs };
+}
+
+/** Does a scoped promotion apply to these cart lines? */
+export function promotionScopeMatches(
+	scope: PromotionScope | undefined,
+	items: { productId?: string; categorySlug?: string; brandSlug?: string; variantSku?: string }[],
+): boolean {
+	if (!scope || scope.type === "all") return true;
+	const refs = new Set(scope.refs.map((ref) => ref.toLowerCase()));
+	return items.some((item) => {
+		const candidate =
+			scope.type === "product"
+				? item.productId
+				: scope.type === "category"
+					? item.categorySlug
+					: scope.type === "brand"
+						? item.brandSlug
+						: item.variantSku;
+		return candidate !== undefined && refs.has(candidate.toLowerCase());
+	});
+}
+
 export class CommercePromotionsService {
 	constructor(
 		private readonly store: CommercePromotionsStore,
@@ -887,6 +945,7 @@ export class CommercePromotionsService {
 					integer: true,
 				});
 			});
+		const scope = parsePromotionScope(v, source.scope);
 		v.throwIfInvalid();
 		return {
 			name,
@@ -898,13 +957,22 @@ export class CommercePromotionsService {
 			endsAt,
 			active,
 			sortOrder,
+			scope,
 		};
 	}
 
 	/** Automatic promotions that apply to this subtotal right now. */
 	evaluatePromotions(
 		tenantId: string,
-		input: { subtotalVnd: number },
+		input: {
+			subtotalVnd: number;
+			items?: {
+				productId?: string;
+				categorySlug?: string;
+				brandSlug?: string;
+				variantSku?: string;
+			}[];
+		},
 	): PromotionEvaluation {
 		const tenant = tenantKey(tenantId);
 		const source: Record<string, unknown> = isRecord(input)
@@ -927,7 +995,11 @@ export class CommercePromotionsService {
 				(promotion) =>
 					promotion.active &&
 					inWindow(promotion, now) &&
-					subtotalVnd >= promotion.minSubtotalVnd,
+					subtotalVnd >= promotion.minSubtotalVnd &&
+					promotionScopeMatches(
+						promotion.scope,
+						Array.isArray(source.items) ? (source.items as never[]) : [],
+					),
 			)
 			.map((promotion) => ({
 				promotionId: promotion.id,
@@ -1103,6 +1175,7 @@ export class CommercePromotionsService {
 			});
 		});
 		const productName = optionalName(v, source.productName, "productName");
+		const variantSku = optionalName(v, source.variantSku, "variantSku");
 		const salePriceVnd = moneyField(v, source.salePriceVnd, "salePriceVnd");
 		if (salePriceVnd === null && source.salePriceVnd === undefined)
 			v.add("salePriceVnd", "REQUIRED", "salePriceVnd is required");
@@ -1134,6 +1207,7 @@ export class CommercePromotionsService {
 		return {
 			productId,
 			productName,
+			variantSku: variantSku ? variantSku.toUpperCase() : null,
 			salePriceVnd: salePriceVnd ?? 0,
 			originalPriceVnd,
 			quantityLimit: quantityLimit ?? 0,

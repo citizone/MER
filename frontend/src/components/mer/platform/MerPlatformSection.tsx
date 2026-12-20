@@ -21,7 +21,7 @@ import {
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
-import { ErrorNotice, WriteButton, errText, fmtTime, useOrgId } from "@/components/mer/shared";
+import { ErrorNotice, OrgSiteHeader, RelatedActions, SuccessNotice, WriteButton, errText, fmtTime, useOrgId } from "@/components/mer/shared";
 import { DEMO_ORG_ID, getDefaultOrgId } from "@/lib/mer/auth";
 import { MER_API_URL, merGet, merPost, merPut } from "@/lib/mer/api";
 import {
@@ -969,6 +969,44 @@ function InboxSection() {
                     ))}
                 </tbody>
               </Table>
+              <RelatedActions
+                actions={[
+                  ...(rowStr(detail, "crmLeadId")
+                    ? [
+                        {
+                          label: t("mer.shared.crmLeads"),
+                          href: `/modules/customer-crm/leads?q=${encodeURIComponent(submissionPhone(detail) || rowStr(detail, "crmLeadId"))}`,
+                          icon: "ri-user-search-line",
+                        },
+                      ]
+                    : []),
+                  ...(rowStr(detail, "classifiedListingSlug")
+                    ? [
+                        {
+                          label: t("mer.shared.classifieds"),
+                          href: `/modules/classifieds/listings?q=${encodeURIComponent(rowStr(detail, "classifiedListingSlug"))}`,
+                          icon: "ri-megaphone-line",
+                        },
+                        {
+                          label: "MER Market",
+                          href: `https://mercms.shop/mer-market/rao-vat/${rowStr(detail, "classifiedListingSlug")}`,
+                          icon: "ri-external-link-line",
+                          external: true,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t("mer.shared.orders"),
+                    href: `/modules/commerce-orders/orders?q=${encodeURIComponent(submissionPhone(detail))}`,
+                    icon: "ri-shopping-bag-line",
+                  },
+                  {
+                    label: t("mer.platform.openCatalog"),
+                    href: "/modules/catalog/products",
+                    icon: "ri-archive-line",
+                  },
+                ]}
+              />
               {submissionPhone(detail) && (
                 <div className="d-flex flex-wrap gap-2 mb-3">
                   <Button
@@ -1354,12 +1392,109 @@ export default function MerPlatformSection({ section }: { section: string }) {
   if (section === "articles") {
     return <PlatformCrudView config={merPlatformSections().articles} />;
   }
-  if (
-    section === "tech-products" ||
-    section === "food-items" ||
-    section === "classified-listings"
-  ) {
+  if (section === "tech-products") {
+    return <TechProductsMovedSection />;
+  }
+  if (section === "food-items" || section === "classified-listings") {
     return <PlatformCrudView config={merPlatformSections()[section]} />;
   }
   return <DashboardSettingsSection section={section} />;
+}
+
+/**
+ * CATALOG-FIX-2012: MER Tech products live in the catalog (variants,
+ * inventory, price, SEO). This screen no longer writes CMS
+ * tech-product rows; it links to the catalog and can re-run the
+ * idempotent legacy migration with its conflict report.
+ */
+function TechProductsMovedSection() {
+  const { t } = useTranslation();
+  const orgId = useOrgId(getDefaultOrgId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const migrate = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const report = await merPost<{
+        created?: string[];
+        updated?: string[];
+        conflicts?: unknown[];
+      }>(`/orgs/${orgId}/mer-platform/tech-products/migrate`, {});
+      setNotice(
+        t("mer.platform.migrateDone", {
+          created: report.created?.length ?? 0,
+          updated: report.updated?.length ?? 0,
+          conflicts: report.conflicts?.length ?? 0,
+        })
+      );
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="page-content">
+      <div className="container-fluid">
+        <BreadCrumb
+          title={t("mer.platform.techProductsMoved")}
+          pageTitle="MER Platform"
+          trail={[
+            { label: "MER Platform", href: "/modules/mer-platform/dashboard" },
+            {
+              label: t("mer.catalog.warehouseProducts"),
+              href: "/modules/catalog/products",
+            },
+          ]}
+        />
+        <OrgSiteHeader orgId={orgId} />
+        <RelatedActions
+          actions={[
+            {
+              label: t("mer.platform.openCatalog"),
+              href: "/modules/catalog/products",
+              icon: "ri-archive-line",
+            },
+            {
+              label: t("mer.catalog.categories"),
+              href: "/modules/catalog/categories",
+              icon: "ri-folder-line",
+            },
+            {
+              label: t("mer.catalog.inventory"),
+              href: "/modules/catalog-inventory/balances",
+              icon: "ri-inbox-archive-line",
+            },
+          ]}
+        />
+        <ErrorNotice error={error} />
+        <SuccessNotice message={notice} />
+        <Card>
+          <CardBody>
+            <Alert color="info" className="mb-3">
+              {t("mer.platform.techProductsMovedHint")}
+            </Alert>
+            <div className="d-flex gap-2 flex-wrap">
+              <a href="/modules/catalog/products" className="btn btn-primary">
+                <i className="ri-archive-line me-1" aria-hidden="true" />
+                {t("mer.platform.openCatalog")}
+              </a>
+              <WriteButton
+                permission="mer-platform.manage"
+                color="light"
+                disabled={busy}
+                onClick={() => void migrate()}
+              >
+                <i className="ri-exchange-line me-1" aria-hidden="true" />
+                {t("mer.platform.migrateTechProducts")}
+              </WriteButton>
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
 }

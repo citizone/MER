@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (67 modules,
-// 1510 routes, 484 declared sections). Each
+// 1531 routes, 493 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (245 curated business functions) appear in the sidebar;
+// (251 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2986,12 +2986,12 @@ export const MODULE_MENUS: ModuleMenu[] = [
   },
   {
     "slug": "catalog",
-    "title": "Product catalogue",
+    "title": "Inventory & Products",
     "titleKey": "mer.menu.module.catalog",
     "icon": "ri-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/products",
-    "routeCount": 17,
+    "routeCount": 36,
     "submenus": [
       {
         "id": "products",
@@ -3052,6 +3052,41 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "permission": "catalog.product.manage"
           },
           {
+            "method": "PUT",
+            "path": "/orgs/:orgId/products/:productId/build-spec",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/products/:productId/combo-spec",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/:productId/duplicate",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/:productId/variants/generate",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/:productId/reviews",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/:productId/reviews",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/:productId/rating-summary",
+            "permission": "catalog.product.read"
+          },
+          {
             "method": "POST",
             "path": "/orgs/:orgId/products/:productId/build-quote",
             "permission": "catalog.product.read"
@@ -3065,6 +3100,256 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/products/:productId/convert-quantity",
             "permission": "catalog.product.read"
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "label": "Categories",
+        "labelKey": "mer.menu.section.catalog.categories",
+        "kind": "functions",
+        "path": "/modules/catalog/categories",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "brands",
+        "label": "Brands",
+        "labelKey": "mer.menu.section.catalog.brands",
+        "kind": "functions",
+        "path": "/modules/catalog/brands",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "tags",
+        "label": "Tags",
+        "labelKey": "mer.menu.section.catalog.tags",
+        "kind": "functions",
+        "path": "/modules/catalog/tags",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "attributes",
+        "label": "Attributes",
+        "labelKey": "mer.menu.section.catalog.attributes",
+        "kind": "functions",
+        "path": "/modules/catalog/attributes",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "collections",
+        "label": "Collections",
+        "labelKey": "mer.menu.section.catalog.collections",
+        "kind": "functions",
+        "path": "/modules/catalog/collections",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "labels",
+        "label": "Labels",
+        "labelKey": "mer.menu.section.catalog.labels",
+        "kind": "functions",
+        "path": "/modules/catalog/labels",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/taxonomies/:kind",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/taxonomies/:kind/:itemId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "bootstrap",
+        "label": "bootstrap",
+        "labelKey": "mer.menu.section.catalog.bootstrap",
+        "kind": "functions",
+        "path": "/modules/catalog/bootstrap",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/bootstrap",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "options",
+        "label": "options",
+        "labelKey": "mer.menu.section.catalog.options",
+        "kind": "functions",
+        "path": "/modules/catalog/options",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/options",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/options",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/options/:optionId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/options/:optionId",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "label": "Performance reviews",
+        "labelKey": "mer.menu.section.catalog.reviews",
+        "kind": "functions",
+        "path": "/modules/catalog/reviews",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/reviews",
+            "permission": "catalog.product.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/products/reviews/:reviewId",
+            "permission": "catalog.product.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/products/reviews/:reviewId",
+            "permission": "catalog.product.manage"
           }
         ]
       },
@@ -8536,7 +8821,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/mer-platform",
-    "routeCount": 35,
+    "routeCount": 37,
     "submenus": [
       {
         "id": "dashboard",
@@ -8625,7 +8910,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "tech-products",
-        "label": "MER Tech — Products",
+        "label": "MER Tech — Products (Catalog)",
         "labelKey": "mer.menu.section.mer-platform.tech-products",
         "kind": "functions",
         "path": "/modules/mer-platform/tech-products",
@@ -8914,6 +9199,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/public/mer-platform/:siteKey/catalog/products/:slug",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/catalog/taxonomy",
             "permission": "public"
           },
           {

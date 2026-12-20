@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import {
 	InMemoryPlatformTenantStore,
+	ManageProducts,
 	MerPlatformService,
 } from "@mer/backend-modules";
 
@@ -84,6 +85,8 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		private readonly platform: MerPlatformService,
 		@Inject(InMemoryPlatformTenantStore)
 		private readonly tenants: InMemoryPlatformTenantStore,
+		@Inject(ManageProducts)
+		private readonly catalog: ManageProducts,
 	) {}
 
 	onApplicationBootstrap(): void {
@@ -91,11 +94,11 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 	}
 
 	/** Verify/repair the public site claim. Safe to call repeatedly. */
-	ensurePublicSite(): void {
+	async ensurePublicSite(): Promise<void> {
 		const raw = process.env.MER_PLATFORM_AUTOSEED?.trim().toLowerCase();
 		if (["0", "false", "off", "no"].includes(raw ?? "")) return;
 		try {
-			this.ensure();
+			await this.ensure();
 		} catch (error) {
 			this.logger.error(
 				`[mer-platform] Public-site bootstrap failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -141,7 +144,33 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		return undefined;
 	}
 
-	private ensure(): void {
+	private async ensureCatalog(org: { id: string; slug: string }): Promise<void> {
+		// CATALOG-FIX-2012: owner catalog foundation on every start —
+		// taxonomy tree (MER Tech six slugs + Market/Platform) and the
+		// legacy tech-product CMS -> catalog migration. Idempotent,
+		// taxonomy only: no fake products/prices for the owner org.
+		try {
+			const bootstrap = this.catalog.ensureCatalogBootstrap(org.id);
+			const migration = (await this.platform.migrateTechProductsToCatalog(
+				org.id,
+				{ actorId: "mer-platform-bootstrap" },
+			)) as {
+				legacyCount?: number;
+				created?: string[];
+				updated?: string[];
+				conflicts?: unknown[];
+			};
+			this.logger.log(
+				`[catalog] Owner org ${org.slug} taxonomy bootstrap: ${bootstrap.created} created, ${bootstrap.existing} existing; tech-product migration: ${migration.legacyCount ?? 0} legacy, ${migration.created?.length ?? 0} created, ${migration.updated?.length ?? 0} updated, ${migration.conflicts?.length ?? 0} conflicts.`,
+			);
+		} catch (error) {
+			this.logger.error(
+				`[catalog] Owner catalog bootstrap/migration failed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+
+	private async ensure(): Promise<void> {
 		const org = this.resolveOwnerOrg();
 		if (!org) return;
 		const owner = this.platform.siteKeyOwner(SITE_KEY);
@@ -170,6 +199,7 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			this.logger.log(
 				`[mer-platform] Public site "${SITE_KEY}" verified for org ${org.slug}: published v${dashboard.publishedVersion}, inbox ${dashboard.submissionCounts.total} submissions (${dashboard.submissionCounts.byStatus.new ?? 0} new).`,
 			);
+			await this.ensureCatalog(org);
 			return;
 		}
 		if (dashboard.publishedVersion > 0 && dashboard.siteKey === SITE_KEY) {
@@ -178,6 +208,7 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			this.logger.warn(
 				`[mer-platform] Public site "${SITE_KEY}" for org ${org.slug} is unpublished (v${dashboard.publishedVersion}); website forms cannot be received until it is re-published from Admin → MER Platform.`,
 			);
+			await this.ensureCatalog(org);
 			return;
 		}
 		if (dashboard.siteKey !== SITE_KEY) {
@@ -193,5 +224,6 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		this.logger.log(
 			`[mer-platform] Public site "${SITE_KEY}" claimed for org ${org.slug}: seeded ${result.created} default items, published version ${result.publishedVersion}. Customer booking/contact/estimate submissions now land in the MER Platform customer inbox.`,
 		);
+		await this.ensureCatalog(org);
 	}
 }

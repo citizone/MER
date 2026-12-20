@@ -107,7 +107,7 @@ async function bootstrap() {
 	// site key "mercms" must belong to the super admin organisation
 	// or form submissions land in an inbox nobody opens. Idempotent;
 	// also runs from the Nest bootstrap hook.
-	app.get(MerPlatformBootstrapService).ensurePublicSite();
+	await app.get(MerPlatformBootstrapService).ensurePublicSite();
 	for (const signal of ["SIGTERM", "SIGINT"] as const) {
 		process.once(signal, () => {
 			void stopStorePersistence().catch((error) => {

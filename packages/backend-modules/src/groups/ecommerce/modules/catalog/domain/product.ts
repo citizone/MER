@@ -253,6 +253,17 @@ export interface FacetStockLookup {
 		tenantId: string,
 		sku: string,
 	): Promise<number | undefined>
+	/**
+	 * Batch form (CATALOG-FIX-2012): one inventory pass for many SKUs.
+	 * Public catalog / faceted search use this when wired so a page of
+	 * products never costs one balance query per variant (the N+1 that
+	 * pushed the public catalog past the storefront timeout). Missing
+	 * keys mean "no balance record" (unknown), never zero.
+	 */
+	availableQuantities?(
+		tenantId: string,
+		skus: readonly string[],
+	): Promise<Map<string, number>>
 }
 
 export type FacetSort = "price-asc" | "price-desc" | "name-asc" | "name-desc"
@@ -569,9 +580,30 @@ export interface GlobalProductOption {
 
 // ── STOREFRONT-01: collections, labels, taxes ───────────────────────
 
-export type ProductTaxonomyKind = "collections" | "labels" | "taxes"
+/**
+ * CATALOG-FIX-2012: the catalog taxonomy registry is the ONE source of
+ * truth for every product classification — categories (parent/child
+ * tree), brands (canonical slug), tags and attribute definitions live
+ * here next to collections/labels/taxes, instead of category/tag rows
+ * in product-seo plus free-text brand/category strings on the product
+ * (the split that left the owner catalog empty and unfilterable).
+ * product-seo keeps a synced projection of categories/tags for its
+ * SEO pages; it never originates them any more.
+ */
+export type ProductTaxonomyKind =
+	| "categories"
+	| "brands"
+	| "tags"
+	| "attributes"
+	| "collections"
+	| "labels"
+	| "taxes"
 
 export const PRODUCT_TAXONOMY_KINDS: ProductTaxonomyKind[] = [
+	"categories",
+	"brands",
+	"tags",
+	"attributes",
 	"collections",
 	"labels",
 	"taxes",
@@ -587,12 +619,30 @@ export interface ProductTaxonomyItem {
 	tenantId: string
 	kind: ProductTaxonomyKind
 	name: string
+	/** Canonical slug, unique per tenant + kind. Products reference it. */
 	slug: string
 	description?: string
+	/** Categories only: parent category id (tree); absent = root. */
+	parentId?: string
+	/** Categories only: parent slug denormalised for links/breadcrumbs. */
+	parentSlug?: string
+	/** Business line the entry belongs to: tech | market | platform. */
+	pillar?: string
+	/** Display order inside the parent / kind (ascending). */
+	sortOrder?: number
+	/** SEO override for the taxonomy landing page. */
+	seoTitle?: string
+	seoDescription?: string
+	/** Cover/badge image URL. */
+	image?: string
+	/** Attributes only: known values (editor suggestions). */
+	values?: string[]
 	/** Taxes only: percent rate 0–100. */
 	rate?: number
 	/** Labels/collections only: #rrggbb badge colour. */
 	color?: string
+	/** Computed on list: products assigned (incl. descendants for categories). */
+	productCount?: number
 	createdAt: number
 	updatedAt: number
 }
@@ -693,8 +743,15 @@ export interface PublicCatalogProduct {
 	name: string
 	brandId?: string
 	brandName?: string
+	/** Canonical brand slug (registry), when the brand is registered. */
+	brandSlug?: string
 	categoryId?: string
 	categoryIds: string[]
+	/** Canonical category slugs (registry) — the public filter keys. */
+	categorySlugs: string[]
+	/** Primary category slug + display name for cards/breadcrumbs. */
+	categorySlug?: string
+	categoryName?: string
 	condition: ProductCondition
 	grading?: UsedGrade
 	warrantyMonths?: number
@@ -706,6 +763,17 @@ export interface PublicCatalogProduct {
 	featuredImage?: string
 	galleryImages: string[]
 	tags: string[]
+	/** Tag display names resolved from the registry. */
+	tagNames: string[]
+	isFeatured: boolean
+	collectionSlugs: string[]
+	labelSlugs: string[]
+	/** Merchandising links resolved to public slugs (same tenant only). */
+	relatedSlugs: string[]
+	upSellSlugs: string[]
+	crossSellSlugs: string[]
+	/** Approved-review summary from the one catalog review store. */
+	rating: { average: number | null; count: number }
 	attributes: Record<string, string>
 	/** Lowest active-variant price; null when no active variant is priced. */
 	priceVnd: number | null

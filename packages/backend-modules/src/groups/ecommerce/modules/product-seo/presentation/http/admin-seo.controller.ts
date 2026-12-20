@@ -37,14 +37,30 @@ export class AdminSeoController {
 		@Inject(ProductSeoService) private readonly seo: ProductSeoService,
 	) {}
 
-	/** Admin publish form: create/re-publish a storefront projection. */
+	/**
+	 * CATALOG-FIX-2012: publish state has ONE source — the catalog.
+	 * The SEO projection is auto-generated on every catalog save, so
+	 * manual publish/unpublish here is refused with a pointer to the
+	 * catalog instead of creating a second publish store.
+	 */
+	private catalogOwnsPublish(): never {
+		throw new ApiError(
+			"CATALOG_SOURCE_OF_TRUTH",
+			"Publish state is managed in the catalog (Kho & sản phẩm → Sản phẩm); the SEO projection is generated automatically.",
+			409,
+			{ catalogPath: "/modules/catalog/products" },
+		);
+	}
+
 	@Post("products/publish")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async publishNew(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: PublishProductInput,
 	) {
-		return { data: this.seo.createPublishedProduct(orgId, body) };
+		void orgId;
+		void body;
+		return this.catalogOwnsPublish();
 	}
 
 	@Get("products/:productId")
@@ -62,7 +78,9 @@ export class AdminSeoController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
 	) {
-		return { data: this.seo.publishProduct(orgId, productId) };
+		void orgId;
+		void productId;
+		return this.catalogOwnsPublish();
 	}
 
 	@Post("products/:productId/unpublish")
@@ -71,7 +89,9 @@ export class AdminSeoController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
 	) {
-		return { data: this.seo.unpublishProduct(orgId, productId) };
+		void orgId;
+		void productId;
+		return this.catalogOwnsPublish();
 	}
 
 	@Put("products/:productId/slug")

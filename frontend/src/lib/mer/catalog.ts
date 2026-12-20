@@ -143,7 +143,14 @@ export interface GlobalProductOption {
   updatedAt: number;
 }
 
-export type ProductTaxonomyKind = "collections" | "labels" | "taxes";
+export type ProductTaxonomyKind =
+  | "categories"
+  | "brands"
+  | "tags"
+  | "attributes"
+  | "collections"
+  | "labels"
+  | "taxes";
 
 export interface ProductTaxonomyItem {
   id: string;
@@ -154,6 +161,15 @@ export interface ProductTaxonomyItem {
   description?: string;
   rate?: number;
   color?: string;
+  parentId?: string;
+  parentSlug?: string;
+  pillar?: "tech" | "market" | "platform";
+  sortOrder?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  image?: string;
+  values?: string[];
+  productCount?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -208,6 +224,16 @@ export interface ProductRecord {
   comboSpec?: ComboSpec;
   createdAt: number;
   updatedAt: number;
+  // CATALOG-FIX-2012 admin list enrichment (listAdmin).
+  variantCount?: number;
+  priceMinVnd?: number | null;
+  priceMaxVnd?: number | null;
+  availableQuantity?: number | null;
+  stockStatus?: "in-stock" | "out-of-stock" | "unknown";
+  categoryName?: string;
+  categorySlug?: string;
+  brandSlug?: string;
+  publishStatus?: string;
 }
 
 export interface ProductVariant {
@@ -406,9 +432,23 @@ const VAR2 = "cv222222-2222-4222-8222-222222222222";
 const T0 = 1733500000000;
 
 // ── Products ───────────────────────────────────────────────────────────────
+export interface ProductListFilter {
+  q?: string;
+  status?: ProductStatus;
+  category?: string;
+  brand?: string;
+  collection?: string;
+  label?: string;
+  tag?: string;
+  publishStatus?: string;
+  stock?: string;
+  featured?: string;
+  condition?: string;
+}
+
 export async function listProducts(
   orgId: string,
-  filter: { q?: string; status?: ProductStatus } = {},
+  filter: ProductListFilter = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductRecord>> {
@@ -667,6 +707,22 @@ export interface TaxonomyItemBody {
   description?: string;
   rate?: number;
   color?: string;
+  parentSlug?: string;
+  pillar?: "tech" | "market" | "platform";
+  sortOrder?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  image?: string;
+  values?: string[];
+}
+
+/** Idempotent taxonomy bootstrap for this org (no fake goods). */
+export async function bootstrapCatalog(orgId: string): Promise<{
+  created: number;
+  existing: number;
+  techCategorySlugs: string[];
+}> {
+  return merPost(`${base(orgId)}/bootstrap`, {});
 }
 
 export async function listTaxonomyItems(

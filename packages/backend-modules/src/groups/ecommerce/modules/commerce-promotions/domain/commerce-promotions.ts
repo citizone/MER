@@ -72,6 +72,14 @@ export interface CouponRedeemResult {
 	alreadyRedeemed: boolean;
 }
 
+/** CATALOG-FIX-2012 promotion scope: whole order or catalog refs. */
+export type PromotionScopeType = "all" | "product" | "category" | "brand" | "variant";
+export interface PromotionScope {
+	type: PromotionScopeType;
+	/** Product ids / category slugs / brand slugs / variant SKUs. */
+	refs: string[];
+}
+
 export interface Promotion {
 	id: string;
 	tenantId: string;
@@ -85,6 +93,7 @@ export interface Promotion {
 	endsAt: number | null;
 	active: boolean;
 	sortOrder: number;
+	scope?: PromotionScope;
 	createdAt: number;
 	updatedAt: number;
 }
@@ -109,6 +118,8 @@ export interface FlashSale {
 	tenantId: string;
 	productId: string;
 	productName: string | null;
+	/** Variant SKU the flash sale prices (CATALOG-FIX-2012). */
+	variantSku?: string | null;
 	salePriceVnd: number;
 	originalPriceVnd: number | null;
 	quantityLimit: number;

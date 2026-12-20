@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { fetchMerPlatformContent } from "../../components/site/mer-platform";
 import { TechView } from "../../components/site/pillars";
-import {
-	TECH_CATEGORIES,
-	techProducts,
-} from "../../components/site/pillars-data";
+import { TECH_CATEGORIES } from "../../components/site/pillars-data";
 import { pageMetadata } from "../../components/site/seo";
-import {
-	fetchCatalogProducts,
-	mergeTechProducts,
-} from "../../components/site/storefront-api";
+import { fetchCatalogProducts } from "../../components/site/storefront-api";
 import { JsonLd, collectionJsonLd } from "../../components/site/jsonld";
 
 const TITLE = "MER Tech — Linh kiện, laptop, PC, điện thoại | MER";
@@ -32,15 +25,10 @@ export default async function MerTechPage({
 }) {
 	const params = await searchParams;
 	const category = params["danh-muc"];
-	// No locale filter: the view resolves vi/en client-side, so both
-	// languages of every published product arrive in one payload.
-	const [content, catalog] = await Promise.all([
-		fetchMerPlatformContent(),
-		fetchCatalogProducts(),
-	]);
-	// Live catalog (price/stock/variants) wins by slug; CMS items are
-	// the fallback when the catalog API is empty or unreachable.
-	const products = mergeTechProducts(techProducts(content), catalog);
+	// CATALOG-FIX-2012: catalog only — legacy CMS tech-products are
+	// migrated into the catalog server-side; an empty catalog shows
+	// the honest empty state, never stale CMS rows.
+	const products = (await fetchCatalogProducts()) ?? [];
 	return (
 		<>
 			<JsonLd

@@ -152,6 +152,24 @@ export class MerPlatformController {
 		};
 	}
 
+	/**
+	 * CATALOG-FIX-2012: migrate legacy CMS tech-products into the
+	 * catalog (idempotent) + ensure taxonomy bootstrap. The catalog
+	 * is the one source of truth for MER Tech products.
+	 */
+	@Post("tech-products/migrate")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async migrateTechProducts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: await this.platform.migrateTechProductsToCatalog(orgId, {
+				actorId,
+			}),
+		};
+	}
+
 	@Get("submissions")
 	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
 	async listSubmissions(

@@ -139,3 +139,89 @@ export function ReadOnlyBanner() {
     </Alert>
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CATALOG-FIX-2012 cross-links: every admin record links to its
+// neighbours (product -> inventory/orders/SEO/reviews/web, taxonomy ->
+// products, inbox -> lead/classified, ...) instead of dead ends.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface RelatedAction {
+  label: string;
+  href: string;
+  icon?: string;
+  external?: boolean;
+}
+
+export function RelatedActions({ actions }: { actions: RelatedAction[] }) {
+  const { t } = useTranslation();
+  if (actions.length === 0) return null;
+  return (
+    <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span className="text-muted fs-12 fw-medium">
+        {t("mer.shared.related")}
+      </span>
+      {actions.map(action => (
+        <a
+          key={`${action.href}-${action.label}`}
+          href={action.href}
+          className="btn btn-sm btn-light"
+          {...(action.external
+            ? { target: "_blank", rel: "noreferrer" }
+            : {})}
+        >
+          {action.icon && <i className={`${action.icon} me-1`} aria-hidden="true" />}
+          {action.label}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Org/site context header so taxonomy errors are diagnosable. */
+export function OrgSiteHeader({
+  orgId,
+  siteKey = "mercms",
+}: {
+  orgId?: string | null;
+  siteKey?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <p className="text-muted fs-12 mb-2">
+      {t("mer.shared.orgSiteContext", {
+        orgId: orgId ? `${orgId.slice(0, 8)}…` : "—",
+        siteKey,
+      })}
+    </p>
+  );
+}
+
+/** Taxonomy load failure: reason (permission/org) + retry, never empty. */
+export function TaxonomyErrorAlert({
+  error,
+  orgId,
+  onRetry,
+}: {
+  error: string | null;
+  orgId?: string | null;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!error) return null;
+  return (
+    <Alert color="danger" className="py-2">
+      <div className="fw-medium">{t("mer.catalog.taxonomyLoadFailed")}</div>
+      <div className="fs-13">{error}</div>
+      <div className="fs-12 text-muted">
+        {t("mer.catalog.taxonomyLoadHint", {
+          orgId: orgId ? `${orgId.slice(0, 8)}…` : "—",
+        })}
+      </div>
+      <Button size="sm" color="light" className="mt-2" onClick={onRetry}>
+        <i className="ri-refresh-line me-1" aria-hidden="true" />
+        {t("mer.common.retry")}
+      </Button>
+    </Alert>
+  );
+}

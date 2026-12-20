@@ -78,6 +78,33 @@ export interface MerPlatformCatalogPort {
 		query: Record<string, unknown>,
 	): Promise<unknown>;
 	publicCatalogDetail(tenantId: string, slug: string): Promise<unknown>;
+	/** CATALOG-FIX-2012: taxonomy bootstrap + tech CMS migration. */
+	ensureCatalogBootstrap(tenantId: string): unknown;
+	migrateTechProducts(
+		tenantId: string,
+		items: {
+			slug: string;
+			locale?: string;
+			title: string;
+			summary?: string;
+			body?: string;
+			status: "draft" | "published" | "archived";
+			category?: string;
+			brand?: string;
+			priceVnd?: number;
+			compareAtPriceVnd?: number;
+			stockStatus?: string;
+			condition?: string;
+			warranty?: string;
+			coverImageUrl?: string;
+			tags?: string[];
+			featured?: boolean;
+		}[],
+	): Promise<unknown>;
+	publicCatalogSlugs(
+		tenantId: string,
+	): Promise<{ slug: string; updatedAt?: number }[]>;
+	publicTaxonomy(tenantId: string): unknown;
 }
 
 export interface MerPlatformClassifiedsPort {
@@ -497,6 +524,7 @@ export class MerPlatformService {
 		const validator = new FieldValidator();
 		const parsed = this.parseItem(input, validator, true);
 		validator.throwIfInvalid();
+		this.assertNotTechProductWrite(parsed.kind);
 		this.assertSlugAvailable(tenant, parsed.kind, parsed.locale, parsed.slug);
 		const now = Date.now();
 		const item: MerPlatformItem = {
@@ -575,6 +603,7 @@ export class MerPlatformService {
 			true,
 		);
 		validator.throwIfInvalid();
+		this.assertNotTechProductWrite(existing.kind);
 		this.assertSlugAvailable(tenant, parsed.kind, parsed.locale, parsed.slug, existing.id);
 		const next: MerPlatformItem = {
 			...existing,
@@ -613,6 +642,7 @@ export class MerPlatformService {
 			validator.add("to", "INVALID_ENUM", `to must be one of: ${MER_PLATFORM_ITEM_STATUSES.join(", ")}`);
 		}
 		validator.throwIfInvalid();
+		this.assertNotTechProductWrite(existing.kind);
 		const target = to as MerPlatformItemStatus;
 		if (!MER_PLATFORM_ITEM_TRANSITIONS[existing.status].includes(target)) {
 			throw new ApiError(
@@ -634,6 +664,79 @@ export class MerPlatformService {
 		this.store.updateItem(next);
 		this.record(tenant, options, "item.transitioned", "item", next.id, `Moved ${next.kind} ${next.slug} to ${target}`);
 		return next;
+	}
+
+	/**
+	 * CATALOG-FIX-2012: MER Tech products live in the catalog (one
+	 * source of truth with variants/inventory/SEO). The CMS
+	 * tech-product kind is legacy read-only: writes are refused with a
+	 * pointer to the catalog admin instead of creating a second store.
+	 * Deleting a legacy row after migration stays allowed (cleanup).
+	 */
+	private assertNotTechProductWrite(kind: MerPlatformItemKind): void {
+		if (kind !== "tech-product") return;
+		throw new ApiError(
+			"CATALOG_SOURCE_OF_TRUTH",
+			"MER Tech products are managed in the catalog (Kho & sản phẩm → Sản phẩm), not in MER Platform CMS. Run the tech-product migration to move legacy items.",
+			409,
+			{ catalogPath: "/modules/catalog/products", kind },
+		);
+	}
+
+	/** Legacy tech-product rows still sitting in the CMS store. */
+	legacyTechProductCount(tenantId: string): number {
+		const tenant = this.tenant(tenantId);
+		return this.store
+			.listItems(tenant)
+			.filter((item) => item.kind === "tech-product").length;
+	}
+
+	/**
+	 * Idempotent legacy tech-product CMS -> catalog migration for this
+	 * tenant (also ensures the taxonomy bootstrap). Safe on every API
+	 * start and from the admin button; conflicts are reported, the
+	 * catalog always wins, legacy rows are kept for audit/cleanup.
+	 */
+	async migrateTechProductsToCatalog(
+		tenantId: string,
+		options: MerPlatformCallOptions = {},
+	): Promise<unknown> {
+		const tenant = this.tenant(tenantId);
+		const catalog = this.requirePort(this.deps.catalog, "catalog");
+		const bootstrap = catalog.ensureCatalogBootstrap(tenant);
+		const legacy = this.store
+			.listItems(tenant)
+			.filter((item) => item.kind === "tech-product");
+		const report = (await catalog.migrateTechProducts(
+			tenant,
+			legacy.map((item) => ({
+				slug: item.slug,
+				locale: item.locale,
+				title: item.title,
+				summary: item.summary,
+				body: item.body,
+				status: item.status,
+				category: item.data.category,
+				brand: item.data.brand,
+				priceVnd: item.data.priceVnd,
+				compareAtPriceVnd: item.data.compareAtPriceVnd,
+				stockStatus: item.data.stockStatus,
+				condition: item.data.condition,
+				warranty: item.data.warranty,
+				coverImageUrl: item.data.coverImageUrl,
+				tags: item.data.tags,
+				featured: item.data.featured,
+			})) as never[],
+		)) as Record<string, unknown>;
+		this.record(
+			tenant,
+			options,
+			"tech-products.migrated",
+			"item",
+			tenant,
+			`Migrated legacy tech-products to catalog: ${JSON.stringify(report)}`,
+		);
+		return { bootstrap, legacyCount: legacy.length, ...report };
 	}
 
 	listHistory(tenantId: string): MerPlatformHistoryEntry[] {
@@ -1961,6 +2064,16 @@ export class MerPlatformService {
 		);
 	}
 
+	/** Public catalog taxonomy tree for MER Tech filters/breadcrumbs. */
+	publicCatalogTaxonomy(
+		siteKey: string,
+		meta: { ip?: string } = {},
+	): unknown {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		return this.requirePort(this.deps.catalog, "catalog").publicTaxonomy(tenant);
+	}
+
 	publicClassifiedCategories(
 		siteKey: string,
 		meta: { ip?: string } = {},
@@ -2212,33 +2325,19 @@ export class MerPlatformService {
 				updatedAt,
 			}));
 		};
-		const tech = new Map<string, number | undefined>(
-			cmsSlugs("tech-product").map((row) => [row.slug, row.updatedAt]),
-		);
-		if (this.deps.catalog) {
+		// CATALOG-FIX-2012: MER Tech sitemap slugs come from the catalog
+		// ONLY (legacy CMS tech-products are migrated into it; listing
+		// both created duplicate/dead permalinks). One lightweight
+		// slug query — no variants/stock, no page-by-page catalog scan.
+		const tech = new Map<string, number | undefined>();
+		if (this.deps.catalog?.publicCatalogSlugs) {
 			try {
-				const page = (await this.deps.catalog.publicCatalogList(tenant, {
-					page: 1,
-					pageSize: 200,
-				})) as {
-					items?: { slug?: string; updatedAt?: number }[];
-					totalPages?: number;
-				};
-				for (const item of page.items ?? []) {
-					if (item.slug) tech.set(item.slug, item.updatedAt);
-				}
-				const totalPages = Math.min(page.totalPages ?? 1, 25);
-				for (let pageNo = 2; pageNo <= totalPages; pageNo += 1) {
-					const next = (await this.deps.catalog.publicCatalogList(tenant, {
-						page: pageNo,
-						pageSize: 200,
-					})) as { items?: { slug?: string; updatedAt?: number }[] };
-					for (const item of next.items ?? []) {
-						if (item.slug) tech.set(item.slug, item.updatedAt);
-					}
+				for (const row of await this.deps.catalog.publicCatalogSlugs(tenant)) {
+					tech.set(row.slug, row.updatedAt);
 				}
 			} catch {
-				// Catalog unavailable: CMS slugs still ship.
+				// Catalog unavailable: sitemap ships without tech slugs
+				// rather than advertising dead CMS permalinks.
 			}
 		}
 		const classified = new Map<string, number | undefined>(

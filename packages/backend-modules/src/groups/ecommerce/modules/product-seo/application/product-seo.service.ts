@@ -151,6 +151,7 @@ export interface PublishProductInput {
 	availability?: PublishedProduct["availability"];
 	categoryIds?: string[];
 	tagIds?: string[];
+	rating?: { average: number; count: number };
 }
 
 export interface CategoryInput {
@@ -436,7 +437,7 @@ export class ProductSeoService {
 			availability,
 			categoryIds,
 			tagIds,
-			rating: existing?.rating,
+			rating: body.rating ?? existing?.rating,
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
 		};
@@ -705,6 +706,35 @@ export class ProductSeoService {
 		product.status = "draft";
 		product.updatedAt = this.now();
 		return this.products.upsert(product);
+	}
+
+	/**
+	 * CATALOG-FIX-2012: auto-generated projection from the catalog —
+	 * the ONE publish source. The catalog calls this on every product
+	 * save: published+priced upserts the projection, anything else
+	 * unpublishes it. No second manual publish step exists.
+	 */
+	syncCatalogProjection(
+		tenantId: string,
+		input: PublishProductInput | null,
+		catalogProductId: string,
+	): PublishedProduct | undefined {
+		const existing = this.products
+			.listByTenant(tenantId)
+			.find((product) => product.catalogProductId === catalogProductId);
+		if (!input) {
+			if (!existing || existing.status === "draft") return existing;
+			existing.status = "draft";
+			existing.updatedAt = this.now();
+			return this.products.upsert(existing);
+		}
+		const published = this.createPublishedProduct(tenantId, input);
+		if (published.status !== "published") {
+			published.status = "published";
+			published.updatedAt = this.now();
+			return this.products.upsert(published);
+		}
+		return published;
 	}
 
 	/**

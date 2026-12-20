@@ -35,8 +35,12 @@ import {
 } from "@/components/mer/shared/CrudToast";
 import {
   ErrorNotice,
+  OrgSiteHeader,
   Pager,
+  RelatedActions,
   SuccessNotice,
+  TaxonomyErrorAlert,
+  WriteButton,
   errText,
   fmtNum,
   fmtVnd,
@@ -44,6 +48,7 @@ import {
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
 import {
+  bootstrapCatalog,
   buildQuote,
   catalogOrgId,
   convertQuantity,
@@ -56,6 +61,7 @@ import {
   getFacets,
   listProducts,
   listSkuRules,
+  listTaxonomyItems,
   listVariants,
   searchProducts,
   setComboSpec,
@@ -64,6 +70,8 @@ import {
   type ComboAvailability,
   type FacetedSearchResult,
   type ProductRecord,
+  type ProductTaxonomyItem,
+  type ProductTaxonomyKind,
   type ProductVariant,
   type SkuGenerationRule,
 } from "@/lib/mer/catalog";
@@ -107,10 +115,43 @@ const variantFields = (t: TFunction): CrudField[] => [
   },
 ];
 
-const ProductsView = () => {
+export type CatalogTaxonomySection =
+  | "categories"
+  | "brands"
+  | "tags"
+  | "attributes"
+  | "collections"
+  | "labels";
+
+const urlParam = (name: string): string => {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get(name) ?? "";
+};
+
+const ProductsView = ({
+  initialTaxonomyKind,
+}: {
+  initialTaxonomyKind?: CatalogTaxonomySection;
+}) => {
   const { t } = useTranslation();
   const orgId = useOrgId(catalogOrgId);
-  const [q, setQ] = useState("");
+  // CATALOG-FIX-2012 deep-link: filters/editor/tab live in searchParams
+  // so taxonomy rows, orders, inbox and SEO can link straight here.
+  const [q, setQ] = useState(() => urlParam("q"));
+  const [filters, setFilters] = useState({
+    category: urlParam("category"),
+    brand: urlParam("brand"),
+    collection: urlParam("collection"),
+    label: urlParam("label"),
+    tag: urlParam("tag"),
+    status: urlParam("status"),
+    publish: urlParam("publish"),
+    stock: urlParam("stock"),
+  });
+  const [taxonomyOptions, setTaxonomyOptions] = useState<
+    Partial<Record<ProductTaxonomyKind, ProductTaxonomyItem[]>>
+  >({});
+  const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
   const [page, setPage] = useState<PageResult<ProductRecord> | null>(null);
   const [pageNum, setPageNum] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -122,9 +163,17 @@ const ProductsView = () => {
   );
   // STOREFRONT-01: full-page editor (product id, "new", or closed)
   // and the products / reviews / options-taxonomy tabs.
-  const [editorProductId, setEditorProductId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"products" | "reviews" | "options">(
-    "products"
+  const [editorProductId, setEditorProductId] = useState<string | null>(
+    () => urlParam("product") || null
+  );
+  const [tab, setTab] = useState<"products" | "reviews" | "options">(() =>
+    initialTaxonomyKind
+      ? "options"
+      : urlParam("tab") === "reviews"
+        ? "reviews"
+        : urlParam("tab") === "options"
+          ? "options"
+          : "products"
   );
   const [deleting, setDeleting] = useState<ProductRecord | null>(null);
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(
@@ -157,7 +206,20 @@ const ProductsView = () => {
       setPage(
         await listProducts(
           orgId,
-          { q: q.trim().replace(/\s+/g, " ") || undefined },
+          {
+            q: q.trim().replace(/\s+/g, " ") || undefined,
+            category: filters.category || undefined,
+            brand: filters.brand || undefined,
+            collection: filters.collection || undefined,
+            label: filters.label || undefined,
+            tag: filters.tag || undefined,
+            status:
+              filters.status === "active" || filters.status === "closed"
+                ? filters.status
+                : undefined,
+            publishStatus: filters.publish || undefined,
+            stock: filters.stock || undefined,
+          },
           pageNum,
           20
         )
@@ -165,11 +227,61 @@ const ProductsView = () => {
     } catch (e) {
       setError(errText(e));
     }
-  }, [orgId, q, pageNum]);
+  }, [orgId, q, pageNum, filters]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadTaxonomyOptions = useCallback(async () => {
+    if (!orgId) return;
+    setTaxonomyError(null);
+    try {
+      const kinds: ProductTaxonomyKind[] = [
+        "categories",
+        "brands",
+        "collections",
+        "labels",
+        "tags",
+      ];
+      const rows = await Promise.all(
+        kinds.map(kind => listTaxonomyItems(orgId, kind))
+      );
+      setTaxonomyOptions(
+        Object.fromEntries(kinds.map((kind, index) => [kind, rows[index]]))
+      );
+    } catch (e) {
+      // Never swallow into an empty filter list: show reason + retry.
+      setTaxonomyError(errText(e));
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    void loadTaxonomyOptions();
+  }, [loadTaxonomyOptions]);
+
+  // Keep the URL shareable/back-button friendly without a navigation.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    if (tab !== "products") params.set("tab", tab);
+    if (editorProductId) params.set("product", editorProductId);
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`
+    );
+  }, [q, filters, tab, editorProductId]);
+
+  const setFilter = (key: keyof typeof filters, value: string) => {
+    setFilters(current => ({ ...current, [key]: value }));
+    setPageNum(1);
+  };
 
   const openProduct = async (product: ProductRecord) => {
     if (!orgId) return;
@@ -219,9 +331,77 @@ const ProductsView = () => {
     );
   }
 
+  const filterSelect = (
+    key: keyof typeof filters,
+    label: string,
+    options: { value: string; label: string }[]
+  ) => (
+    <FormGroup className="mb-0" style={{ minWidth: 150 }}>
+      <Label className="fs-12 text-muted mb-1">{label}</Label>
+      <Input
+        type="select"
+        bsSize="sm"
+        value={filters[key]}
+        onChange={event => setFilter(key, event.target.value)}
+        aria-label={label}
+      >
+        <option value="">{t("mer.catalog.allOptions")}</option>
+        {options.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Input>
+    </FormGroup>
+  );
+  const taxonomySelectOptions = (kind: ProductTaxonomyKind) =>
+    (taxonomyOptions[kind] ?? []).map(item => ({
+      value: kind === "collections" || kind === "labels" ? item.id : item.slug,
+      label:
+        kind === "categories" && item.parentSlug
+          ? `${"— ".repeat(1)}${item.name}`
+          : item.name,
+    }));
+
   return (
     <React.Fragment>
       <CrudToastContainer />
+      <OrgSiteHeader orgId={orgId} />
+      <RelatedActions
+        actions={[
+          {
+            label: t("mer.catalog.inventory"),
+            href: "/modules/catalog-inventory/balances",
+            icon: "ri-inbox-archive-line",
+          },
+          {
+            label: t("mer.catalog.categories"),
+            href: "/modules/catalog/categories",
+            icon: "ri-folder-line",
+          },
+          {
+            label: t("mer.catalog.brands"),
+            href: "/modules/catalog/brands",
+            icon: "ri-award-line",
+          },
+          {
+            label: t("mer.catalog.reviews"),
+            href: "/modules/catalog/products?tab=reviews",
+            icon: "ri-star-line",
+          },
+          {
+            label: "MER Tech",
+            href: "https://mercms.shop/mer-tech",
+            icon: "ri-external-link-line",
+            external: true,
+          },
+        ]}
+      />
+      <TaxonomyErrorAlert
+        error={taxonomyError}
+        orgId={orgId}
+        onRetry={() => void loadTaxonomyOptions()}
+      />
       {error && <ErrorNotice error={error} />}
       {success && <SuccessNotice message={success} />}
       <div className="d-flex gap-2 mb-3 flex-wrap">
@@ -249,9 +429,78 @@ const ProductsView = () => {
           </CardBody>
         </Card>
       )}
-      {tab === "options" && <OptionsTaxonomyManager orgId={orgId} />}
+      {tab === "options" && (
+        <OptionsTaxonomyManager
+          orgId={orgId}
+          initialKind={initialTaxonomyKind}
+        />
+      )}
       {tab === "products" && (
         <React.Fragment>
+      <Card className="mb-3">
+        <CardBody className="d-flex flex-wrap gap-3 align-items-end py-3">
+          {filterSelect(
+            "category",
+            t("mer.catalog.filterCategory"),
+            taxonomySelectOptions("categories")
+          )}
+          {filterSelect(
+            "brand",
+            t("mer.catalog.filterBrand"),
+            taxonomySelectOptions("brands")
+          )}
+          {filterSelect(
+            "collection",
+            t("mer.catalog.filterCollection"),
+            taxonomySelectOptions("collections")
+          )}
+          {filterSelect(
+            "label",
+            t("mer.catalog.filterLabel"),
+            taxonomySelectOptions("labels")
+          )}
+          {filterSelect(
+            "tag",
+            t("mer.catalog.filterTag"),
+            taxonomySelectOptions("tags")
+          )}
+          {filterSelect("status", t("mer.catalog.filterStatus"), [
+            { value: "active", label: t("mer.catalog.active") },
+            { value: "closed", label: t("mer.catalog.closed") },
+          ])}
+          {filterSelect("publish", t("mer.catalog.filterPublish"), [
+            { value: "published", label: t("mer.catalog.published") },
+            { value: "draft", label: t("mer.catalog.draft") },
+            { value: "pending", label: t("mer.catalog.pending") },
+          ])}
+          {filterSelect("stock", t("mer.catalog.filterStock"), [
+            { value: "in-stock", label: t("mer.catalog.inStock") },
+            { value: "out-of-stock", label: t("mer.catalog.outOfStock") },
+            { value: "unknown", label: t("mer.catalog.unknownStock") },
+          ])}
+          <WriteButton
+            permission="catalog.product.manage"
+            size="sm"
+            color="light"
+            disabled={busy}
+            onClick={() =>
+              void act(async () => {
+                const report = await bootstrapCatalog(orgId);
+                setSuccess(
+                  t("mer.catalog.bootstrapDone", {
+                    created: report.created,
+                    existing: report.existing,
+                  })
+                );
+                await loadTaxonomyOptions();
+              }, t("mer.catalog.bootstrapTaxonomy"))
+            }
+          >
+            <i className="ri-seedling-line me-1" aria-hidden="true" />
+            {t("mer.catalog.bootstrapTaxonomy")}
+          </WriteButton>
+        </CardBody>
+      </Card>
       <CrudDataTable<ProductRecord>
         title={t("mer.catalog.productMasterData")}
         rows={page?.items ?? []}
@@ -305,7 +554,7 @@ const ProductsView = () => {
                   <div className="text-muted fs-12">
                     {p.brandName ?? ""}
                     {p.categoryId && ` · ${p.categoryId}`}
-                    {p.slug && ` · /san-pham/${p.slug}/`}
+                    {p.slug && ` · /mer-tech/${p.slug}`}
                     {p.condition === "used" &&
                       t("mer.catalog.usedGoods") +
                         (p.grading
@@ -325,25 +574,110 @@ const ProductsView = () => {
             ),
           },
           {
-            key: "type",
-            header: t("mer.catalog.type"),
+            key: "category",
+            header: t("mer.catalog.filterCategory"),
+            render: p =>
+              p.categorySlug ? (
+                <a
+                  href={`/modules/catalog/products?category=${encodeURIComponent(p.categorySlug)}`}
+                  onClick={event => {
+                    event.preventDefault();
+                    setFilter("category", p.categorySlug!);
+                  }}
+                >
+                  {p.categoryName ?? p.categorySlug}
+                </a>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            key: "brand",
+            header: t("mer.catalog.filterBrand"),
+            render: p =>
+              p.brandSlug ? (
+                <a
+                  href={`/modules/catalog/products?brand=${encodeURIComponent(p.brandSlug)}`}
+                  onClick={event => {
+                    event.preventDefault();
+                    setFilter("brand", p.brandSlug!);
+                  }}
+                >
+                  {p.brandName ?? p.brandSlug}
+                </a>
+              ) : (
+                (p.brandName ?? "—")
+              ),
+          },
+          {
+            key: "price",
+            header: t("mer.catalog.priceRange"),
             render: p => (
-              <StatusBadge color="info">
-                {p.productType === "configurable-build"
-                  ? t("mer.catalog.configurableBuild")
-                  : p.productType === "combo"
-                    ? "Combo"
-                    : p.productType === "digital-service"
-                      ? t("mer.catalog.digitalService")
-                      : t("mer.catalog.standard")}
-              </StatusBadge>
+              <span className="fs-12">
+                {p.priceMinVnd === null || p.priceMinVnd === undefined
+                  ? "—"
+                  : p.priceMaxVnd && p.priceMaxVnd !== p.priceMinVnd
+                    ? `${fmtVnd(p.priceMinVnd)} – ${fmtVnd(p.priceMaxVnd)}`
+                    : fmtVnd(p.priceMinVnd)}
+                <span className="text-muted">
+                  {` · ${p.variantCount ?? 0} ${t("mer.catalog.variantsCount").toLowerCase()}`}
+                </span>
+              </span>
             ),
           },
           {
-            key: "barcode",
-            header: "Barcode",
+            key: "stock",
+            header: t("mer.catalog.filterStock"),
             render: p => (
-              <span className="font-monospace fs-12">{p.barcode ?? "—"}</span>
+              <a
+                href={`/modules/catalog-inventory/balances?q=${encodeURIComponent(p.sku)}`}
+                title={t("mer.catalog.inventory")}
+              >
+                <StatusBadge
+                  color={
+                    p.stockStatus === "in-stock"
+                      ? "success"
+                      : p.stockStatus === "out-of-stock"
+                        ? "danger"
+                        : "secondary"
+                  }
+                >
+                  {p.stockStatus === "in-stock"
+                    ? `${t("mer.catalog.inStock")} (${fmtNum(p.availableQuantity)})`
+                    : p.stockStatus === "out-of-stock"
+                      ? t("mer.catalog.outOfStock")
+                      : t("mer.catalog.unknownStock")}
+                </StatusBadge>
+              </a>
+            ),
+          },
+          {
+            key: "publish",
+            header: t("mer.catalog.filterPublish"),
+            render: p => (
+              <div className="d-flex flex-column gap-1">
+                <StatusBadge
+                  color={
+                    p.publishStatus === "published" ? "success" : "warning"
+                  }
+                >
+                  {p.publishStatus === "published"
+                    ? t("mer.catalog.published")
+                    : p.publishStatus === "pending"
+                      ? t("mer.catalog.pending")
+                      : t("mer.catalog.draft")}
+                </StatusBadge>
+                {p.publishStatus === "published" && p.slug && (
+                  <a
+                    className="fs-12"
+                    href={`https://mercms.shop/mer-tech/${p.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t("mer.catalog.viewOnWeb")}
+                  </a>
+                )}
+              </div>
             ),
           },
           {
@@ -1382,20 +1716,57 @@ const SkuRulesView = () => {
 
 const CatalogSection = ({ section }: { section: string }) => {
   const { t } = useTranslation();
+  const taxonomySections: CatalogTaxonomySection[] = [
+    "categories",
+    "brands",
+    "tags",
+    "attributes",
+    "collections",
+    "labels",
+  ];
   const titles: Record<string, string> = {
     products: t("mer.catalog.productsVariantsMasterData"),
+    categories: t("mer.catalog.categories"),
+    brands: t("mer.catalog.brands"),
+    tags: t("mer.catalog.tags"),
+    attributes: t("mer.catalog.attributes"),
+    collections: t("mer.catalog.collections"),
+    labels: t("mer.catalog.labels"),
     search: t("mer.catalog.advancedSearch"),
     facets: t("mer.catalog.attributeFacets"),
     "sku-rules": t("mer.catalog.skuGenerationRules"),
   };
+  const isTaxonomy = taxonomySections.includes(
+    section as CatalogTaxonomySection
+  );
   return (
     <div className="page-content">
       <div className="container-fluid">
         <BreadCrumb
           title={titles[section] ?? t("mer.catalog.productCatalog")}
-          pageTitle={t("mer.catalog.commerceCatalog")}
+          pageTitle={t("mer.catalog.warehouseProducts")}
+          trail={[
+            {
+              label: t("mer.catalog.warehouseProducts"),
+              href: "/modules/catalog/products",
+            },
+            ...(isTaxonomy
+              ? [
+                  {
+                    label: t("mer.catalog.productsVariantsMasterData"),
+                    href: "/modules/catalog/products",
+                  },
+                ]
+              : []),
+          ]}
         />
-        {section === "products" && <ProductsView />}
+        {(section === "products" || isTaxonomy) && (
+          <ProductsView
+            initialTaxonomyKind={
+              isTaxonomy ? (section as CatalogTaxonomySection) : undefined
+            }
+          />
+        )}
         {section === "search" && <SearchView />}
         {section === "facets" && <FacetsView />}
         {section === "sku-rules" && <SkuRulesView />}

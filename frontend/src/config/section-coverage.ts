@@ -15,7 +15,7 @@
 
 /** Submenu ids rendered by each dedicated module screen component. */
 export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
-  "catalog": ["products", "search", "facets", "sku-rules"],
+  "catalog": ["products", "categories", "brands", "tags", "attributes", "collections", "labels", "search", "facets", "sku-rules"],
   "architecture-operations": ["traces"],
   "audit-activity": ["audit-logs", "alerts", "timeline"],
   "notifications": ["notifications", "summary", "preferences", "bulk", "changes", "mark-all-read"],

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fetchMerPlatformContent } from "../../../components/site/mer-platform";
 import { TechDetailView } from "../../../components/site/pillars";
 import {
 	TECH_CATEGORIES,
@@ -8,13 +7,11 @@ import {
 	findPillarItem,
 	itemCover,
 	selectPillarItems,
-	techProducts,
 } from "../../../components/site/pillars-data";
 import { SITE_URL, pageMetadata } from "../../../components/site/seo";
 import {
 	fetchCatalogProduct,
 	fetchCatalogProducts,
-	mergeTechProducts,
 } from "../../../components/site/storefront-api";
 import { JsonLd } from "../../../components/site/jsonld";
 
@@ -35,15 +32,16 @@ const ITEM_CONDITION: Record<string, string> = {
 };
 
 async function loadProduct(slug: string) {
-	const [content, catalog, detail] = await Promise.all([
-		fetchMerPlatformContent(),
+	// CATALOG-FIX-2012: permalink /mer-tech/{slug} resolves against
+	// the catalog only (legacy CMS rows were migrated into it).
+	const [catalog, detail] = await Promise.all([
 		fetchCatalogProducts(),
 		fetchCatalogProduct(slug),
 	]);
-	const merged = mergeTechProducts(techProducts(content), catalog);
+	const list = catalog ?? [];
 	const products = detail
-		? [detail, ...merged.filter((item) => item.slug !== detail.slug)]
-		: merged;
+		? [detail, ...list.filter((item) => item.slug !== detail.slug)]
+		: list;
 	return {
 		products,
 		product: detail ?? findPillarItem(products, slug, "vi"),
@@ -82,13 +80,25 @@ export default async function MerTechProductPage({
 	if (!product) notFound();
 	const category = categoryOf(TECH_CATEGORIES, product.category);
 	const cover = itemCover(product, TECH_CATEGORIES, FALLBACK_IMAGE);
-	const related = selectPillarItems(products, "vi")
-		.filter(
+	const pool = selectPillarItems(products, "vi").filter(
+		(item) => item.slug !== product.slug,
+	);
+	const linkedSlugs = [
+		...(product.relatedSlugs ?? []),
+		...(product.upSellSlugs ?? []),
+		...(product.crossSellSlugs ?? []),
+	];
+	const linked = linkedSlugs
+		.map((linkedSlug) => pool.find((item) => item.slug === linkedSlug))
+		.filter((item) => item !== undefined);
+	const related = [
+		...linked,
+		...pool.filter(
 			(item) =>
-				item.slug !== product.slug &&
-				item.category === product.category,
-		)
-		.slice(0, 6);
+				item.category === product.category &&
+				!linked.some((row) => row.slug === item.slug),
+		),
+	].slice(0, 6);
 	const productUrl = `${SITE_URL}/mer-tech/${product.slug}`;
 	const imageUrl = cover.startsWith("http") ? cover : `${SITE_URL}${cover}`;
 	return (

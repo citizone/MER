@@ -37,6 +37,16 @@ interface ProductListQuery {
 	pageSize?: string
 	q?: string
 	status?: string
+	/** CATALOG-FIX-2012 admin filters (slug or id, comma-separated). */
+	category?: string
+	brand?: string
+	collection?: string
+	label?: string
+	tag?: string
+	publishStatus?: string
+	stock?: string
+	featured?: string
+	condition?: string
 }
 
 /** GAP-15: faceted-search query params; attribute filters arrive as attr.<key>=v1,v2. */
@@ -185,13 +195,57 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query() query: ProductListQuery,
 	) {
+		const refs = (value?: string) =>
+			value
+				? value
+						.split(",")
+						.map((entry) => entry.trim())
+						.filter(Boolean)
+				: undefined
 		return {
-			data: await this.products.list(
+			data: await this.products.listAdmin(
 				orgId,
-				{ search: query.q, status: parseStatus(query.status) },
+				{
+					search: query.q,
+					status: parseStatus(query.status),
+					categoryRefs: refs(query.category),
+					brandRefs: refs(query.brand),
+					collectionRefs: refs(query.collection),
+					labelRefs: refs(query.label),
+					tagRefs: refs(query.tag),
+					publishStatus:
+						query.publishStatus === "published" ||
+						query.publishStatus === "draft" ||
+						query.publishStatus === "pending"
+							? query.publishStatus
+							: undefined,
+					stock: query.stock,
+					featured:
+						query.featured === "true"
+							? true
+							: query.featured === "false"
+								? false
+								: undefined,
+					condition:
+						query.condition === "new" || query.condition === "used"
+							? query.condition
+							: undefined,
+				},
 				{ page: query.page, pageSize: query.pageSize },
 			),
 		}
+	}
+
+	/**
+	 * CATALOG-FIX-2012: idempotent taxonomy bootstrap for this org
+	 * (MER Tech tree + Market/Platform roots; no products/prices).
+	 * Runs automatically on API start for the owner/demo orgs; this
+	 * endpoint lets an admin repair/verify any org on demand.
+	 */
+	@Post("bootstrap")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async bootstrap(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.products.ensureCatalogBootstrap(orgId) }
 	}
 
 	/** GAP-15: faceted search over sellable items (priced variants). */
@@ -282,7 +336,9 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("kind") kind: string,
 	) {
-		return { data: this.products.listTaxonomyItems(orgId, kind) }
+		return {
+			data: await this.products.listTaxonomyItemsWithCounts(orgId, kind),
+		}
 	}
 
 	@Post("taxonomies/:kind")
@@ -306,7 +362,12 @@ export class ProductsController {
 		@Body() body: TaxonomyItemInput,
 	) {
 		return {
-			data: this.products.updateTaxonomyItem(orgId, kind, itemId, body ?? {}),
+			data: await this.products.updateTaxonomyItem(
+				orgId,
+				kind,
+				itemId,
+				body ?? {},
+			),
 		}
 	}
 

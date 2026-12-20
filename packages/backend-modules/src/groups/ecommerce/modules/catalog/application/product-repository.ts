@@ -1,5 +1,7 @@
 import type { PaginatedResult } from "@mer/backend-platform"
 import type {
+	ProductCondition,
+	ProductPublishStatus,
 	ProductRecord,
 	ProductStatus,
 	ProductVariant,
@@ -16,6 +18,22 @@ export interface ProductListFilter {
 	/** Free-text match against sku or name (case-insensitive). */
 	search?: string
 	status?: ProductStatus
+	/**
+	 * CATALOG-FIX-2012 structured filters, applied in the repository
+	 * (SQL WHERE / single in-memory pass) so admin lists and the public
+	 * catalog never page the whole tenant to filter in the caller.
+	 * Category/brand/tag/collection/label accept the canonical slug
+	 * (and, for legacy rows, the stored id) — callers pass both forms
+	 * via the *Refs arrays when a slug<->id mapping exists.
+	 */
+	categoryRefs?: string[]
+	brandRefs?: string[]
+	tagRefs?: string[]
+	collectionRefs?: string[]
+	labelRefs?: string[]
+	condition?: ProductCondition
+	publishStatus?: ProductPublishStatus
+	featured?: boolean
 }
 
 /**
@@ -47,6 +65,15 @@ export interface ProductRepository {
 	update(record: ProductRecord): Promise<ProductRecord>
 	/** GAP-01 variants: priced SKUs hanging off a product record. */
 	listVariants(tenantId: string, productId: string): Promise<ProductVariant[]>
+	/**
+	 * Batch variants for many products in one query/pass
+	 * (CATALOG-FIX-2012 N+1 removal). Optional fast path; callers fall
+	 * back to per-product listVariants when absent.
+	 */
+	listVariantsForProducts?(
+		tenantId: string,
+		productIds: readonly string[],
+	): Promise<Map<string, ProductVariant[]>>
 	getVariantById(
 		tenantId: string,
 		variantId: string,

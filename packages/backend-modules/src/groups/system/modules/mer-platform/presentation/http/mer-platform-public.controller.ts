@@ -168,6 +168,21 @@ export class MerPlatformPublicController {
 		};
 	}
 
+	/** MER Tech taxonomy tree (categories/brands/tags) for filters. */
+	@Get("catalog/taxonomy")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async catalogTaxonomy(
+		@Param("siteKey") siteKey: string,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform.publicCatalogTaxonomy(siteKey, {
+				ip: this.ip(req),
+			}),
+		};
+	}
+
 	@Get("classifieds/categories")
 	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)

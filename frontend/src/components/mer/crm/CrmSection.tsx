@@ -87,6 +87,7 @@ import {
   fmtTime,
   fmtVnd,
   useOrgId,
+  RelatedActions,
 } from "@/components/mer/shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -641,6 +642,15 @@ function CustomersSection() {
       <BreadCrumb
         title={t("mer.crm.customers")}
         pageTitle={t("mer.crm.crmCustomers")}
+        pageTitleHref="/modules/customer-crm/customers"
+      />
+      <RelatedActions
+        actions={[
+          { label: t("mer.shared.crmLeads"), href: "/modules/customer-crm/leads", icon: "ri-user-search-line" },
+          { label: t("mer.shared.inbox"), href: "/modules/mer-platform/inbox", icon: "ri-inbox-line" },
+          { label: t("mer.shared.orders"), href: "/modules/commerce-orders/orders", icon: "ri-shopping-bag-line" },
+          { label: t("mer.shared.finance"), href: "/modules/finance-receivables/receivables", icon: "ri-money-dollar-circle-line" },
+        ]}
       />
       <ErrorNotice error={error} />
       <CrudDataTable<Customer>

@@ -9,6 +9,7 @@ import { ModuleRef } from "@nestjs/core";
 import { DATABASE } from "@mer/backend-platform";
 import {
 	InMemoryPlatformTenantStore,
+	ManageProducts,
 	PLATFORM_PERMISSIONS,
 	PlatformAdminService,
 	PosSalesService,
@@ -161,6 +162,8 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		private readonly tenants: InMemoryPlatformTenantStore,
 		@Inject(PosSalesService)
 		private readonly pos: PosSalesService,
+		@Inject(ManageProducts)
+		private readonly catalog: ManageProducts,
 		@Inject(ModuleRef)
 		private readonly moduleRef: ModuleRef,
 	) {}
@@ -224,6 +227,18 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		this.logger.log(
 			`[demo] Public read-only demo ready: org ${tenant.id} (slug: ${tenant.slug}), account ${config.email}${result.created ? " (created)" : result.changed ? " (reset)" : ""}.`,
 		);
+		// CATALOG-FIX-2012: demo admin must see the taxonomy tree next
+		// to the seeded demo products (same bootstrap as the owner org).
+		try {
+			const bootstrap = this.catalog.ensureCatalogBootstrap(tenant.id);
+			this.logger.log(
+				`[demo] Catalog taxonomy bootstrap for demo org: ${bootstrap.created} created, ${bootstrap.existing} existing.`,
+			);
+		} catch (error) {
+			this.logger.warn(
+				`[demo] Catalog taxonomy bootstrap failed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 		this.maybeAutoSeedDemoData(config, tenant.id);
 	}
 

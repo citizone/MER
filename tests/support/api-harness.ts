@@ -167,6 +167,91 @@ export class FakeDatabase {
 				String(row.name ?? "").toLowerCase().includes(term);
 			if (!hit) return false;
 		}
+		// CATALOG-FIX-2012 structured catalog filters.
+		const lowerEq = where.match(/lower\(tenant_id::text\) = (?:lower\()?\$(\d+)\)?/);
+		if (
+			lowerEq &&
+			String(row.tenant_id ?? "").toLowerCase() !==
+				String(params[Number(lowerEq[1]) - 1] ?? "").toLowerCase()
+		) {
+			return false;
+		}
+		const anyOf = (pattern: RegExp, values: unknown[]): boolean | null => {
+			const m = where.match(pattern);
+			if (!m) return null;
+			const wanted = (params[Number(m[1]) - 1] as unknown[]).map((v) =>
+				String(v).toLowerCase(),
+			);
+			return values.some((v) => wanted.includes(String(v ?? "").toLowerCase()));
+		};
+		const storefront =
+			typeof row.storefront === "string"
+				? (() => {
+						try {
+							return JSON.parse(row.storefront as string);
+						} catch {
+							return {};
+						}
+					})()
+				: ((row.storefront as Record<string, unknown>) ?? {});
+		const jsonbRefs = (field: string): boolean | null => {
+			const pattern = new RegExp(
+				`storefront->'${field}'[\\s\\S]*?jsonb_array_elements_text\\(\\$(\\d+)::jsonb\\)`,
+			);
+			const m = where.match(pattern);
+			if (!m) return null;
+			const wanted = (JSON.parse(String(params[Number(m[1]) - 1])) as string[]).map(
+				(v) => v.toLowerCase(),
+			);
+			const refs = (storefront[field] as string[] | undefined) ?? [];
+			return refs.some((ref) => wanted.includes(String(ref).toLowerCase()));
+		};
+		const categoryAny = anyOf(
+			/lower\(COALESCE\(category_id, ''\)\) = ANY\(\$(\d+)::text\[\]\)/,
+			[row.category_id],
+		);
+		if (categoryAny !== null) {
+			const inProfile = jsonbRefs("categoryIds");
+			if (!categoryAny && !inProfile) return false;
+		}
+		const brandAny = anyOf(
+			/lower\(COALESCE\(brand_id, ''\)\) = ANY\(\$(\d+)::text\[\]\)/,
+			[row.brand_id, row.brand_name],
+		);
+		if (brandAny === false) return false;
+		for (const field of ["tagIds", "collectionIds", "labelIds"]) {
+			if (jsonbRefs(field) === false) return false;
+		}
+		const publish = where.match(
+			/COALESCE\(storefront->>'publishStatus', 'published'\) = \$(\d+)/,
+		);
+		if (
+			publish &&
+			String(storefront.publishStatus ?? "published") !==
+				String(params[Number(publish[1]) - 1])
+		) {
+			return false;
+		}
+		const featured = where.match(/isFeatured'\)::boolean, false\) = \$(\d+)/);
+		if (
+			featured &&
+			(storefront.isFeatured === true) !==
+				Boolean(params[Number(featured[1]) - 1])
+		) {
+			return false;
+		}
+		const condition = where.match(/COALESCE\(condition, 'new'\) = \$(\d+)/);
+		if (
+			condition &&
+			String(row.condition ?? "new") !== String(params[Number(condition[1]) - 1])
+		) {
+			return false;
+		}
+		const productAny = where.match(/product_id = ANY\(\$(\d+)::uuid\[\]\)/);
+		if (productAny) {
+			const wanted = params[Number(productAny[1]) - 1] as string[];
+			if (!wanted.includes(String(row.product_id))) return false;
+		}
 		for (const clause of where.split(/ AND /)) {
 			const m = clause.trim().match(/^(\w+) = \$(\d+)$/);
 			if (m && row[m[1]!] !== params[Number(m[2]) - 1]) return false;

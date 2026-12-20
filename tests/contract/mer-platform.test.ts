@@ -256,25 +256,21 @@ test("three pillars: tech/food/classified items publish to the public API, seed 
 	assert.ok(menuHrefs.includes("/mer-tech"));
 	assert.ok(menuHrefs.includes("/mer-market"));
 
-	const product = svc.createItem(org, {
-		kind: "tech-product",
-		slug: "laptop-test",
-		locale: "vi",
-		title: "Laptop kiểm thử",
-		summary: "Máy thật do admin nhập",
-		body: "Cấu hình chi tiết",
-		data: {
-			category: "laptop",
-			brand: "MER",
-			priceVnd: 15_000_000,
-			compareAtPriceVnd: 17_000_000,
-			stockStatus: "in-stock",
-			condition: "new",
-			warranty: "12 tháng",
-			tags: ["laptop"],
-			featured: true,
-		},
-	});
+	// CATALOG-FIX-2012: tech-products are catalog-owned; the CMS kind
+	// is legacy read-only and writes are refused with a pointer to the
+	// catalog instead of creating a second product store.
+	assert.throws(
+		() =>
+			svc.createItem(org, {
+				kind: "tech-product",
+				slug: "laptop-test",
+				locale: "vi",
+				title: "Laptop kiểm thử",
+				data: { category: "laptop", priceVnd: 15_000_000 },
+			}),
+		(error: unknown) =>
+			(error as { code?: string }).code === "CATALOG_SOURCE_OF_TRUTH",
+	);
 	const dish = svc.createItem(org, {
 		kind: "food-item",
 		slug: "mon-test",
@@ -298,7 +294,6 @@ test("three pillars: tech/food/classified items publish to the public API, seed 
 		},
 	});
 	for (const [kind, slug] of [
-		["tech-product", "laptop-test"],
 		["food-item", "mon-test"],
 		["classified-listing", "tin-test"],
 	] as const) {
@@ -308,20 +303,17 @@ test("three pillars: tech/food/classified items publish to the public API, seed 
 			`draft ${kind} is not public`,
 		);
 	}
-	for (const item of [product, dish, listing]) {
+	for (const item of [dish, listing]) {
 		svc.transitionItem(org, item.id, "published");
 	}
-	const publicProduct = svc.publicItems("mercms", "tech-product", "vi")[0];
-	assert.equal(publicProduct.slug, "laptop-test");
-	assert.equal(publicProduct.data.priceVnd, 15_000_000);
-	assert.equal(publicProduct.data.featured, true);
-	assert.equal(svc.publicItems("mercms", "food-item", "vi")[0].data.available, true);
+	assert.equal(svc.publicItems("mercms", "tech-product", "vi").length, 0);
+	assert.equal(svc.publicItems("mercms", "food-item", "vi")[0]!.data.available, true);
 	assert.equal(
-		svc.publicItems("mercms", "classified-listing", "vi")[0].data.contactPhone,
+		svc.publicItems("mercms", "classified-listing", "vi")[0]!.data.contactPhone,
 		"+84 901 234 567",
 	);
 	const dashboard = svc.dashboard(org);
-	assert.equal(dashboard.itemCounts["tech-product"], 1);
+	assert.equal(dashboard.itemCounts["tech-product"], 0);
 	assert.equal(dashboard.itemCounts["food-item"], 1);
 	assert.equal(dashboard.itemCounts["classified-listing"], 1);
 });

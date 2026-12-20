@@ -233,11 +233,54 @@ export function productRepository(
 	return {
 		async list(tenantId, filter: ProductListFilter, pageInput) {
 			const query = parsePageQuery(pageInput ?? {})
-			const clauses = ["tenant_id = $1"]
-			const params: unknown[] = [tenantId]
+			const clauses = ["lower(tenant_id::text) = $1"]
+			const params: unknown[] = [tenantId.trim().toLowerCase()]
 			if (filter.status) {
 				params.push(filter.status)
 				clauses.push(`status = $${params.length}`)
+			}
+			// CATALOG-FIX-2012 structured filters in SQL (no tenant scan
+			// in the caller): category/brand on columns + storefront
+			// jsonb assignments, publish/featured on the profile.
+			const jsonbRefs = (field: string, values?: string[]) => {
+				if (!values || values.length === 0) return
+				params.push(JSON.stringify(values))
+				clauses.push(
+					`EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(storefront->'${field}', '[]'::jsonb)) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x))`,
+				)
+			}
+			if (filter.categoryRefs && filter.categoryRefs.length > 0) {
+				params.push(filter.categoryRefs.map((v) => v.toLowerCase()))
+				const at = params.length
+				params.push(JSON.stringify(filter.categoryRefs))
+				clauses.push(
+					`(lower(COALESCE(category_id, '')) = ANY($${at}::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(storefront->'categoryIds', '[]'::jsonb)) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x)))`,
+				)
+			}
+			if (filter.brandRefs && filter.brandRefs.length > 0) {
+				params.push(filter.brandRefs.map((v) => v.toLowerCase()))
+				clauses.push(
+					`(lower(COALESCE(brand_id, '')) = ANY($${params.length}::text[]) OR lower(COALESCE(brand_name, '')) = ANY($${params.length}::text[]))`,
+				)
+			}
+			jsonbRefs("tagIds", filter.tagRefs)
+			jsonbRefs("collectionIds", filter.collectionRefs)
+			jsonbRefs("labelIds", filter.labelRefs)
+			if (filter.condition) {
+				params.push(filter.condition)
+				clauses.push(`COALESCE(condition, 'new') = $${params.length}`)
+			}
+			if (filter.publishStatus) {
+				params.push(filter.publishStatus)
+				clauses.push(
+					`COALESCE(storefront->>'publishStatus', 'published') = $${params.length}`,
+				)
+			}
+			if (filter.featured !== undefined) {
+				params.push(filter.featured)
+				clauses.push(
+					`COALESCE((storefront->>'isFeatured')::boolean, false) = $${params.length}`,
+				)
 			}
 			const needle = normalizeSearchText(filter.search)
 			if (needle) {
@@ -271,7 +314,7 @@ export function productRepository(
 
 		async getById(tenantId, productId) {
 			const rows = await db.query<ProductRow[]>(
-				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND id = $2`,
+				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND id = $2`,
 				[tenantId, productId],
 			)
 			return rows[0] ? toRecord(rows[0]) : undefined
@@ -279,7 +322,7 @@ export function productRepository(
 
 		async findBySku(tenantId, sku) {
 			const rows = await db.query<ProductRow[]>(
-				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND sku = $2`,
+				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND sku = $2`,
 				[tenantId, sku],
 			)
 			return rows[0] ? toRecord(rows[0]) : undefined
@@ -287,7 +330,7 @@ export function productRepository(
 
 		async findBySlug(tenantId, slug) {
 			const rows = await db.query<ProductRow[]>(
-				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE tenant_id = $1 AND slug = $2`,
+				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND slug = $2`,
 				[tenantId, slug],
 			)
 			return rows[0] ? toRecord(rows[0]) : undefined
@@ -326,7 +369,7 @@ export function productRepository(
 
 		async update(record) {
 			const rows = await db.query<ProductRow[]>(
-				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18, slug = $19, storefront = $20, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
+				`UPDATE catalog_products SET sku = $3, name = $4, status = $5, brand_id = $6, brand_name = $7, category_id = $8, attribute_values = $9, condition = $10, grading = $11, warranty_months = $12, product_type = $13, build_spec = $14, barcode = $15, base_unit = $16, unit_conversions = $17, combo_spec = $18, slug = $19, storefront = $20, updated_at = now() WHERE lower(tenant_id::text) = lower($1) AND id = $2 RETURNING ${PRODUCT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -358,15 +401,35 @@ export function productRepository(
 
 		async listVariants(tenantId, productId) {
 			const rows = await db.query<VariantRow[]>(
-				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND product_id = $2 ORDER BY created_at DESC, id DESC`,
+				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND product_id = $2 ORDER BY created_at DESC, id DESC`,
 				[tenantId, productId],
 			)
 			return rows.map(toVariant)
 		},
 
+		async listVariantsForProducts(tenantId, productIds) {
+			const grouped = new Map<string, ProductVariant[]>()
+			if (productIds.length === 0) return grouped
+			// One indexed query per chunk instead of one per product.
+			for (let start = 0; start < productIds.length; start += 500) {
+				const chunk = productIds.slice(start, start + 500)
+				const rows = await db.query<VariantRow[]>(
+					`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND product_id = ANY($2::uuid[]) ORDER BY created_at DESC, id DESC`,
+					[tenantId, chunk],
+				)
+				for (const row of rows) {
+					const variant = toVariant(row)
+					const list = grouped.get(variant.productId) ?? []
+					list.push(variant)
+					grouped.set(variant.productId, list)
+				}
+			}
+			return grouped
+		},
+
 		async getVariantById(tenantId, variantId) {
 			const rows = await db.query<VariantRow[]>(
-				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND id = $2`,
+				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND id = $2`,
 				[tenantId, variantId],
 			)
 			return rows[0] ? toVariant(rows[0]) : undefined
@@ -374,7 +437,7 @@ export function productRepository(
 
 		async findVariantBySku(tenantId, sku) {
 			const rows = await db.query<VariantRow[]>(
-				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE tenant_id = $1 AND sku = $2`,
+				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND sku = $2`,
 				[tenantId, sku],
 			)
 			return rows[0] ? toVariant(rows[0]) : undefined
@@ -406,7 +469,7 @@ export function productRepository(
 
 		async updateVariant(record) {
 			const rows = await db.query<VariantRow[]>(
-				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11, image = $12, weight_grams = $13, is_default = $14, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
+				`UPDATE catalog_product_variants SET sku = $3, attributes = $4, price = $5, compare_at_price = $6, status = $7, condition = $8, grading = $9, warranty_months = $10, barcode = $11, image = $12, weight_grams = $13, is_default = $14, updated_at = now() WHERE lower(tenant_id::text) = lower($1) AND id = $2 RETURNING ${VARIANT_COLUMNS}`,
 				[
 					record.tenantId,
 					record.id,
@@ -441,7 +504,7 @@ export function productRepository(
 			const productRows = await db.query<
 				{ id: string; sku: string; created_at: string | Date | null }[]
 			>(
-				`SELECT id, sku, created_at FROM catalog_products WHERE tenant_id = $1 AND barcode = $2`,
+				`SELECT id, sku, created_at FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND barcode = $2`,
 				[tenantId, barcode],
 			)
 			const variantRows = await db.query<
@@ -453,7 +516,7 @@ export function productRepository(
 					product_created_at: string | Date | null
 				}[]
 			>(
-				`SELECT v.id, v.sku, v.product_id, v.created_at, p.created_at AS product_created_at FROM catalog_product_variants v JOIN catalog_products p ON p.id = v.product_id AND p.tenant_id = v.tenant_id WHERE v.tenant_id = $1 AND v.barcode = $2`,
+				`SELECT v.id, v.sku, v.product_id, v.created_at, p.created_at AS product_created_at FROM catalog_product_variants v JOIN catalog_products p ON p.id = v.product_id AND lower(p.tenant_id) = lower(v.tenant_id::text) WHERE lower(v.tenant_id::text) = lower($1) AND v.barcode = $2`,
 				[tenantId, barcode],
 			)
 			const at = (value: string | Date | null) =>

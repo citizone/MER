@@ -46,6 +46,7 @@ import {
   fmtTime,
   fmtVnd,
   useOrgId,
+  RelatedActions,
 } from "@/components/mer/shared";
 import {
   AGING_BUCKETS,
@@ -3034,6 +3035,14 @@ const FinanceSection = ({ section }: { section: string }) => {
         <BreadCrumb
           title={t("mer.finance.receivablesFinance")}
           pageTitle={t("mer.finance.finance")}
+          pageTitleHref="/modules/finance-receivables/receivables"
+        />
+        <RelatedActions
+          actions={[
+            { label: t("mer.shared.crmCustomers"), href: "/modules/customer-crm/customers", icon: "ri-user-line" },
+            { label: t("mer.shared.orders"), href: "/modules/commerce-orders/orders", icon: "ri-shopping-bag-line" },
+            { label: t("mer.shared.inbox"), href: "/modules/mer-platform/inbox", icon: "ri-inbox-line" },
+          ]}
         />
         <CrudToastContainer />
         {section === "receivables" && (

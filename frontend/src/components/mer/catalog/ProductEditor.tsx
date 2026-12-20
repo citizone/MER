@@ -26,7 +26,11 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
+  OrgSiteHeader,
+  RelatedActions,
   SuccessNotice,
+  TaxonomyErrorAlert,
+  WriteButton,
   errText,
   fmtNum,
   fmtTime,
@@ -68,16 +72,9 @@ import {
   type ProductVariant,
   type VariationAttribute,
 } from "@/lib/mer/catalog";
-import {
-  createCategory,
-  createTag,
-  getCategoryTree,
-  listBrandLandings,
-  listTags,
-  type CategoryTreeNode,
-  type SeoCategory,
-  type SeoTag,
-} from "@/lib/mer/productSeo";
+// CATALOG-FIX-2012: categories/brands/tags come from the catalog
+// taxonomy registry (canonical slugs) — product-seo is only the
+// auto-generated SEO projection, never a second taxonomy source.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Botble-style product editor (STOREFRONT-01): one full page instead of
@@ -174,13 +171,15 @@ export function EditorCard({
   title,
   children,
   headerExtra,
+  id,
 }: {
   title: string;
   children: React.ReactNode;
   headerExtra?: React.ReactNode;
+  id?: string;
 }) {
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader className="d-flex align-items-center">
         <h5 className="card-title mb-0 flex-grow-1">{title}</h5>
         {headerExtra}
@@ -463,9 +462,11 @@ export default function ProductEditor({
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [mediaTarget, setMediaTarget] = useState<MediaTarget>(null);
-  const [categories, setCategories] = useState<SeoCategory[]>([]);
+  const [categories, setCategories] = useState<ProductTaxonomyItem[]>([]);
   const [categoryDepths, setCategoryDepths] = useState<Record<string, number>>({});
-  const [tags, setTags] = useState<SeoTag[]>([]);
+  const [tags, setTags] = useState<ProductTaxonomyItem[]>([]);
+  const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [brands, setBrands] = useState<string[]>([]);
   const [options, setOptions] = useState<GlobalProductOption[]>([]);
   const [collections, setCollections] = useState<ProductTaxonomyItem[]>([]);
@@ -565,47 +566,46 @@ export default function ProductEditor({
     const load = async () => {
       setLoading(true);
       try {
-        const flatten = (
-          nodes: CategoryTreeNode[],
-          depth: number,
-          out: SeoCategory[],
-          depths: Record<string, number>
-        ) => {
-          for (const node of nodes) {
-            out.push(node.category);
-            depths[node.category.id] = depth;
-            flatten(node.children ?? [], depth + 1, out, depths);
-          }
-        };
         const [
-          categoryTree,
-          tagPage,
-          brandLandings,
+          categoryRows,
+          tagRows,
+          brandRows,
           optionRows,
           collectionRows,
           labelRows,
           taxRows,
         ] = await Promise.all([
-          getCategoryTree(orgId).catch(() => [] as CategoryTreeNode[]),
-          listTags(orgId, 1, 200).catch(() => null),
-          listBrandLandings(orgId).catch(() => []),
-          listGlobalOptions(orgId).catch(() => []),
-          listTaxonomyItems(orgId, "collections").catch(() => []),
-          listTaxonomyItems(orgId, "labels").catch(() => []),
-          listTaxonomyItems(orgId, "taxes").catch(() => []),
+          listTaxonomyItems(orgId, "categories"),
+          listTaxonomyItems(orgId, "tags"),
+          listTaxonomyItems(orgId, "brands"),
+          listGlobalOptions(orgId),
+          listTaxonomyItems(orgId, "collections"),
+          listTaxonomyItems(orgId, "labels"),
+          listTaxonomyItems(orgId, "taxes"),
         ]);
         if (cancelled) return;
-        const flat: SeoCategory[] = [];
+        const bySlug = new Map(categoryRows.map(row => [row.slug, row]));
         const depths: Record<string, number> = {};
-        flatten(categoryTree, 0, flat, depths);
-        setCategories(flat);
+        for (const row of categoryRows) {
+          let depth = 0;
+          let current: ProductTaxonomyItem | undefined = row;
+          const seen = new Set<string>();
+          while (current?.parentSlug && !seen.has(current.slug)) {
+            seen.add(current.slug);
+            depth += 1;
+            current = bySlug.get(current.parentSlug);
+          }
+          depths[row.slug] = depth;
+        }
+        setCategories(categoryRows);
         setCategoryDepths(depths);
-        setTags(tagPage?.items ?? []);
-        setBrands(brandLandings.map(landing => landing.brand));
+        setTags(tagRows);
+        setBrands(brandRows.map(row => row.name));
         setOptions(optionRows);
         setCollections(collectionRows);
         setLabels(labelRows);
         setTaxes(taxRows);
+        setTaxonomyError(null);
         if (productId) {
           await reloadProduct(productId);
           if (!cancelled) {
@@ -618,7 +618,10 @@ export default function ProductEditor({
         }
         if (!cancelled) setError(null);
       } catch (e) {
-        if (!cancelled) setError(errText(e));
+        if (!cancelled) {
+          setTaxonomyError(errText(e));
+          setError(errText(e));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -627,7 +630,7 @@ export default function ProductEditor({
     return () => {
       cancelled = true;
     };
-  }, [orgId, productId, reloadProduct]);
+  }, [orgId, productId, reloadProduct, reloadTick]);
 
   const permalinkSlug = form.slugTouched
     ? slugifyName(form.slug)
@@ -871,19 +874,85 @@ export default function ProductEditor({
               : t("mer.catalog.closed")}
           </Badge>
         )}
-        <Button color="primary" disabled={busy} onClick={() => void save()}>
+        <WriteButton
+          permission="catalog.product.manage"
+          color="primary"
+          disabled={busy}
+          onClick={() => void save()}
+        >
           <i className="ri-save-line me-1" />
           {t("mer.productEditor.save")}
-        </Button>
-        <Button color="success" disabled={busy} onClick={() => void saveAndExit()}>
+        </WriteButton>
+        <WriteButton
+          permission="catalog.product.manage"
+          color="success"
+          disabled={busy}
+          onClick={() => void saveAndExit()}
+        >
           {t("mer.productEditor.saveAndExit")}
-        </Button>
+        </WriteButton>
       </div>
+      <OrgSiteHeader orgId={orgId} />
+      {product && (
+        <RelatedActions
+          actions={[
+            {
+              label: `${t("mer.catalog.inventory")} (${product.sku})`,
+              href: `/modules/catalog-inventory/balances?q=${encodeURIComponent(product.sku)}`,
+              icon: "ri-inbox-archive-line",
+            },
+            {
+              label: t("mer.catalog.ordersWithSku"),
+              href: `/modules/commerce-orders/orders?q=${encodeURIComponent(product.sku)}`,
+              icon: "ri-shopping-bag-line",
+            },
+            {
+              label: t("mer.catalog.seoProjection"),
+              href: "/modules/product-seo/products",
+              icon: "ri-search-eye-line",
+            },
+            {
+              label: t("mer.catalog.reviews"),
+              href: `/modules/catalog/products?tab=reviews&product=${product.id}`,
+              icon: "ri-star-line",
+            },
+            ...(form.publishStatus === "published" && permalinkSlug
+              ? [
+                  {
+                    label: t("mer.catalog.viewOnWeb"),
+                    href: `https://mercms.shop/mer-tech/${permalinkSlug}`,
+                    icon: "ri-external-link-line",
+                    external: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+      <div className="d-flex gap-2 mb-3 flex-wrap" role="navigation">
+        {[
+          ["#pe-basic", t("mer.productEditor.basicInfo")],
+          ["#pe-general", t("mer.productEditor.general")],
+          ["#pe-variations", t("mer.productEditor.variations")],
+          ["#pe-related", t("mer.catalog.relatedProducts")],
+          ["#pe-seo", "SEO"],
+          ["#pe-reviews", t("mer.catalog.reviews")],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="btn btn-sm btn-light">
+            {label}
+          </a>
+        ))}
+      </div>
+      <TaxonomyErrorAlert
+        error={taxonomyError}
+        orgId={orgId}
+        onRetry={() => setReloadTick(tick => tick + 1)}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
-          <EditorCard title={t("mer.productEditor.basicInfo")}>
+          <EditorCard id="pe-basic" title={t("mer.productEditor.basicInfo")}>
             <FormGroup>
               <Label htmlFor="pe-name">
                 {t("mer.productEditor.name")} <span className="text-danger">*</span>
@@ -903,7 +972,7 @@ export default function ProductEditor({
               <Label htmlFor="pe-slug">{t("mer.productEditor.permalink")}</Label>
               <div className="d-flex align-items-center gap-1 flex-wrap">
                 <span className="text-muted fs-13">
-                  /san-pham/
+                  /mer-tech/
                 </span>
                 <Input
                   id="pe-slug"
@@ -919,7 +988,7 @@ export default function ProductEditor({
               <div className="text-muted fs-12 mt-1">
                 {t("mer.productEditor.permalinkPreview")}:{" "}
                 <span className="font-monospace">
-                  /san-pham/{permalinkSlug || "…"}/
+                  /mer-tech/{permalinkSlug || "…"}/
                 </span>
               </div>
             </FormGroup>
@@ -967,7 +1036,7 @@ export default function ProductEditor({
             />
           </EditorCard>
 
-          <EditorCard title={t("mer.productEditor.general")}>
+          <EditorCard id="pe-general" title={t("mer.productEditor.general")}>
             <Row>
               <Col md={4}>
                 <FormGroup>
@@ -1180,7 +1249,7 @@ export default function ProductEditor({
             onError={setError}
           />
 
-          <EditorCard title={t("mer.productEditor.relatedProducts")}>
+          <EditorCard id="pe-related" title={t("mer.productEditor.relatedProducts")}>
             <ProductPicker
               orgId={orgId}
               selectedIds={form.relatedProductIds}
@@ -1288,19 +1357,19 @@ export default function ProductEditor({
             ))}
           </EditorCard>
 
-          <EditorCard title={t("mer.productEditor.seo")}>
+          <EditorCard id="pe-seo" title={t("mer.productEditor.seo")}>
             <SeoBox
               value={form.seo}
               onChange={seo => patch({ seo })}
               fallbackTitle={form.name}
               fallbackDescription={form.description}
-              permalinkPath={`/san-pham/${permalinkSlug || "…"}/`}
+              permalinkPath={`/mer-tech/${permalinkSlug || "…"}/`}
               onPickImage={() => setMediaTarget("seo")}
             />
           </EditorCard>
 
           {product && (
-            <EditorCard title={t("mer.productEditor.reviews")}>
+            <EditorCard id="pe-reviews" title={t("mer.productEditor.reviews")}>
               {rating && (
                 <p className="fs-13 mb-3">
                   {rating.average !== null ? (
@@ -1506,12 +1575,12 @@ export default function ProductEditor({
             <CheckList
               items={[
                 ...categories.map(category => ({
-                  id: category.id,
+                  id: category.slug,
                   label: category.name,
-                  depth: categoryDepths[category.id] ?? 0,
+                  depth: categoryDepths[category.slug] ?? 0,
                 })),
                 ...form.categoryIds
-                  .filter(id => !categories.some(c => c.id === id))
+                  .filter(id => !categories.some(c => c.slug === id))
                   .map(id => ({ id, label: id })),
               ]}
               selected={form.categoryIds}
@@ -1524,12 +1593,13 @@ export default function ProductEditor({
               buttonLabel={t("mer.productEditor.add")}
               onAdd={async name => {
                 try {
-                  const created = await createCategory(orgId, {
-                    name,
-                    slug: slugifyName(name),
-                  });
+                  const created = await createTaxonomyItem(
+                    orgId,
+                    "categories",
+                    { name, slug: slugifyName(name) }
+                  );
                   setCategories(prev => [...prev, created]);
-                  toggleIn("categoryIds")(created.id);
+                  toggleIn("categoryIds")(created.slug);
                 } catch (e) {
                   setError(errText(e));
                 }
@@ -1604,9 +1674,9 @@ export default function ProductEditor({
           <EditorCard title={t("mer.productEditor.tags")}>
             <CheckList
               items={[
-                ...tags.map(tag => ({ id: tag.id, label: tag.name })),
+                ...tags.map(tag => ({ id: tag.slug, label: tag.name })),
                 ...form.tagIds
-                  .filter(id => !tags.some(tag => tag.id === id))
+                  .filter(id => !tags.some(tag => tag.slug === id))
                   .map(id => ({ id, label: id })),
               ]}
               selected={form.tagIds}
@@ -1619,12 +1689,12 @@ export default function ProductEditor({
               buttonLabel={t("mer.productEditor.add")}
               onAdd={async name => {
                 try {
-                  const created = await createTag(orgId, {
+                  const created = await createTaxonomyItem(orgId, "tags", {
                     name,
                     slug: slugifyName(name),
                   });
                   setTags(prev => [...prev, created]);
-                  toggleIn("tagIds")(created.id);
+                  toggleIn("tagIds")(created.slug);
                 } catch (e) {
                   setError(errText(e));
                 }
@@ -1799,7 +1869,7 @@ function VariationsPanel({
   };
 
   return (
-    <EditorCard title={t("mer.productEditor.variations")}>
+    <EditorCard id="pe-variations" title={t("mer.productEditor.variations")}>
       <p className="text-muted fs-13">{t("mer.productEditor.variationsHint")}</p>
       {attributes.map((attribute, index) => (
         <Row key={index} className="g-2 mb-2">

@@ -97,6 +97,30 @@ import { CatalogInventoryController } from "./presentation/http/catalog-inventor
 							0,
 						);
 					},
+					// CATALOG-FIX-2012 batch: one balances pass for many
+					// SKUs (public catalog N+1 removal).
+					async availableQuantities(tenantId, skus) {
+						const wanted = new Set(skus);
+						const result = new Map<string, number>();
+						let pageNo = 1;
+						for (;;) {
+							const page = inventory.listBalances(
+								tenantId,
+								{},
+								{ page: pageNo, pageSize: 200 },
+							);
+							for (const balance of page.items) {
+								if (!wanted.has(balance.sku)) continue;
+								result.set(
+									balance.sku,
+									(result.get(balance.sku) ?? 0) + balance.available,
+								);
+							}
+							if (page.items.length === 0 || pageNo >= page.totalPages) break;
+							pageNo += 1;
+						}
+						return result;
+					},
 				});
 				return true;
 			},

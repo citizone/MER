@@ -6,6 +6,8 @@ import {
 } from "../../packages/backend-modules/src/groups/system/modules/mer-platform/public";
 import { InMemoryPlatformTenantStore } from "../../packages/backend-modules/src/groups/system/modules/platform-admin/application/platform-tenant-store";
 import { MerPlatformBootstrapService } from "../../apps/api/src/bootstrap/mer-platform-bootstrap.service";
+import { ManageProducts } from "../../packages/backend-modules/src/groups/ecommerce/modules/catalog/application/manage-products";
+import { InMemoryProductRepository } from "../../packages/backend-modules/src/groups/ecommerce/modules/catalog/infrastructure/persistence/in-memory-product-repository";
 import { submitMerSubmission } from "../../apps/web/components/site/submissions";
 
 /**
@@ -67,7 +69,11 @@ function makeStack(orgs: [string, string][]) {
 	const tenants = new InMemoryPlatformTenantStore();
 	for (const [id, slug] of orgs) tenants.insertTenant(tenant(id, slug));
 	const platform = new MerPlatformService(new InMemoryMerPlatformStore());
-	const bootstrap = new MerPlatformBootstrapService(platform, tenants);
+	const bootstrap = new MerPlatformBootstrapService(
+		platform,
+		tenants,
+		new ManageProducts(new InMemoryProductRepository()),
+	);
 	return { tenants, platform, bootstrap };
 }
 

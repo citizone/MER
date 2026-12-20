@@ -505,6 +505,16 @@ export interface TaxonomyItemInput {
 	description?: unknown
 	rate?: unknown
 	color?: unknown
+	/** Categories: parent category id or slug ("" = root). */
+	parentId?: unknown
+	parentSlug?: unknown
+	pillar?: unknown
+	sortOrder?: unknown
+	seoTitle?: unknown
+	seoDescription?: unknown
+	image?: unknown
+	/** Attributes: known values. */
+	values?: unknown
 }
 
 export function assertTaxonomyItem(
@@ -516,6 +526,13 @@ export function assertTaxonomyItem(
 	description?: string
 	rate?: number
 	color?: string
+	parentRef?: string
+	pillar?: string
+	sortOrder?: number
+	seoTitle?: string
+	seoDescription?: string
+	image?: string
+	values?: string[]
 } {
 	const name = assertPlainText(input?.name, "name", 150)
 	if (!name) throw invalid("INVALID_TAXONOMY", "name is required")
@@ -548,12 +565,55 @@ export function assertTaxonomyItem(
 		}
 		color = input.color.trim().toLowerCase()
 	}
+	const parentRaw =
+		typeof input?.parentSlug === "string" && input.parentSlug.trim()
+			? input.parentSlug.trim()
+			: typeof input?.parentId === "string"
+				? input.parentId.trim()
+				: undefined
+	const pillar =
+		input?.pillar === undefined || input.pillar === ""
+			? undefined
+			: assertPlainText(input.pillar, "pillar", 30)
+	if (pillar !== undefined && !["tech", "market", "platform"].includes(pillar)) {
+		throw invalid("INVALID_TAXONOMY", "pillar must be tech, market or platform")
+	}
+	let sortOrder: number | undefined
+	if (input?.sortOrder !== undefined && input.sortOrder !== "") {
+		const value = Number(input.sortOrder)
+		if (!Number.isInteger(value) || value < 0 || value > 100000) {
+			throw invalid("INVALID_TAXONOMY", "sortOrder must be a non-negative integer")
+		}
+		sortOrder = value
+	}
+	let values: string[] | undefined
+	if (input?.values !== undefined) {
+		if (!Array.isArray(input.values) || input.values.length > 200) {
+			throw invalid("INVALID_TAXONOMY", "values must be an array of at most 200 entries")
+		}
+		values = [
+			...new Set(
+				input.values.map((entry, index) => {
+					const cleaned = assertPlainText(entry, `values[${index}]`, 150)
+					if (!cleaned) throw invalid("INVALID_TAXONOMY", `values[${index}] is required`)
+					return cleaned
+				}),
+			),
+		]
+	}
 	return {
 		name,
 		slug,
 		description: assertPlainText(input?.description, "description", 1000),
 		rate,
 		color,
+		parentRef: parentRaw === "" ? undefined : parentRaw,
+		pillar,
+		sortOrder,
+		seoTitle: assertPlainText(input?.seoTitle, "seoTitle", 300),
+		seoDescription: assertPlainText(input?.seoDescription, "seoDescription", 1000),
+		image: assertOptionalMediaUrl(input?.image, "image"),
+		values,
 	}
 }
 

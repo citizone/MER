@@ -379,6 +379,8 @@ interface RouteEntry {
     | "commerce"
     | "commerce-plus"
     | "P0-3MANG"
+    | "STOREFRONT-01"
+    | "CATALOG-FIX-2012"
 }
 
 const route = (
@@ -456,6 +458,30 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog.product.manage",
             "gap-1",
         ),
+        route(
+            "POST",
+            "/orgs/:orgId/products/bootstrap",
+            "catalog.product.manage",
+            "CATALOG-FIX-2012",
+        ),
+        route("GET", "/orgs/:orgId/products/options", "catalog.product.read", "STOREFRONT-01"),
+        route("POST", "/orgs/:orgId/products/options", "catalog.product.manage", "STOREFRONT-01"),
+        route("PATCH", "/orgs/:orgId/products/options/:optionId", "catalog.product.manage", "STOREFRONT-01"),
+        route("DELETE", "/orgs/:orgId/products/options/:optionId", "catalog.product.manage", "STOREFRONT-01"),
+        route("GET", "/orgs/:orgId/products/taxonomies/:kind", "catalog.product.read", "CATALOG-FIX-2012"),
+        route("POST", "/orgs/:orgId/products/taxonomies/:kind", "catalog.product.manage", "CATALOG-FIX-2012"),
+        route("PATCH", "/orgs/:orgId/products/taxonomies/:kind/:itemId", "catalog.product.manage", "CATALOG-FIX-2012"),
+        route("DELETE", "/orgs/:orgId/products/taxonomies/:kind/:itemId", "catalog.product.manage", "CATALOG-FIX-2012"),
+        route("GET", "/orgs/:orgId/products/reviews", "catalog.product.read", "STOREFRONT-01"),
+        route("PATCH", "/orgs/:orgId/products/reviews/:reviewId", "catalog.product.manage", "STOREFRONT-01"),
+        route("DELETE", "/orgs/:orgId/products/reviews/:reviewId", "catalog.product.manage", "STOREFRONT-01"),
+        route("PUT", "/orgs/:orgId/products/:productId/build-spec", "catalog.product.manage", "STOREFRONT-01"),
+        route("PUT", "/orgs/:orgId/products/:productId/combo-spec", "catalog.product.manage", "STOREFRONT-01"),
+        route("POST", "/orgs/:orgId/products/:productId/duplicate", "catalog.product.manage", "STOREFRONT-01"),
+        route("POST", "/orgs/:orgId/products/:productId/variants/generate", "catalog.product.manage", "STOREFRONT-01"),
+        route("GET", "/orgs/:orgId/products/:productId/reviews", "catalog.product.read", "STOREFRONT-01"),
+        route("POST", "/orgs/:orgId/products/:productId/reviews", "catalog.product.manage", "STOREFRONT-01"),
+        route("GET", "/orgs/:orgId/products/:productId/rating-summary", "catalog.product.read", "STOREFRONT-01"),
         route(
             "GET",
             "/orgs/:orgId/products/search",
@@ -5036,6 +5062,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("DELETE", "/orgs/:orgId/mer-platform/media/:mediaId", "mer-platform.manage", "PLAT"),
         route("GET", "/orgs/:orgId/mer-platform/history", "mer-platform.read", "PLAT"),
         route("POST", "/orgs/:orgId/mer-platform/seed-defaults", "mer-platform.manage", "PLAT"),
+        route("POST", "/orgs/:orgId/mer-platform/tech-products/migrate", "mer-platform.manage", "CATALOG-FIX-2012"),
         route("GET", "/public/mer-platform/:siteKey/content", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/items/:kind", "public", "PLAT"),
         route("POST", "/public/mer-platform/:siteKey/submissions", "public", "PLAT"),
@@ -5043,6 +5070,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/public/mer-platform/:siteKey/seo", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/catalog/products", "public", "P0-3MANG"),
         route("GET", "/public/mer-platform/:siteKey/catalog/products/:slug", "public", "P0-3MANG"),
+        route("GET", "/public/mer-platform/:siteKey/catalog/taxonomy", "public", "CATALOG-FIX-2012"),
         route("GET", "/public/mer-platform/:siteKey/classifieds/categories", "public", "P0-3MANG"),
         route("GET", "/public/mer-platform/:siteKey/classifieds/listings", "public", "P0-3MANG"),
         route("GET", "/public/mer-platform/:siteKey/classifieds/listings/:slug", "public", "P0-3MANG"),

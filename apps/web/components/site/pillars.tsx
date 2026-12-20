@@ -650,7 +650,15 @@ function categoryCounts<T extends PillarItemBase>(
 ): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const item of items) {
-		counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+		// CATALOG-FIX-2012: catalog products carry ancestor slugs, so a
+		// child-category product also counts toward its parent section.
+		const slugs =
+			"categorySlugs" in item && Array.isArray(item.categorySlugs) && item.categorySlugs.length
+				? item.categorySlugs
+				: [item.category];
+		for (const slug of slugs) {
+			counts.set(slug, (counts.get(slug) ?? 0) + 1);
+		}
 	}
 	return counts;
 }
@@ -1213,7 +1221,9 @@ export function TechView({
 		const range = TECH_PRICE_RANGES.find((item) => item.value === priceRange);
 		const matched = selected.filter(
 			(item) =>
-				(category === "all" || item.category === category) &&
+				(category === "all" ||
+					item.category === category ||
+					(item.categorySlugs ?? []).includes(category)) &&
 				(brand === "all" || item.brand === brand) &&
 				(condition === "all" || item.condition === condition) &&
 				(stock === "all" || item.stockStatus === stock) &&
@@ -1590,7 +1600,11 @@ export function TechView({
 									<TechCategorySection
 										key={item.slug}
 										category={item}
-										products={selected.filter((p) => p.category === item.slug)}
+										products={selected.filter(
+										(p) =>
+											p.category === item.slug ||
+											(p.categorySlugs ?? []).includes(item.slug),
+									)}
 										onViewAll={pickCategory}
 									/>
 								))}

@@ -674,6 +674,14 @@ async function seedIntoOrg(
 		`seed start org=${orgId}${options.profile ? ` profile=${options.profile}` : " (legacy only)"}`,
 	);
 
+	// CATALOG-FIX-2012: taxonomy foundation first, so seeded demo
+	// products land in the real category tree/brand registry the
+	// demo admin browses (idempotent; no fake owner goods).
+	const catalogBootstrap = services.catalog.ensureCatalogBootstrap(orgId);
+	log.line(
+		`catalog taxonomy bootstrap: ${catalogBootstrap.created} created, ${catalogBootstrap.existing} existing`,
+	);
+
 	// ── Companies (multi-company) ─────────────────────────────────────
 	log.start("legacy companies", `${data.company.companies.length} companies`);
 	const existingCompanies = new Map(

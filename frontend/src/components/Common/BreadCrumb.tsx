@@ -2,12 +2,30 @@ import React from "react";
 import Link from "next/link";
 import { Col, Row } from "reactstrap";
 
+export interface BreadCrumbTrailItem {
+  label: string;
+  href?: string;
+}
+
 interface BreadCrumbProps {
   title: string;
   pageTitle: string;
+  /** Real parent link (CATALOG-FIX-2012: no more dead "#" breadcrumb). */
+  pageTitleHref?: string;
+  /** Optional full trail; overrides pageTitle when provided. */
+  trail?: BreadCrumbTrailItem[];
 }
 
-const BreadCrumb = ({ title, pageTitle }: BreadCrumbProps) => {
+const BreadCrumb = ({
+  title,
+  pageTitle,
+  pageTitleHref,
+  trail,
+}: BreadCrumbProps) => {
+  const items: BreadCrumbTrailItem[] =
+    trail && trail.length > 0
+      ? trail
+      : [{ label: pageTitle, href: pageTitleHref }];
   return (
     <React.Fragment>
       <Row>
@@ -17,9 +35,18 @@ const BreadCrumb = ({ title, pageTitle }: BreadCrumbProps) => {
 
             <div className="page-title-right">
               <ol className="breadcrumb m-0">
-                <li className="breadcrumb-item">
-                  <Link href="#">{pageTitle}</Link>
-                </li>
+                {items.map((item, index) => (
+                  <li
+                    key={`${item.label}-${index}`}
+                    className="breadcrumb-item"
+                  >
+                    {item.href ? (
+                      <Link href={item.href}>{item.label}</Link>
+                    ) : (
+                      <span>{item.label}</span>
+                    )}
+                  </li>
+                ))}
                 <li className="breadcrumb-item active">{title}</li>
               </ol>
             </div>

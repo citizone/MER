@@ -311,7 +311,7 @@ test("order tracking sanitized; wrong phone indistinguishable", () => {
 	);
 });
 
-test("sitemap slugs merge CMS + catalog + classified, empty-safe", async () => {
+test("sitemap slugs: tech from catalog only + classified, empty-safe", async () => {
 	const { catalog, platform, classifieds } = wired();
 	const product = await catalog.create(TENANT, {
 		sku: "SM-1",
@@ -338,7 +338,7 @@ test("sitemap slugs merge CMS + catalog + classified, empty-safe", async () => {
 	assert.ok(Array.isArray(slugs.food) && Array.isArray(slugs.articles));
 });
 
-test("frontend mapping/merge: catalog wins, CMS fallback, API failure safe", async () => {
+test("frontend mapping/merge: catalog only, CMS never merged back, API failure safe", async () => {
 	const tech = catalogProductToTech({
 		slug: "dien-thoai-x",
 		name: "Điện thoại X",
@@ -354,8 +354,10 @@ test("frontend mapping/merge: catalog wins, CMS fallback, API failure safe", asy
 	assert.equal(tech?.priceVnd, 1000);
 	const cms = [{ ...tech!, source: "cms" as const, priceVnd: 999, title: "CMS cũ" }];
 	assert.equal(mergeTechProducts(cms, [tech!])[0]?.priceVnd, 1000);
-	assert.equal(mergeTechProducts(cms, null)[0]?.priceVnd, 999);
-	assert.equal(mergeTechProducts(cms, [])[0]?.priceVnd, 999);
+	// CATALOG-FIX-2012: legacy CMS rows are migrated server-side and
+	// never merged back — empty/unreachable catalog = honest empty.
+	assert.deepEqual(mergeTechProducts(cms, null), []);
+	assert.deepEqual(mergeTechProducts(cms, []), []);
 
 	const listing = classifiedToListing({
 		id: "l1",

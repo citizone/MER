@@ -10,10 +10,11 @@
  *   POST /public/mer-platform/:siteKey/orders/track
  *   GET  /public/mer-platform/:siteKey/sitemap-slugs
  *
- * Every reader is total: on any failure (API down, not deployed yet,
- * empty catalogue) it returns null/[] and callers fall back to the
- * CMS items they already render — the public pages never blank and
- * never invent a product, price, stock state or listing.
+ * CATALOG-FIX-2012: MER Tech products come from the catalog ONLY.
+ * Legacy CMS tech-products are migrated into the catalog on API
+ * start; the storefront never merges a second product store, so an
+ * empty/unreachable catalog renders the honest empty state instead
+ * of stale CMS rows with dead permalinks. Nothing is invented.
  */
 import { merPlatformApiBase, merPlatformSiteKey } from "./mer-platform";
 import type {
@@ -173,6 +174,18 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 				(value): value is string => typeof value === "string" && !!value,
 			)
 		: [];
+	const categorySlugs = Array.isArray(row.categorySlugs)
+		? row.categorySlugs.filter(
+				(value): value is string => typeof value === "string" && !!value,
+			)
+		: [];
+	const slugList = (value: unknown): string[] =>
+		Array.isArray(value)
+			? value.filter(
+					(entry): entry is string =>
+						typeof entry === "string" && !!entry.trim(),
+				)
+			: [];
 	const description = plainText(text(row.description));
 	const content = plainText(text(row.content));
 	const warrantyMonths =
@@ -196,16 +209,42 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 		summary: description.slice(0, 300),
 		body: content || description,
 		sortOrder: 0,
-		category: (text(row.categoryId) || categoryIds[0] || "").toLowerCase(),
+		category: (
+			text(row.categorySlug) ||
+			categorySlugs[0] ||
+			text(row.categoryId) ||
+			categoryIds[0] ||
+			""
+		).toLowerCase(),
 		priceVnd: price(row.priceVnd),
 		coverImageUrl: coverUrl(row.featuredImage),
-		tags: Array.isArray(row.tags)
-			? row.tags.filter(
-					(tag): tag is string => typeof tag === "string" && !!tag.trim(),
-				)
-			: [],
-		featured: false,
+		tags: slugList(row.tagNames).length
+			? slugList(row.tagNames)
+			: slugList(row.tags),
+		featured: row.isFeatured === true,
 		brand: text(row.brandName),
+		brandSlug: text(row.brandSlug).toLowerCase() || undefined,
+		categorySlug: text(row.categorySlug).toLowerCase() || undefined,
+		categorySlugs,
+		relatedSlugs: slugList(row.relatedSlugs),
+		upSellSlugs: slugList(row.upSellSlugs),
+		crossSellSlugs: slugList(row.crossSellSlugs),
+		rating:
+			row.rating && typeof row.rating === "object"
+				? {
+						average:
+							typeof (row.rating as Record<string, unknown>).average ===
+							"number"
+								? ((row.rating as Record<string, unknown>)
+										.average as number)
+								: null,
+						count:
+							typeof (row.rating as Record<string, unknown>).count ===
+							"number"
+								? ((row.rating as Record<string, unknown>).count as number)
+								: 0,
+					}
+				: undefined,
 		compareAtPriceVnd: price(row.compareAtPriceVnd),
 		stockStatus:
 			stockStatus === "in-stock" || stockStatus === "out-of-stock"
@@ -229,9 +268,10 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 }
 
 /**
- * Live catalog products (first pages, bounded). Null on failure so
- * callers keep the CMS fallback; [] when the catalog is reachable but
- * empty — callers treat both as "use CMS items".
+ * Live catalog products (first pages, bounded, parallel page fetch
+ * after page 1 so a large catalog never serializes into the 2.5s
+ * timeout). Null on failure; [] when reachable but empty — both
+ * render the honest empty state, never CMS leftovers.
  */
 export async function fetchCatalogProducts(
 	fetchImpl: typeof fetch = fetch,
@@ -248,12 +288,16 @@ export async function fetchCatalogProducts(
 		typeof first.totalPages === "number" ? first.totalPages : 1,
 		5,
 	);
-	for (let page = 2; page <= totalPages; page += 1) {
-		const next = (await getJson(
-			`/catalog/products?page=${page}&pageSize=100&sort=newest`,
-			fetchImpl,
-		)) as { items?: unknown[] } | null;
-		if (!next || !Array.isArray(next.items)) break;
+	const rest = await Promise.all(
+		Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) =>
+			getJson(
+				`/catalog/products?page=${index + 2}&pageSize=100&sort=newest`,
+				fetchImpl,
+			),
+		),
+	);
+	for (const next of rest as ({ items?: unknown[] } | null)[]) {
+		if (!next || !Array.isArray(next.items)) continue;
 		products.push(
 			...next.items
 				.map(catalogProductToTech)
@@ -275,24 +319,16 @@ export async function fetchCatalogProduct(
 }
 
 /**
- * Catalog wins over CMS by slug (live price/stock), CMS-only items
- * keep rendering, catalog-only items are added. With no catalog data
- * the CMS list is returned untouched.
+ * CATALOG-FIX-2012: the catalog is the only MER Tech product source.
+ * Kept as a named seam so callers state the rule explicitly: CMS
+ * tech-product rows are legacy (migrated server-side) and are never
+ * merged back into the storefront.
  */
 export function mergeTechProducts(
-	cms: readonly TechProduct[],
+	_cms: readonly TechProduct[],
 	catalog: readonly TechProduct[] | null | undefined,
 ): TechProduct[] {
-	if (!catalog || catalog.length === 0) {
-		return cms.map((item) => ({ ...item, source: item.source ?? "cms" }));
-	}
-	const catalogSlugs = new Set(catalog.map((item) => item.slug));
-	return [
-		...catalog,
-		...cms
-			.filter((item) => !catalogSlugs.has(item.slug))
-			.map((item) => ({ ...item, source: item.source ?? ("cms" as const) })),
-	];
+	return catalog ? [...catalog] : [];
 }
 
 /* ------------------------------------------------------------------ */

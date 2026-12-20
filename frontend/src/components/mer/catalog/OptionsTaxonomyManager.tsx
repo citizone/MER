@@ -17,7 +17,10 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
+  OrgSiteHeader,
   SuccessNotice,
+  TaxonomyErrorAlert,
+  WriteButton,
   errText,
   fmtVnd,
 } from "@/components/mer/shared";
@@ -72,12 +75,54 @@ const formatValues = (option: GlobalProductOption): string =>
     )
     .join(", ");
 
-export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
+const TAXONOMY_KINDS: ProductTaxonomyKind[] = [
+  "categories",
+  "brands",
+  "tags",
+  "attributes",
+  "collections",
+  "labels",
+  "taxes",
+];
+
+type ItemDraft = {
+  id?: string;
+  name: string;
+  slug: string;
+  rate: string;
+  color: string;
+  parentSlug: string;
+};
+
+const emptyDraft = (kind: ProductTaxonomyKind): ItemDraft => ({
+  name: "",
+  slug: "",
+  rate: kind === "taxes" ? "10" : "",
+  color: kind === "labels" ? "#f7b84b" : "",
+  parentSlug: "",
+});
+
+export default function OptionsTaxonomyManager({
+  orgId,
+  initialKind,
+}: {
+  orgId: string;
+  initialKind?: ProductTaxonomyKind;
+}) {
   const { t } = useTranslation();
   const [options, setOptions] = useState<GlobalProductOption[]>([]);
   const [taxonomy, setTaxonomy] = useState<
     Record<ProductTaxonomyKind, ProductTaxonomyItem[]>
-  >({ collections: [], labels: [], taxes: [] });
+  >({
+    categories: [],
+    brands: [],
+    tags: [],
+    attributes: [],
+    collections: [],
+    labels: [],
+    taxes: [],
+  });
+  const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,31 +135,36 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
     values: string;
   }>({ name: "", optionType: "dropdown", required: false, values: "" });
   const [itemDrafts, setItemDrafts] = useState<
-    Record<
-      ProductTaxonomyKind,
-      { id?: string; name: string; slug: string; rate: string; color: string }
-    >
+    Record<ProductTaxonomyKind, ItemDraft>
   >({
-    collections: { name: "", slug: "", rate: "", color: "" },
-    labels: { name: "", slug: "", rate: "", color: "#f7b84b" },
-    taxes: { name: "", slug: "", rate: "10", color: "" },
+    categories: emptyDraft("categories"),
+    brands: emptyDraft("brands"),
+    tags: emptyDraft("tags"),
+    attributes: emptyDraft("attributes"),
+    collections: emptyDraft("collections"),
+    labels: emptyDraft("labels"),
+    taxes: emptyDraft("taxes"),
   });
 
   const load = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
     try {
-      const [optionRows, collections, labels, taxes] = await Promise.all([
+      const [optionRows, ...kindRows] = await Promise.all([
         listGlobalOptions(orgId),
-        listTaxonomyItems(orgId, "collections"),
-        listTaxonomyItems(orgId, "labels"),
-        listTaxonomyItems(orgId, "taxes"),
+        ...TAXONOMY_KINDS.map(kind => listTaxonomyItems(orgId, kind)),
       ]);
       setOptions(optionRows);
-      setTaxonomy({ collections, labels, taxes });
+      setTaxonomy(
+        Object.fromEntries(
+          TAXONOMY_KINDS.map((kind, index) => [kind, kindRows[index]])
+        ) as Record<ProductTaxonomyKind, ProductTaxonomyItem[]>
+      );
       setError(null);
+      setTaxonomyError(null);
     } catch (e) {
-      setError(errText(e));
+      // Taxonomy failure is shown with reason + retry, never as empty.
+      setTaxonomyError(errText(e));
     } finally {
       setLoading(false);
     }
@@ -165,21 +215,15 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
         slug: draft.slug.trim() || undefined,
         rate: kind === "taxes" ? Number(draft.rate) || 0 : undefined,
         color: draft.color || undefined,
+        parentSlug:
+          kind === "categories" ? draft.parentSlug || undefined : undefined,
       };
       if (draft.id) {
         await updateTaxonomyItem(orgId, kind, draft.id, body);
       } else {
         await createTaxonomyItem(orgId, kind, body);
       }
-      setItemDrafts(prev => ({
-        ...prev,
-        [kind]: {
-          name: "",
-          slug: "",
-          rate: kind === "taxes" ? "10" : "",
-          color: kind === "labels" ? "#f7b84b" : "",
-        },
-      }));
+      setItemDrafts(prev => ({ ...prev, [kind]: emptyDraft(kind) }));
     }, t("mer.optionsTaxonomy.saved"));
 
   if (loading) {
@@ -222,7 +266,36 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
                       )}
                       <div className="text-muted fs-12 font-monospace">
                         {item.slug}
+                        {item.parentSlug ? ` · ↑ ${item.parentSlug}` : ""}
                         {kind === "taxes" ? ` · ${item.rate ?? 0}%` : ""}
+                      </div>
+                      <div className="fs-12">
+                        <span className="text-muted">
+                          {item.productCount ?? 0}{" "}
+                          {t("mer.catalog.productCount").toLowerCase()}
+                        </span>
+                        {kind !== "taxes" && kind !== "attributes" && (
+                          <a
+                            className="ms-2"
+                            href={`/modules/catalog/products?${
+                              kind === "categories"
+                                ? "category"
+                                : kind === "brands"
+                                  ? "brand"
+                                  : kind === "tags"
+                                    ? "tag"
+                                    : kind === "collections"
+                                      ? "collection"
+                                      : "label"
+                            }=${encodeURIComponent(
+                              kind === "collections" || kind === "labels"
+                                ? item.id
+                                : item.slug
+                            )}`}
+                          >
+                            {t("mer.catalog.viewProducts")}
+                          </a>
+                        )}
                       </div>
                     </td>
                     <td className="text-end text-nowrap">
@@ -239,13 +312,15 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
                               slug: item.slug,
                               rate: String(item.rate ?? ""),
                               color: item.color ?? "",
+                              parentSlug: item.parentSlug ?? "",
                             },
                           }))
                         }
                       >
                         <i className="ri-pencil-fill" />
                       </Button>
-                      <Button
+                      <WriteButton
+                        permission="catalog.product.manage"
                         size="sm"
                         color="danger"
                         outline
@@ -263,7 +338,7 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
                         }}
                       >
                         <i className="ri-delete-bin-line" />
-                      </Button>
+                      </WriteButton>
                     </td>
                   </tr>
                 ))}
@@ -298,6 +373,33 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
                 placeholder={t("mer.optionsTaxonomy.slugPlaceholder")}
               />
             </Col>
+            {kind === "categories" && (
+              <Col md={3}>
+                <Label className="fs-12">
+                  {t("mer.catalog.parentCategory")}
+                </Label>
+                <Input
+                  bsSize="sm"
+                  type="select"
+                  value={draft.parentSlug}
+                  onChange={e =>
+                    setItemDrafts(prev => ({
+                      ...prev,
+                      [kind]: { ...draft, parentSlug: e.target.value },
+                    }))
+                  }
+                >
+                  <option value="">{t("mer.catalog.rootCategory")}</option>
+                  {taxonomy.categories
+                    .filter(row => row.slug !== draft.slug)
+                    .map(row => (
+                      <option key={row.id} value={row.slug}>
+                        {row.name} ({row.slug})
+                      </option>
+                    ))}
+                </Input>
+              </Col>
+            )}
             {kind === "taxes" && (
               <Col md={2}>
                 <Label className="fs-12">{t("mer.optionsTaxonomy.rate")}</Label>
@@ -333,7 +435,8 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
               </Col>
             )}
             <Col md={2}>
-              <Button
+              <WriteButton
+                permission="catalog.product.manage"
                 size="sm"
                 color="primary"
                 className="w-100"
@@ -343,7 +446,7 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
                 {draft.id
                   ? t("mer.optionsTaxonomy.save")
                   : t("mer.optionsTaxonomy.add")}
-              </Button>
+              </WriteButton>
             </Col>
           </Row>
         </CardBody>
@@ -355,8 +458,32 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
     matchesSearch(search, option.name)
   );
 
+  const kindTitle = (kind: ProductTaxonomyKind): string =>
+    kind === "categories"
+      ? t("mer.catalog.categories")
+      : kind === "brands"
+        ? t("mer.catalog.brands")
+        : kind === "tags"
+          ? t("mer.catalog.tags")
+          : kind === "attributes"
+            ? t("mer.catalog.attributes")
+            : kind === "collections"
+              ? t("mer.productEditor.collections")
+              : kind === "labels"
+                ? t("mer.productEditor.labels")
+                : t("mer.productEditor.taxes");
+  const orderedKinds = initialKind
+    ? [initialKind, ...TAXONOMY_KINDS.filter(kind => kind !== initialKind)]
+    : TAXONOMY_KINDS;
+
   return (
     <div>
+      <OrgSiteHeader orgId={orgId} />
+      <TaxonomyErrorAlert
+        error={taxonomyError}
+        orgId={orgId}
+        onRetry={() => void load()}
+      />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Input
@@ -538,9 +665,11 @@ export default function OptionsTaxonomyManager({ orgId }: { orgId: string }) {
         </CardBody>
       </Card>
       <Row>
-        <Col xl={4}>{taxonomyCard("collections", t("mer.productEditor.collections"))}</Col>
-        <Col xl={4}>{taxonomyCard("labels", t("mer.productEditor.labels"))}</Col>
-        <Col xl={4}>{taxonomyCard("taxes", t("mer.productEditor.taxes"))}</Col>
+        {orderedKinds.map(kind => (
+          <Col xl={kind === "categories" ? 12 : 4} key={kind}>
+            {taxonomyCard(kind, kindTitle(kind))}
+          </Col>
+        ))}
       </Row>
     </div>
   );

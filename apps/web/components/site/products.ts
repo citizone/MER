@@ -331,7 +331,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
-		routes: 35,
+		routes: 36,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "noi-that-gia-dung", "salon-spa", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -571,7 +571,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 35,
+		routes: 37,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien"],
 	},
 	{
