@@ -5,6 +5,7 @@ import {
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Query,
 	SetMetadata,
@@ -14,6 +15,7 @@ import type {
 	CreateCategoryInput,
 	CreateListingInput,
 	CreateReportInput,
+	UpdateListingInput,
 } from "../../application/classifieds.service";
 import { CLASSIFIEDS_PERMISSION } from "./permission";
 
@@ -83,6 +85,7 @@ export class ClassifiedsController {
 		@Query("status") status?: string,
 		@Query("province") province?: string,
 		@Query("posterId") posterId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -92,8 +95,24 @@ export class ClassifiedsController {
 				status,
 				province,
 				posterId,
+				search,
 				page,
 				pageSize,
+			}),
+		};
+	}
+
+	/** MARK3 admin edit; a public listing returns to pending. */
+	@Patch("listings/:listingId")
+	@SetMetadata(CLASSIFIEDS_PERMISSION, "classifieds.manage")
+	async updateListing(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("listingId") listingId: string,
+		@Body() body: UpdateListingInput & ActorBody,
+	) {
+		return {
+			data: this.classifieds.updateListing(orgId, listingId, body ?? {}, {
+				actorId: body?.actorId,
 			}),
 		};
 	}
@@ -210,6 +229,7 @@ export class ClassifiedsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: string,
 		@Query("listingId") listingId?: string,
+		@Query("search") search?: string,
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
@@ -217,6 +237,7 @@ export class ClassifiedsController {
 			data: this.classifieds.listReports(orgId, {
 				status,
 				listingId,
+				search,
 				page,
 				pageSize,
 			}),
@@ -233,6 +254,26 @@ export class ClassifiedsController {
 		return {
 			data: this.classifieds.resolveReport(orgId, reportId, body ?? {}, {
 				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	/** MARK3 seller list derived from real listings + block state. */
+	@Get("posters")
+	@SetMetadata(CLASSIFIEDS_PERMISSION, "classifieds.read")
+	async listPosters(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("search") search?: string,
+		@Query("blocked") blocked?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.classifieds.listPosters(orgId, {
+				search,
+				blocked,
+				page,
+				pageSize,
 			}),
 		};
 	}

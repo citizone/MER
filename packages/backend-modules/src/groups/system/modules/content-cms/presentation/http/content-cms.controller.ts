@@ -20,6 +20,8 @@ import type {
 	UpdateEntryInput,
 } from "../../application/content-cms.service";
 import { CONTENT_CMS_PERMISSION } from "./permission";
+import { ManageProducts } from "../../../../../ecommerce/modules/catalog/application/manage-products";
+import { validateCatalogRefs } from "../../../../../ecommerce/shared/catalog-ref-validation";
 
 interface ActorBody {
 	actorId?: string;
@@ -36,7 +38,27 @@ export class ContentCmsController {
 	constructor(
 		@Inject(ContentCmsService)
 		private readonly cms: ContentCmsService,
+		@Inject(ManageProducts)
+		private readonly catalog: ManageProducts,
 	) {}
+
+	/** Blog related products must exist in this tenant's catalog. */
+	private async validateRelatedProducts(
+		orgId: string,
+		body: { relatedProductIds?: unknown } | undefined,
+	): Promise<void> {
+		if (!Array.isArray(body?.relatedProductIds)) return;
+		const ids = body.relatedProductIds.filter(
+			(id): id is string => typeof id === "string" && id.trim().length > 0,
+		);
+		if (ids.length > 0)
+			await validateCatalogRefs(
+				this.catalog,
+				orgId,
+				{ productIds: ids },
+				"relatedProductIds",
+			);
+	}
 
 	@Post("types")
 	@SetMetadata(CONTENT_CMS_PERMISSION, "content-cms.manage")
@@ -72,6 +94,7 @@ export class ContentCmsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CreateEntryInput & ActorBody,
 	) {
+		await this.validateRelatedProducts(orgId, body);
 		return {
 			data: this.cms.createEntry(orgId, body ?? {}, {
 				actorId: body?.actorId,
@@ -125,6 +148,7 @@ export class ContentCmsController {
 		@Param("entryId") entryId: string,
 		@Body() body: UpdateEntryInput & ActorBody,
 	) {
+		await this.validateRelatedProducts(orgId, body);
 		return {
 			data: this.cms.updateEntry(orgId, entryId, body ?? {}, {
 				actorId: body?.actorId,

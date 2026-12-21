@@ -4,6 +4,16 @@ import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { ManageProducts } from "../../../ecommerce/modules/catalog/application/manage-products";
 import { CatalogModule } from "../../../ecommerce/modules/catalog/catalog.module";
 import { CommerceOrdersService } from "../../../ecommerce/modules/commerce-orders/application/commerce-orders.service";
+import { CommerceCartService } from "../../../ecommerce/modules/commerce-cart/application/commerce-cart.service";
+import { CommerceCartModule } from "../../../ecommerce/modules/commerce-cart/commerce-cart.module";
+import { CommerceCheckoutService } from "../../../ecommerce/modules/commerce-checkout/application/commerce-checkout.service";
+import { CommerceCheckoutModule } from "../../../ecommerce/modules/commerce-checkout/commerce-checkout.module";
+import { CommerceReviewsService } from "../../../ecommerce/modules/commerce-reviews/application/commerce-reviews.service";
+import { CommerceReviewsModule } from "../../../ecommerce/modules/commerce-reviews/commerce-reviews.module";
+import { CommerceShippingTaxService } from "../../../ecommerce/modules/commerce-shipping-tax/application/commerce-shipping-tax.service";
+import { CommerceShippingTaxModule } from "../../../ecommerce/modules/commerce-shipping-tax/commerce-shipping-tax.module";
+import { NotificationsService } from "../notifications/application/notifications.service";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { CommerceOrdersModule } from "../../../ecommerce/modules/commerce-orders/commerce-orders.module";
 import { CustomerCrmService } from "../../../sales/modules/customer-crm/application/customer-crm.service";
 import { CustomerCrmModule } from "../../../sales/modules/customer-crm/customer-crm.module";
@@ -55,6 +65,11 @@ function deterministicDemoOrgId(slug: string): string {
 		ClassifiedsModule,
 		CustomerCrmModule,
 		CommerceOrdersModule,
+		CommerceCartModule,
+		CommerceCheckoutModule,
+		CommerceReviewsModule,
+		CommerceShippingTaxModule,
+		NotificationsModule,
 	],
 	controllers: [MerPlatformController, MerPlatformPublicController],
 	providers: [
@@ -75,6 +90,11 @@ function deterministicDemoOrgId(slug: string): string {
 				ClassifiedsService,
 				CustomerCrmService,
 				CommerceOrdersService,
+				CommerceCartService,
+				CommerceCheckoutService,
+				CommerceReviewsService,
+				CommerceShippingTaxService,
+				NotificationsService,
 			],
 			useFactory: (
 				store: InMemoryMerPlatformStore,
@@ -83,6 +103,11 @@ function deterministicDemoOrgId(slug: string): string {
 				classifieds: ClassifiedsService,
 				crm: CustomerCrmService,
 				orders: CommerceOrdersService,
+				cart: CommerceCartService,
+				checkout: CommerceCheckoutService,
+				lists: CommerceReviewsService,
+				shippingTax: CommerceShippingTaxService,
+				notifications: NotificationsService,
 			) =>
 				new MerPlatformService(store, {
 					audit,
@@ -90,6 +115,13 @@ function deterministicDemoOrgId(slug: string): string {
 					classifieds,
 					crm,
 					orders,
+					techCommerce: {
+						cart,
+						checkout,
+						lists,
+						shippingTax,
+						notifications,
+					},
 					// Owner-org-only public catalog: demo org blocked,
 					// configured owner org is the only allowed tenant.
 					publicCatalogTenantPolicy: {

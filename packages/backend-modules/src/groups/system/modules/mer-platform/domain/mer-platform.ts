@@ -284,7 +284,7 @@ export interface MerPlatformHistoryEntry {
 	id: string;
 	tenantId: string;
 	action: string;
-	objectType: "settings" | "item" | "submission" | "media";
+	objectType: "settings" | "item" | "submission" | "media" | "food-order" | "delivery-zone";
 	objectId: string;
 	summary: string;
 	actorId?: string;
@@ -393,6 +393,125 @@ export interface MerPlatformSubmission {
 	/** Internal admin note; never exposed on the public API. */
 	note: string;
 	history: MerPlatformSubmissionHistoryEntry[];
+	createdAt: number;
+	updatedAt: number;
+}
+
+/**
+ * MER Market P0 (MARK3): food ordering for MER Ăn Vặt. The menu stays
+ * the published `food-item` CMS items (admin-managed, real prices);
+ * a food order is its own record — multi-dish cart lines priced
+ * server-side from those items, a delivery fee taken ONLY from an
+ * admin-configured delivery zone, and a kitchen lifecycle the
+ * customer can track by order code + phone. When no zone matches
+ * (none configured yet, or the area is outside every zone) the fee
+ * is explicitly `unconfigured` with a null amount — the system
+ * never invents a delivery price; MER states it at confirmation.
+ */
+export type MerFoodOrderStatus =
+	| "pending"
+	| "confirmed"
+	| "preparing"
+	| "delivering"
+	| "done"
+	| "cancelled";
+export const MER_FOOD_ORDER_STATUSES: readonly MerFoodOrderStatus[] = [
+	"pending",
+	"confirmed",
+	"preparing",
+	"delivering",
+	"done",
+	"cancelled",
+];
+
+/** Kitchen lifecycle; anything else is INVALID_TRANSITION. */
+export const MER_FOOD_ORDER_TRANSITIONS: Readonly<
+	Record<MerFoodOrderStatus, readonly MerFoodOrderStatus[]>
+> = {
+	pending: ["confirmed", "cancelled"],
+	confirmed: ["preparing", "cancelled"],
+	preparing: ["delivering", "cancelled"],
+	delivering: ["done"],
+	done: [],
+	cancelled: [],
+};
+
+export type MerDeliveryFeeStatus = "configured" | "unconfigured" | "free";
+
+/** Admin-configured delivery zone: named areas + a real fee (VND). */
+export interface MerDeliveryZone {
+	id: string;
+	tenantId: string;
+	/** Slug code, unique within the tenant. */
+	code: string;
+	name: string;
+	/** Area keywords (district/ward/city names) this zone serves. */
+	areas: string[];
+	/** Delivery fee in VND; 0 is a real configured free-delivery zone. */
+	feeVnd: number;
+	/** Minimum subtotal (VND) for this zone; 0 = no minimum. */
+	minOrderVnd: number;
+	/** Subtotal at/above which delivery is free; absent = never free. */
+	freeAboveVnd?: number;
+	active: boolean;
+	sortOrder: number;
+	createdBy?: string;
+	updatedBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface MerFoodOrderLine {
+	/** Published food-item slug the price was taken from. */
+	slug: string;
+	title: string;
+	unit: string;
+	unitPriceVnd: number;
+	quantity: number;
+	lineTotalVnd: number;
+	note: string;
+}
+
+export interface MerFoodOrderHistoryEntry {
+	at: number;
+	from?: MerFoodOrderStatus;
+	to: MerFoodOrderStatus;
+	note?: string;
+	actorId?: string;
+}
+
+export interface MerFoodOrder {
+	id: string;
+	tenantId: string;
+	/** Customer-facing tracking code, e.g. AV-7K2QX9. */
+	code: string;
+	status: MerFoodOrderStatus;
+	lines: MerFoodOrderLine[];
+	subtotalVnd: number;
+	/** Zone the fee came from; absent when unconfigured. */
+	deliveryZoneCode?: string;
+	deliveryZoneName?: string;
+	feeStatus: MerDeliveryFeeStatus;
+	/** Null exactly when feeStatus is unconfigured (never invented). */
+	deliveryFeeVnd: number | null;
+	/** Null while the fee is unconfigured; subtotal + fee otherwise. */
+	totalVnd: number | null;
+	customerName: string;
+	/** Normalised Vietnamese mobile. */
+	customerPhone: string;
+	deliveryAddress: string;
+	/** Free-text area (district/ward) used for zone matching. */
+	deliveryArea: string;
+	note: string;
+	preferredDate: string;
+	preferredTime: string;
+	locale: MerPlatformLocale;
+	cancelReason?: string;
+	/** Inbox submission + CRM lead captured alongside the order. */
+	submissionId?: string;
+	crmLeadId?: string;
+	crmCustomerId?: string;
+	history: MerFoodOrderHistoryEntry[];
 	createdAt: number;
 	updatedAt: number;
 }

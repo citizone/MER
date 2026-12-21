@@ -47,6 +47,7 @@ export interface CreateContentTypeInput {
 export interface BlogPresentationInput {
 	categoryIds?: unknown;
 	tagIds?: unknown;
+	relatedProductIds?: unknown;
 	isFeatured?: unknown;
 	featuredImage?: unknown;
 	excerpt?: unknown;
@@ -966,7 +967,13 @@ export class ContentCmsService {
 		current?: ContentEntry,
 	): Pick<
 		ContentEntry,
-		"categoryIds" | "tagIds" | "isFeatured" | "featuredImage" | "excerpt" | "seo"
+		| "categoryIds"
+		| "tagIds"
+		| "relatedProductIds"
+		| "isFeatured"
+		| "featuredImage"
+		| "excerpt"
+		| "seo"
 	> {
 		const validator = new FieldValidator();
 		const idList = (
@@ -1004,9 +1011,33 @@ export class ContentCmsService {
 				"isFeatured must be true or false",
 			);
 		}
+		const relatedProductIds = ((): string[] | undefined => {
+			const raw = input?.relatedProductIds;
+			if (raw === undefined) return current?.relatedProductIds;
+			if (
+				!Array.isArray(raw) ||
+				raw.some((id) => typeof id !== "string" || !id.trim() || id.length > 128)
+			) {
+				validator.add(
+					"relatedProductIds",
+					"INVALID_TYPE",
+					"relatedProductIds must be an array of catalog product ids",
+				);
+				return current?.relatedProductIds;
+			}
+			const ids = [...new Set(raw.map((id) => (id as string).trim()))];
+			if (ids.length > 24)
+				validator.add(
+					"relatedProductIds",
+					"TOO_MANY",
+					"relatedProductIds is at most 24 products",
+				);
+			return ids;
+		})();
 		const presentation = {
 			categoryIds: idList(input?.categoryIds, "categoryIds"),
 			tagIds: idList(input?.tagIds, "tagIds"),
+			relatedProductIds,
 			isFeatured:
 				input?.isFeatured === undefined
 					? current?.isFeatured

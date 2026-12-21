@@ -290,4 +290,85 @@ export class MerPlatformController {
 	) {
 		return { data: this.platform.seedDefaults(orgId, { actorId }) };
 	}
+
+	// ── MARK3: MER Ăn Vặt kitchen board + delivery zones ───────────
+
+	@Get("food-orders")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async listFoodOrders(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("status") status?: string,
+		@Query("search") search?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.platform.listFoodOrders(orgId, { status, search, page, pageSize }),
+		};
+	}
+
+	@Get("food-orders/:orderId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async getFoodOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId") orderId: string,
+	) {
+		return { data: this.platform.getFoodOrder(orgId, orderId) };
+	}
+
+	@Post("food-orders/:orderId/transition")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async transitionFoodOrder(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId") orderId: string,
+		@Body() body: unknown,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: this.platform.transitionFoodOrder(orgId, orderId, body ?? {}, { actorId }),
+		};
+	}
+
+	@Get("delivery-zones")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
+	async listDeliveryZones(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("search") search?: string,
+		@Query("active") active?: string,
+	) {
+		return { data: this.platform.listDeliveryZones(orgId, { search, active }) };
+	}
+
+	@Post("delivery-zones")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async createDeliveryZone(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: unknown,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.platform.createDeliveryZone(orgId, body ?? {}, { actorId }) };
+	}
+
+	@Patch("delivery-zones/:zoneId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async updateDeliveryZone(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("zoneId") zoneId: string,
+		@Body() body: unknown,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return {
+			data: this.platform.updateDeliveryZone(orgId, zoneId, body ?? {}, { actorId }),
+		};
+	}
+
+	@Delete("delivery-zones/:zoneId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.manage")
+	async deleteDeliveryZone(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("zoneId") zoneId: string,
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.platform.deleteDeliveryZone(orgId, zoneId, { actorId }) };
+	}
 }

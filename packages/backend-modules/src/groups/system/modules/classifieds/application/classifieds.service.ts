@@ -78,6 +78,8 @@ export interface ListListingsQuery {
 	status?: string;
 	province?: string;
 	posterId?: string;
+	/** Accent-insensitive search over title/description/poster/province. */
+	search?: string;
 	page?: unknown;
 	pageSize?: unknown;
 }
@@ -91,6 +93,8 @@ export interface CreateReportInput {
 export interface ListReportsQuery {
 	status?: string;
 	listingId?: string;
+	/** Accent-insensitive search over reason/listing title/reporter. */
+	search?: string;
 	page?: unknown;
 	pageSize?: unknown;
 }
@@ -124,6 +128,39 @@ export interface PublicListing {
 	expiresAt?: number;
 	createdAt: number;
 	updatedAt: number;
+}
+
+/**
+ * MARK3 seller summary for the admin posters screen: one row per
+ * poster derived from their real listings + block state. No seller
+ * exists without a listing or a block record — never invented.
+ */
+export interface PosterSummary {
+	posterId: string;
+	posterName: string;
+	posterPhone: string;
+	totalListings: number;
+	pendingListings: number;
+	approvedListings: number;
+	rejectedListings: number;
+	hiddenListings: number;
+	expiredListings: number;
+	openReports: number;
+	blocked: boolean;
+	blockReason: string;
+	lastPostedAt: number;
+}
+
+export interface UpdateListingInput {
+	categoryCode?: unknown;
+	title?: unknown;
+	description?: unknown;
+	priceVnd?: unknown;
+	province?: unknown;
+	images?: unknown;
+	attributes?: unknown;
+	posterName?: unknown;
+	posterPhone?: unknown;
 }
 
 export interface PublicListingCategory {
@@ -733,7 +770,17 @@ export class ClassifiedsService {
 					(!query.province ||
 						normalizeSearchText(listing.province) ===
 							normalizeSearchText(query.province)) &&
-					(!query.posterId || listing.posterId === query.posterId),
+					(!query.posterId || listing.posterId === query.posterId) &&
+				matchesSearch(
+					query.search,
+					listing.title,
+					listing.description,
+					listing.province,
+					listing.categoryCode,
+					listing.posterName ?? "",
+					listing.posterPhone,
+					listing.posterId,
+				),
 			)
 			// Freshest first: refreshed listings bump to the top (CLS-03).
 			.sort(
@@ -1272,6 +1319,232 @@ export class ClassifiedsService {
 		return updated;
 	}
 
+
+	/**
+	 * MARK3 admin edit. Every field error is collected together.
+	 * Editing a listing that is already public (approved/hidden/
+	 * expired) sends it back to pending for re-moderation — an edit
+	 * must never smuggle unreviewed content onto the public board.
+	 * A rejected listing edited by admin also returns to pending.
+	 */
+	updateListing(
+		tenantId: string,
+		listingId: string,
+		input: UpdateListingInput,
+		options: CallOptions = {},
+	): Listing {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const existing = this.getListing(tenant, listingId);
+		const validator = new FieldValidator();
+		const raw = isRecord(input) ? input : {};
+		const allowed = [
+			"categoryCode", "title", "description", "priceVnd", "province",
+			"images", "attributes", "posterName", "posterPhone", "actorId",
+		];
+		for (const key of Object.keys(raw)) {
+			if (!allowed.includes(key)) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not an editable listing field`);
+			}
+		}
+		const categoryCode =
+			raw.categoryCode === undefined
+				? existing.categoryCode
+				: typeof raw.categoryCode === "string"
+					? raw.categoryCode.trim().toLowerCase()
+					: "";
+		let category: ListingCategory | undefined;
+		if (!categoryCode) {
+			validator.add("categoryCode", "REQUIRED", "categoryCode is required");
+		} else {
+			category = this.store.getCategory(tenant, categoryCode);
+			if (!category) {
+				validator.add("categoryCode", "CATEGORY_NOT_FOUND", `Category ${categoryCode} does not exist in this site`);
+			}
+		}
+		const title =
+			raw.title === undefined
+				? existing.title
+				: typeof raw.title === "string"
+					? raw.title.trim()
+					: "";
+		if (!title) validator.add("title", "REQUIRED", "title is required");
+		if (title.length > 200) validator.add("title", "TOO_LONG", "title must be at most 200 characters");
+		const description =
+			raw.description === undefined
+				? existing.description
+				: typeof raw.description === "string"
+					? raw.description.trim()
+					: "";
+		if (!description) validator.add("description", "REQUIRED", "description is required");
+		if (description.length > 5_000) validator.add("description", "TOO_LONG", "description must be at most 5000 characters");
+		let priceVnd: number | undefined = existing.priceVnd;
+		if (raw.priceVnd !== undefined) {
+			if (raw.priceVnd === null || raw.priceVnd === "") {
+				priceVnd = undefined;
+			} else {
+				const amount = typeof raw.priceVnd === "string" ? Number(raw.priceVnd) : raw.priceVnd;
+				if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0) {
+					validator.add("priceVnd", "INVALID_PRICE", "priceVnd must be a non-negative integer (VND)");
+				} else {
+					priceVnd = amount;
+				}
+			}
+		}
+		const province =
+			raw.province === undefined
+				? existing.province
+				: typeof raw.province === "string"
+					? raw.province.trim()
+					: "";
+		if (!province) validator.add("province", "REQUIRED", "province is required");
+		if (province.length > 120) validator.add("province", "TOO_LONG", "province must be at most 120 characters");
+		let images: string[] = [...existing.images];
+		if (raw.images !== undefined) {
+			if (!Array.isArray(raw.images)) {
+				validator.add("images", "INVALID_TYPE", "images must be an array URL image");
+			} else if (raw.images.length > 10) {
+				validator.add("images", "TOO_MANY", "images accepts at most 10 URLs");
+			} else {
+				images = [];
+				raw.images.forEach((image, index) => {
+					if (typeof image !== "string" || !isValidImageUrl(image.trim())) {
+						validator.add(`images[${index}]`, "INVALID_URL", `images[${index}] must be an http/https image URL`);
+					} else {
+						images.push(image.trim());
+					}
+				});
+			}
+		}
+		const posterName =
+			raw.posterName === undefined
+				? existing.posterName
+				: typeof raw.posterName === "string"
+					? raw.posterName.trim().slice(0, 120)
+					: "";
+		let posterPhone = existing.posterPhone;
+		if (raw.posterPhone !== undefined) {
+			validator.check(() => {
+				posterPhone = assertPhoneVN(raw.posterPhone, "posterPhone");
+			});
+		}
+		let attributes: Record<string, unknown> = { ...existing.attributes };
+		if (category && (raw.attributes !== undefined || categoryCode !== existing.categoryCode)) {
+			attributes = this.validateAttributeValues(
+				category,
+				raw.attributes === undefined ? existing.attributes : raw.attributes,
+				validator,
+			);
+		}
+		validator.throwIfInvalid();
+		const now = this.now();
+		const backToPending = existing.status !== "pending";
+		const updated: Listing = {
+			...existing,
+			categoryCode,
+			title,
+			description,
+			...(priceVnd !== undefined ? { priceVnd } : { priceVnd: undefined }),
+			province,
+			images,
+			attributes,
+			...(posterName ? { posterName } : { posterName: undefined }),
+			posterPhone,
+			status: "pending",
+			approvedAt: undefined,
+			approvedBy: undefined,
+			rejectReason: undefined,
+			rejectedAt: undefined,
+			rejectedBy: undefined,
+			expiresAt: undefined,
+			hiddenAt: undefined,
+			updatedAt: now,
+		};
+		this.store.updateListing(updated);
+		this.audit(tenant, options, "classifieds.listing-updated", existing.id, {
+			categoryCode,
+			posterId: existing.posterId,
+			fromStatus: existing.status,
+			backToPending,
+		});
+		return updated;
+	}
+
+	/** MARK3 seller list for admin: derived from real listings/blocks. */
+	listPosters(
+		tenantId: string,
+		query: { search?: string; blocked?: string; page?: unknown; pageSize?: unknown } = {},
+	): PaginatedResult<PosterSummary> {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const listings = this.store
+			.listListings(tenant)
+			.map((listing) => this.materializeExpiry(tenant, listing));
+		const blocks = new Map(
+			this.store.listPosterBlocks(tenant).map((block) => [block.posterId, block]),
+		);
+		const openReportsByPoster = new Map<string, number>();
+		const listingPoster = new Map(listings.map((listing) => [listing.id, listing.posterId]));
+		for (const report of this.store.listReports(tenant)) {
+			if (report.status !== "open") continue;
+			const posterId = listingPoster.get(report.listingId);
+			if (posterId) {
+				openReportsByPoster.set(posterId, (openReportsByPoster.get(posterId) ?? 0) + 1);
+			}
+		}
+		const byPoster = new Map<string, PosterSummary>();
+		const ensure = (posterId: string): PosterSummary => {
+			const current = byPoster.get(posterId);
+			if (current) return current;
+			const block = blocks.get(posterId);
+			const created: PosterSummary = {
+				posterId,
+				posterName: "",
+				posterPhone: "",
+				totalListings: 0,
+				pendingListings: 0,
+				approvedListings: 0,
+				rejectedListings: 0,
+				hiddenListings: 0,
+				expiredListings: 0,
+				openReports: openReportsByPoster.get(posterId) ?? 0,
+				blocked: block?.blocked ?? false,
+				blockReason: block?.reason ?? "",
+				lastPostedAt: 0,
+			};
+			byPoster.set(posterId, created);
+			return created;
+		};
+		for (const listing of listings) {
+			const row = ensure(listing.posterId);
+			row.totalListings += 1;
+			if (listing.status === "pending") row.pendingListings += 1;
+			if (listing.status === "approved") row.approvedListings += 1;
+			if (listing.status === "rejected") row.rejectedListings += 1;
+			if (listing.status === "hidden") row.hiddenListings += 1;
+			if (listing.status === "expired") row.expiredListings += 1;
+			if (listing.createdAt >= row.lastPostedAt) {
+				row.lastPostedAt = listing.createdAt;
+				row.posterName = listing.posterName ?? row.posterName;
+				row.posterPhone = listing.posterPhone;
+			}
+		}
+		for (const posterId of blocks.keys()) ensure(posterId);
+		const filtered = [...byPoster.values()]
+			.filter(
+				(row) =>
+					(query.blocked === undefined ||
+						query.blocked === "" ||
+						row.blocked === (query.blocked === "true")) &&
+					matchesSearch(query.search, row.posterId, row.posterName, row.posterPhone),
+			)
+			.sort((a, b) => b.lastPostedAt - a.lastPostedAt || a.posterId.localeCompare(b.posterId));
+		const page = parsePageQuery(query);
+		return paginate(
+			filtered.slice((page.page - 1) * page.pageSize, page.page * page.pageSize),
+			filtered.length,
+			page,
+		);
+	}
+
 	// ── Reports & poster blocks (CLS-05) ───────────────────────────
 
 	createReport(
@@ -1344,10 +1617,13 @@ export class ClassifiedsService {
 	listReports(
 		tenantId: string,
 		query: ListReportsQuery = {},
-	): PaginatedResult<ListingReport> {
+	): PaginatedResult<
+		ListingReport & { listingTitle: string; listingSlug: string; posterId: string }
+	> {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		if (
 			query.status !== undefined &&
+			query.status !== "" &&
 			!REPORT_STATUSES.includes(query.status as ReportStatus)
 		) {
 			throw new ApiError(
@@ -1365,12 +1641,31 @@ export class ClassifiedsService {
 				},
 			);
 		}
+		const listingsById = new Map(
+			this.store.listListings(tenant).map((listing) => [listing.id, listing]),
+		);
 		const filtered = this.store
 			.listReports(tenant)
+			.map((report) => {
+				const listing = listingsById.get(report.listingId);
+				return {
+					...report,
+					listingTitle: listing?.title ?? "",
+					listingSlug: listing ? listingSlug(listing) : "",
+					posterId: listing?.posterId ?? "",
+				};
+			})
 			.filter(
 				(report) =>
 					(!query.status || report.status === query.status) &&
-					(!query.listingId || report.listingId === query.listingId),
+					(!query.listingId || report.listingId === query.listingId) &&
+					matchesSearch(
+						query.search,
+						report.reason,
+						report.listingTitle,
+						report.reporterId,
+						report.posterId,
+					),
 			)
 			.sort(
 				(a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),

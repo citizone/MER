@@ -26,6 +26,7 @@ export interface ClassifiedsStore {
 	listReports(tenantId: string): ListingReport[];
 	upsertPosterBlock(block: PosterBlock): void;
 	getPosterBlock(tenantId: string, posterId: string): PosterBlock | undefined;
+	listPosterBlocks(tenantId: string): PosterBlock[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -121,5 +122,11 @@ export class InMemoryClassifiedsStore implements ClassifiedsStore {
 	): PosterBlock | undefined {
 		const found = this.posterBlocks.get(tenantKey(tenantId))?.get(posterId);
 		return found ? clone(found) : undefined;
+	}
+
+	listPosterBlocks(tenantId: string): PosterBlock[] {
+		return [
+			...(this.posterBlocks.get(tenantKey(tenantId))?.values() ?? []),
+		].map(clone);
 	}
 }

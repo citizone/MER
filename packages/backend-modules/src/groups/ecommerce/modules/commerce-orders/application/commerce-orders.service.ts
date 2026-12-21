@@ -121,6 +121,7 @@ export interface CreateOrderItemInput {
 	productId: string;
 	variantId?: string;
 	sku: string;
+	slug?: string;
 	name: string;
 	unitPriceVnd: number;
 	quantity: number;
@@ -364,15 +365,18 @@ export class CommerceOrdersService {
 		// actually sells; unknown lines are refused for public flows.
 		if (this.deps.priceAuthority) {
 			for (const item of items!) {
-				const resolved = await this.deps.priceAuthority.resolveItemPrice(
-					tenant,
-					item,
-					{
-						allowManual: options.allowManualPrice === true,
-						channel:
-							options.allowManualPrice === true ? "staff" : "public",
-					},
-				);
+				const resolved =
+					await this.deps.priceAuthority.resolveItemPrice(
+						tenant,
+						item,
+						{
+							allowManual: options.allowManualPrice === true,
+							channel:
+								options.allowManualPrice === true
+									? "staff"
+									: "public",
+						},
+					);
 				applyResolvedPrice(item, resolved);
 				item.lineTotalVnd = item.unitPriceVnd * item.quantity;
 			}
@@ -494,15 +498,22 @@ export class CommerceOrdersService {
 				(a, b) => b.available - a.available,
 			)) {
 				if (remaining === 0) break;
-				const take = Math.min(remaining, Math.max(0, balance.available));
+				const take = Math.min(
+					remaining,
+					Math.max(0, balance.available),
+				);
 				if (take > 0) {
-					slices.push({ warehouseId: balance.warehouseId, quantity: take });
+					slices.push({
+						warehouseId: balance.warehouseId,
+						quantity: take,
+					});
 					remaining -= take;
 				}
 			}
 			plans.push({ sku, slices });
 		}
-		const reservations: NonNullable<CommerceOrder["stockReservations"]> = [];
+		const reservations: NonNullable<CommerceOrder["stockReservations"]> =
+			[];
 		try {
 			for (const plan of plans) {
 				for (const slice of plan.slices) {
@@ -565,7 +576,10 @@ export class CommerceOrdersService {
 				});
 			} catch (error) {
 				// Already released by hand in inventory: nothing to undo.
-				if (!(error instanceof ApiError && error.code === "INVALID_RELEASE")) {
+				if (!(
+					error instanceof ApiError &&
+					error.code === "INVALID_RELEASE"
+				)) {
 					throw error;
 				}
 			}
@@ -594,13 +608,11 @@ export class CommerceOrdersService {
 					{ actorId: options.actorId },
 				);
 			} catch (error) {
-				if (
-					!(
-						error instanceof ApiError &&
-						(error.code === "FLASH_SALE_CLAIM_NOT_FOUND" ||
-							error.code === "FLASH_SALE_NOT_FOUND")
-					)
-				) {
+				if (!(
+					error instanceof ApiError &&
+					(error.code === "FLASH_SALE_CLAIM_NOT_FOUND" ||
+						error.code === "FLASH_SALE_NOT_FOUND")
+				)) {
 					throw error;
 				}
 			}
@@ -705,6 +717,7 @@ export class CommerceOrdersService {
 			let productId: string | undefined;
 			let variantId: string | undefined;
 			let sku: string | undefined;
+			let slug: string | undefined;
 			let name: string | undefined;
 			let unitPriceVnd: number | undefined;
 			let quantity: number | undefined;
@@ -730,6 +743,13 @@ export class CommerceOrdersService {
 					maxLength: 128,
 				});
 			});
+			if (raw.slug) {
+				v.check(() => {
+					slug = assertString(raw.slug, `${prefix}.slug`, {
+						maxLength: 220,
+					});
+				});
+			}
 			v.check(() => {
 				name = assertString(raw.name, `${prefix}.name`, {
 					maxLength: 500,
@@ -773,6 +793,7 @@ export class CommerceOrdersService {
 				productId,
 				variantId,
 				sku,
+				slug,
 				name,
 				unitPriceVnd,
 				quantity,

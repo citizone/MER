@@ -97,6 +97,12 @@ export interface ContentEntry {
 	 */
 	categoryIds?: string[];
 	tagIds?: string[];
+	/**
+	 * Platform P0 blog related products: catalog product ids picked in
+	 * admin from the real catalog (existence validated at the API
+	 * boundary against ManageProducts, tenant-scoped).
+	 */
+	relatedProductIds?: string[];
 	isFeatured?: boolean;
 	featuredImage?: string;
 	excerpt?: string;

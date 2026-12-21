@@ -1,4 +1,6 @@
 import type {
+	MerDeliveryZone,
+	MerFoodOrder,
 	MerPlatformHistoryEntry,
 	MerPlatformItem,
 	MerPlatformMediaAsset,
@@ -41,6 +43,16 @@ export interface MerPlatformStore {
 	deleteMedia(tenantId: string, mediaId: string): void;
 	getMedia(tenantId: string, mediaId: string): MerPlatformMediaAsset | undefined;
 	listMedia(tenantId: string): MerPlatformMediaAsset[];
+	// MARK3: MER Ăn Vặt delivery zones + food orders.
+	insertDeliveryZone(zone: MerDeliveryZone): void;
+	updateDeliveryZone(zone: MerDeliveryZone): void;
+	deleteDeliveryZone(tenantId: string, zoneId: string): void;
+	getDeliveryZone(tenantId: string, zoneId: string): MerDeliveryZone | undefined;
+	listDeliveryZones(tenantId: string): MerDeliveryZone[];
+	insertFoodOrder(order: MerFoodOrder): void;
+	updateFoodOrder(order: MerFoodOrder): void;
+	getFoodOrder(tenantId: string, orderId: string): MerFoodOrder | undefined;
+	listFoodOrders(tenantId: string): MerFoodOrder[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -61,6 +73,11 @@ export class InMemoryMerPlatformStore implements MerPlatformStore {
 		Map<string, MerPlatformSubmission>
 	>();
 	private readonly media = new Map<string, Map<string, MerPlatformMediaAsset>>();
+	private readonly deliveryZones = new Map<
+		string,
+		Map<string, MerDeliveryZone>
+	>();
+	private readonly foodOrders = new Map<string, Map<string, MerFoodOrder>>();
 
 	getSettings(tenantId: string): MerPlatformSettings | undefined {
 		const found = this.settings.get(tenantKey(tenantId));
@@ -172,5 +189,56 @@ export class InMemoryMerPlatformStore implements MerPlatformStore {
 
 	listMedia(tenantId: string): MerPlatformMediaAsset[] {
 		return [...(this.media.get(tenantKey(tenantId))?.values() ?? [])].map(clone);
+	}
+
+	insertDeliveryZone(zone: MerDeliveryZone): void {
+		const key = tenantKey(zone.tenantId);
+		const byId = this.deliveryZones.get(key) ?? new Map();
+		byId.set(zone.id, clone(zone));
+		this.deliveryZones.set(key, byId);
+	}
+
+	updateDeliveryZone(zone: MerDeliveryZone): void {
+		this.insertDeliveryZone(zone);
+	}
+
+	deleteDeliveryZone(tenantId: string, zoneId: string): void {
+		this.deliveryZones.get(tenantKey(tenantId))?.delete(zoneId);
+	}
+
+	getDeliveryZone(
+		tenantId: string,
+		zoneId: string,
+	): MerDeliveryZone | undefined {
+		const found = this.deliveryZones.get(tenantKey(tenantId))?.get(zoneId);
+		return found ? clone(found) : undefined;
+	}
+
+	listDeliveryZones(tenantId: string): MerDeliveryZone[] {
+		return [
+			...(this.deliveryZones.get(tenantKey(tenantId))?.values() ?? []),
+		].map(clone);
+	}
+
+	insertFoodOrder(order: MerFoodOrder): void {
+		const key = tenantKey(order.tenantId);
+		const byId = this.foodOrders.get(key) ?? new Map();
+		byId.set(order.id, clone(order));
+		this.foodOrders.set(key, byId);
+	}
+
+	updateFoodOrder(order: MerFoodOrder): void {
+		this.insertFoodOrder(order);
+	}
+
+	getFoodOrder(tenantId: string, orderId: string): MerFoodOrder | undefined {
+		const found = this.foodOrders.get(tenantKey(tenantId))?.get(orderId);
+		return found ? clone(found) : undefined;
+	}
+
+	listFoodOrders(tenantId: string): MerFoodOrder[] {
+		return [...(this.foodOrders.get(tenantKey(tenantId))?.values() ?? [])].map(
+			clone,
+		);
 	}
 }

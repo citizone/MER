@@ -64,6 +64,9 @@ export interface ListReviewsQuery {
 export interface ListItemInput {
 	customerKey: string;
 	productId: string;
+	/** Public permalink slug + cover snapshot (server-resolved). */
+	slug?: string | null;
+	imageUrl?: string | null;
 	productName?: string | null;
 	priceVnd?: number | null;
 }
@@ -97,9 +100,26 @@ function productIdField(v: FieldValidator, value: unknown): string {
 function listItemFields(
 	v: FieldValidator,
 	source: Record<string, unknown>,
-): { productName: string | null; priceVnd: number | null } {
+): {
+	productName: string | null;
+	priceVnd: number | null;
+	slug: string | null;
+	imageUrl: string | null;
+} {
 	let productName: string | null = null;
 	let priceVnd: number | null = null;
+	let slug: string | null = null;
+	let imageUrl: string | null = null;
+	if (source.slug !== undefined && source.slug !== null)
+		v.check(() => {
+			slug = assertString(source.slug, "slug", { maxLength: 220 });
+		});
+	if (source.imageUrl !== undefined && source.imageUrl !== null)
+		v.check(() => {
+			imageUrl = assertUrl(source.imageUrl, "imageUrl", {
+				protocols: ["https:", "http:"],
+			});
+		});
 	if (source.productName !== undefined && source.productName !== null)
 		v.check(() => {
 			productName = assertString(source.productName, "productName", {
@@ -114,7 +134,7 @@ function listItemFields(
 				integer: true,
 			});
 		});
-	return { productName, priceVnd };
+	return { productName, priceVnd, slug, imageUrl };
 }
 
 function averageRating(reviews: ProductReview[]): number {
@@ -586,7 +606,10 @@ export class CommerceReviewsService {
 		const v = new FieldValidator();
 		const customerKey = customerKeyField(v, source.customerKey);
 		const productId = productIdField(v, source.productId);
-		const { productName, priceVnd } = listItemFields(v, source);
+		const { productName, priceVnd, slug, imageUrl } = listItemFields(
+			v,
+			source,
+		);
 		v.throwIfInvalid();
 		const existing = this.store
 			.listWishlistItems(tenant)
@@ -595,12 +618,21 @@ export class CommerceReviewsService {
 					item.customerKey === customerKey &&
 					item.productId === productId,
 			);
-		if (existing) return existing;
+		if (existing) {
+			// Refresh the display snapshot to the latest server values.
+			existing.slug = slug ?? existing.slug;
+			existing.imageUrl = imageUrl ?? existing.imageUrl;
+			existing.productName = productName ?? existing.productName;
+			existing.priceVnd = priceVnd ?? existing.priceVnd;
+			return existing;
+		}
 		const item: WishlistItem = {
 			id: randomUUID(),
 			tenantId: tenant,
 			customerKey,
 			productId,
+			slug,
+			imageUrl,
 			productName,
 			priceVnd,
 			createdAt: Date.now(),
@@ -769,13 +801,23 @@ export class CommerceReviewsService {
 		const v = new FieldValidator();
 		const customerKey = customerKeyField(v, source.customerKey);
 		const productId = productIdField(v, source.productId);
-		const { productName, priceVnd } = listItemFields(v, source);
+		const { productName, priceVnd, slug, imageUrl } = listItemFields(
+			v,
+			source,
+		);
 		v.throwIfInvalid();
 		const current = this.store
 			.listCompareItems(tenant)
 			.filter((item) => item.customerKey === customerKey);
 		const existing = current.find((item) => item.productId === productId);
-		if (existing) return existing;
+		if (existing) {
+			// Refresh the display snapshot to the latest server values.
+			existing.slug = slug ?? existing.slug;
+			existing.imageUrl = imageUrl ?? existing.imageUrl;
+			existing.productName = productName ?? existing.productName;
+			existing.priceVnd = priceVnd ?? existing.priceVnd;
+			return existing;
+		}
 		if (current.length >= COMPARE_MAX_ITEMS)
 			throw new ApiError(
 				"COMPARE_LIMIT",
@@ -788,6 +830,8 @@ export class CommerceReviewsService {
 			tenantId: tenant,
 			customerKey,
 			productId,
+			slug,
+			imageUrl,
 			productName,
 			priceVnd,
 			createdAt: Date.now(),

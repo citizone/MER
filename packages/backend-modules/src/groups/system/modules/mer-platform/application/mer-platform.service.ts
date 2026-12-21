@@ -5,6 +5,7 @@ import {
 	assertNonEmptyString,
 	isValidEmail,
 	matchesSearch,
+	normalizeSearchText,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -13,6 +14,8 @@ import {
 	MER_PLATFORM_CLASSIFIED_CATEGORIES,
 	MER_PLATFORM_COLOR_PATTERN,
 	MER_PLATFORM_CONDITIONS,
+	MER_FOOD_ORDER_STATUSES,
+	MER_FOOD_ORDER_TRANSITIONS,
 	MER_PLATFORM_FOOD_CATEGORIES,
 	MER_PLATFORM_ITEM_DATA_FIELDS,
 	MER_PLATFORM_ITEM_KINDS,
@@ -29,6 +32,11 @@ import {
 	MER_PLATFORM_STOCK_STATUSES,
 	MER_PLATFORM_TECH_CATEGORIES,
 	defaultMerPlatformSettings,
+	type MerDeliveryFeeStatus,
+	type MerDeliveryZone,
+	type MerFoodOrder,
+	type MerFoodOrderLine,
+	type MerFoodOrderStatus,
 	type MerPlatformHistoryEntry,
 	type MerPlatformItem,
 	type MerPlatformItemKind,
@@ -45,6 +53,10 @@ import {
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
 import type { MerPlatformStore } from "./mer-platform-store";
+import {
+	MerTechCommerceFacade,
+	type MerTechCommerceDeps,
+} from "./mer-tech-commerce";
 
 /**
  * P0-3MANG composition ports. The mer-platform module wires the real
@@ -105,6 +117,23 @@ export interface MerPlatformCatalogPort {
 		tenantId: string,
 	): Promise<{ slug: string; updatedAt?: number }[]>;
 	publicTaxonomy(tenantId: string): Promise<unknown>;
+	/** TECH-P0-2112: catalog review store (one rating source). */
+	createReview(
+		tenantId: string,
+		productId: string,
+		input: Record<string, unknown>,
+		options?: {
+			verifiedPurchase?: boolean;
+			orderId?: string;
+			orderCode?: string;
+			forcePending?: boolean;
+		},
+	): Promise<unknown>;
+	publicProductReviews(
+		tenantId: string,
+		productId: string,
+		page?: { page?: unknown; pageSize?: unknown },
+	): Promise<unknown>;
 }
 
 export interface MerPlatformClassifiedsPort {
@@ -129,6 +158,26 @@ export interface MerPlatformOrdersPort {
 	trackOrder(tenantId: string, code: string, phone: string): unknown;
 }
 
+/**
+ * Platform P0 admin alerts: every new submission (lead / order /
+ * listing) notifies the tenant's owner/admin accounts in-app, so the
+ * admin badge/list moves without any SMTP/Zalo credential.
+ */
+export interface MerPlatformNotifyPort {
+	notifyAdmins(
+		orgId: string,
+		input: {
+			category: "message" | "order" | "approval";
+			severity?: "info" | "success" | "warning" | "critical";
+			title: string;
+			body: string;
+			actionUrl?: string;
+			dedupeKey: string;
+			metadata?: Record<string, unknown>;
+		},
+	): { created: number; deduped: number; total: number };
+}
+
 export interface MerPlatformServiceDeps {
 	crm?: MerPlatformCrmPort;
 	catalog?: MerPlatformCatalogPort;
@@ -147,6 +196,9 @@ export interface MerPlatformServiceDeps {
 	};
 	classifieds?: MerPlatformClassifiedsPort;
 	orders?: MerPlatformOrdersPort;
+	notify?: MerPlatformNotifyPort;
+	/** TECH-P0-2112 public Tech commerce ports (cart/checkout/lists…). */
+	techCommerce?: Omit<MerTechCommerceDeps, "catalog" | "crm" | "orders">;
 	audit?: AuditStore;
 	/** Clock override for tests; defaults to Date.now. */
 	now?: () => number;
@@ -250,7 +302,39 @@ export interface MerPlatformDashboard {
 	};
 	mediaCount: number;
 	mediaBytes: number;
+	foodOrderCounts: { total: number; byStatus: Record<string, number> };
+	deliveryZoneCount: number;
+	activeDeliveryZoneCount: number;
 	recentHistory: MerPlatformHistoryEntry[];
+}
+
+
+/** MARK3: priced cart quote (fee null = not configured, never invented). */
+export interface MerFoodQuote {
+	lines: MerFoodOrderLine[];
+	subtotalVnd: number;
+	feeStatus: MerDeliveryFeeStatus;
+	deliveryFeeVnd: number | null;
+	totalVnd: number | null;
+	deliveryZoneCode: string | null;
+	deliveryZoneName: string | null;
+	/** False when the site has published no active delivery zone yet. */
+	zoneConfigured: boolean;
+}
+
+/** MARK3: sanitised customer view of a food order (no tenant/ids). */
+export interface MerFoodOrderPublicView {
+	code: string;
+	status: MerFoodOrderStatus;
+	lines: MerFoodOrderLine[];
+	subtotalVnd: number;
+	feeStatus: MerDeliveryFeeStatus;
+	deliveryFeeVnd: number | null;
+	totalVnd: number | null;
+	deliveryZoneName: string | null;
+	preferredDate: string;
+	preferredTime: string;
+	createdAt: number;
 }
 
 export interface MerPlatformPublicContent {
@@ -397,11 +481,44 @@ function isSafeUrl(value: string): boolean {
 export class MerPlatformService {
 	/** In-memory submission rate-limit windows: key -> hit timestamps. */
 	private readonly submissionHits = new Map<string, number[]>();
+	private techCommerceFacade?: MerTechCommerceFacade;
 
 	constructor(
 		private readonly store: MerPlatformStore,
 		private readonly deps: MerPlatformServiceDeps = {},
 	) {}
+
+	/**
+	 * TECH-P0-2112: public MER Tech commerce (server cart, checkout,
+	 * reviews, wishlist/compare) scoped by the published site key.
+	 */
+	techCommerce(): MerTechCommerceFacade {
+		if (!this.techCommerceFacade) {
+			this.techCommerceFacade = new MerTechCommerceFacade(
+				{
+					catalog: this.deps.catalog,
+					crm: this.deps.crm,
+					orders: this.deps.orders,
+					...(this.deps.techCommerce ?? {}),
+				},
+				{
+					resolveTenant: (siteKey) =>
+						this.resolvePublishedTenant(siteKey),
+					tenantAllowed: (tenant) =>
+						this.publicCatalogTenantAllowed(tenant),
+					rateLimit: (tenant, ip, bucket, max, windowMs) =>
+						this.assertPublicRateLimit(
+							tenant,
+							ip,
+							bucket,
+							max,
+							windowMs,
+						),
+				},
+			);
+		}
+		return this.techCommerceFacade;
+	}
 
 	// ── Dashboard / settings ───────────────────────────────────────
 
@@ -436,6 +553,13 @@ export class MerPlatformService {
 			byPillar[pillar] = (byPillar[pillar] ?? 0) + 1;
 		}
 		const media = this.store.listMedia(tenant);
+		const foodOrders = this.store.listFoodOrders(tenant);
+		const foodByStatus: Record<string, number> = {};
+		for (const status of MER_FOOD_ORDER_STATUSES) foodByStatus[status] = 0;
+		for (const order of foodOrders) {
+			foodByStatus[order.status] = (foodByStatus[order.status] ?? 0) + 1;
+		}
+		const deliveryZones = this.store.listDeliveryZones(tenant);
 		return {
 			siteKey: settings.draft.siteKey,
 			domain: settings.draft.domain,
@@ -450,6 +574,9 @@ export class MerPlatformService {
 			submissionCounts: { total: submissions.length, byStatus, byKind, byPillar },
 			mediaCount: media.length,
 			mediaBytes: media.reduce((sum, asset) => sum + asset.size, 0),
+			foodOrderCounts: { total: foodOrders.length, byStatus: foodByStatus },
+			deliveryZoneCount: deliveryZones.length,
+			activeDeliveryZoneCount: deliveryZones.filter((zone) => zone.active).length,
 			recentHistory: this.listHistory(tenant).slice(0, 10),
 		};
 	}
@@ -1998,6 +2125,52 @@ export class MerPlatformService {
 				}
 			}
 		}
+		// Platform P0: alert tenant owner/admins in-app. Dedupe by
+		// submission id so intake retries never double-notify; a
+		// notification failure is a note, never a failed submission.
+		if (this.deps.notify) {
+			try {
+				const kind = submission.kind;
+				const isOrder = kind === "order";
+				const isListing = kind === "listing";
+				this.deps.notify.notifyAdmins(tenant, {
+					category: isOrder
+						? "order"
+						: isListing
+							? "approval"
+							: "message",
+					severity: isListing ? "warning" : "info",
+					title: isOrder
+						? "Đơn hàng mới / New order"
+						: isListing
+							? "Tin rao vặt mới chờ duyệt / New listing awaiting review"
+							: "Khách hàng mới liên hệ / New customer lead",
+					body: [
+						submission.name,
+						submission.subject,
+						`(${kind}${submission.pillar ? ` · ${submission.pillar}` : ""})`,
+					]
+						.filter(Boolean)
+						.join(" — ")
+						.slice(0, 500),
+					actionUrl: isListing
+						? "/modules/classifieds/listings"
+						: "/modules/mer-platform/inbox",
+					dedupeKey: `submission:${submission.id}`,
+					metadata: {
+						submissionId: submission.id,
+						kind,
+						pillar: submission.pillar ?? "platform",
+						crmLeadId: patch.crmLeadId ?? null,
+						classifiedListingId: patch.classifiedListingId ?? null,
+					},
+				});
+			} catch (error) {
+				notes.push(
+					`Admin notification failed: ${error instanceof ApiError ? error.code : "INTERNAL_ERROR"}`,
+				);
+			}
+		}
 		return { patch, notes };
 	}
 
@@ -2435,6 +2608,959 @@ export class MerPlatformService {
 		};
 	}
 
+	// ── MARK3: MER Ăn Vặt delivery zones + food orders ─────────────
+
+	/** Admin list: every zone of the tenant, display order. */
+	listDeliveryZones(
+		tenantId: string,
+		query: { search?: string; active?: string } = {},
+	): MerDeliveryZone[] {
+		const tenant = this.tenant(tenantId);
+		return this.store
+			.listDeliveryZones(tenant)
+			.filter(
+				(zone) =>
+					(query.active === undefined ||
+						query.active === "" ||
+						zone.active === (query.active === "true")) &&
+					matchesSearch(
+						query.search,
+						zone.code,
+						zone.name,
+						zone.areas.join(" "),
+					),
+			)
+			.sort(
+				(a, b) =>
+					a.sortOrder - b.sortOrder ||
+					a.name.localeCompare(b.name) ||
+					a.createdAt - b.createdAt,
+			);
+	}
+
+	createDeliveryZone(
+		tenantId: string,
+		input: unknown,
+		options: MerPlatformCallOptions = {},
+	): MerDeliveryZone {
+		const tenant = this.tenant(tenantId);
+		const validator = new FieldValidator();
+		const parsed = this.parseDeliveryZone(input, validator);
+		validator.throwIfInvalid();
+		this.assertZoneCodeAvailable(tenant, parsed.code);
+		const now = this.now();
+		const zone: MerDeliveryZone = {
+			id: randomUUID(),
+			tenantId: tenant,
+			...parsed,
+			createdBy: options.actorId,
+			updatedBy: options.actorId,
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertDeliveryZone(zone);
+		this.record(
+			tenant,
+			options,
+			"delivery-zone.created",
+			"delivery-zone",
+			zone.id,
+			`Delivery zone ${zone.code} (${zone.name}) fee ${zone.feeVnd} VND`,
+		);
+		return zone;
+	}
+
+	updateDeliveryZone(
+		tenantId: string,
+		zoneId: string,
+		input: unknown,
+		options: MerPlatformCallOptions = {},
+	): MerDeliveryZone {
+		const tenant = this.tenant(tenantId);
+		const existing = this.getDeliveryZone(tenant, zoneId);
+		const validator = new FieldValidator();
+		const parsed = this.parseDeliveryZone(input, validator, existing);
+		validator.throwIfInvalid();
+		this.assertZoneCodeAvailable(tenant, parsed.code, existing.id);
+		const updated: MerDeliveryZone = {
+			...existing,
+			...parsed,
+			updatedBy: options.actorId,
+			updatedAt: this.now(),
+		};
+		this.store.updateDeliveryZone(updated);
+		this.record(
+			tenant,
+			options,
+			"delivery-zone.updated",
+			"delivery-zone",
+			updated.id,
+			`Delivery zone ${updated.code} (${updated.name}) fee ${updated.feeVnd} VND, active=${updated.active}`,
+		);
+		return updated;
+	}
+
+	deleteDeliveryZone(
+		tenantId: string,
+		zoneId: string,
+		options: MerPlatformCallOptions = {},
+	): { id: string; deleted: true } {
+		const tenant = this.tenant(tenantId);
+		const existing = this.getDeliveryZone(tenant, zoneId);
+		this.store.deleteDeliveryZone(tenant, existing.id);
+		this.record(
+			tenant,
+			options,
+			"delivery-zone.deleted",
+			"delivery-zone",
+			existing.id,
+			`Delivery zone ${existing.code} deleted`,
+		);
+		return { id: existing.id, deleted: true };
+	}
+
+	private getDeliveryZone(tenant: string, zoneId: string): MerDeliveryZone {
+		const zone = this.store.getDeliveryZone(
+			tenant,
+			assertNonEmptyString(zoneId, "zoneId"),
+		);
+		if (!zone) {
+			throw new ApiError(
+				"DELIVERY_ZONE_NOT_FOUND",
+				"Delivery zone does not exist in this site",
+				404,
+				{ zoneId },
+			);
+		}
+		return zone;
+	}
+
+	private assertZoneCodeAvailable(
+		tenant: string,
+		code: string,
+		exceptId?: string,
+	): void {
+		const clash = this.store
+			.listDeliveryZones(tenant)
+			.some((zone) => zone.id !== exceptId && zone.code === code);
+		if (clash) {
+			throw new ApiError(
+				"DELIVERY_ZONE_CODE_EXISTS",
+				`A delivery zone with code ${code} already exists in this site`,
+				409,
+				{ code },
+			);
+		}
+	}
+
+	private parseDeliveryZone(
+		input: unknown,
+		validator: FieldValidator,
+		existing?: MerDeliveryZone,
+	): Omit<
+		MerDeliveryZone,
+		"id" | "tenantId" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt"
+	> {
+		if (!isRecord(input)) {
+			validator.add("zone", "INVALID_TYPE", "zone must be an object");
+			input = {};
+		}
+		const raw = input as Record<string, unknown>;
+		const allowed = [
+			"code", "name", "areas", "feeVnd", "minOrderVnd",
+			"freeAboveVnd", "active", "sortOrder", "actorId",
+		];
+		for (const key of Object.keys(raw)) {
+			if (DANGEROUS_KEYS.has(key) || !allowed.includes(key)) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not a delivery-zone field`);
+			}
+		}
+		const code = (
+			raw.code === undefined && existing
+				? existing.code
+				: this.text(validator, "code", raw.code, 80, true).toLowerCase()
+		);
+		if (code && !MER_PLATFORM_SLUG_PATTERN.test(code)) {
+			validator.add("code", "INVALID_SLUG", "code must be lowercase letters, digits and dashes");
+		}
+		const name =
+			raw.name === undefined && existing
+				? existing.name
+				: this.text(validator, "name", raw.name, 160, true);
+		// Areas arrive as a string list (admin builder) or one
+		// comma-separated text field; both normalize to keywords.
+		let areas: string[] = existing ? [...existing.areas] : [];
+		if (raw.areas !== undefined) {
+			const entries = Array.isArray(raw.areas)
+				? raw.areas
+				: typeof raw.areas === "string"
+					? raw.areas.split(/[,\n]/)
+					: null;
+			if (!entries) {
+				validator.add("areas", "INVALID_TYPE", "areas must be a list of area names");
+				areas = [];
+			} else {
+				areas = [];
+				entries.forEach((entry, index) => {
+					const value = this.text(validator, `areas[${index}]`, entry, 120);
+					if (value && !areas.some((a) => normalizeSearchText(a) === normalizeSearchText(value))) {
+						areas.push(value);
+					}
+				});
+				if (areas.length > 50) {
+					validator.add("areas", "TOO_MANY", "areas accepts at most 50 area names");
+				}
+			}
+		}
+		if (areas.length === 0) {
+			validator.add("areas", "REQUIRED", "areas must name at least one served area (district/ward/city)");
+		}
+		const money = (
+			field: string,
+			value: unknown,
+			fallback: number | undefined,
+			required: boolean,
+		): number | undefined => {
+			if (value === undefined || value === null || value === "") {
+				if (fallback !== undefined) return fallback;
+				if (required) validator.add(field, "REQUIRED", `${field} is required`);
+				return undefined;
+			}
+			const amount = typeof value === "string" ? Number(value) : value;
+			if (
+				typeof amount !== "number" ||
+				!Number.isInteger(amount) ||
+				amount < 0 ||
+				amount > 1_000_000_000
+			) {
+				validator.add(field, "INVALID_MONEY", `${field} must be a non-negative integer (VND)`);
+				return fallback;
+			}
+			return amount;
+		};
+		const feeVnd = money("feeVnd", raw.feeVnd, existing?.feeVnd, true) ?? 0;
+		const minOrderVnd = money("minOrderVnd", raw.minOrderVnd, existing?.minOrderVnd ?? 0, false) ?? 0;
+		const freeAboveVnd =
+			raw.freeAboveVnd === null
+				? undefined
+				: money("freeAboveVnd", raw.freeAboveVnd, existing?.freeAboveVnd, false);
+		if (freeAboveVnd !== undefined && freeAboveVnd > 0 && freeAboveVnd < minOrderVnd) {
+			validator.add("freeAboveVnd", "INVALID_RANGE", "freeAboveVnd must be at least minOrderVnd");
+		}
+		let active = existing?.active ?? true;
+		if (raw.active !== undefined) {
+			if (typeof raw.active !== "boolean") {
+				validator.add("active", "INVALID_TYPE", "active must be true or false");
+			} else {
+				active = raw.active;
+			}
+		}
+		let sortOrder = existing?.sortOrder ?? 0;
+		if (raw.sortOrder !== undefined) {
+			const value = typeof raw.sortOrder === "string" ? Number(raw.sortOrder) : raw.sortOrder;
+			if (typeof value !== "number" || !Number.isInteger(value) || value < -1000 || value > 1000) {
+				validator.add("sortOrder", "INVALID_NUMBER", "sortOrder must be an integer");
+			} else {
+				sortOrder = value;
+			}
+		}
+		return {
+			code,
+			name,
+			areas,
+			feeVnd,
+			minOrderVnd,
+			...(freeAboveVnd !== undefined && freeAboveVnd > 0 ? { freeAboveVnd } : {}),
+			active,
+			sortOrder,
+		};
+	}
+
+	/** Public zone list: active zones only, no tenant/internal fields. */
+	publicDeliveryZones(
+		siteKey: string,
+		meta: { ip?: string } = {},
+	): {
+		zones: {
+			code: string;
+			name: string;
+			areas: string[];
+			feeVnd: number;
+			minOrderVnd: number;
+			freeAboveVnd: number | null;
+		}[];
+		configured: boolean;
+	} {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "food-zones", 240);
+		const zones = this.listDeliveryZones(tenant, { active: "true" }).map(
+			(zone) => ({
+				code: zone.code,
+				name: zone.name,
+				areas: [...zone.areas],
+				feeVnd: zone.feeVnd,
+				minOrderVnd: zone.minOrderVnd,
+				freeAboveVnd: zone.freeAboveVnd ?? null,
+			}),
+		);
+		// configured=false is the honest empty state: the site has not
+		// published any delivery fee yet, so the cart must say MER
+		// confirms the fee instead of showing an invented number.
+		return { zones, configured: zones.length > 0 };
+	}
+
+	/**
+	 * Price a cart without placing the order. Line prices always come
+	 * from the published food-item records — a client-sent price is an
+	 * unknown-field error, never a discount.
+	 */
+	publicFoodQuote(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): MerFoodQuote {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "food-quote", 240);
+		const validator = new FieldValidator();
+		const cart = this.parseFoodCart(tenant, input, validator, false);
+		validator.throwIfInvalid();
+		return cart.quote;
+	}
+
+	/**
+	 * Place a food order from the public cart: multi-dish lines priced
+	 * server-side, delivery fee only from a configured zone (or an
+	 * explicit unconfigured flag), kitchen status pending, plus the
+	 * inbox submission + CRM lead every public form produces.
+	 */
+	publicCreateFoodOrder(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): MerFoodOrderPublicView {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(
+			tenant,
+			meta.ip ?? "unknown",
+			"food-order",
+			20,
+			10 * 60_000,
+		);
+		if (isRecord(input) && typeof input.website === "string" && input.website.trim() !== "") {
+			// Honeypot: fake success shape, nothing stored.
+			return {
+				code: "AV-000000",
+				status: "pending",
+				lines: [],
+				subtotalVnd: 0,
+				feeStatus: "unconfigured",
+				deliveryFeeVnd: null,
+				totalVnd: null,
+				deliveryZoneName: null,
+				preferredDate: "",
+				preferredTime: "",
+				createdAt: this.now(),
+			};
+		}
+		const validator = new FieldValidator();
+		const cart = this.parseFoodCart(tenant, input, validator, true);
+		validator.throwIfInvalid();
+		this.assertSubmissionRateLimit(tenant, meta.ip ?? "unknown", cart.customerPhone);
+		const now = this.now();
+		const order: MerFoodOrder = {
+			id: randomUUID(),
+			tenantId: tenant,
+			code: this.nextFoodOrderCode(tenant),
+			status: "pending",
+			lines: cart.quote.lines,
+			subtotalVnd: cart.quote.subtotalVnd,
+			...(cart.quote.deliveryZoneCode
+				? {
+						deliveryZoneCode: cart.quote.deliveryZoneCode,
+						deliveryZoneName: cart.quote.deliveryZoneName ?? undefined,
+					}
+				: {}),
+			feeStatus: cart.quote.feeStatus,
+			deliveryFeeVnd: cart.quote.deliveryFeeVnd,
+			totalVnd: cart.quote.totalVnd,
+			customerName: cart.customerName,
+			customerPhone: cart.customerPhone,
+			deliveryAddress: cart.deliveryAddress,
+			deliveryArea: cart.deliveryArea,
+			note: cart.note,
+			preferredDate: cart.preferredDate,
+			preferredTime: cart.preferredTime,
+			locale: cart.locale,
+			history: [{ at: now, to: "pending" }],
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertFoodOrder(order);
+		// Inbox + CRM, same downstream every public form gets. A CRM
+		// failure never fails the customer's order.
+		const lineSummary = order.lines
+			.map((line) => `${line.quantity} x ${line.title}`)
+			.join(", ")
+			.slice(0, 900);
+		const submission: MerPlatformSubmission = {
+			id: randomUUID(),
+			tenantId: tenant,
+			kind: "order",
+			name: order.customerName,
+			phone: order.customerPhone,
+			email: "",
+			subject: `Đặt món Ăn Vặt ${order.code}`,
+			message: [
+				lineSummary,
+				`Giao: ${order.deliveryAddress}${order.deliveryArea ? ` (${order.deliveryArea})` : ""}`,
+				order.feeStatus === "unconfigured"
+					? "Phí giao chưa cấu hình — báo khách khi xác nhận."
+					: `Phí giao: ${order.deliveryFeeVnd} VND (${order.deliveryZoneName ?? ""})`,
+				order.note ? `Ghi chú: ${order.note}` : "",
+			]
+				.filter(Boolean)
+				.join("\n")
+				.slice(0, 5_000),
+			preferredDate: order.preferredDate,
+			preferredTime: order.preferredTime,
+			channel: "web",
+			sourcePath: "/mer-market/an-vat",
+			locale: order.locale,
+			payload: {
+				pillar: "mer-an-vat",
+				foodOrderCode: order.code,
+				foodOrderId: order.id,
+				subtotalVnd: order.subtotalVnd,
+				feeStatus: order.feeStatus,
+				deliveryFeeVnd: order.deliveryFeeVnd,
+				totalVnd: order.totalVnd,
+			},
+			pillar: "market",
+			status: "new",
+			note: "",
+			history: [{ at: now, action: "created", to: "new" }],
+			createdAt: now,
+			updatedAt: now,
+		};
+		this.store.insertSubmission(submission);
+		order.submissionId = submission.id;
+		if (this.deps.crm) {
+			try {
+				const lead = this.deps.crm.captureLead(tenant, {
+					submissionId: submission.id,
+					kind: "order",
+					pillar: "market",
+					sourcePath: "/mer-market/an-vat",
+					channel: "web",
+					name: order.customerName,
+					phone: order.customerPhone,
+					subject: submission.subject,
+					message: submission.message,
+				});
+				order.crmLeadId = lead.id;
+				order.crmCustomerId = lead.customerId;
+				submission.crmLeadId = lead.id;
+				submission.crmCustomerId = lead.customerId;
+				this.store.updateSubmission(submission);
+			} catch {
+				// Order + inbox are stored; CRM capture is best-effort.
+			}
+		}
+		this.store.updateFoodOrder(order);
+		this.record(
+			tenant,
+			{},
+			"food-order.created",
+			"food-order",
+			order.id,
+			`Food order ${order.code} from ${order.customerName} (${order.customerPhone}), subtotal ${order.subtotalVnd} VND, fee ${order.feeStatus}`,
+		);
+		return this.foodOrderPublicView(order);
+	}
+
+	/** Customer tracking by code + phone; both must match. */
+	publicTrackFoodOrder(
+		siteKey: string,
+		input: unknown,
+		meta: { ip?: string } = {},
+	): MerFoodOrderPublicView & {
+		timeline: { status: MerFoodOrderStatus; at: number; note: string | null }[];
+		cancelReason: string | null;
+	} {
+		const tenant = this.resolvePublishedTenant(siteKey);
+		this.assertPublicRateLimit(
+			tenant,
+			meta.ip ?? "unknown",
+			"food-order-track",
+			30,
+			10 * 60_000,
+		);
+		const body = isRecord(input) ? input : {};
+		const code =
+			typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+		const phone = this.normalizeVnPhone(
+			typeof body.phone === "string" ? body.phone : "",
+		);
+		const order =
+			code && phone
+				? this.store
+						.listFoodOrders(tenant)
+						.find(
+							(row) => row.code === code && row.customerPhone === phone,
+						)
+				: undefined;
+		if (!order) {
+			throw new ApiError(
+				"FOOD_ORDER_NOT_FOUND",
+				"Food order not found for this code and phone",
+				404,
+				{},
+			);
+		}
+		return {
+			...this.foodOrderPublicView(order),
+			timeline: order.history.map((entry) => ({
+				status: entry.to,
+				at: entry.at,
+				note: entry.note ?? null,
+			})),
+			cancelReason: order.cancelReason ?? null,
+		};
+	}
+
+	/** Admin kitchen board: newest first, accent-insensitive search. */
+	listFoodOrders(
+		tenantId: string,
+		query: {
+			status?: string;
+			search?: string;
+			page?: unknown;
+			pageSize?: unknown;
+		} = {},
+	): PaginatedResult<MerFoodOrder> {
+		const tenant = this.tenant(tenantId);
+		if (
+			query.status !== undefined &&
+			query.status !== "" &&
+			!MER_FOOD_ORDER_STATUSES.includes(query.status as MerFoodOrderStatus)
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				`status must be one of: ${MER_FOOD_ORDER_STATUSES.join(", ")}`,
+				400,
+				{
+					fields: [
+						{
+							field: "status",
+							code: "INVALID_ENUM",
+							message: `status must be one of: ${MER_FOOD_ORDER_STATUSES.join(", ")}`,
+						},
+					],
+				},
+			);
+		}
+		const filtered = this.store
+			.listFoodOrders(tenant)
+			.filter(
+				(order) =>
+					(!query.status || order.status === query.status) &&
+					matchesSearch(
+						query.search,
+						order.code,
+						order.customerName,
+						order.customerPhone,
+						order.deliveryAddress,
+						order.deliveryArea,
+						order.lines.map((line) => line.title).join(" "),
+					),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+		const page = parsePageQuery(query);
+		return paginate(
+			filtered.slice((page.page - 1) * page.pageSize, page.page * page.pageSize),
+			filtered.length,
+			page,
+		);
+	}
+
+	getFoodOrder(tenantId: string, orderId: string): MerFoodOrder {
+		const tenant = this.tenant(tenantId);
+		const order = this.store.getFoodOrder(
+			tenant,
+			assertNonEmptyString(orderId, "orderId"),
+		);
+		if (!order) {
+			throw new ApiError(
+				"FOOD_ORDER_NOT_FOUND",
+				"Food order does not exist in this site",
+				404,
+				{ orderId },
+			);
+		}
+		return order;
+	}
+
+	/**
+	 * Kitchen transition. Cancelling requires a reason the customer
+	 * can see in tracking. Confirming an order whose fee was
+	 * unconfigured may carry the real deliveryFeeVnd MER agreed with
+	 * the customer — that is the moment the total becomes real.
+	 */
+	transitionFoodOrder(
+		tenantId: string,
+		orderId: string,
+		input: unknown,
+		options: MerPlatformCallOptions = {},
+	): MerFoodOrder {
+		const tenant = this.tenant(tenantId);
+		const order = this.getFoodOrder(tenant, orderId);
+		const raw = isRecord(input) ? input : {};
+		const validator = new FieldValidator();
+		const allowed = ["to", "note", "reason", "deliveryFeeVnd", "actorId"];
+		for (const key of Object.keys(raw)) {
+			if (DANGEROUS_KEYS.has(key) || !allowed.includes(key)) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not a food-order transition field`);
+			}
+		}
+		const to = raw.to as MerFoodOrderStatus;
+		if (!MER_FOOD_ORDER_STATUSES.includes(to)) {
+			validator.add(
+				"to",
+				"INVALID_ENUM",
+				`to must be one of: ${MER_FOOD_ORDER_STATUSES.join(", ")}`,
+			);
+		}
+		const note = this.text(validator, "note", raw.note, 1_000);
+		const reason = this.text(validator, "reason", raw.reason, 1_000);
+		let deliveryFeeVnd: number | undefined;
+		if (raw.deliveryFeeVnd !== undefined && raw.deliveryFeeVnd !== null && raw.deliveryFeeVnd !== "") {
+			const amount =
+				typeof raw.deliveryFeeVnd === "string"
+					? Number(raw.deliveryFeeVnd)
+					: raw.deliveryFeeVnd;
+			if (
+				typeof amount !== "number" ||
+				!Number.isInteger(amount) ||
+				amount < 0 ||
+				amount > 1_000_000_000
+			) {
+				validator.add("deliveryFeeVnd", "INVALID_MONEY", "deliveryFeeVnd must be a non-negative integer (VND)");
+			} else {
+				deliveryFeeVnd = amount;
+			}
+		}
+		if (to === "cancelled" && !reason && !note) {
+			validator.add("reason", "REQUIRED", "reason is required when cancelling a food order");
+		}
+		validator.throwIfInvalid();
+		if (!MER_FOOD_ORDER_TRANSITIONS[order.status].includes(to)) {
+			throw new ApiError(
+				"INVALID_TRANSITION",
+				`Cannot move a ${order.status} food order to ${to}`,
+				409,
+				{ from: order.status, to, allowed: MER_FOOD_ORDER_TRANSITIONS[order.status] },
+			);
+		}
+		const now = this.now();
+		const updated: MerFoodOrder = {
+			...order,
+			status: to,
+			...(to === "cancelled" ? { cancelReason: reason || note } : {}),
+			...(deliveryFeeVnd !== undefined
+				? {
+						deliveryFeeVnd,
+						feeStatus: (deliveryFeeVnd === 0 ? "free" : "configured") as MerDeliveryFeeStatus,
+						totalVnd: order.subtotalVnd + deliveryFeeVnd,
+					}
+				: {}),
+			history: [
+				...order.history,
+				{
+					at: now,
+					from: order.status,
+					to,
+					...((reason || note) ? { note: reason || note } : {}),
+					actorId: options.actorId,
+				},
+			].slice(-100),
+			updatedAt: now,
+		};
+		this.store.updateFoodOrder(updated);
+		this.record(
+			tenant,
+			options,
+			"food-order.transition",
+			"food-order",
+			updated.id,
+			`Food order ${updated.code}: ${order.status} -> ${to}`,
+		);
+		return updated;
+	}
+
+	private foodOrderPublicView(order: MerFoodOrder): MerFoodOrderPublicView {
+		return {
+			code: order.code,
+			status: order.status,
+			lines: order.lines.map((line) => ({ ...line })),
+			subtotalVnd: order.subtotalVnd,
+			feeStatus: order.feeStatus,
+			deliveryFeeVnd: order.deliveryFeeVnd,
+			totalVnd: order.totalVnd,
+			deliveryZoneName: order.deliveryZoneName ?? null,
+			preferredDate: order.preferredDate,
+			preferredTime: order.preferredTime,
+			createdAt: order.createdAt,
+		};
+	}
+
+	private nextFoodOrderCode(tenant: string): string {
+		const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+		const taken = new Set(
+			this.store.listFoodOrders(tenant).map((order) => order.code),
+		);
+		for (let attempt = 0; attempt < 50; attempt += 1) {
+			const hex = randomUUID().replace(/-/g, "");
+			let suffix = "";
+			for (let i = 0; i < 6; i += 1) {
+				suffix += alphabet[parseInt(hex.slice(i * 2, i * 2 + 2), 16) % alphabet.length];
+			}
+			const code = `AV-${suffix}`;
+			if (!taken.has(code)) return code;
+		}
+		return `AV-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+	}
+
+	private normalizeVnPhone(value: string): string {
+		const compact = value.replace(/[\s.()-]/g, "");
+		if (compact.startsWith("+84")) return `0${compact.slice(3)}`;
+		if (compact.startsWith("84") && compact.length === 11) {
+			return `0${compact.slice(2)}`;
+		}
+		return compact;
+	}
+
+	/**
+	 * Shared cart parsing for quote + order. Every field error is
+	 * collected (lines, customer, zone, minimum) so the form can show
+	 * them all at once. Prices resolve from published food-items.
+	 */
+	private parseFoodCart(
+		tenant: string,
+		input: unknown,
+		validator: FieldValidator,
+		requireCustomer: boolean,
+	): {
+		quote: MerFoodQuote;
+		customerName: string;
+		customerPhone: string;
+		deliveryAddress: string;
+		deliveryArea: string;
+		note: string;
+		preferredDate: string;
+		preferredTime: string;
+		locale: MerPlatformLocale;
+	} {
+		if (!isRecord(input)) {
+			validator.add("order", "INVALID_TYPE", "order must be an object");
+			input = {};
+		}
+		const raw = input as Record<string, unknown>;
+		const allowed = [
+			"lines", "zoneCode", "deliveryArea", "name", "phone",
+			"address", "note", "preferredDate", "preferredTime",
+			"locale", "website",
+		];
+		for (const key of Object.keys(raw)) {
+			if (DANGEROUS_KEYS.has(key) || !allowed.includes(key)) {
+				validator.add(key, "UNKNOWN_FIELD", `${key} is not a food-order field`);
+			}
+		}
+		const locale = (raw.locale ?? "vi") as MerPlatformLocale;
+		if (!MER_PLATFORM_LOCALES.includes(locale)) {
+			validator.add("locale", "INVALID_ENUM", "locale must be vi or en");
+		}
+		// ── Lines ──────────────────────────────────────────────────
+		const menu = this.store
+			.listItems(tenant)
+			.filter((item) => item.kind === "food-item" && item.status === "published");
+		const bySlug = new Map<string, MerPlatformItem>();
+		for (const item of menu) {
+			const current = bySlug.get(item.slug);
+			if (!current || item.locale === locale) bySlug.set(item.slug, item);
+		}
+		const merged = new Map<string, { quantity: number; note: string; index: number }>();
+		if (!Array.isArray(raw.lines) || raw.lines.length === 0) {
+			validator.add("lines", "REQUIRED", "lines must contain at least one dish");
+		} else if (raw.lines.length > 50) {
+			validator.add("lines", "TOO_MANY", "lines accepts at most 50 dishes");
+		} else {
+			raw.lines.forEach((entry, index) => {
+				if (!isRecord(entry)) {
+					validator.add(`lines[${index}]`, "INVALID_TYPE", `lines[${index}] must be an object`);
+					return;
+				}
+				for (const key of Object.keys(entry)) {
+					if (!["slug", "quantity", "note"].includes(key)) {
+						validator.add(
+							`lines[${index}].${key}`,
+							"UNKNOWN_FIELD",
+							`lines[${index}].${key} is not a cart-line field (prices come from the menu)`,
+						);
+					}
+				}
+				const slug = this.text(validator, `lines[${index}].slug`, entry.slug, 160, true).toLowerCase();
+				const quantityRaw =
+					typeof entry.quantity === "string" ? Number(entry.quantity) : entry.quantity;
+				let quantity = 0;
+				if (
+					typeof quantityRaw !== "number" ||
+					!Number.isInteger(quantityRaw) ||
+					quantityRaw < 1 ||
+					quantityRaw > 99
+				) {
+					validator.add(`lines[${index}].quantity`, "INVALID_QUANTITY", `lines[${index}].quantity must be an integer from 1 to 99`);
+				} else {
+					quantity = quantityRaw;
+				}
+				const note = this.text(validator, `lines[${index}].note`, entry.note, 300);
+				if (!slug) return;
+				const item = bySlug.get(slug);
+				if (!item) {
+					validator.add(`lines[${index}].slug`, "DISH_NOT_FOUND", `Dish ${slug} is not on the published menu`);
+					return;
+				}
+				if (item.data.available === false) {
+					validator.add(`lines[${index}].slug`, "DISH_UNAVAILABLE", `${item.title} is temporarily unavailable`);
+					return;
+				}
+				const price = item.data.priceVnd;
+				if (typeof price !== "number" || !Number.isInteger(price) || price <= 0) {
+					validator.add(`lines[${index}].slug`, "DISH_NO_PRICE", `${item.title} has no published price yet; order it via Zalo so MER can quote it`);
+					return;
+				}
+				if (quantity === 0) return;
+				const current = merged.get(slug);
+				if (current) {
+					current.quantity += quantity;
+					if (current.quantity > 99) {
+						validator.add(`lines[${index}].quantity`, "INVALID_QUANTITY", `total quantity for ${slug} must be at most 99`);
+						current.quantity = 99;
+					}
+					if (note && !current.note) current.note = note;
+				} else {
+					merged.set(slug, { quantity, note, index });
+				}
+			});
+		}
+		const lines: MerFoodOrderLine[] = [...merged.entries()].map(([slug, entry]) => {
+			const item = bySlug.get(slug)!;
+			const unitPriceVnd = item.data.priceVnd as number;
+			return {
+				slug,
+				title: item.title,
+				unit: typeof item.data.unit === "string" ? item.data.unit : "",
+				unitPriceVnd,
+				quantity: entry.quantity,
+				lineTotalVnd: unitPriceVnd * entry.quantity,
+				note: entry.note,
+			};
+		});
+		const subtotalVnd = lines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
+		// ── Customer (order only; quote may skip) ──────────────────
+		const customerName = this.text(validator, "name", raw.name, 120, requireCustomer);
+		if (customerName && customerName.length < 2) {
+			validator.add("name", "TOO_SHORT", "name must be at least 2 characters");
+		}
+		const phoneRaw = this.text(validator, "phone", raw.phone, 32, requireCustomer);
+		const customerPhone = this.normalizeVnPhone(phoneRaw);
+		if (phoneRaw && !/^0[35789]\d{8}$/.test(customerPhone)) {
+			validator.add("phone", "INVALID_PHONE", "phone must be a Vietnamese mobile number");
+		}
+		const deliveryAddress = this.text(validator, "address", raw.address, 500, requireCustomer);
+		const deliveryArea = this.text(validator, "deliveryArea", raw.deliveryArea, 200);
+		const note = this.text(validator, "note", raw.note, 1_000);
+		const preferredDate = this.text(validator, "preferredDate", raw.preferredDate, 10);
+		if (preferredDate) {
+			const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(preferredDate);
+			const parsed = match
+				? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+				: Number.NaN;
+			const roundTrip = Number.isNaN(parsed)
+				? ""
+				: new Date(parsed).toISOString().slice(0, 10);
+			const today = new Date(this.now()).toISOString().slice(0, 10);
+			const horizon = new Date(this.now() + 366 * 86_400_000).toISOString().slice(0, 10);
+			if (!match || roundTrip !== preferredDate || preferredDate < today || preferredDate > horizon) {
+				validator.add("preferredDate", "INVALID_DATE", "preferredDate must be a real date from today within the next year (YYYY-MM-DD)");
+			}
+		}
+		const preferredTime = this.text(validator, "preferredTime", raw.preferredTime, 5);
+		if (preferredTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(preferredTime)) {
+			validator.add("preferredTime", "INVALID_TIME", "preferredTime must be HH:MM (24h)");
+		}
+		// ── Delivery zone / fee ────────────────────────────────────
+		const zones = this.listDeliveryZones(tenant, { active: "true" });
+		const zoneCode = this.text(validator, "zoneCode", raw.zoneCode, 80).toLowerCase();
+		let zone: MerDeliveryZone | undefined;
+		if (zoneCode) {
+			zone = zones.find((row) => row.code === zoneCode);
+			if (!zone) {
+				validator.add("zoneCode", "DELIVERY_ZONE_NOT_FOUND", `Delivery zone ${zoneCode} is not configured or not active`);
+			}
+		} else {
+			const haystack = normalizeSearchText(`${deliveryArea} ${deliveryAddress}`);
+			if (haystack) {
+				zone = zones.find((row) =>
+					row.areas.some((area) => {
+						const needle = normalizeSearchText(area);
+						return needle !== "" && haystack.includes(needle);
+					}),
+				);
+			}
+		}
+		let feeStatus: MerDeliveryFeeStatus = "unconfigured";
+		let deliveryFeeVnd: number | null = null;
+		if (zone) {
+			if (subtotalVnd > 0 && subtotalVnd < zone.minOrderVnd) {
+				validator.add(
+					"lines",
+					"MIN_ORDER_NOT_MET",
+					`Minimum order for ${zone.name} is ${zone.minOrderVnd} VND`,
+				);
+			}
+			if (zone.freeAboveVnd !== undefined && subtotalVnd >= zone.freeAboveVnd) {
+				feeStatus = "free";
+				deliveryFeeVnd = 0;
+			} else if (zone.feeVnd === 0) {
+				feeStatus = "free";
+				deliveryFeeVnd = 0;
+			} else {
+				feeStatus = "configured";
+				deliveryFeeVnd = zone.feeVnd;
+			}
+		}
+		return {
+			quote: {
+				lines,
+				subtotalVnd,
+				feeStatus,
+				deliveryFeeVnd,
+				totalVnd: deliveryFeeVnd === null ? null : subtotalVnd + deliveryFeeVnd,
+				deliveryZoneCode: zone?.code ?? null,
+				deliveryZoneName: zone?.name ?? null,
+				zoneConfigured: zones.length > 0,
+			},
+			customerName,
+			customerPhone,
+			deliveryAddress,
+			deliveryArea,
+			note,
+			preferredDate,
+			preferredTime,
+			locale: MER_PLATFORM_LOCALES.includes(locale) ? locale : "vi",
+		};
+	}
+
 	// ── Internals ──────────────────────────────────────────────────
 
 	private tenant(tenantId: string): string {
@@ -2868,7 +3994,7 @@ export class MerPlatformService {
 		tenant: string,
 		options: MerPlatformCallOptions,
 		action: string,
-		objectType: "settings" | "item" | "submission" | "media",
+		objectType: "settings" | "item" | "submission" | "media" | "food-order" | "delivery-zone",
 		objectId: string,
 		summary: string,
 	): void {

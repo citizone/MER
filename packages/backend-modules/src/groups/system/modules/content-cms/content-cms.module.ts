@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
+import { CatalogModule } from "../../../ecommerce/modules/catalog/catalog.module";
 import { InMemoryContentCmsStore } from "./application/content-cms-store";
 import { ContentCmsService } from "./application/content-cms.service";
 import { ContentCmsController } from "./presentation/http/content-cms.controller";
@@ -12,7 +13,7 @@ import { ContentCmsController } from "./presentation/http/content-cms.controller
  * through the snapshot registry so content survives API restarts.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [AuditActivityModule, CatalogModule],
 	controllers: [ContentCmsController],
 	providers: [
 		{

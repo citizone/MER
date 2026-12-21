@@ -12,6 +12,8 @@ import { CommercePromotionsService } from "../commerce-promotions/application/co
 import { CommerceShippingTaxModule } from "../commerce-shipping-tax/commerce-shipping-tax.module";
 import { CommerceShippingTaxService } from "../commerce-shipping-tax/application/commerce-shipping-tax.service";
 import { CatalogModule } from "../catalog/catalog.module";
+import { NotificationsModule } from "../../../system/modules/notifications/notifications.module";
+import { NotificationsService } from "../../../system/modules/notifications/application/notifications.service";
 import { ManageProducts } from "../catalog/application/manage-products";
 import { ProductSeoModule } from "../product-seo/product-seo.module";
 import { InMemoryPublishedProductStore } from "../product-seo/domain/published-product";
@@ -36,6 +38,7 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 		CommerceShippingTaxModule,
 		CatalogModule,
 		ProductSeoModule,
+		NotificationsModule,
 	],
 	controllers: [CommerceCheckoutController],
 	providers: [
@@ -59,6 +62,7 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 				CommerceShippingTaxService,
 				ManageProducts,
 				InMemoryPublishedProductStore,
+				NotificationsService,
 			],
 			useFactory: (
 				store: InMemoryCommerceCheckoutStore,
@@ -70,6 +74,7 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 				shippingTax: CommerceShippingTaxService,
 				catalog: ManageProducts,
 				published: InMemoryPublishedProductStore,
+				notify: NotificationsService,
 			) =>
 				new CommerceCheckoutService(store, {
 					audit,
@@ -78,6 +83,7 @@ import { CommerceCheckoutController } from "./presentation/http/commerce-checkou
 					transactions,
 					promotions,
 					shippingTax,
+					notify,
 					priceAuthority: new CatalogPriceAuthority({
 						catalog,
 						published,

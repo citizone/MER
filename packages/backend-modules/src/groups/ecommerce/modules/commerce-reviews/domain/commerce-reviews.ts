@@ -54,6 +54,9 @@ export interface WishlistItem {
 	tenantId: string;
 	customerKey: string;
 	productId: string;
+	/** Public permalink slug snapshot (storefront link). */
+	slug?: string | null;
+	imageUrl?: string | null;
 	productName: string | null;
 	priceVnd: number | null;
 	createdAt: number;
@@ -64,6 +67,9 @@ export interface CompareItem {
 	tenantId: string;
 	customerKey: string;
 	productId: string;
+	/** Public permalink slug snapshot (storefront link). */
+	slug?: string | null;
+	imageUrl?: string | null;
 	productName: string | null;
 	priceVnd: number | null;
 	createdAt: number;

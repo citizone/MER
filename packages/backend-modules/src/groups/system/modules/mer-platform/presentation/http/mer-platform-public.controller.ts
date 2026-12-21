@@ -1,9 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
+	Headers,
 	Inject,
 	Param,
+	Patch,
 	Post,
 	Query,
 	Req,
@@ -76,7 +79,9 @@ export class MerPlatformPublicController {
 		// req.ip already honours X-Forwarded-For only when the API's
 		// trust-proxy setting is on; never parse the header by hand.
 		const ip = req.ip ?? req.socket?.remoteAddress ?? "unknown";
-		return { data: this.platform.submitPublic(siteKey, body ?? {}, { ip }) };
+		return {
+			data: this.platform.submitPublic(siteKey, body ?? {}, { ip }),
+		};
 	}
 
 	@Get("media/:mediaId")
@@ -302,6 +307,437 @@ export class MerPlatformPublicController {
 		};
 	}
 
+	// ── TECH-P0-2112: MER Tech public commerce ─────────────────────
+	// Server cart / checkout / reviews / wishlist / compare, scoped
+	// by the published site key only. Guest ownership tokens travel
+	// in headers (x-cart-token / x-checkout-token / x-guest-token),
+	// never in URLs. Prices, shipping, tax and discounts are all
+	// server-computed; the client sends slug + quantity + details.
+
+	@Post("tech/cart")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techCreateCart(
+		@Param("siteKey") siteKey: string,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.createCart(siteKey, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	@Get("tech/cart/:cartId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techGetCart(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.getCart(siteKey, cartId, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/cart/:cartId/items")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techAddCartItem(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.addCartItem(siteKey, cartId, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Patch("tech/cart/:cartId/items/:itemId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techUpdateCartItem(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Param("itemId") itemId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.updateCartItem(siteKey, cartId, itemId, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Delete("tech/cart/:cartId/items/:itemId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techRemoveCartItem(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Param("itemId") itemId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.removeCartItem(siteKey, cartId, itemId, token, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/cart/:cartId/clear")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techClearCart(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.clearCart(siteKey, cartId, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/cart/:cartId/coupon")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techApplyCoupon(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.applyCoupon(siteKey, cartId, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Delete("tech/cart/:cartId/coupon")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techRemoveCoupon(
+		@Param("siteKey") siteKey: string,
+		@Param("cartId") cartId: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.removeCoupon(siteKey, cartId, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/checkout/quote")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techCheckoutQuote(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.quoteCheckout(siteKey, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/checkout")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techCreateCheckout(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-cart-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.createCheckout(siteKey, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Get("tech/checkout/:sessionId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techGetCheckout(
+		@Param("siteKey") siteKey: string,
+		@Param("sessionId") sessionId: string,
+		@Headers("x-checkout-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.getCheckout(siteKey, sessionId, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Patch("tech/checkout/:sessionId")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techUpdateCheckout(
+		@Param("siteKey") siteKey: string,
+		@Param("sessionId") sessionId: string,
+		@Headers("x-checkout-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.updateCheckout(siteKey, sessionId, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/checkout/:sessionId/place-order")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techPlaceOrder(
+		@Param("siteKey") siteKey: string,
+		@Param("sessionId") sessionId: string,
+		@Headers("x-checkout-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.placeOrder(siteKey, sessionId, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/checkout/:sessionId/cancel")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techCancelCheckout(
+		@Param("siteKey") siteKey: string,
+		@Param("sessionId") sessionId: string,
+		@Headers("x-checkout-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform
+				.techCommerce()
+				.cancelCheckout(siteKey, sessionId, token, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Get("tech/products/:slug/reviews")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techListReviews(
+		@Param("siteKey") siteKey: string,
+		@Param("slug") slug: string,
+		@Query("page") page: string | undefined,
+		@Query("pageSize") pageSize: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.listReviews(
+					siteKey,
+					slug,
+					{ page, pageSize },
+					{ ip: this.ip(req) },
+				),
+		};
+	}
+
+	@Post("tech/products/:slug/reviews")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techCreateReview(
+		@Param("siteKey") siteKey: string,
+		@Param("slug") slug: string,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.createReview(siteKey, slug, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	@Get("tech/wishlist")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techListWishlist(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.listWishlist(siteKey, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/wishlist")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techAddWishlist(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.addWishlist(siteKey, token, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/wishlist/remove")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techRemoveWishlist(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.removeWishlist(siteKey, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/wishlist/move-to-cart")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techMoveWishlistToCart(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") guestToken: string | undefined,
+		@Headers("x-cart-token") cartToken: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.moveWishlistToCart(
+					siteKey,
+					guestToken,
+					cartToken,
+					body ?? {},
+					{
+						ip: this.ip(req),
+					},
+				),
+		};
+	}
+
+	@Get("tech/compare")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techListCompare(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.listCompare(siteKey, token, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/compare")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techAddCompare(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.addCompare(siteKey, token, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	@Post("tech/compare/remove")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techRemoveCompare(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.removeCompare(siteKey, token, body ?? {}, {
+					ip: this.ip(req),
+				}),
+		};
+	}
+
+	@Post("tech/compare/clear")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async techClearCompare(
+		@Param("siteKey") siteKey: string,
+		@Headers("x-guest-token") token: string | undefined,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: await this.platform
+				.techCommerce()
+				.clearCompare(siteKey, token, { ip: this.ip(req) }),
+		};
+	}
+
 	/** Dynamic sitemap slugs (tech/food/classified/articles). */
 	@Get("sitemap-slugs")
 	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
@@ -314,6 +750,63 @@ export class MerPlatformPublicController {
 			data: await this.platform.publicSitemapSlugs(siteKey, {
 				ip: this.ip(req),
 			}),
+		};
+	}
+
+	// ── MARK3: MER Ăn Vặt cart / kitchen tracking ──────────────────
+
+	/** Active delivery zones with real admin-configured fees. */
+	@Get("food/delivery-zones")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async foodDeliveryZones(
+		@Param("siteKey") siteKey: string,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform.publicDeliveryZones(siteKey, { ip: this.ip(req) }),
+		};
+	}
+
+	/** Price a multi-dish cart; fee is null when no zone is configured. */
+	@Post("food/quote")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async foodQuote(
+		@Param("siteKey") siteKey: string,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform.publicFoodQuote(siteKey, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	/** Place a food order (pending kitchen confirmation). */
+	@Post("food/orders")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async createFoodOrder(
+		@Param("siteKey") siteKey: string,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform.publicCreateFoodOrder(siteKey, body ?? {}, { ip: this.ip(req) }),
+		};
+	}
+
+	/** Track a food order by code + phone (POST: phone stays out of logs). */
+	@Post("food/orders/track")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async trackFoodOrder(
+		@Param("siteKey") siteKey: string,
+		@Body() body: unknown,
+		@Req() req: PublicRequest,
+	) {
+		return {
+			data: this.platform.publicTrackFoodOrder(siteKey, body ?? {}, { ip: this.ip(req) }),
 		};
 	}
 }

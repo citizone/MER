@@ -11,6 +11,8 @@ export type {
 	CreateReportInput,
 	ListListingsQuery,
 	ListReportsQuery,
+	PosterSummary,
+	UpdateListingInput,
 } from "./application/classifieds.service";
 export { InMemoryClassifiedsStore } from "./application/classifieds-store";
 export type { ClassifiedsStore } from "./application/classifieds-store";

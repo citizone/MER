@@ -56,6 +56,8 @@ export interface OrderItem {
 	productId: string;
 	variantId?: string;
 	sku: string;
+	/** Public permalink slug snapshot (storefront link); display only. */
+	slug?: string;
 	name: string;
 	unitPriceVnd: number;
 	quantity: number;

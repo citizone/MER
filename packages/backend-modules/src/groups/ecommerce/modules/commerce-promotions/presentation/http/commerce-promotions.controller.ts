@@ -21,6 +21,8 @@ import type {
 	ValidateCouponInput,
 } from "../../application/commerce-promotions.service";
 import { COMMERCE_PROMOTIONS_PERMISSION } from "./permission";
+import { ManageProducts } from "../../../catalog/application/manage-products";
+import { validateCatalogRefs } from "../../../../shared/catalog-ref-validation";
 
 type WithActor<T> = T & { actorId?: string };
 
@@ -36,7 +38,52 @@ export class CommercePromotionsController {
 	constructor(
 		@Inject(CommercePromotionsService)
 		private readonly promotions: CommercePromotionsService,
+		@Inject(ManageProducts)
+		private readonly catalog: ManageProducts,
 	) {}
+
+	/**
+	 * Picker refs must exist in this tenant's catalog (Platform P0):
+	 * promotion scope product/category/brand/variant refs and the
+	 * flash-sale product are re-validated server-side.
+	 */
+	private async validateScopeRefs(
+		orgId: string,
+		scope: PromotionInput["scope"] | undefined,
+	): Promise<void> {
+		if (!scope || scope.type === "all" || !Array.isArray(scope.refs)) return;
+		const refs = scope.refs.filter(
+			(ref): ref is string => typeof ref === "string" && ref.trim().length > 0,
+		);
+		if (refs.length === 0) return;
+		await validateCatalogRefs(this.catalog, orgId, {
+			productIds: scope.type === "product" ? refs : undefined,
+			categorySlugs: scope.type === "category" ? refs : undefined,
+			brandSlugs: scope.type === "brand" ? refs : undefined,
+			variantSkus: scope.type === "variant" ? refs : undefined,
+		});
+	}
+
+	private async validateFlashProduct(
+		orgId: string,
+		productId: unknown,
+		variantSku: unknown,
+	): Promise<void> {
+		if (typeof productId === "string" && productId.trim())
+			await validateCatalogRefs(
+				this.catalog,
+				orgId,
+				{ productIds: [productId.trim()] },
+				"productId",
+			);
+		if (typeof variantSku === "string" && variantSku.trim())
+			await validateCatalogRefs(
+				this.catalog,
+				orgId,
+				{ variantSkus: [variantSku.trim()] },
+				"variantSku",
+			);
+	}
 
 	@Get("dashboard")
 	@SetMetadata(COMMERCE_PROMOTIONS_PERMISSION, "commerce-promotions.read")
@@ -166,6 +213,7 @@ export class CommercePromotionsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: WithActor<PromotionInput>,
 	) {
+		await this.validateScopeRefs(orgId, body?.scope);
 		return {
 			data: this.promotions.createPromotion(
 				orgId,
@@ -202,6 +250,7 @@ export class CommercePromotionsController {
 		@Param("id") id: string,
 		@Body() body: WithActor<Partial<PromotionInput>>,
 	) {
+		await this.validateScopeRefs(orgId, body?.scope);
 		return {
 			data: this.promotions.updatePromotion(orgId, id, body ?? {}, {
 				actorId: body?.actorId,
@@ -226,10 +275,19 @@ export class CommercePromotionsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: WithActor<FlashSaleInput>,
 	) {
+		await this.validateFlashProduct(orgId, body?.productId, body?.variantSku);
+		// Picker sends only the catalog id; display name comes from the
+		// catalog record, never free text.
+		const input = { ...(body ?? ({} as FlashSaleInput)) };
+		if (!input.productName && typeof input.productId === "string") {
+			input.productName = (
+				await this.catalog.get(orgId, input.productId.trim())
+			).name;
+		}
 		return {
 			data: this.promotions.createFlashSale(
 				orgId,
-				body ?? ({} as FlashSaleInput),
+				input,
 				{
 					actorId: body?.actorId,
 				},
@@ -265,6 +323,7 @@ export class CommercePromotionsController {
 		@Param("id") id: string,
 		@Body() body: WithActor<Partial<FlashSaleInput>>,
 	) {
+		await this.validateFlashProduct(orgId, body?.productId, body?.variantSku);
 		return {
 			data: this.promotions.updateFlashSale(orgId, id, body ?? {}, {
 				actorId: body?.actorId,

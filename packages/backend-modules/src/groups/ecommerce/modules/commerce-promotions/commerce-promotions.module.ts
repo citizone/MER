@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
+import { CatalogModule } from "../catalog/catalog.module";
 import { InMemoryCommercePromotionsStore } from "./application/commerce-promotions-store";
 import { CommercePromotionsService } from "./application/commerce-promotions.service";
 import { CommercePromotionsController } from "./presentation/http/commerce-promotions.controller";
@@ -12,7 +13,7 @@ import { CommercePromotionsController } from "./presentation/http/commerce-promo
  * counters survive API restarts.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [AuditActivityModule, CatalogModule],
 	controllers: [CommercePromotionsController],
 	providers: [
 		{
