@@ -29,6 +29,13 @@ import {
   type CrudField,
 } from "@/components/mer/shared/CrudFormModal";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
+import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
+import {
+  ExportPage,
+  ImportPage,
+} from "@/components/mer/shared/ImportExportPage";
+import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import {
   CrudToastContainer,
   notifySuccess,
@@ -88,6 +95,7 @@ import {
   fmtVnd,
   useOrgId,
   RelatedActions,
+  WriteButton,
 } from "@/components/mer/shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -482,9 +490,9 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                     onChange={e => setAdjReason(e.target.value)}
                   />
                 </FormGroup>
-                <Button color="primary" type="submit" disabled={busy} size="sm">
+                <WriteButton color="primary" type="submit" disabled={busy} size="sm">
                   {busy ? <Spinner size="sm" /> : t("mer.crm.recordAdjustment")}
-                </Button>
+                </WriteButton>
               </Form>
             </Col>
           </Row>
@@ -561,6 +569,8 @@ function CustomerDetail({ customerId }: { customerId: string }) {
           <Pager page={purchases} onChange={setPurPage} />
         </CardBody>
       </Card>
+
+      <EntityHistory orgId={orgId} objectId={customerId} />
     </React.Fragment>
   );
 }
@@ -608,6 +618,11 @@ function CustomersSection() {
   const [editing, setEditing] = useState<Customer | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<Customer | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkSegmentId, setBulkSegmentId] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   useEffect(() => {
     listSegments(orgId)
@@ -661,14 +676,40 @@ function CustomersSection() {
         total={result?.total ?? 0}
         page={page}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={next => {
+          setPage(next);
+          setSelectedKeys([]);
+        }}
         searchValue={search}
         onSearchChange={v => {
           setSearch(v);
           setPage(1);
+          setSelectedKeys([]);
         }}
         searchPlaceholder={t("mer.crm.searchByNamePhoneEmail")}
+        selectable
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
+        bulkBar={
+          <Button
+            size="sm"
+            color="soft-primary"
+            onClick={() => setBulkOpen(true)}
+          >
+            <i className="ri-stack-line align-bottom me-1"></i>
+            {t("mer.adminOps.bulkOpen")}
+          </Button>
+        }
         toolbar={
+          <React.Fragment>
+          <Button color="light" onClick={() => setImportOpen(true)}>
+            <i className="ri-upload-2-line align-bottom me-1"></i>
+            {t("mer.adminOps.importOpen")}
+          </Button>
+          <Button color="light" onClick={() => setExportOpen(true)}>
+            <i className="ri-download-2-line align-bottom me-1"></i>
+            {t("mer.adminOps.exportOpen")}
+          </Button>
           <Input
             type="select"
             style={{ width: 200 }}
@@ -686,6 +727,7 @@ function CustomersSection() {
               </option>
             ))}
           </Input>
+          </React.Fragment>
         }
         onAdd={() => {
           setEditing(null);
@@ -793,9 +835,151 @@ function CustomersSection() {
           },
         ]}
       />
-      {selectedId && (
-        <CustomerDetail key={selectedId} customerId={selectedId} />
-      )}
+      <EntityPage
+        isOpen={selectedId !== null}
+        title={
+          result?.items.find(c => c.id === selectedId)?.name ??
+          t("mer.crm.details")
+        }
+        mode="view"
+        entityId={selectedId ?? undefined}
+        onClose={() => setSelectedId(null)}
+      >
+        {selectedId && (
+          <CustomerDetail key={selectedId} customerId={selectedId} />
+        )}
+      </EntityPage>
+
+      <BulkActionPage
+        isOpen={bulkOpen}
+        title={`${t("mer.adminOps.bulkTitle")} — ${t("mer.crm.customers")}`}
+        items={(result?.items ?? [])
+          .filter(c => selectedKeys.includes(c.id))
+          .map(c => ({
+            id: c.id,
+            label: c.name,
+            hint: [c.phone, c.email].filter(Boolean).join(" · "),
+          }))}
+        actions={[
+          {
+            key: "assign-segment",
+            label: t("mer.crm.filterBySegment"),
+            icon: "ri-price-tag-3-line",
+            extra: (
+              <Input
+                type="select"
+                value={bulkSegmentId}
+                aria-label={t("mer.crm.filterBySegment")}
+                onChange={event => setBulkSegmentId(event.target.value)}
+              >
+                <option value="">{t("mer.crm.allSegments")}</option>
+                {segments.map(seg => (
+                  <option key={seg.id} value={seg.id}>
+                    {seg.name}
+                  </option>
+                ))}
+              </Input>
+            ),
+            run: async item => {
+              if (!bulkSegmentId)
+                throw new Error(t("mer.crm.filterBySegment"));
+              await assignSegment(orgId, item.id, bulkSegmentId);
+            },
+          },
+          {
+            key: "delete",
+            label: t("mer.crm.delete"),
+            icon: "ri-delete-bin-line",
+            color: "danger" as const,
+            danger: true,
+            run: async item => {
+              const customer = result?.items.find(c => c.id === item.id);
+              if (!customer || customer.isWalkIn || customer.status !== "active")
+                throw new Error(t("mer.adminOps.bulkItemFailed"));
+              await deleteCustomer(orgId, item.id);
+            },
+          },
+        ]}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          setSelectedKeys([]);
+          load();
+        }}
+      />
+
+      <ImportPage
+        isOpen={importOpen}
+        title={`${t("mer.adminOps.importTitle")} — ${t("mer.crm.customers")}`}
+        templateFilename="mer-customers-template.csv"
+        columns={[
+          { key: "type", label: t("mer.crm.customerType"), example: "individual" },
+          { key: "name", label: t("mer.crm.customerName"), required: true, example: "Nguyen Van A" },
+          { key: "phone", label: t("mer.crm.phone"), example: "0901234567" },
+          { key: "email", label: "Email", example: "a@example.com" },
+          { key: "taxCode", label: t("mer.crm.taxCode") },
+          { key: "birthDate", label: t("mer.crm.dateOfBirth"), example: "1990-01-01" },
+          { key: "address", label: t("mer.crm.address") },
+        ]}
+        validateRow={row => {
+          const errors: string[] = [];
+          if (row.type && row.type !== "individual" && row.type !== "business")
+            errors.push(t("mer.crm.customerType"));
+          if (row.phone && !/^[0-9+\s.()-]{8,15}$/.test(row.phone))
+            errors.push(t("mer.crm.phoneNumberFormatIsInvalid"));
+          if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email))
+            errors.push("Email");
+          return errors;
+        }}
+        onImportRow={async row => {
+          await createCustomer(orgId, {
+            type: row.type === "business" ? "business" : "individual",
+            name: row.name ?? "",
+            phone: row.phone || undefined,
+            email: row.email || undefined,
+            taxCode: row.taxCode || undefined,
+            birthDate: row.birthDate || undefined,
+            address: row.address || undefined,
+          });
+        }}
+        onClose={() => setImportOpen(false)}
+        onDone={() => load()}
+      />
+
+      <ExportPage
+        isOpen={exportOpen}
+        title={`${t("mer.adminOps.exportTitle")} — ${t("mer.crm.customers")}`}
+        filename="mer-customers.csv"
+        columns={[
+          { key: "name", label: t("mer.crm.customerName"), value: (c: Customer) => c.name },
+          { key: "type", label: t("mer.crm.customerType"), value: (c: Customer) => c.type },
+          { key: "phone", label: t("mer.crm.phone"), value: (c: Customer) => c.phone ?? "" },
+          { key: "email", label: "Email", value: (c: Customer) => c.email ?? "" },
+          { key: "taxCode", label: t("mer.crm.taxCode"), value: (c: Customer) => c.taxCode ?? "" },
+          { key: "address", label: t("mer.crm.address"), value: (c: Customer) => c.address ?? "" },
+          { key: "tier", label: t("mer.crm.tier"), value: (c: Customer) => c.tier },
+          { key: "points", label: t("mer.crm.points2"), value: (c: Customer) => c.loyaltyPoints },
+          { key: "status", label: t("mer.crm.status"), value: (c: Customer) => c.status },
+        ]}
+        fetchRows={async () => {
+          const all: Customer[] = [];
+          for (let p = 1; p <= 50; p++) {
+            const chunk = await listCustomers(
+              orgId,
+              {
+                search: search.trim().replace(/\s+/g, " ") || undefined,
+                segmentId: segmentId || undefined,
+              },
+              p,
+              100
+            );
+            all.push(...chunk.items);
+            if (all.length >= chunk.total || chunk.items.length === 0)
+              break;
+          }
+          return all;
+        }}
+        onClose={() => setExportOpen(false)}
+      />
       <CrudFormModal
         isOpen={formOpen}
         title={

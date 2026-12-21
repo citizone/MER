@@ -27,6 +27,9 @@ import {
   type CrudFormValues,
 } from "@/components/mer/shared/CrudFormModal";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
+import { ExportPage } from "@/components/mer/shared/ImportExportPage";
+import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import {
   CrudToastContainer,
   notifyError,
@@ -471,6 +474,9 @@ export default function PlatformCrudView({
     row: PlatformRow;
   } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const pageSize = 20;
   const [dynamicOptions, setDynamicOptions] = useState<
     Record<string, { value: string; label: string }[]>
@@ -562,6 +568,13 @@ export default function PlatformCrudView({
   );
 
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const rowKeyOf = (row: PlatformRow): string =>
+    config.rowKey
+      ? config.rowKey(row)
+      : String(row.id ?? row.code ?? row.slug ?? row.key ?? JSON.stringify(row));
+  const selectedRows = rows.filter(row =>
+    selectedKeys.includes(rowKeyOf(row))
+  );
 
   const groupBy = config.groupBy ?? "status";
   const groups = useMemo(() => {
@@ -877,10 +890,19 @@ export default function PlatformCrudView({
             title={config.title}
             columns={columns}
             rows={pageRows}
-            rowKey={row =>
-              config.rowKey
-                ? config.rowKey(row)
-                : String(row.id ?? row.code ?? row.slug ?? row.key ?? JSON.stringify(row))
+            rowKey={rowKeyOf}
+            selectable={!!config.remove}
+            selectedKeys={selectedKeys}
+            onSelectionChange={setSelectedKeys}
+            bulkBar={
+              <Button
+                size="sm"
+                color="soft-danger"
+                onClick={() => setBulkOpen(true)}
+              >
+                <i className="ri-stack-line align-bottom me-1"></i>
+                {t("mer.adminOps.bulkOpen")}
+              </Button>
             }
             loading={loading}
             total={filtered.length}
@@ -909,6 +931,10 @@ export default function PlatformCrudView({
                     {action.label}
                   </Button>
                 ))}
+                <Button color="light" onClick={() => setExportOpen(true)}>
+                  <i className="ri-download-2-line align-bottom me-1"></i>
+                  {t("mer.adminOps.exportOpen")}
+                </Button>
                 <Button color="light" disabled={loading} onClick={() => void load()}>
                   <i className="ri-refresh-line align-bottom me-1"></i>
 
@@ -1047,8 +1073,75 @@ export default function PlatformCrudView({
                 </tbody>
               </Table>
             )}
+            {detail?.id ? (
+              <div className="mt-3">
+                <EntityHistory orgId={orgId} objectId={String(detail.id)} />
+              </div>
+            ) : null}
 
         </EntityPage>
+
+        <BulkActionPage
+          isOpen={bulkOpen}
+          title={`${t("mer.adminOps.bulkTitle")} — ${config.title}`}
+          items={selectedRows.map(row => ({
+            id: rowKeyOf(row),
+            label: config.remove
+              ? config.remove.label(row)
+              : rowKeyOf(row),
+          }))}
+          actions={
+            config.remove
+              ? [
+                  {
+                    key: "delete",
+                    label: t("mer.common.delete"),
+                    icon: "ri-delete-bin-line",
+                    color: "danger" as const,
+                    danger: true,
+                    run: async item => {
+                      const row = selectedRows.find(
+                        entry => rowKeyOf(entry) === item.id
+                      );
+                      if (!row || !config.remove) return;
+                      await platformDelete(
+                        orgId,
+                        config.moduleSlug,
+                        config.remove.path(row)
+                      );
+                    },
+                  },
+                ]
+              : []
+          }
+          onClose={() => setBulkOpen(false)}
+          onDone={() => {
+            setSelectedKeys([]);
+            void load();
+          }}
+        />
+
+        <ExportPage
+          isOpen={exportOpen}
+          title={`${t("mer.adminOps.exportTitle")} — ${config.title}`}
+          filename={`${config.moduleSlug}-${config.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`}
+          columns={config.columns.map(col => ({
+            key: col.key,
+            label: col.header,
+            value: (row: PlatformRow) => {
+              const value = cellValue(row, col.key);
+              if (value === undefined || value === null) return "";
+              if (col.kind === "time")
+                return fmtTime(Number(value) || null);
+              return typeof value === "object"
+                ? JSON.stringify(value)
+                : String(value);
+            },
+          }))}
+          rows={filtered}
+          scopeNote={t("mer.adminOps.exportScope")}
+          onClose={() => setExportOpen(false)}
+        />
 
         <EntityPage isOpen={!!secret} title={<>{t("mer.platform.newAccessKey")}</>} mode="action" onClose={() => setSecret(null)} footer={<>
             <Button color="light" onClick={() => setSecret(null)}>

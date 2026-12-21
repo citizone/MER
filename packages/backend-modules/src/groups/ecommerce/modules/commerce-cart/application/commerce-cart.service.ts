@@ -333,6 +333,24 @@ export class CommerceCartService {
 		return cart;
 	}
 
+	/**
+	 * Resolve a cart for a mutation. Public/storefront callers must
+	 * present the cart access token — a missing token is NOT a staff
+	 * bypass (that was an ownership hole: anyone who learned a cart id
+	 * could mutate it by simply omitting the header). Only the
+	 * internal staff/seed channel, which public controllers never set,
+	 * may act without the guest token.
+	 */
+	private resolveCartForMutation(
+		tenantId: string,
+		cartId: string,
+		options: CallOptions & { accessToken?: string },
+	): Cart {
+		return options.channel === "staff"
+			? this.requireCart(tenantId, cartId)
+			: this.requireOwnedCart(tenantId, cartId, options.accessToken);
+	}
+
 	private requireMutable(cart: Cart): void {
 		if (cart.status === "converted" || cart.status === "merged") {
 			throw new ApiError(
@@ -383,6 +401,11 @@ export class CommerceCartService {
 			}
 		}
 		v.throwIfInvalid();
+		// A customerId claim is only honoured on the internal staff/seed
+		// channel. On the public route it is unverified: honouring it
+		// returned the customer's existing active cart — access token
+		// included — to anyone who knew or guessed the customer id.
+		if (options.channel !== "staff") customerId = undefined;
 		await this.resolvePrices(
 			tenant,
 			parsedItems.filter(
@@ -507,9 +530,7 @@ export class CommerceCartService {
 		input: CartItemInput,
 		options: CallOptions & { accessToken?: string } = {},
 	): Promise<Cart> {
-		const cart = options.accessToken
-			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
-			: this.requireCart(tenantId, cartId);
+		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
 		const v = new FieldValidator();
 		const parsed = parseItemInput(input, "item", v);
@@ -536,9 +557,7 @@ export class CommerceCartService {
 		quantity: number,
 		options: CallOptions & { accessToken?: string } = {},
 	): Cart {
-		const cart = options.accessToken
-			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
-			: this.requireCart(tenantId, cartId);
+		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
 		const v = new FieldValidator();
 		let parsedQuantity: number | undefined;
@@ -583,9 +602,7 @@ export class CommerceCartService {
 		cartId: string,
 		options: CallOptions & { accessToken?: string } = {},
 	): Cart {
-		const cart = options.accessToken
-			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
-			: this.requireCart(tenantId, cartId);
+		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
 		cart.items = [];
 		cart.couponCode = undefined;
@@ -602,9 +619,7 @@ export class CommerceCartService {
 		input: ApplyCouponInput,
 		options: CallOptions & { accessToken?: string } = {},
 	): Cart {
-		const cart = options.accessToken
-			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
-			: this.requireCart(tenantId, cartId);
+		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
 		const v = new FieldValidator();
 		let couponCode: string | undefined;
@@ -661,9 +676,7 @@ export class CommerceCartService {
 		cartId: string,
 		options: CallOptions & { accessToken?: string } = {},
 	): Cart {
-		const cart = options.accessToken
-			? this.requireOwnedCart(tenantId, cartId, options.accessToken)
-			: this.requireCart(tenantId, cartId);
+		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
 		cart.couponCode = undefined;
 		cart.couponDiscountVnd = 0;
@@ -684,9 +697,19 @@ export class CommerceCartService {
 		customerId: string,
 		options: CallOptions & { accessToken?: string } = {},
 	): Promise<Cart> {
-		const guest = options.accessToken
-			? this.requireOwnedCart(tenantId, guestCartId, options.accessToken)
-			: this.requireCart(tenantId, guestCartId);
+		// Merging into a customer's cart needs a verified customer
+		// identity, which the public guest-token route cannot provide:
+		// a public caller could merge into any customerId and receive
+		// that cart (and its access token) back. Staff/seed only; the
+		// HTTP route requires commerce-cart.manage.
+		if (options.channel !== "staff") {
+			throw new ApiError(
+				"FORBIDDEN",
+				"Cart merge requires a verified customer session",
+				403,
+			);
+		}
+		const guest = this.resolveCartForMutation(tenantId, guestCartId, options);
 		const v = new FieldValidator();
 		let parsedCustomerId: string | undefined;
 		v.check(() => {
@@ -804,12 +827,15 @@ export class CommerceCartService {
 			tenantKey(tenantId),
 			recoveryToken,
 		);
-		if (!cart) throw notFound();
-		if (cart.status === "abandoned") {
-			this.reactivate(cart);
-			this.touch(cart);
-			this.audit(cart, "commerce-cart.recovered", options, {});
-		}
+		// Only an abandoned cart is recoverable, and the token is
+		// one-time: it is cleared on use so a leaked recovery link
+		// cannot be replayed forever to re-read the cart (and its
+		// access token) after the shopper has recovered it.
+		if (!cart || cart.status !== "abandoned") throw notFound();
+		cart.recoveryToken = undefined;
+		this.reactivate(cart);
+		this.touch(cart);
+		this.audit(cart, "commerce-cart.recovered", options, {});
 		return cart;
 	}
 

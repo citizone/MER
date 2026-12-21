@@ -61,14 +61,52 @@ export function assertProductSlug(value: unknown): string {
 export function sanitizeRichHtml(html: string): string {
 	return html
 		.replace(
-			/<(script|iframe|object|embed|form|link|meta|base)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+			/<(script|iframe|object|embed|form|link|meta|base|style|title|noscript|template|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
 			"",
 		)
-		.replace(/<(script|iframe|object|embed|form|link|meta|base)\b[^>]*\/?>/gi, "")
-		.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
 		.replace(
-			/\s(href|src|xlink:href)\s*=\s*("|')\s*(javascript|data:text\/html|vbscript):[^"']*\2/gi,
+			/<(script|iframe|object|embed|form|link|meta|base|style|title|noscript|template|svg|math)\b[^>]*\/?>/gi,
 			"",
+		)
+		.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+		// Dangerous URL schemes in any URL-bearing attribute, quoted or
+		// not, with entity/control-char obfuscation (&#106;avascript:,
+		// java&#9;script:, leading whitespace). The old pattern only
+		// caught quoted href/src, so <a href=javascript:...> and
+		// <button formaction=javascript:...> survived into the admin
+		// product page's dangerouslySetInnerHTML.
+		.replace(
+			/\s(href|src|action|formaction|xlink:href|background|poster|cite|data|ping|manifest|longdesc|usemap|code|codebase|dynsrc|lowsrc)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,
+			(match, attr: string, raw: string) => {
+				const value = raw
+					.replace(/^["']|["']$/g, "")
+					.replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) =>
+						String.fromCharCode(parseInt(hex, 16)),
+					)
+					.replace(/&#(\d+);?/g, (_m, dec: string) =>
+						String.fromCharCode(parseInt(dec, 10)),
+					)
+					.replace(/&Tab;|&NewLine;/gi, "")
+					// Browsers strip ASCII whitespace/control chars
+					// inside the scheme before navigating.
+					.replace(/[\u0000-\u0020\u007f]+/g, "")
+					.toLowerCase()
+				return /^(javascript|vbscript|data:text\/html|data:application\/xhtml)/.test(
+					value,
+				)
+					? ""
+					: match
+			},
+		)
+		// Legacy CSS script vectors in style attributes.
+		.replace(
+			/\sstyle\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,
+			(match, raw: string) =>
+				/expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding/i.test(
+					raw,
+				)
+					? ""
+					: match,
 		)
 }
 

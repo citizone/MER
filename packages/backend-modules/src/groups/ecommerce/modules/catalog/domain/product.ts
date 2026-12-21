@@ -683,6 +683,9 @@ export interface ProductReview {
 	orderId?: string
 	/** Human order code backing a verified review; never public. */
 	orderCode?: string
+	/** SHA-256 of the client idempotency key (CONT-BE-2112); never public. */
+	idempotencyKeyHash?: string
+	idempotencyFingerprint?: string
 	/** Merchant reply shown under the review. */
 	reply?: string
 	repliedAt?: number

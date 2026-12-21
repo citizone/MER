@@ -231,6 +231,23 @@ export class CommerceCheckoutService {
 		return session;
 	}
 
+	/**
+	 * Resolve a session for a mutation. Public callers must present
+	 * the checkout access token — omitting it is not a staff bypass
+	 * (anyone who learned a session id could otherwise update, cancel
+	 * or place the order). Only the internal staff/seed channel,
+	 * which public controllers never set, acts without the token.
+	 */
+	private resolveSessionForMutation(
+		tenantId: string,
+		sessionId: string,
+		options: CallOptions & { accessToken?: string },
+	): CheckoutSession {
+		return options.channel === "staff"
+			? this.requireSession(tenantId, sessionId)
+			: this.requireOwnedSession(tenantId, sessionId, options.accessToken);
+	}
+
 	private expireIfStale(session: CheckoutSession): CheckoutSession {
 		if (session.status === "open" && this.now() > session.expiresAt) {
 			session.status = "expired";
@@ -403,9 +420,7 @@ export class CommerceCheckoutService {
 		input: CheckoutDetailsInput,
 		options: CallOptions & { accessToken?: string } = {},
 	): CheckoutSession {
-		const session = options.accessToken
-			? this.requireOwnedSession(tenantId, sessionId, options.accessToken)
-			: this.requireSession(tenantId, sessionId);
+		const session = this.resolveSessionForMutation(tenantId, sessionId, options);
 		if (session.status !== "open") {
 			throw new ApiError(
 				"CHECKOUT_SESSION_NOT_OPEN",
@@ -514,9 +529,7 @@ export class CommerceCheckoutService {
 		sessionId: string,
 		options: CallOptions & { accessToken?: string } = {},
 	): CheckoutSession {
-		const session = options.accessToken
-			? this.requireOwnedSession(tenantId, sessionId, options.accessToken)
-			: this.requireSession(tenantId, sessionId);
+		const session = this.resolveSessionForMutation(tenantId, sessionId, options);
 		if (session.status === "open") {
 			session.status = "cancelled";
 			this.save(session);
@@ -544,7 +557,7 @@ export class CommerceCheckoutService {
 		// orders (or reserve the last unit twice).
 		const flightKey =
 			typeof input?.idempotencyKey === "string" && input.idempotencyKey
-				? `${tenant}:${input.idempotencyKey}`
+				? `${tenant}:${sessionId}:${options.accessToken ?? options.channel ?? ""}:${input.idempotencyKey}`
 				: undefined;
 		if (flightKey) {
 			const inFlight = this.inFlight.get(flightKey);
@@ -580,9 +593,18 @@ export class CommerceCheckoutService {
 		});
 		v.throwIfInvalid();
 
-		// Replay: same key anywhere in the tenant returns its order.
+		// Replay: same key anywhere in the tenant returns its order —
+		// but only to the session owner (or staff). The key is
+		// client-generated, so knowing/guessing it must not leak
+		// another shopper's session and order.
 		const prior = this.store.findByIdempotencyKey(tenant, idempotencyKey!);
 		if (prior?.orderId) {
+			if (
+				options.channel !== "staff" &&
+				(!options.accessToken || options.accessToken !== prior.accessToken)
+			) {
+				throw notFound();
+			}
 			return {
 				session: prior,
 				order: this.deps.orders.getOrder(tenant, prior.orderId),
@@ -590,9 +612,7 @@ export class CommerceCheckoutService {
 			};
 		}
 
-		let session = options.accessToken
-			? this.requireOwnedSession(tenant, sessionId, options.accessToken)
-			: this.requireSession(tenant, sessionId);
+		let session = this.resolveSessionForMutation(tenant, sessionId, options);
 		if (session.status === "placed" && session.orderId) {
 			return {
 				session,

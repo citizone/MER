@@ -1,4 +1,9 @@
-import { ApiError, paginate, parsePageQuery } from "@mer/backend-platform";
+import {
+	ApiError,
+	paginate,
+	parsePageQuery,
+	toCsv,
+} from "@mer/backend-platform";
 import type {
 	AuditAlert,
 	AuditEvent,
@@ -18,6 +23,55 @@ export class QueryAuditLogs {
 		pageInput?: { page?: unknown; pageSize?: unknown },
 	): PaginatedResult<AuditEvent> {
 		return this.store.query(tenantId, filter, pageInput);
+	}
+
+	/**
+	 * CONT-BE-2112 audit export: spreadsheet-safe CSV of the filtered
+	 * trail for one tenant, capped at 5,000 events. Before/after diffs
+	 * are NOT exported (they can carry sensitive values); the hash
+	 * chain columns are, so an exported slice stays verifiable.
+	 */
+	exportCsv(tenantId: string, filter: AuditQueryFilter): string {
+		const rows: unknown[][] = [];
+		let pageNo = 1;
+		for (;;) {
+			const result = this.store.query(tenantId, filter, {
+				page: pageNo,
+				pageSize: 200,
+			});
+			for (const event of result.items) {
+				rows.push([
+					event.id,
+					new Date(event.timestamp).toISOString(),
+					event.actorId,
+					event.action,
+					event.objectType,
+					event.objectId,
+					event.requestId ?? "",
+					event.correlationId ?? "",
+					event.tier,
+					event.prevHash,
+					event.hash,
+					event.changes.map((change) => change.field).join(";"),
+				]);
+				if (rows.length >= 5_000) break;
+			}
+			if (
+				rows.length >= 5_000 ||
+				result.items.length === 0 ||
+				pageNo >= result.totalPages
+			)
+				break;
+			pageNo += 1;
+		}
+		return toCsv(
+			[
+				"id", "timestamp", "actorId", "action", "objectType",
+				"objectId", "requestId", "correlationId", "tier", "prevHash",
+				"hash", "changedFields",
+			],
+			rows,
+		);
 	}
 }
 

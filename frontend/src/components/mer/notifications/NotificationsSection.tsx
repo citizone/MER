@@ -32,6 +32,9 @@ import {
   useOrgId,
 } from "@/components/mer/shared";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
+import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
+import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import {
   ChartCard,
   DashboardLoading,
@@ -890,7 +893,26 @@ function ListView({
     ids: string[];
     label: string;
   } | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const initialTabApplied = useRef(false);
+
+  // Bulk handoff from the header bell: selected ids arrive via
+  // sessionStorage and open on the separate bulk page, never inline
+  // in the dropdown.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("mer-notification-bulk-ids");
+      if (!raw) return;
+      sessionStorage.removeItem("mer-notification-bulk-ids");
+      const ids = JSON.parse(raw) as string[];
+      if (Array.isArray(ids) && ids.length > 0) {
+        setSelected(ids);
+        setBulkOpen(true);
+      }
+    } catch {
+      /* ignore malformed handoff */
+    }
+  }, []);
 
   // View All from the header bell may preselect a tab via ?tab=.
   useEffect(() => {
@@ -949,28 +971,6 @@ function ListView({
       setDetail(await getNotification(orgId, item.id));
     } catch (e) {
       setError(errText(e, t("mer.notifications.detailLoadFailed")));
-    }
-  };
-
-  const runBulk = async (action: NotificationBulkAction, ids: string[]) => {
-    if (ids.length === 0 || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await bulkUpdateNotifications(orgId, ids, action);
-      setSelected([]);
-      if (detail && ids.includes(detail.id) && action === "delete") {
-        setDetail(null);
-      }
-      setSuccess(t("mer.notifications.actionDone"));
-      await refreshAll();
-      if (detail && ids.includes(detail.id) && action !== "delete") {
-        setDetail(await getNotification(orgId, detail.id).catch(() => detail));
-      }
-    } catch (e) {
-      setError(errText(e, t("mer.notifications.actionFailed")));
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -1063,7 +1063,7 @@ function ListView({
       <ErrorNotice error={error} />
       <SuccessNotice message={success} />
       <Row>
-        <Col xl={detail ? 7 : 12}>
+        <Col xl={12}>
           <Card>
             <CardBody>
               <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -1169,33 +1169,21 @@ function ListView({
                       count: selected.length,
                     })}
                   </span>
-                  {bulkButtons.map(button => (
-                    <Button
-                      key={button.action}
-                      size="sm"
-                      color={button.color}
-                      disabled={busy}
-                      onClick={() => void runBulk(button.action, selected)}
-                    >
-                      <i className={`${button.icon} align-bottom me-1`}></i>
-                      {t(button.labelKey)}
-                    </Button>
-                  ))}
                   <Button
                     size="sm"
-                    color="soft-danger"
+                    color="soft-primary"
                     disabled={busy}
-                    onClick={() =>
-                      setPendingDelete({
-                        ids: selected,
-                        label: t("mer.notifications.selectedCount", {
-                          count: selected.length,
-                        }),
-                      })
-                    }
+                    onClick={() => setBulkOpen(true)}
                   >
-                    <i className="ri-delete-bin-line align-bottom me-1"></i>
-                    {t("mer.notifications.delete")}
+                    <i className="ri-stack-line align-bottom me-1"></i>
+                    {t("mer.adminOps.bulkOpen")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    color="light"
+                    onClick={() => setSelected([])}
+                  >
+                    {t("mer.adminOps.clearSelection")}
                   </Button>
                 </div>
               )}
@@ -1330,23 +1318,17 @@ function ListView({
           </Card>
         </Col>
 
+      </Row>
+
+      <EntityPage
+        isOpen={detail !== null}
+        title={t("mer.notifications.details")}
+        mode="view"
+        entityId={detail?.id}
+        onClose={() => setDetail(null)}
+      >
         {detail && (
-          <Col xl={5}>
-            <Card>
-              <CardBody>
-                <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
-                  <h5 className="card-title mb-0">
-                    {t("mer.notifications.details")}
-                  </h5>
-                  <Button
-                    size="sm"
-                    color="light"
-                    aria-label={t("mer.common.cancel")}
-                    onClick={() => setDetail(null)}
-                  >
-                    <i className="ri-close-line"></i>
-                  </Button>
-                </div>
+          <React.Fragment>
                 <div className="d-flex align-items-start mb-3">
                   <NotificationAvatar item={detail} />
                   <div className="overflow-hidden">
@@ -1459,11 +1441,59 @@ function ListView({
                     {t("mer.notifications.delete")}
                   </Button>
                 </div>
-              </CardBody>
-            </Card>
-          </Col>
+                <div className="mt-3">
+                  <EntityHistory orgId={orgId} objectId={detail.id} />
+                </div>
+          </React.Fragment>
         )}
-      </Row>
+      </EntityPage>
+
+      <BulkActionPage
+        isOpen={bulkOpen}
+        title={`${t("mer.adminOps.bulkTitle")} — ${t("mer.notifications.title")}`}
+        items={(page?.items ?? [])
+          .filter(item => selected.includes(item.id))
+          .concat(
+            selected
+              .filter(
+                id => !(page?.items ?? []).some(item => item.id === id)
+              )
+              .map(id => ({ id }) as NotificationItem)
+          )
+          .map(item => ({
+            id: item.id,
+            label: item.title
+              ? localizeRecordText(t, item, "title")
+              : t("mer.notifications.notification"),
+            hint: item.actorName ?? undefined,
+          }))}
+        actions={[
+          ...bulkButtons.map(button => ({
+            key: button.action,
+            label: t(button.labelKey),
+            icon: button.icon,
+            run: async (item: { id: string }) => {
+              await bulkUpdateNotifications(orgId, [item.id], button.action);
+            },
+          })),
+          {
+            key: "delete",
+            label: t("mer.notifications.delete"),
+            icon: "ri-delete-bin-line",
+            color: "danger" as const,
+            danger: true,
+            run: async (item: { id: string }) => {
+              await bulkUpdateNotifications(orgId, [item.id], "delete");
+            },
+          },
+        ]}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          setSelected([]);
+          setSuccess(t("mer.notifications.actionDone"));
+          void refreshAll();
+        }}
+      />
 
       <DeleteConfirmModal
         isOpen={pendingDelete !== null}

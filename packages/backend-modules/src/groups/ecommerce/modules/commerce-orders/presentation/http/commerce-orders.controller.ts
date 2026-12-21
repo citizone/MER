@@ -42,7 +42,31 @@ export class CommerceOrdersController {
 		@Query("code") code: string,
 		@Query("phone") phone: string,
 	) {
-		return { data: this.orders.trackOrder(orgId, code, phone) };
+		// Minimised public view (same shape as the mer-platform
+		// order-track): the order code is sequential and the phone is
+		// often known, so the full order (address, email, notes,
+		// internal ids) must never be the tracking response.
+		const order = this.orders.trackOrder(orgId, code, phone);
+		return {
+			data: {
+				code: order.code,
+				status: order.status,
+				paymentStatus: order.paymentStatus,
+				paymentMethod: order.paymentMethod,
+				trackingCode: order.trackingCode ?? null,
+				carrier: order.carrier ?? null,
+				items: order.items.map((item) => ({
+					sku: item.sku,
+					name: item.name,
+					quantity: item.quantity,
+					unitPriceVnd: item.unitPriceVnd,
+					lineTotalVnd: item.lineTotalVnd,
+				})),
+				totals: order.totals,
+				createdAt: order.createdAt,
+				updatedAt: order.updatedAt,
+			},
+		};
 	}
 
 	@Post("orders")

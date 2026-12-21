@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (67 modules,
-// 1579 routes, 498 declared sections). Each
+// 1583 routes, 502 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -2991,7 +2991,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/products",
-    "routeCount": 36,
+    "routeCount": 38,
     "submenus": [
       {
         "id": "products",
@@ -3294,6 +3294,36 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/products/bootstrap",
+            "permission": "catalog.product.manage"
+          }
+        ]
+      },
+      {
+        "id": "export.csv",
+        "label": "export.csv",
+        "labelKey": "mer.menu.section.catalog.export.csv",
+        "kind": "functions",
+        "path": "/modules/catalog/export.csv",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/products/export.csv",
+            "permission": "catalog.product.read"
+          }
+        ]
+      },
+      {
+        "id": "import",
+        "label": "Data import",
+        "labelKey": "mer.menu.section.catalog.import",
+        "kind": "functions",
+        "path": "/modules/catalog/import",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/products/import",
             "permission": "catalog.product.manage"
           }
         ]
@@ -12307,7 +12337,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-notification-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/notifications",
-    "routeCount": 11,
+    "routeCount": 12,
     "submenus": [
       {
         "id": "notifications",
@@ -12376,6 +12406,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PATCH",
             "path": "/orgs/:orgId/notifications/preferences",
             "permission": "notifications.manage"
+          }
+        ]
+      },
+      {
+        "id": "export.csv",
+        "label": "export.csv",
+        "labelKey": "mer.menu.section.notifications.export.csv",
+        "kind": "functions",
+        "path": "/modules/notifications/export.csv",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/notifications/export.csv",
+            "permission": "notifications.read"
           }
         ]
       },
@@ -13587,7 +13632,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-file-list-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/audit-logs",
-    "routeCount": 8,
+    "routeCount": 9,
     "submenus": [
       {
         "id": "audit-logs",
@@ -13660,6 +13705,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/audit-logs/anomalies",
+            "permission": "audit-activity.read"
+          }
+        ]
+      },
+      {
+        "id": "export.csv",
+        "label": "export.csv",
+        "labelKey": "mer.menu.section.audit-activity.export.csv",
+        "kind": "functions",
+        "path": "/modules/audit-activity/export.csv",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/audit-logs/export.csv",
             "permission": "audit-activity.read"
           }
         ]
