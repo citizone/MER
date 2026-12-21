@@ -153,10 +153,24 @@ describe("commerce-promotions coupons, promotions, flash sales", () => {
 	});
 
 	test("flash sale CRUD + claim/release + dashboard", async () => {
+		// Platform P0: flash-sale product must exist in the real catalog.
+		const productCreated = await api.request(
+			"POST",
+			`/orgs/${tenant}/products`,
+			{
+				token: owner.token,
+				body: { sku: `FLASH-${suffix}`, name: "Flash widget" },
+			},
+		);
+		assert.equal(
+			productCreated.status,
+			201,
+			JSON.stringify(productCreated.body),
+		);
 		const created = await api.request("POST", `${base()}/flash-sales`, {
 			token: owner.token,
 			body: {
-				productId: `flash-product-${suffix}`,
+				productId: productCreated.body.data.id,
 				productName: "Flash widget",
 				salePriceVnd: 500_000,
 				originalPriceVnd: 1_000_000,

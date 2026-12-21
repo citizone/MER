@@ -26,7 +26,11 @@ describe("commerce-checkout frontend-api", () => {
 		// Real catalog product so the public checkout can price it.
 		const product = await api.request("POST", `/orgs/${tenant}/products`, {
 			token: owner.token,
-			body: { sku: `FE-CO-P-${suffix}`, name: "FE checkout widget" },
+			body: {
+				sku: `FE-CO-P-${suffix}`,
+				name: "FE checkout widget",
+				storefront: { publishStatus: "published" },
+			},
 		});
 		assert.equal(product.status, 201, JSON.stringify(product.body));
 		const variant = await api.request(

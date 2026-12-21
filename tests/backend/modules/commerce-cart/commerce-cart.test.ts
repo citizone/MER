@@ -21,7 +21,11 @@ const base = () => `/orgs/${tenant}/commerce-cart`;
 async function catalogLine(price: number, quantity = 1) {
 	const product = await api.request("POST", `/orgs/${tenant}/products`, {
 		token: owner.token,
-		body: { sku: `CART-P-${suffix}-${randomUUID().slice(0, 6)}`, name: "Cart widget" },
+		body: {
+				sku: `CART-P-${suffix}-${randomUUID().slice(0, 6)}`,
+				name: "Cart widget",
+				storefront: { publishStatus: "published" },
+			},
 	});
 	assert.equal(product.status, 201, JSON.stringify(product.body));
 	const variantSku = `CART-V-${suffix}-${randomUUID().slice(0, 6)}`;

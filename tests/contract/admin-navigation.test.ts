@@ -181,7 +181,28 @@ test("navigation: no declared module section renders blank", () => {
 				(m) => m[1] ?? "",
 			),
 			...[...source.matchAll(/case "([^"]+)":/g)].map((m) => m[1] ?? ""),
+			// Sections handled via a const array (e.g. catalog taxonomy
+			// sections rendered by one shared view).
+			...[...source.matchAll(/Sections(?::[^=]+)?=\s*\[([^\]]+)\]/g)].flatMap(
+				(m) => [...(m[1] ?? "").matchAll(/"([^"]+)"/g)].map((x) => x[1] ?? ""),
+			),
 		]);
+		// Config-driven screens (e.g. classifieds) declare their handled
+		// sections as keys of a <name>Sections() factory in ./configs.
+		if (source.includes('from "./configs"')) {
+			const configs = read(
+				"frontend/src/components/mer/platform/configs.tsx",
+			);
+			const factory = configs.match(
+				new RegExp(
+					`export const \\w*${menu.slug.replace(/-/g, "")}Sections[\\s\\S]*?\\n\\}\\);`,
+					"i",
+				),
+			);
+			for (const m of (factory?.[0] ?? "").matchAll(/^\s{2}"?([\w-]+)"?: \{/gm)) {
+				handled.add(m[1] ?? "");
+			}
+		}
 		const declared = menu.submenus.map((s) => s.id);
 		const expected = declared.filter((id) => handled.has(id));
 		assert.deepEqual(

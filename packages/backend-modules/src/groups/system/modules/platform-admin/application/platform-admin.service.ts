@@ -465,6 +465,62 @@ export class PlatformAdminService {
 	}
 
 	/**
+	 * Internal port for package entitlements (platform-core): the tenant
+	 * registry is the single source of truth for the package tier.
+	 * Undefined when the org is not in the registry — the caller applies
+	 * its documented default, never an invented upgrade.
+	 */
+	tenantPackageTier(tenantId: string): PackageTier | undefined {
+		if (typeof tenantId !== "string") return undefined;
+		return this.store.findTenantById(tenantId.trim().toLowerCase())
+			?.packageTier;
+	}
+
+	/**
+	 * Operator-only package-tier change (Platform P0). A tenant admin
+	 * can never change its own tier; entitlements resolve from this
+	 * record on the next read. Audited with from/to.
+	 */
+	setTenantPackageTier(
+		actor: PlatformActor,
+		tenantId: string,
+		packageTier: unknown,
+	): PlatformTenant {
+		assertPlatformPermission(actor, PLATFORM_PERMISSIONS.tenantsManage);
+		const validator = new FieldValidator();
+		if (
+			typeof packageTier !== "string" ||
+			!(ALL_PACKAGE_TIERS as readonly string[]).includes(packageTier)
+		)
+			validator.add(
+				"packageTier",
+				"INVALID_ENUM",
+				`packageTier must be one of: ${ALL_PACKAGE_TIERS.join(", ")}`,
+			);
+		validator.throwIfInvalid();
+		const tenant = this.requireTenant(tenantId);
+		if (tenant.packageTier === packageTier) return tenant;
+		const updated: PlatformTenant = {
+			...tenant,
+			packageTier: packageTier as PackageTier,
+			updatedAt: Date.now(),
+		};
+		this.store.updateTenant(updated);
+		this.audit(
+			tenantId,
+			actor.actorId?.trim() || "platform-console",
+			"platform.tenant-package-tier-changed",
+			tenantId,
+			{
+				slug: tenant.slug,
+				from: tenant.packageTier,
+				to: updated.packageTier,
+			},
+		);
+		return updated;
+	}
+
+	/**
 	 * CORE-01 lifecycle: a suspended tenant's org-scoped APIs reject
 	 * with 403 TENANT_SUSPENDED — the flip lands in the shared tenant
 	 * status registry the session guard consults (backend-platform

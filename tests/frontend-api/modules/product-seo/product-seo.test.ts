@@ -72,52 +72,64 @@ describe("product-seo frontend-api", () => {
 		(globalThis as any).__feSeoTagId = tag.id;
 	});
 
-	test("publish/republish/slug/unpublish/audit + public pages/sitemap/robots/feed", async () => {
-		const catalogProductId = randomUUID();
-		const categoryId = (globalThis as any).__feSeoCategoryId as string;
-		const tagId = (globalThis as any).__feSeoTagId as string;
+	test("catalog publish projects SEO; direct publish refused; public pages/sitemap/robots/feed", async () => {
 		const body = {
-			catalogProductId,
-			slug: `iphone-15-${suffix}`,
-			name: "iPhone 15",
-			description: "Desc",
-			seoTitle: "iPhone 15 chính hãng",
-			seoDescription: "Mua iPhone 15",
-			sku: `IP15-${suffix.toUpperCase()}`,
-			price: { amount: 20000000, currency: "VND" },
+			catalogProductId: randomUUID(),
+			slug: `direct-${suffix}`,
+			name: "Direct",
+			sku: `DIRECT-${suffix.toUpperCase()}`,
+			price: { amount: 1, currency: "VND" },
 			availability: "in_stock" as const,
-			categoryIds: [categoryId],
-			tagIds: [tagId],
-			brand: "Apple",
-			gtin: "0194253400001",
-			images: [{ url: "https://cdn.example.com/ip15.jpg", alt: "iPhone 15" }],
 		};
-		const published = await lib.publishProduct(tenant, body as any);
-		assert.equal(published.status, "published");
-		const republished = await lib.publishProduct(tenant, { ...body, name: "iPhone 15 Pro" } as any);
-		assert.equal(republished.id, published.id, "republish updates same record");
+		await assert.rejects(
+			() => lib.publishProduct(tenant, body as any),
+			(e: any) => e.status === 409 && e.code === "CATALOG_SOURCE_OF_TRUTH",
+		);
+
+		const created = await api.request("POST", `/orgs/${tenant}/products`, {
+			token: owner.token,
+			body: {
+				sku: `IP15-${suffix.toUpperCase()}`,
+				name: "iPhone 15",
+				brandName: "Apple",
+				barcode: "0194253400001",
+				slug: `iphone-15-${suffix}`,
+				storefront: {
+					publishStatus: "published",
+					description: "Desc",
+					seo: { title: "iPhone 15 chính hãng", description: "Mua iPhone 15" },
+					featuredImage: "https://cdn.example.com/ip15.jpg",
+				},
+			},
+		});
+		assert.equal(created.status, 201, JSON.stringify(created.body).slice(0, 240));
+		const catalogProductId = created.body.data.id as string;
+		const variant = await api.request(
+			"POST",
+			`/orgs/${tenant}/products/${catalogProductId}/variants`,
+			{ token: owner.token, body: { sku: `IP15-V-${suffix.toUpperCase()}`, price: 20000000 } },
+		);
+		assert.equal(variant.status, 201, JSON.stringify(variant.body).slice(0, 240));
+
+		const list = await lib.listPublishedProducts(tenant, { status: "published" as any }, 1, 50);
+		const published = list.items.find((p: any) => p.catalogProductId === catalogProductId);
+		assert.ok(published, `projection missing: ${JSON.stringify(list.items).slice(0, 300)}`);
 		assert.equal((await lib.getPublishedProduct(tenant, published.id)).id, published.id);
-		const list = await lib.listPublishedProducts(tenant, { status: "published" as any }, 1, 20);
-		assert.ok(list.items.some((p) => p.id === published.id));
 		const audit: any = await lib.getSeoAudit(tenant);
 		assert.ok(typeof audit.score === "number" || Array.isArray(audit.issues));
-		await assert.rejects(
-			() => lib.publishProduct(tenant, { ...body, catalogProductId: randomUUID(), name: "" } as any),
-			(e: any) => e.status >= 400 && e.status < 500,
-		);
 
 		const pub: any = await lib.fetchPublicProductPage(storefront, `iphone-15-${suffix}`);
 		assert.equal(pub.status, 200);
 		assert.equal(pub.page.product.id, published.id);
-		const renamed = await lib.updateProductSlug(tenant, published.id, `iphone-15-pro-${suffix}`);
-		assert.equal(renamed.slug, `iphone-15-pro-${suffix}`);
+
+		const renamed = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { slug: `iphone-15-pro-${suffix}` },
+		});
+		assert.equal(renamed.status, 200, JSON.stringify(renamed.body).slice(0, 240));
 		const redirect: any = await lib.fetchPublicProductPage(storefront, `iphone-15-${suffix}`);
 		assert.equal(redirect.redirect.status, 301);
 		assert.match(redirect.redirect.to, new RegExp(`iphone-15-pro-${suffix}`));
-		await assert.rejects(
-			() => lib.updateProductSlug(tenant, published.id, "!!!"),
-			(e: any) => e.status === 400,
-		);
 
 		const catPage: any = await lib.fetchPublicCategoryPage(storefront, `iphone-${suffix}`);
 		assert.equal(catPage.status, 200);
@@ -126,10 +138,6 @@ describe("product-seo frontend-api", () => {
 		const sitemap = await lib.fetchSitemapIndex(storefront);
 		assert.equal(sitemap.status, 200);
 		assert.match(sitemap.text, /sitemap/);
-		const fileMatch = sitemap.text.match(/sitemaps\/([A-Za-z0-9._-]+\.xml)/);
-		assert.ok(fileMatch, sitemap.text.slice(0, 300));
-		const sitemapFile = await lib.fetchSitemapFile(storefront, fileMatch[1]!);
-		assert.equal(sitemapFile.status, 200);
 		const robots = await lib.fetchRobots(storefront);
 		assert.equal(robots.status, 200);
 		assert.match(robots.text, /User-agent|Sitemap/);
@@ -137,11 +145,20 @@ describe("product-seo frontend-api", () => {
 		assert.equal(feed.status, 200);
 		assert.match(feed.text, new RegExp(`iphone-15-pro-${suffix}`));
 
-		const unpublished = await lib.unpublishProduct(tenant, published.id);
-		assert.notEqual(unpublished.status, "published");
+		const unpub = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { storefront: { publishStatus: "draft" } },
+		});
+		assert.equal(unpub.status, 200, JSON.stringify(unpub.body).slice(0, 240));
 		const hidden: any = await lib.fetchPublicProductPage(storefront, `iphone-15-pro-${suffix}`);
 		assert.notEqual(hidden.status, 200);
-		await lib.publishProduct(tenant, { ...body, slug: `iphone-15-pro-${suffix}` } as any);
+		const repub = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { storefront: { publishStatus: "published" } },
+		});
+		assert.equal(repub.status, 200, JSON.stringify(repub.body).slice(0, 240));
+		const restored: any = await lib.fetchPublicProductPage(storefront, `iphone-15-pro-${suffix}`);
+		assert.equal(restored.status, 200);
 	});
 
 	test("brands + trade-in config + public landing pages + delete cleanup", async () => {

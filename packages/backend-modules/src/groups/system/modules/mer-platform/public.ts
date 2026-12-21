@@ -16,6 +16,8 @@ export type {
 	MerPlatformMediaUploadInput,
 	MerPlatformPublicContent,
 	MerPlatformServiceDeps,
+	MerFoodOrderPublicView,
+	MerFoodQuote,
 	MerPlatformSubmissionInput,
 } from "./application/mer-platform.service";
 export { InMemoryMerPlatformStore } from "./application/mer-platform-store";
@@ -34,9 +36,16 @@ export {
 	MER_PLATFORM_SUBMISSION_KINDS,
 	MER_PLATFORM_SUBMISSION_STATUSES,
 	MER_PLATFORM_SUBMISSION_TRANSITIONS,
+	MER_FOOD_ORDER_STATUSES,
+	MER_FOOD_ORDER_TRANSITIONS,
 	defaultMerPlatformSettings,
 } from "./domain/mer-platform";
 export type {
+	MerDeliveryFeeStatus,
+	MerDeliveryZone,
+	MerFoodOrder,
+	MerFoodOrderLine,
+	MerFoodOrderStatus,
 	MerPlatformHistoryEntry,
 	MerPlatformItem,
 	MerPlatformItemKind,

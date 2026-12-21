@@ -17,6 +17,25 @@ import type {
 	ModuleLifecycleRecord,
 	TenantConfigRecord,
 } from "../domain/platform-core";
+import type {
+	ComposedSolution,
+	TenantEntitlementRecord,
+} from "../domain/package-entitlements";
+
+/** A solution-composer configuration saved by an admin (Platform P0). */
+export interface SavedSolution {
+	id: string;
+	tenantId: string;
+	name: string;
+	note: string;
+	solution: ComposedSolution;
+	/** CRM lead created from the contact block, when supplied. */
+	crmLeadId: string | null;
+	crmCustomerId: string | null;
+	createdBy?: string;
+	createdAt: number;
+	updatedAt: number;
+}
 
 export interface ModuleEnablementRecord {
 	tenantId: string;
@@ -67,6 +86,13 @@ export interface PlatformCoreStore {
 	getFlag(key: string): FeatureFlag | undefined;
 	listFlags(): FeatureFlag[];
 	putFlag(flag: FeatureFlag): void;
+	// Platform P0: package-entitlement overrides + saved solutions
+	getEntitlements(tenantId: string): TenantEntitlementRecord | undefined;
+	putEntitlements(record: TenantEntitlementRecord): void;
+	listSolutions(tenantId: string): SavedSolution[];
+	getSolution(tenantId: string, id: string): SavedSolution | undefined;
+	putSolution(solution: SavedSolution): void;
+	deleteSolution(tenantId: string, id: string): boolean;
 }
 
 function tenantKey(tenantId: string): string {
@@ -90,6 +116,8 @@ export class InMemoryPlatformCoreStore implements PlatformCoreStore {
 		Map<string, TenantConfigRecord>
 	>();
 	private readonly flags = new Map<string, FeatureFlag>();
+	private readonly entitlements = new Map<string, TenantEntitlementRecord>();
+	private readonly solutions = new Map<string, Map<string, SavedSolution>>();
 
 	getRecord(
 		tenantId: string,
@@ -178,5 +206,39 @@ export class InMemoryPlatformCoreStore implements PlatformCoreStore {
 
 	putFlag(flag: FeatureFlag): void {
 		this.flags.set(flag.key, structuredClone(flag));
+	}
+
+	getEntitlements(tenantId: string): TenantEntitlementRecord | undefined {
+		const record = this.entitlements.get(tenantKey(tenantId));
+		return record ? structuredClone(record) : undefined;
+	}
+
+	putEntitlements(record: TenantEntitlementRecord): void {
+		this.entitlements.set(
+			tenantKey(record.tenantId),
+			structuredClone(record),
+		);
+	}
+
+	listSolutions(tenantId: string): SavedSolution[] {
+		return [...(this.solutions.get(tenantKey(tenantId))?.values() ?? [])].map(
+			(solution) => structuredClone(solution),
+		);
+	}
+
+	getSolution(tenantId: string, id: string): SavedSolution | undefined {
+		const solution = this.solutions.get(tenantKey(tenantId))?.get(id);
+		return solution ? structuredClone(solution) : undefined;
+	}
+
+	putSolution(solution: SavedSolution): void {
+		const key = tenantKey(solution.tenantId);
+		const byId = this.solutions.get(key) ?? new Map();
+		byId.set(solution.id, structuredClone(solution));
+		this.solutions.set(key, byId);
+	}
+
+	deleteSolution(tenantId: string, id: string): boolean {
+		return this.solutions.get(tenantKey(tenantId))?.delete(id) ?? false;
 	}
 }

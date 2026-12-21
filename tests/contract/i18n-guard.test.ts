@@ -95,6 +95,12 @@ const ALLOWLIST = [
 	// MER Tech cart/checkout: bilingual { vi, en } pairs via pick(),
 	// same pattern as pillars.tsx; SEO metadata vi canonical.
 	"apps/web/components/site/tech-cart.tsx",
+	// TECH-P0-2112: wishlist/compare/reviews + order tracking views,
+	// same bilingual { vi, en } pick() pattern as tech-cart.tsx.
+	"apps/web/components/site/tech-lists.tsx",
+	"apps/web/components/site/tech-track.tsx",
+	// MARK3: MER An Vat food cart, same bilingual pick() pattern.
+	"apps/web/components/site/food-cart.tsx",
 	"apps/web/app/mer-tech/gio-hang/",
 	"apps/web/app/mer-tech/thanh-toan/",
 	"apps/web/components/site/pillar-forms.tsx",

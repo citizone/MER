@@ -48,7 +48,7 @@ test("route matrix: every platform-core route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 19);
+	assert.equal(routes.length, 29); // +10 Platform P0: entitlements/composer/openapi
 });
 
 test("modules: list is slug-sorted, get one, unknown and injection slugs 404", async () => {

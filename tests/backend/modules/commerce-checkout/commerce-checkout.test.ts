@@ -29,7 +29,12 @@ async function catalogLine(price: number, quantity = 1) {
 	const tag = randomUUID().slice(0, 6);
 	const product = await api.request("POST", `/orgs/${tenant}/products`, {
 		token: owner.token,
-		body: { sku: `CO-P-${suffix}-${tag}`, name: "Checkout widget" },
+		body: {
+				sku: `CO-P-${suffix}-${tag}`,
+				name: "Checkout widget",
+				// 93eca6c gate: only published/active products are sellable.
+				storefront: { publishStatus: "published" },
+			},
 	});
 	assert.equal(product.status, 201, JSON.stringify(product.body));
 	const variantSku = `CO-V-${suffix}-${tag}`;

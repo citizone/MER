@@ -63,7 +63,7 @@ test("route matrix: every classifieds route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 18);
+	assert.equal(routes.length, 20);
 });
 
 test("categories: attribute schema, duplicate, all-field validation", async () => {

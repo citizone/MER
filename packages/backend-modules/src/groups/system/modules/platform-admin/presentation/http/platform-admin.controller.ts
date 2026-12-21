@@ -6,6 +6,7 @@ import {
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Put,
 	Query,
@@ -202,6 +203,23 @@ export class PlatformAdminController {
 			data: this.platform.activateTenant(
 				platformActor(actorId, permissions),
 				tenantId,
+			),
+		};
+	}
+
+	@Patch(":tenantId/package-tier")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
+	async setPackageTier(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Body() body: { packageTier?: unknown },
+	) {
+		return {
+			data: this.platform.setTenantPackageTier(
+				platformActor(actorId, permissions),
+				tenantId,
+				body?.packageTier,
 			),
 		};
 	}

@@ -51,3 +51,37 @@ export type {
 	TenantConfigRecord,
 } from "./domain/platform-core";
 export { PLATFORM_CORE_PERMISSION } from "./presentation/http/permission";
+export { PackageEntitlementsService } from "./application/package-entitlements.service";
+export type {
+	ComposeSolutionInput,
+	EntitlementsCrmPort,
+	EntitlementsServiceDeps,
+	EntitlementsTenantTierPort,
+	SaveSolutionInput,
+	UpdateEntitlementsInput,
+} from "./application/package-entitlements.service";
+export type { SavedSolution } from "./application/platform-core-store";
+export {
+	PACKAGE_QUOTAS,
+	QUOTA_KEYS,
+	SCALE_MINIMUM_TIER,
+	SOLUTION_SCALES,
+	checkEntitlement,
+	estimateSolution,
+	packageDefinitions,
+	packageModules,
+	resolveEntitlements,
+	smallestCoveringTier,
+} from "./domain/package-entitlements";
+export type {
+	ComposedSolution,
+	EffectiveEntitlements,
+	EntitlementReason,
+	ModuleEntitlement,
+	PackageDefinition,
+	PackageQuotas,
+	QuotaKey,
+	SolutionEstimate,
+	SolutionScale,
+	TenantEntitlementRecord,
+} from "./domain/package-entitlements";

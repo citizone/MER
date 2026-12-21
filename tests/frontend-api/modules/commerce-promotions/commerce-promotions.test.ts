@@ -41,8 +41,18 @@ describe("commerce-promotions frontend-api", () => {
 		const promotions = await lib.listPromotions(tenant);
 		assert.ok(promotions.some((p) => p.id === promotion.id));
 
+		// Flash-sale scope must reference a real catalog product (picker validation).
+		const catalogProduct = await api.request("POST", `/orgs/${tenant}/products`, {
+			token: owner.token,
+			body: {
+				sku: `FE-FLASH-P-${suffix}`,
+				name: "FE flash",
+				storefront: { publishStatus: "published" },
+			},
+		});
+		assert.equal(catalogProduct.status, 201, JSON.stringify(catalogProduct.body));
 		const sale = await lib.commerceCreate<any>(tenant, "commerce-promotions", "flash-sales", {
-			productId: `fe-flash-${suffix}`, productName: "FE flash",
+			productId: catalogProduct.body.data.id, productName: "FE flash",
 			salePriceVnd: 300_000, originalPriceVnd: 600_000, quantityLimit: 10, active: true,
 		});
 		const sales = await lib.listFlashSales(tenant);

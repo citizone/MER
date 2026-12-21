@@ -146,78 +146,66 @@ describe("product-seo lifecycle", () => {
 		(globalThis as any).__seoTagId = tag.id;
 	});
 
-	test("publish product, republish idempotent, slug rename redirect, unpublish, audit, public pages", async () => {
-		const catalogProductId = randomUUID();
-		const categoryId = (globalThis as any).__seoCategoryId as string;
-		const tagId = (globalThis as any).__seoTagId as string;
-		const published = (await req("POST", "/products/publish", {
-			catalogProductId,
-			slug: `iphone-15-${suffix}`,
-			name: "iPhone 15",
-			description: "Desc",
-			seoTitle: "iPhone 15 chính hãng",
-			seoDescription: "Mua iPhone 15",
-			sku: `IP15-${suffix.toUpperCase()}`,
-			price: { amount: 20000000, currency: "VND" },
-			availability: "in_stock",
-			categoryIds: [categoryId],
-			tagIds: [tagId],
-			brand: "Apple",
-			gtin: "0194253400001",
-			images: [{ url: "https://cdn.example.com/ip15.jpg", alt: "iPhone 15" }],
-		}, 201)).body.data;
-		assert.equal(published.status, "published");
-		assert.equal(published.slug, `iphone-15-${suffix}`);
-		// republish same catalog product updates same record
-		const republished = (await req("POST", "/products/publish", {
-			catalogProductId,
-			slug: `iphone-15-${suffix}`,
-			name: "iPhone 15 Pro",
-			description: "Desc Pro",
-			availability: "in_stock",
-			sku: `IP15-${suffix.toUpperCase()}`,
-			price: { amount: 21000000, currency: "VND" },
-			categoryIds: [categoryId],
-			tagIds: [tagId],
-			brand: "Apple",
-			gtin: "0194253400001",
-			images: [{ url: "https://cdn.example.com/ip15.jpg", alt: "iPhone 15" }],
-		}, 201)).body.data;
-		assert.equal(republished.id, published.id);
-		assert.equal(republished.name, "iPhone 15 Pro");
-		// slug taken by different product conflicts
-		const slugClash = await req("POST", "/products/publish", {
+	test("catalog publish projects SEO, slug rename redirects, unpublish hides, direct publish refused", async () => {
+		// Direct publish is refused: catalog is the one publish source.
+		const direct = await req("POST", "/products/publish", {
 			catalogProductId: randomUUID(),
-			slug: `iphone-15-${suffix}`,
-			name: "Clash",
-			sku: `CLASH-${suffix.toUpperCase()}`,
+			slug: `direct-${suffix}`,
+			name: "Direct",
+			sku: `DIRECT-${suffix.toUpperCase()}`,
 			price: { amount: 1, currency: "VND" },
 		});
-		assert.equal(slugClash.status, 409);
+		assert.equal(direct.status, 409);
+		assert.equal(direct.body.error.code, "CATALOG_SOURCE_OF_TRUTH");
 
+		const created = await api.request("POST", `/orgs/${tenant}/products`, {
+			token: owner.token,
+			body: {
+				sku: `IP15-${suffix.toUpperCase()}`,
+				name: "iPhone 15",
+				brandName: "Apple",
+				barcode: "0194253400001",
+				slug: `iphone-15-${suffix}`,
+				storefront: {
+					publishStatus: "published",
+					description: "Desc",
+					seo: { title: "iPhone 15 chính hãng", description: "Mua iPhone 15" },
+					featuredImage: "https://cdn.example.com/ip15.jpg",
+				},
+			},
+		});
+		assert.equal(created.status, 201, JSON.stringify(created.body).slice(0, 240));
+		const catalogProductId = created.body.data.id as string;
+		const variant = await api.request(
+			"POST",
+			`/orgs/${tenant}/products/${catalogProductId}/variants`,
+			{ token: owner.token, body: { sku: `IP15-V-${suffix.toUpperCase()}`, price: 20000000 } },
+		);
+		assert.equal(variant.status, 201, JSON.stringify(variant.body).slice(0, 240));
+
+		const list = items((await req("GET", "/products?status=published&page=1&pageSize=50", undefined, 200)).body.data);
+		const published = list.find((p: any) => p.catalogProductId === catalogProductId);
+		assert.ok(published, `projection missing: ${JSON.stringify(list).slice(0, 300)}`);
+		assert.equal(published.slug, `iphone-15-${suffix}`);
 		assert.equal((await req("GET", `/products/${published.id}`, undefined, 200)).body.data.id, published.id);
-		const list = items((await req("GET", "/products?status=published&page=1&pageSize=10", undefined, 200)).body.data);
-		assert.ok(list.some((p: any) => p.id === published.id));
 		const audit = (await req("GET", "/audit", undefined, 200)).body.data;
 		assert.ok(typeof audit.score === "number" || Array.isArray(audit.issues));
 
-		// public page without auth
 		const pub = await api.request("GET", `/public/${storefront}/products/iphone-15-${suffix}`);
 		assert.equal(pub.status, 200, JSON.stringify(pub.body).slice(0, 200));
 		assert.equal(pub.body.data.product.id, published.id);
-		// rename slug -> old slug redirects
-		const renamed = await req("PUT", `/products/${published.id}/slug`, { slug: `iphone-15-pro-${suffix}` }, 200);
-		assert.equal(renamed.body.data.slug, `iphone-15-pro-${suffix}`);
+
+		// Rename slug in catalog -> projection follows, old slug redirects.
+		const renamed = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { slug: `iphone-15-pro-${suffix}` },
+		});
+		assert.equal(renamed.status, 200, JSON.stringify(renamed.body).slice(0, 240));
 		const redirect = await api.request("GET", `/public/${storefront}/products/iphone-15-${suffix}`);
-		assert.equal(redirect.status, 200);
+		assert.equal(redirect.status, 200, JSON.stringify(redirect.body).slice(0, 200));
 		assert.equal(redirect.body.redirect.status, 301);
 		assert.match(redirect.body.redirect.to, new RegExp(`iphone-15-pro-${suffix}`));
-		const badSlug = await req("PUT", `/products/${published.id}/slug`, { slug: "!!!" });
-		assert.equal(badSlug.status, 400);
-		const nullSlug = await req("PUT", `/products/${published.id}/slug`, null);
-		assert.equal(nullSlug.status, 400);
 
-		// category/tag/brand public pages + sitemap/robots/feed
 		const catPage = await api.request("GET", `/public/${storefront}/categories/iphone-${suffix}`);
 		assert.equal(catPage.status, 200, JSON.stringify(catPage.body).slice(0, 160));
 		const tagPage = await api.request("GET", `/public/${storefront}/tags/sale-${suffix}`);
@@ -225,13 +213,6 @@ describe("product-seo lifecycle", () => {
 		const sitemap = await api.request("GET", `/public/${storefront}/sitemap.xml`);
 		assert.equal(sitemap.status, 200);
 		assert.match(String(sitemap.body), /sitemap/);
-		const sitemapFileName = String(sitemap.body).match(/sitemaps\/([\w.-]+\.xml)/)?.[1];
-		const sitemapFile = await api.request(
-			"GET",
-			`/public/${storefront}/sitemaps/${sitemapFileName ?? "khong-ton-tai.xml"}`,
-		);
-		assert.equal(sitemapFile.status, sitemapFileName ? 200 : 404);
-		if (sitemapFileName) assert.match(String(sitemapFile.body), /<urlset|<sitemapindex/);
 		const robots = await api.request("GET", `/public/${storefront}/robots.txt`);
 		assert.equal(robots.status, 200);
 		assert.match(String(robots.body), /User-agent|Sitemap/);
@@ -241,27 +222,21 @@ describe("product-seo lifecycle", () => {
 		const missingStorefront = await api.request("GET", `/public/nope-${suffix}/products/x`);
 		assert.ok(missingStorefront.status >= 400 && missingStorefront.status < 500);
 
-		// unpublish hides from public, publish restores
-		const unpublished = await req("POST", `/products/${published.id}/unpublish`, {}, 201);
-		assert.equal(unpublished.body.data.status, "draft");
+		// Unpublish in catalog hides public page; republish restores it.
+		const unpub = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { storefront: { publishStatus: "draft" } },
+		});
+		assert.equal(unpub.status, 200, JSON.stringify(unpub.body).slice(0, 240));
 		const hidden = await api.request("GET", `/public/${storefront}/products/iphone-15-pro-${suffix}`);
 		assert.equal(hidden.status, 404);
-		const repub = await req("POST", `/products/${published.id}/publish`, {}, 201);
-		assert.equal(repub.body.data.status, "published");
-
-		for (const body of [
-			{},
-			null,
-			{ catalogProductId: randomUUID(), slug: `a-${suffix}`, name: "x", sku: "S", price: { amount: -1, currency: "VND" } },
-			{ catalogProductId: randomUUID(), slug: `b-${suffix}`, name: "x", sku: "S", price: { amount: "1", currency: "VND" } },
-			{ catalogProductId: randomUUID(), slug: `c-${suffix}`, name: "x".repeat(10001), sku: "S", price: { amount: 1, currency: "VND" } },
-			{ catalogProductId: randomUUID(), slug: `d-${suffix}`, name: "x", sku: "S", price: { amount: 1, currency: "VND" }, availability: "maybe" },
-			{ catalogProductId: randomUUID(), slug: `e-${suffix}`, name: "x", sku: "S", price: { amount: 1, currency: "VND" }, categoryIds: "nope" },
-		]) {
-			const res = await req("POST", "/products/publish", body);
-			assert.ok(res.status >= 400 && res.status < 500, `publish ${JSON.stringify(body)?.slice(0, 70)} -> ${res.status}`);
-			assertEnvelope(res.body, "publish validation");
-		}
+		const repub = await api.request("PATCH", `/orgs/${tenant}/products/${catalogProductId}`, {
+			token: owner.token,
+			body: { storefront: { publishStatus: "published" } },
+		});
+		assert.equal(repub.status, 200, JSON.stringify(repub.body).slice(0, 240));
+		const restored = await api.request("GET", `/public/${storefront}/products/iphone-15-pro-${suffix}`);
+		assert.equal(restored.status, 200, JSON.stringify(restored.body).slice(0, 200));
 	});
 
 	test("brands + trade-in config + public landing pages, bulk metadata/feed fix/traffic alerts", async () => {

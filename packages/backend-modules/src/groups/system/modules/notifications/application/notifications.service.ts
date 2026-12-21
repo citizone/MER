@@ -1316,6 +1316,62 @@ export class NotificationsService {
 		return clean === "" ? null : clean;
 	}
 
+	// ── System alerts to tenant admins (Platform P0) ─────────────────
+
+	/**
+	 * Internal alert to every active owner/admin of the tenant — the
+	 * trigger surface for new leads, orders and classified listings.
+	 * In-app only (no SMTP/Zalo credential needed); the admin list +
+	 * unread badge already render these. Idempotent by dedupeKey, so a
+	 * retried submission/order never double-notifies. A tenant with no
+	 * active owner/admin is not an error: returns created 0 so the
+	 * business flow (lead/order/listing) never fails on notification.
+	 */
+	notifyAdmins(
+		orgId: string,
+		input: {
+			category: NotificationCategory;
+			severity?: NotificationSeverity;
+			title: string;
+			body: string;
+			actionUrl?: string;
+			dedupeKey: string;
+			metadata?: Record<string, unknown>;
+		},
+	): { created: number; deduped: number; total: number } {
+		try {
+			const result = this.compose(
+				orgId,
+				{
+					recipientRoles: ["owner", "admin"],
+					tab: "alerts",
+					category: input.category,
+					severity: input.severity ?? "info",
+					title: input.title,
+					body: input.body,
+					actionUrl: input.actionUrl,
+					actorName: "MER",
+					dedupeKey: input.dedupeKey,
+					metadata: input.metadata,
+				},
+				"system",
+			);
+			return {
+				created: result.created,
+				deduped: result.deduped,
+				total: result.total,
+			};
+		} catch (error) {
+			if (
+				error instanceof ApiError &&
+				error.code === "VALIDATION_FAILED" &&
+				JSON.stringify(error.details ?? {}).includes("NO_RECIPIENTS")
+			)
+				return { created: 0, deduped: 0, total: 0 };
+			throw error;
+		}
+	}
+
 	// ── Seed (demo data through the domain service) ───────────────────
 
 	/**
