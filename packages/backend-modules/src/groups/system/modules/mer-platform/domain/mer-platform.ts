@@ -388,6 +388,10 @@ export interface MerPlatformSubmission {
 	crmCustomerId?: string;
 	/** Classifieds listing created from a listing submission (pending). */
 	classifiedListingId?: string;
+	/** SHA-256 of the client idempotency key (CONT-BE-2112); raw key never stored. */
+	idempotencyKeyHash?: string;
+	/** SHA-256 fingerprint of the parsed payload for replay conflict checks. */
+	idempotencyFingerprint?: string;
 	classifiedListingSlug?: string;
 	status: MerPlatformSubmissionStatus;
 	/** Internal admin note; never exposed on the public API. */
@@ -511,6 +515,9 @@ export interface MerFoodOrder {
 	submissionId?: string;
 	crmLeadId?: string;
 	crmCustomerId?: string;
+	/** SHA-256 of the client idempotency key (CONT-BE-2112); raw key never stored. */
+	idempotencyKeyHash?: string;
+	idempotencyFingerprint?: string;
 	history: MerFoodOrderHistoryEntry[];
 	createdAt: number;
 	updatedAt: number;

@@ -202,16 +202,28 @@ describe("commerce-cart guest flow + price authority", () => {
 		assert.equal(cleared.body.data.items.length, 0);
 	});
 
-	test("guest merge into customer cart; abandoned sweep + recovery", async () => {
+	test("staff merge into customer cart; abandoned sweep + recovery", async () => {
 		const line = await catalogLine(700_000, 1);
 		const guest = await api.request("POST", `${base()}/carts`, {
 			body: { items: [{ ...line, unitPriceVnd: 1 }] },
 		});
 		const guestCart = guest.body.data;
+		// Merge is staff-only (commerce-cart.manage): the guest token
+		// alone never proves ownership of the target customerId.
+		const publicMerge = await api.request(
+			"POST",
+			`${base()}/carts/${guestCart.id}/merge`,
+			{
+				headers: { "x-cart-token": guestCart.accessToken },
+				body: { customerId: `cust-${suffix}` },
+			},
+		);
+		assert.equal(publicMerge.status, 401, JSON.stringify(publicMerge.body));
 		const merged = await api.request(
 			"POST",
 			`${base()}/carts/${guestCart.id}/merge`,
 			{
+				token: owner.token,
 				headers: { "x-cart-token": guestCart.accessToken },
 				body: { customerId: `cust-${suffix}` },
 			},
@@ -255,7 +267,17 @@ describe("commerce-cart guest flow + price authority", () => {
 		const target = abandoned.body.data.items.find(
 			(cart: any) => cart.id === idle.body.data.id,
 		);
-		assert.ok(target?.recoveryToken, "abandoned cart carries recovery token");
+		assert.ok(target, "idle cart listed as abandoned");
+		// Read surfaces never carry guest credentials; the recovery
+		// token comes from the manage-gated sweep response only.
+		assert.equal(target.accessToken, undefined);
+		assert.equal(target.recoveryToken, undefined);
+		const sweptCart = swept.body.data.carts.find(
+			(cart: any) => cart.id === idle.body.data.id,
+		);
+		assert.ok(sweptCart?.recoveryToken, "sweep carries recovery token");
+		assert.equal(sweptCart.accessToken, undefined);
+		target.recoveryToken = sweptCart.recoveryToken;
 		const recovered = await api.request("POST", `${base()}/carts/recover`, {
 			body: { recoveryToken: target.recoveryToken },
 		});

@@ -5,6 +5,7 @@ import {
 	assertNonEmptyString,
 	hasControlChars,
 	matchesSearch,
+	toCsv,
 } from "@mer/backend-platform";
 import {
 	NOTIFICATION_BULK_ACTIONS,
@@ -494,6 +495,57 @@ export class NotificationsService {
 	 * byCategory/bySeverity breakdowns count only active (not archived)
 	 * rows, which is what the bell and tab badges display.
 	 */
+	/**
+	 * CONT-BE-2112: spreadsheet-safe CSV of the caller's OWN filtered
+	 * notifications (recipient always from the session, same scoping
+	 * as list), capped at 5,000 rows. Metadata/dedupe keys stay out.
+	 */
+	exportCsv(
+		orgId: string,
+		recipientUserId: string,
+		query: ListNotificationsQuery = {},
+	): string {
+		const rows: unknown[][] = [];
+		let pageNo = 1;
+		for (;;) {
+			const result = this.list(orgId, recipientUserId, {
+				...query,
+				page: pageNo,
+				pageSize: 200,
+			});
+			for (const item of result.items) {
+				rows.push([
+					item.id,
+					item.createdAt,
+					item.tab,
+					item.category,
+					item.severity,
+					item.title,
+					item.body,
+					item.actorName ?? "",
+					item.actionUrl ?? "",
+					item.readAt ?? "",
+					item.archivedAt ?? "",
+				]);
+				if (rows.length >= 5_000) break;
+			}
+			if (
+				rows.length >= 5_000 ||
+				result.items.length === 0 ||
+				pageNo * result.pageSize >= result.total
+			)
+				break;
+			pageNo += 1;
+		}
+		return toCsv(
+			[
+				"id", "createdAt", "tab", "category", "severity", "title",
+				"body", "actorName", "actionUrl", "readAt", "archivedAt",
+			],
+			rows,
+		);
+	}
+
 	summary(orgId: string, recipientUserId: string) {
 		const org = this.org(orgId);
 		const recipient = this.recipient(recipientUserId);

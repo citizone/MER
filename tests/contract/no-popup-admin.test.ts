@@ -141,3 +141,28 @@ test("no-popup admin: standard is documented in admin-ui-principles", () => {
 	assert.match(doc, /\[\.\.\.entity\]/);
 	assert.match(doc, /EntityPage/);
 });
+
+test("no-popup admin: EntityPage URL helpers are injection-safe", () => {
+	const source = readFileSync(
+		"frontend/src/components/mer/shared/EntityPage.tsx",
+		"utf8",
+	);
+	// Entity ids are encoded as one segment (no route reshaping via
+	// "/" "?" "#") and malformed percent-encoding cannot crash render.
+	assert.match(source, /encodeURIComponent\(entityId\)/);
+	assert.match(source, /function safeDecode/);
+	assert.ok(
+		!/decodeURIComponent\(first\)/.test(source),
+		"parseEntitySegments must use safeDecode, not raw decodeURIComponent",
+	);
+	// Stored intent is shape-validated before any consumer trusts it.
+	assert.match(source, /ENTITY_MODES\.includes/);
+	// Stacking uses :has(~ root): :last-of-type is per element type and
+	// a later sibling div would hide every entity page.
+	const scss = readFileSync("frontend/src/assets/scss/custom.scss", "utf8");
+	assert.match(scss, /\.mer-entity-page-root:has\(~ \.mer-entity-page-root\)/);
+	assert.ok(
+		!/\.mer-entity-page-root:not\(:last-of-type\)/.test(scss),
+		"entity stacking must not use :last-of-type",
+	);
+});

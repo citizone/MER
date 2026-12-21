@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
 	ApiError,
 	FieldValidator,
@@ -7,6 +7,7 @@ import {
 	matchesSearch,
 	normalizeSearchText,
 	paginate,
+	parseIdempotencyKey,
 	parsePageQuery,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
@@ -127,6 +128,7 @@ export interface MerPlatformCatalogPort {
 			orderId?: string;
 			orderCode?: string;
 			forcePending?: boolean;
+			idempotencyKey?: string;
 		},
 	): Promise<unknown>;
 	publicProductReviews(
@@ -156,6 +158,18 @@ export interface MerPlatformClassifiedsPort {
 
 export interface MerPlatformOrdersPort {
 	trackOrder(tenantId: string, code: string, phone: string): unknown;
+}
+
+/**
+ * Public solution composer port (CONT-3MANG-2112): the same
+ * entitlements/composer engine the admin uses, exposed read-only to
+ * visitors so /cau-hinh-giai-phap composes from real catalog data
+ * instead of a second hardcoded copy. Compose is pure (no tenant
+ * state read or written); the published site key only gates access.
+ */
+export interface MerPlatformComposerPort {
+	composerOptions(): unknown;
+	compose(input: Record<string, unknown>): unknown;
 }
 
 /**
@@ -196,6 +210,7 @@ export interface MerPlatformServiceDeps {
 	};
 	classifieds?: MerPlatformClassifiedsPort;
 	orders?: MerPlatformOrdersPort;
+	composer?: MerPlatformComposerPort;
 	notify?: MerPlatformNotifyPort;
 	/** TECH-P0-2112 public Tech commerce ports (cart/checkout/lists…). */
 	techCommerce?: Omit<MerTechCommerceDeps, "catalog" | "crm" | "orders">;
@@ -335,6 +350,8 @@ export interface MerFoodOrderPublicView {
 	preferredDate: string;
 	preferredTime: string;
 	createdAt: number;
+	/** True when an idempotent replay returned the original order. */
+	replayed?: boolean;
 }
 
 export interface MerPlatformPublicContent {
@@ -358,9 +375,30 @@ export const MER_PLATFORM_MAX_MEDIA_TOTAL_BYTES = 32 * 1024 * 1024;
 const SUBMISSION_FIELDS = [
 	"kind", "name", "phone", "email", "subject", "message",
 	"preferredDate", "preferredTime", "channel", "sourcePath",
-	"locale", "payload", "website", "actorId",
+	"locale", "payload", "website", "actorId", "idempotencyKey",
 ];
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Stable JSON (sorted keys) so replay fingerprints ignore key order. */
+function stableStringify(value: unknown): string {
+	if (Array.isArray(value))
+		return `[${value.map(stableStringify).join(",")}]`;
+	if (value && typeof value === "object")
+		return `{${Object.entries(value as Record<string, unknown>)
+			.filter(([, entry]) => entry !== undefined)
+			.sort(([a], [b]) => a.localeCompare(b))
+			.map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
+			.join(",")}}`;
+	return JSON.stringify(value) ?? "null";
+}
+
+function idempotencyHash(tenant: string, scope: string, key: string): string {
+	return createHash("sha256").update(`${tenant}|${scope}|${key}`).digest("hex");
+}
+
+function payloadFingerprint(value: unknown): string {
+	return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
 /** Commerce kinds whose data.category is a closed vocabulary. */
 const COMMERCE_CATEGORIES: Partial<
 	Record<MerPlatformItemKind, readonly string[]>
@@ -1090,6 +1128,7 @@ export class MerPlatformService {
 		classifiedListingId?: string;
 		classifiedListingSlug?: string;
 		classifiedStatus?: string;
+		replayed?: boolean;
 	} {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		if (isRecord(input)) {
@@ -1100,7 +1139,57 @@ export class MerPlatformService {
 		}
 		const validator = new FieldValidator();
 		const parsed = this.parseSubmission(input, validator);
+		// CONT-BE-2112 idempotency: an optional client key makes a
+		// double-submit / network retry return the original submission
+		// (same CRM lead, same pending listing, no second notification)
+		// instead of duplicating all three. Same key + different
+		// payload is a 409, never a silent overwrite. Only the hash is
+		// stored, scoped to tenant + kind.
+		const idempotencyKey = parseIdempotencyKey(
+			isRecord(input) ? input.idempotencyKey : undefined,
+		);
+		if (idempotencyKey === null)
+			validator.add(
+				"idempotencyKey",
+				"INVALID",
+				"idempotencyKey must be 8-128 characters of [A-Za-z0-9._:-]",
+			);
 		validator.throwIfInvalid();
+		const keyHash = idempotencyKey
+			? idempotencyHash(tenant, `submission:${parsed.kind}`, idempotencyKey)
+			: undefined;
+		const fingerprint = keyHash ? payloadFingerprint(parsed) : undefined;
+		if (keyHash) {
+			const replay = this.store
+				.listSubmissions(tenant)
+				.find((row) => row.idempotencyKeyHash === keyHash);
+			if (replay) {
+				if (replay.idempotencyFingerprint !== fingerprint)
+					throw new ApiError(
+						"IDEMPOTENCY_KEY_REUSED",
+						"idempotencyKey was already used with a different payload",
+						409,
+						{},
+					);
+				return {
+					id: replay.id,
+					status: replay.status,
+					pillar: replay.pillar ?? this.derivePillar(replay.kind, replay.sourcePath, replay.payload ?? {}),
+					...(replay.crmLeadId ? { crmLeadId: replay.crmLeadId } : {}),
+					...(replay.crmCustomerId
+						? { crmCustomerId: replay.crmCustomerId }
+						: {}),
+					...(replay.classifiedListingId
+						? {
+								classifiedListingId: replay.classifiedListingId,
+								classifiedListingSlug: replay.classifiedListingSlug,
+								classifiedStatus: "pending",
+							}
+						: {}),
+					replayed: true,
+				};
+			}
+		}
 		this.assertSubmissionRateLimit(tenant, meta.ip ?? "unknown", parsed.phone);
 		const existing = this.store.listSubmissions(tenant);
 		if (existing.length >= MER_PLATFORM_MAX_SUBMISSIONS) {
@@ -1131,6 +1220,9 @@ export class MerPlatformService {
 			id: randomUUID(),
 			tenantId: tenant,
 			...parsed,
+			...(keyHash
+				? { idempotencyKeyHash: keyHash, idempotencyFingerprint: fingerprint }
+				: {}),
 			pillar,
 			status: "new",
 			note: "",
@@ -2020,6 +2112,45 @@ export class MerPlatformService {
 		return this.publicContent(siteKey, locale).items[kind as MerPlatformItemKind];
 	}
 
+	/** Public composer options: industry packs, scales, modules, packages. */
+	publicComposerOptions(siteKey: string): unknown {
+		this.resolvePublishedTenant(siteKey);
+		if (!this.deps.composer) {
+			throw new ApiError(
+				"COMPOSER_UNAVAILABLE",
+				"The solution composer is not available right now",
+				503,
+				{},
+			);
+		}
+		return this.deps.composer.composerOptions();
+	}
+
+	/**
+	 * Public compose: industry pack + scale + branches/users + extra
+	 * modules -> resolved module set, recommended package tier, quotas
+	 * and rollout waves. Validation (unknown pack/module, CORE
+	 * exclusion, bounds) is the composer engine's own, reported all at
+	 * once; no price is ever invented here — the lead form that follows
+	 * captures a CRM lead for the real quote.
+	 */
+	publicCompose(siteKey: string, input: unknown): unknown {
+		this.resolvePublishedTenant(siteKey);
+		if (!this.deps.composer) {
+			throw new ApiError(
+				"COMPOSER_UNAVAILABLE",
+				"The solution composer is not available right now",
+				503,
+				{},
+			);
+		}
+		const body =
+			input && typeof input === "object" && !Array.isArray(input)
+				? (input as Record<string, unknown>)
+				: {};
+		return this.deps.composer.compose(body);
+	}
+
 	publicSeo(siteKey: string, path?: string, locale?: string): Record<string, unknown> {
 		const content = this.publicContent(siteKey, locale);
 		const wanted = (path ?? "/").trim() || "/";
@@ -2381,6 +2512,7 @@ export class MerPlatformService {
 		slug: string;
 		status: string;
 		submissionId: string;
+		replayed?: boolean;
 	} {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		this.assertPublicRateLimit(
@@ -2417,6 +2549,7 @@ export class MerPlatformService {
 				sourcePath: "/mer-market/rao-vat",
 				locale: input.locale === "en" ? "en" : "vi",
 				website: input.website,
+				idempotencyKey: input.idempotencyKey,
 				payload: {
 					pillar: "mer-rao-vat",
 					listingTitle: title,
@@ -2445,6 +2578,7 @@ export class MerPlatformService {
 			slug: result.classifiedListingSlug,
 			status: result.classifiedStatus ?? "pending",
 			submissionId: result.id,
+			...(result.replayed ? { replayed: true } : {}),
 		};
 	}
 
@@ -2994,7 +3128,49 @@ export class MerPlatformService {
 		}
 		const validator = new FieldValidator();
 		const cart = this.parseFoodCart(tenant, input, validator, true);
+		// CONT-BE-2112: optional idempotency key — a retried order
+		// returns the original kitchen ticket instead of firing a
+		// second one (and a second CRM lead / notification).
+		const idempotencyKey = parseIdempotencyKey(
+			isRecord(input) ? input.idempotencyKey : undefined,
+		);
+		if (idempotencyKey === null)
+			validator.add(
+				"idempotencyKey",
+				"INVALID",
+				"idempotencyKey must be 8-128 characters of [A-Za-z0-9._:-]",
+			);
 		validator.throwIfInvalid();
+		const keyHash = idempotencyKey
+			? idempotencyHash(tenant, "food-order", idempotencyKey)
+			: undefined;
+		const fingerprint = keyHash
+			? payloadFingerprint({
+					quote: cart.quote,
+					name: cart.customerName,
+					phone: cart.customerPhone,
+					address: cart.deliveryAddress,
+					area: cart.deliveryArea,
+					note: cart.note,
+					preferredDate: cart.preferredDate,
+					preferredTime: cart.preferredTime,
+				})
+			: undefined;
+		if (keyHash) {
+			const replay = this.store
+				.listFoodOrders(tenant)
+				.find((row) => row.idempotencyKeyHash === keyHash);
+			if (replay) {
+				if (replay.idempotencyFingerprint !== fingerprint)
+					throw new ApiError(
+						"IDEMPOTENCY_KEY_REUSED",
+						"idempotencyKey was already used with a different payload",
+						409,
+						{},
+					);
+				return { ...this.foodOrderPublicView(replay), replayed: true };
+			}
+		}
 		this.assertSubmissionRateLimit(tenant, meta.ip ?? "unknown", cart.customerPhone);
 		const now = this.now();
 		const order: MerFoodOrder = {
@@ -3021,6 +3197,9 @@ export class MerPlatformService {
 			preferredDate: cart.preferredDate,
 			preferredTime: cart.preferredTime,
 			locale: cart.locale,
+			...(keyHash
+				? { idempotencyKeyHash: keyHash, idempotencyFingerprint: fingerprint }
+				: {}),
 			history: [{ at: now, to: "pending" }],
 			createdAt: now,
 			updatedAt: now,
@@ -3398,7 +3577,7 @@ export class MerPlatformService {
 		const allowed = [
 			"lines", "zoneCode", "deliveryArea", "name", "phone",
 			"address", "note", "preferredDate", "preferredTime",
-			"locale", "website",
+			"locale", "website", "idempotencyKey",
 		];
 		for (const key of Object.keys(raw)) {
 			if (DANGEROUS_KEYS.has(key) || !allowed.includes(key)) {

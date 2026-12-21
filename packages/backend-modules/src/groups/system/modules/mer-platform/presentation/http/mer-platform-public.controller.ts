@@ -105,6 +105,25 @@ export class MerPlatformPublicController {
 		res.status(200).send(asset.bytes);
 	}
 
+	/** Public solution composer inputs (packs/scales/modules/packages). */
+	@Get("composer/options")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async composerOptions(@Param("siteKey") siteKey: string) {
+		return { data: this.platform.publicComposerOptions(siteKey) };
+	}
+
+	/** Public compose: configuration + tier + waves, never a price. */
+	@Post("composer/compose")
+	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
+	@SetMetadata(PUBLIC_ROUTE, true)
+	async composerCompose(
+		@Param("siteKey") siteKey: string,
+		@Body() body: unknown,
+	) {
+		return { data: this.platform.publicCompose(siteKey, body ?? {}) };
+	}
+
 	@Get("seo")
 	@SetMetadata(MER_PLATFORM_PERMISSION, "public")
 	@SetMetadata(PUBLIC_ROUTE, true)

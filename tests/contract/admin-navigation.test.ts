@@ -125,10 +125,16 @@ test("navigation: no declared module section renders blank", () => {
 	const page = read(
 		"frontend/src/app/(with-layout)/modules/[module]/[section]/page.tsx",
 	);
-	// The route must consult the coverage registry and fall back to the
+	// No-popup refactor: the route delegates to ModuleSectionRenderer,
+	// which must consult the coverage registry and fall back to the
 	// generic real-data view instead of a dispatch chain that can miss.
-	assert.ok(page.includes("isSectionHandled"), "route ignores coverage");
-	assert.ok(page.includes("GenericSectionView"), "route has no fallback");
+	assert.ok(
+		page.includes("ModuleSectionRenderer"),
+		"route does not delegate to ModuleSectionRenderer",
+	);
+	const renderer = read("frontend/src/components/mer/ModuleSectionRenderer.tsx");
+	assert.ok(renderer.includes("isSectionHandled"), "renderer ignores coverage");
+	assert.ok(renderer.includes("GenericSectionView"), "renderer has no fallback");
 
 	const generic = read("frontend/src/components/mer/GenericSectionView.tsx");
 	assert.ok(generic.includes("<BreadCrumb") && generic.includes("<Card>"), "generic view renders no body");
@@ -151,12 +157,12 @@ test("navigation: no declared module section renders blank", () => {
 	);
 
 	const imports = new Map(
-		[...page.matchAll(/import (\w+) from "@\/components\/mer\/([^"]+)";/g)].map(
+		[...renderer.matchAll(/import (\w+) from "@\/components\/mer\/([^"]+)";/g)].map(
 			(m) => [m[1] ?? "", m[2] ?? ""],
 		),
 	);
 	const slugToComponent = new Map(
-		[...page.matchAll(/slug === "([^"]+)"\) \{\s*return <(\w+)/g)].map((m) => [
+		[...renderer.matchAll(/slug === "([^"]+)"\) \{\s*return <(\w+)/g)].map((m) => [
 			m[1] ?? "",
 			m[2] ?? "",
 		]),

@@ -81,11 +81,11 @@ test("standards: public routes are an explicit, reviewed allowlist", () => {
 	// server-priced, honeypot + rate limit, code+phone tracking).
 	assert.deepEqual(publicRoutes.sort(), [
 		"bank-qr-payments/presentation/http/bank-qr-payments.controller.ts:1",
-		"commerce-cart/presentation/http/commerce-cart.controller.ts:10",
+		"commerce-cart/presentation/http/commerce-cart.controller.ts:9", // merge is staff-only (QA-2112)
 		"commerce-checkout/presentation/http/commerce-checkout.controller.ts:5",
 		"commerce-orders/presentation/http/commerce-orders.controller.ts:1",
 		"headless-api/presentation/http/headless-public.controller.ts:3",
-		"mer-platform/presentation/http/mer-platform-public.controller.ts:43",
+		"mer-platform/presentation/http/mer-platform-public.controller.ts:45",
 		"payment-gateways/presentation/http/payment-gateways.controller.ts:2",
 		"product-seo/presentation/http/public-seo.controller.ts:9",
 		"site-builder/presentation/http/public-site.controller.ts:1",

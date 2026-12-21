@@ -49,7 +49,7 @@ test("route matrix: every audit-activity route", async () => {
 		staff,
 		otherTenantOwner: otherOwner,
 	});
-	assert.equal(routes.length, 8);
+	assert.equal(routes.length, 9);
 });
 
 test("list: envelope, newest-first, pagination, filters, actor spoofing ignored", async () => {

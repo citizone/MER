@@ -213,6 +213,19 @@ describe("product-seo lifecycle", () => {
 		const sitemap = await api.request("GET", `/public/${storefront}/sitemap.xml`);
 		assert.equal(sitemap.status, 200);
 		assert.match(String(sitemap.body), /sitemap/);
+		// Bespoke coverage for GET /public/:storefront/sitemaps/:fileName
+		// (public routes need a bespoke test, matrix alone is not enough).
+		const sitemapFile = await api.request(
+			"GET",
+			`/public/${storefront}/sitemaps/sitemap-products.xml`,
+		);
+		assert.equal(sitemapFile.status, 200, String(sitemapFile.body).slice(0, 200));
+		assert.match(String(sitemapFile.body), /iphone-15-pro/);
+		const missingSitemapFile = await api.request(
+			"GET",
+			`/public/${storefront}/sitemaps/nope.xml`,
+		);
+		assert.equal(missingSitemapFile.status, 404);
 		const robots = await api.request("GET", `/public/${storefront}/robots.txt`);
 		assert.equal(robots.status, 200);
 		assert.match(String(robots.body), /User-agent|Sitemap/);

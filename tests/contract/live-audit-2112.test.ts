@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import {
 	classifiedToListing,
@@ -205,4 +207,48 @@ test("pillar search: accent/space/case-insensitive", () => {
 	assert.equal(matchesPillarSearch("Laptop  Dell", "  LAPTOP   dell "), true);
 	assert.equal(matchesPillarSearch("Gà rán", "ga ran"), true);
 	assert.equal(matchesPillarSearch("Gà rán", "hai san"), false);
+});
+
+/**
+ * Live audit 2026-12-21 (cont.): the three pillar list pages read
+ * searchParams on the server, which forced dynamic
+ * `private, no-store` HTML (TTFB tied to the API, ~1.1-3.5s live)
+ * while every other sitemap page was cacheable; the home page also
+ * imported HomePillarsSection from the 5,200-line pillars.tsx,
+ * pulling the Tech/Market cart/forms/detail bundle into the home
+ * chunk. Pin the fix:
+ * ISR list/detail pages, ?danh-muc applied client-side, and the
+ * home section in its own module.
+ */
+const repoFile = (path: string) =>
+	readFileSync(join(process.cwd(), path), "utf8");
+
+test("pillar pages: ISR-cacheable, no server searchParams", () => {
+	for (const path of [
+		"apps/web/app/mer-tech/page.tsx",
+		"apps/web/app/mer-market/page.tsx",
+		"apps/web/app/mer-market/an-vat/page.tsx",
+		"apps/web/app/mer-market/rao-vat/page.tsx",
+		"apps/web/app/mer-tech/[slug]/page.tsx",
+		"apps/web/app/mer-market/an-vat/[slug]/page.tsx",
+		"apps/web/app/mer-market/rao-vat/[slug]/page.tsx",
+	]) {
+		const source = repoFile(path);
+		assert.match(source, /export const revalidate = 60;/, path);
+		assert.doesNotMatch(source, /searchParams/, path);
+	}
+	const pillars = repoFile("apps/web/components/site/pillars.tsx");
+	assert.match(pillars, /URLSearchParams\(window\.location\.search\)/);
+	assert.match(pillars, /get\("danh-muc"\)/);
+});
+
+test("home: pillars section split out of the Tech/Market bundle", () => {
+	const landing = repoFile("apps/web/components/landing/LandingPage.tsx");
+	assert.match(landing, /from "\.\.\/site\/home-pillars"/);
+	assert.doesNotMatch(landing, /from "\.\.\/site\/pillars"/);
+	const pillars = repoFile("apps/web/components/site/pillars.tsx");
+	assert.doesNotMatch(pillars, /HomePillarsSection/);
+	const home = repoFile("apps/web/components/site/home-pillars.tsx");
+	assert.match(home, /export function HomePillarsSection/);
+	assert.doesNotMatch(home, /tech-cart|food-cart|pillar-forms|tech-lists/);
 });
