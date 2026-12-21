@@ -459,7 +459,7 @@ export async function getProduct(
   orgId: string,
   productId: string
 ): Promise<ProductRecord> {
-    return merGet<ProductRecord>(`${base(orgId)}/${productId}`);
+    return merGet<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}`);
 }
 
 export async function createProduct(
@@ -474,7 +474,7 @@ export async function updateProduct(
   productId: string,
   body: Partial<ProductBody>
 ): Promise<ProductRecord> {
-    return merPatch<ProductRecord>(`${base(orgId)}/${productId}`, body);
+    return merPatch<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}`, body);
 }
 
 /** Soft delete: closes the product; record and history stay. */
@@ -482,7 +482,7 @@ export async function deleteProduct(
   orgId: string,
   productId: string
 ): Promise<ProductRecord> {
-    return merDelete<ProductRecord>(`${base(orgId)}/${productId}`);
+    return merDelete<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}`);
 }
 
 export async function setBuildSpec(
@@ -490,7 +490,7 @@ export async function setBuildSpec(
   productId: string,
   buildSpec: BuildSpec
 ): Promise<ProductRecord> {
-    return merPut<ProductRecord>(`${base(orgId)}/${productId}/build-spec`, buildSpec);
+    return merPut<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}/build-spec`, buildSpec);
 }
 
 export async function setComboSpec(
@@ -498,14 +498,14 @@ export async function setComboSpec(
   productId: string,
   comboSpec: Omit<ComboSpec, "version">
 ): Promise<ProductRecord> {
-    return merPut<ProductRecord>(`${base(orgId)}/${productId}/combo-spec`, comboSpec);
+    return merPut<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}/combo-spec`, comboSpec);
 }
 
 export async function getComboAvailability(
   orgId: string,
   productId: string
 ): Promise<ComboAvailability> {
-    return merGet<ComboAvailability>(`${base(orgId)}/${productId}/combo-availability`);
+    return merGet<ComboAvailability>(`${base(orgId)}/${encodeURIComponent(productId)}/combo-availability`);
 }
 
 export async function convertQuantity(
@@ -514,7 +514,7 @@ export async function convertQuantity(
   body: { quantity: number; fromUnit?: string; toUnit?: string }
 ): Promise<ConvertQuantityResult> {
     return merPost<ConvertQuantityResult>(
-    `${base(orgId)}/${productId}/convert-quantity`,
+    `${base(orgId)}/${encodeURIComponent(productId)}/convert-quantity`,
     body
   );
 }
@@ -524,7 +524,7 @@ export async function buildQuote(
   productId: string,
   selections: { slotKey: string; sku: string }[]
 ): Promise<BuildEvaluation> {
-    return merPost<BuildEvaluation>(`${base(orgId)}/${productId}/build-quote`, {
+    return merPost<BuildEvaluation>(`${base(orgId)}/${encodeURIComponent(productId)}/build-quote`, {
     selections,
   });
 }
@@ -536,7 +536,7 @@ export async function listVariants(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ProductVariant>> {
-    return pageOf<ProductVariant>(merGet<any>(`${base(orgId)}/${productId}/variants`, { params: {
+    return pageOf<ProductVariant>(merGet<any>(`${base(orgId)}/${encodeURIComponent(productId)}/variants`, { params: {
     page,
     pageSize,
   } }), {
@@ -550,7 +550,7 @@ export async function createVariant(
   productId: string,
   body: VariantBody
 ): Promise<ProductVariant> {
-    return merPost<ProductVariant>(`${base(orgId)}/${productId}/variants`, body);
+    return merPost<ProductVariant>(`${base(orgId)}/${encodeURIComponent(productId)}/variants`, body);
 }
 
 export async function updateVariant(
@@ -560,7 +560,7 @@ export async function updateVariant(
   body: Partial<VariantBody>
 ): Promise<ProductVariant> {
     return merPatch<ProductVariant>(
-    `${base(orgId)}/${productId}/variants/${variantId}`,
+    `${base(orgId)}/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
     body
   );
 }
@@ -572,7 +572,7 @@ export async function deleteVariant(
   variantId: string
 ): Promise<ProductVariant> {
     return merDelete<ProductVariant>(
-    `${base(orgId)}/${productId}/variants/${variantId}`
+    `${base(orgId)}/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`
   );
 }
 
@@ -641,7 +641,7 @@ export async function duplicateProduct(
   orgId: string,
   productId: string
 ): Promise<ProductRecord> {
-  return merPost<ProductRecord>(`${base(orgId)}/${productId}/duplicate`, {});
+  return merPost<ProductRecord>(`${base(orgId)}/${encodeURIComponent(productId)}/duplicate`, {});
 }
 
 export interface GenerateVariantsResult {
@@ -660,7 +660,7 @@ export async function generateVariants(
   }
 ): Promise<GenerateVariantsResult> {
   return merPost<GenerateVariantsResult>(
-    `${base(orgId)}/${productId}/variants/generate`,
+    `${base(orgId)}/${encodeURIComponent(productId)}/variants/generate`,
     body
   );
 }
@@ -691,14 +691,14 @@ export async function updateGlobalOption(
   optionId: string,
   body: Partial<GlobalOptionBody>
 ): Promise<GlobalProductOption> {
-  return merPatch<GlobalProductOption>(`${base(orgId)}/options/${optionId}`, body);
+  return merPatch<GlobalProductOption>(`${base(orgId)}/options/${encodeURIComponent(optionId)}`, body);
 }
 
 export async function deleteGlobalOption(
   orgId: string,
   optionId: string
 ): Promise<GlobalProductOption> {
-  return merDelete<GlobalProductOption>(`${base(orgId)}/options/${optionId}`);
+  return merDelete<GlobalProductOption>(`${base(orgId)}/options/${encodeURIComponent(optionId)}`);
 }
 
 export interface TaxonomyItemBody {
@@ -729,7 +729,7 @@ export async function listTaxonomyItems(
   orgId: string,
   kind: ProductTaxonomyKind
 ): Promise<ProductTaxonomyItem[]> {
-  const data: any = await merGet<any>(`${base(orgId)}/taxonomies/${kind}`);
+  const data: any = await merGet<any>(`${base(orgId)}/taxonomies/${encodeURIComponent(kind)}`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -738,7 +738,7 @@ export async function createTaxonomyItem(
   kind: ProductTaxonomyKind,
   body: TaxonomyItemBody
 ): Promise<ProductTaxonomyItem> {
-  return merPost<ProductTaxonomyItem>(`${base(orgId)}/taxonomies/${kind}`, body);
+  return merPost<ProductTaxonomyItem>(`${base(orgId)}/taxonomies/${encodeURIComponent(kind)}`, body);
 }
 
 export async function updateTaxonomyItem(
@@ -748,7 +748,7 @@ export async function updateTaxonomyItem(
   body: Partial<TaxonomyItemBody>
 ): Promise<ProductTaxonomyItem> {
   return merPatch<ProductTaxonomyItem>(
-    `${base(orgId)}/taxonomies/${kind}/${itemId}`,
+    `${base(orgId)}/taxonomies/${encodeURIComponent(kind)}/${encodeURIComponent(itemId)}`,
     body
   );
 }
@@ -759,7 +759,7 @@ export async function deleteTaxonomyItem(
   itemId: string
 ): Promise<ProductTaxonomyItem> {
   return merDelete<ProductTaxonomyItem>(
-    `${base(orgId)}/taxonomies/${kind}/${itemId}`
+    `${base(orgId)}/taxonomies/${encodeURIComponent(kind)}/${encodeURIComponent(itemId)}`
   );
 }
 
@@ -786,14 +786,14 @@ export async function updateProductReview(
   reviewId: string,
   body: { status?: ProductReviewStatus; reply?: string }
 ): Promise<ProductReview> {
-  return merPatch<ProductReview>(`${base(orgId)}/reviews/${reviewId}`, body);
+  return merPatch<ProductReview>(`${base(orgId)}/reviews/${encodeURIComponent(reviewId)}`, body);
 }
 
 export async function deleteProductReview(
   orgId: string,
   reviewId: string
 ): Promise<ProductReview> {
-  return merDelete<ProductReview>(`${base(orgId)}/reviews/${reviewId}`);
+  return merDelete<ProductReview>(`${base(orgId)}/reviews/${encodeURIComponent(reviewId)}`);
 }
 
 export async function getRatingSummary(
@@ -801,7 +801,7 @@ export async function getRatingSummary(
   productId: string
 ): Promise<ProductRatingSummary> {
   return merGet<ProductRatingSummary>(
-    `${base(orgId)}/${productId}/rating-summary`
+    `${base(orgId)}/${encodeURIComponent(productId)}/rating-summary`
   );
 }
 

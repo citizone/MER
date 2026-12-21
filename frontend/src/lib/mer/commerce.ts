@@ -464,7 +464,7 @@ export const listAbandonedCarts = (
   merPage(`${base(orgId, "commerce-cart")}/admin/abandoned`, params);
 
 export const getCart = (orgId: string, cartId: string) =>
-  merGet<CommerceCart>(`${base(orgId, "commerce-cart")}/admin/carts/${cartId}`);
+  merGet<CommerceCart>(`${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}`);
 
 export const sweepAbandonedCarts = (orgId: string, abandonAfterHours: number) =>
   merPost<{ swept?: number; count?: number }>(
@@ -498,7 +498,7 @@ export const listOrders = (
   merPage(`${base(orgId, "commerce-orders")}/orders`, cleanParams(params));
 
 export const getOrder = (orgId: string, orderId: string) =>
-  merGet<CommerceOrder>(`${base(orgId, "commerce-orders")}/orders/${orderId}`);
+  merGet<CommerceOrder>(`${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}`);
 
 export const updateOrderStatus = (
   orgId: string,
@@ -507,13 +507,13 @@ export const updateOrderStatus = (
   note?: string
 ) =>
   merPatch<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/status`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/status`,
     { status, note: note || undefined }
   );
 
 export const cancelOrder = (orgId: string, orderId: string, reason: string) =>
   merPost<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/cancel`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/cancel`,
     { reason }
   );
 
@@ -524,7 +524,7 @@ export const updateOrderTracking = (
   carrier?: string
 ) =>
   merPatch<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/tracking`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/tracking`,
     { trackingCode, carrier: carrier || undefined }
   );
 
@@ -535,7 +535,7 @@ export const addOrderNote = (
   visibility: "admin" | "customer"
 ) =>
   merPost<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/notes`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/notes`,
     { note, visibility }
   );
 
@@ -546,7 +546,7 @@ export const createReturnRequest = (
   items: { orderItemId: string; quantity: number }[]
 ) =>
   merPost<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/return-requests`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/return-requests`,
     { reason, items }
   );
 
@@ -558,7 +558,7 @@ export const updateReturnRequest = (
   adminNote?: string
 ) =>
   merPatch<CommerceOrder>(
-    `${base(orgId, "commerce-orders")}/orders/${orderId}/return-requests/${returnRequestId}`,
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}/return-requests/${encodeURIComponent(returnRequestId)}`,
     { status, adminNote: adminNote || undefined }
   );
 
@@ -579,7 +579,7 @@ export const listTransactions = (
 
 export const listOrderTransactions = (orgId: string, orderId: string) =>
   merGet<CommerceTransaction[]>(
-    `${base(orgId, "commerce-transactions")}/orders/${orderId}/transactions`
+    `${base(orgId, "commerce-transactions")}/orders/${encodeURIComponent(orderId)}/transactions`
   );
 
 export const recordCodCollection = (
@@ -589,7 +589,7 @@ export const recordCodCollection = (
   note?: string
 ) =>
   merPost<CommerceTransaction>(
-    `${base(orgId, "commerce-transactions")}/orders/${orderId}/cod-collection`,
+    `${base(orgId, "commerce-transactions")}/orders/${encodeURIComponent(orderId)}/cod-collection`,
     { amountVnd, note: note || undefined }
   );
 
@@ -605,7 +605,7 @@ export const refundOrder = (
   }
 ) =>
   merPost<CommerceTransaction>(
-    `${base(orgId, "commerce-transactions")}/orders/${orderId}/refunds`,
+    `${base(orgId, "commerce-transactions")}/orders/${encodeURIComponent(orderId)}/refunds`,
     body
   );
 
@@ -616,7 +616,7 @@ export const updateTransactionStatus = (
   providerRef?: string
 ) =>
   merPatch<CommerceTransaction>(
-    `${base(orgId, "commerce-transactions")}/transactions/${transactionId}/status`,
+    `${base(orgId, "commerce-transactions")}/transactions/${encodeURIComponent(transactionId)}/status`,
     { status, providerRef: providerRef || undefined }
   );
 
@@ -627,7 +627,7 @@ export const reconcileTransaction = (
   note?: string
 ) =>
   merPost<CommerceTransaction>(
-    `${base(orgId, "commerce-transactions")}/transactions/${transactionId}/reconcile`,
+    `${base(orgId, "commerce-transactions")}/transactions/${encodeURIComponent(transactionId)}/reconcile`,
     { reconciled, note: note || undefined }
   );
 
@@ -691,13 +691,13 @@ export const moderateReview = (
   status: ReviewStatus
 ) =>
   merPost<ProductReview>(
-    `${base(orgId, "commerce-reviews")}/reviews/${reviewId}/moderate`,
+    `${base(orgId, "commerce-reviews")}/reviews/${encodeURIComponent(reviewId)}/moderate`,
     { status }
   );
 
 export const replyReview = (orgId: string, reviewId: string, reply: string) =>
   merPost<ProductReview>(
-    `${base(orgId, "commerce-reviews")}/reviews/${reviewId}/reply`,
+    `${base(orgId, "commerce-reviews")}/reviews/${encodeURIComponent(reviewId)}/reply`,
     { reply }
   );
 
@@ -722,7 +722,7 @@ export const commerceCreate = <T>(
   module: CommerceCrudModule,
   resource: string,
   body: Record<string, unknown>
-) => merPost<T>(`${base(orgId, module)}/${resource}`, body);
+) => merPost<T>(`${base(orgId, module)}/${encodeURIComponent(resource)}`, body);
 
 export const commerceUpdate = <T>(
   orgId: string,
@@ -730,11 +730,11 @@ export const commerceUpdate = <T>(
   resource: string,
   id: string,
   body: Record<string, unknown>
-) => merPatch<T>(`${base(orgId, module)}/${resource}/${id}`, body);
+) => merPatch<T>(`${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`, body);
 
 export const commerceDelete = (
   orgId: string,
   module: CommerceCrudModule,
   resource: string,
   id: string
-) => merDelete(`${base(orgId, module)}/${resource}/${id}`);
+) => merDelete(`${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`);

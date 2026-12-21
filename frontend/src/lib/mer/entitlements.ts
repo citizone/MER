@@ -180,5 +180,5 @@ export async function deleteSavedSolution(
   orgId: string,
   solutionId: string
 ): Promise<{ deleted: true; id: string }> {
-  return merDelete(`${base(orgId)}/solution-composer/solutions/${solutionId}`);
+  return merDelete(`${base(orgId)}/solution-composer/solutions/${encodeURIComponent(solutionId)}`);
 }

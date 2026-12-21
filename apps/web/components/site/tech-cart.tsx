@@ -54,6 +54,9 @@ import {
 	placeTechOrder,
 	quoteTechCheckout,
 	rememberTechCart,
+	rememberTechCheckout,
+	storedTechCheckout,
+	updateTechCheckout,
 	removeTechCoupon,
 	removeTechServerCartItem,
 	storedTechCart,
@@ -257,6 +260,11 @@ function linesFromServer(cart: TechCartView): TechCartLine[] {
 		});
 }
 
+/** Mirror a server cart (e.g. wishlist move-to-cart) into local state. */
+export function syncTechCartFromServer(cart: TechCartView): void {
+	applyServerCart(cart);
+}
+
 function applyServerCart(cart: TechCartView): void {
 	serverCartState = cart;
 	serverSyncError = null;
@@ -292,11 +300,18 @@ export function ensureTechServerCart(
 					stored.id,
 					stored.token,
 				);
-				if (fetched.ok) {
+				if (fetched.ok && fetched.data.status === "active") {
 					applyServerCart(fetched.data);
 					return fetched.data;
 				}
-				if (fetched.status === 404 || fetched.status === 403) {
+				if (fetched.ok) {
+					// Converted/expired cart (order placed in another
+					// tab, or the session aged out): applying it would
+					// resurrect the old order's lines as a live cart
+					// and every mutation would 409 CART_NOT_MUTABLE.
+					// Forget it and migrate the local lines instead.
+					forgetTechCart();
+				} else if (fetched.status === 404 || fetched.status === 403) {
 					forgetTechCart();
 				} else {
 					markSyncError(fetched.code);
@@ -402,11 +417,14 @@ export function addToTechCart(
 			qty: amount,
 		});
 	}
-	const hadServerCart = Boolean(serverCartState || storedTechCart().id);
+	const previousCartId = serverCartState?.id ?? storedTechCart().id;
 	writeTechCart(lines);
 	void (async () => {
 		const cart = await ensureTechServerCart();
-		if (!cart || !hadServerCart) return;
+		// No previous cart, or ensure() just created/migrated one from
+		// the local lines (which already include this optimistic add):
+		// adding again would double the quantity on the server.
+		if (!cart || !previousCartId || cart.id !== previousCartId) return;
 		const added = await addTechServerCartItem(
 			cart.id,
 			cart.accessToken ?? storedTechCart().token,
@@ -779,7 +797,14 @@ function EmptyCart({ title, lead }: { title: Localized; lead: Localized }) {
 		<div className={cart.empty}>
 			<span className={cart.emptyMedia} aria-hidden="true">
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img src={FALLBACK_COVER} alt="" width={800} height={450} loading="lazy" decoding="async" />
+				<img
+					src={FALLBACK_COVER}
+					alt=""
+					width={800}
+					height={450}
+					loading="lazy"
+					decoding="async"
+				/>
 			</span>
 			<div className={cart.emptyBody}>
 				<h2>{pick(title)}</h2>
@@ -1033,7 +1058,10 @@ export function TechCartView() {
 													<img
 														src={lineCover(line)}
 														alt={line.title}
-														width={400} height={300} loading="lazy" decoding="async"
+														width={400}
+														height={300}
+														loading="lazy"
+														decoding="async"
 													/>
 												</Link>
 												<div className={cart.lineBody}>
@@ -1439,7 +1467,7 @@ export function TechCheckoutView() {
 			PAYMENT_METHODS.find((item) => item.id === payment) ??
 			PAYMENT_METHODS[0]!;
 		const snapshotLines = lines.map((line) => ({ ...line }));
-		const locale = language === "en" ? "en" : "vi";
+		const locale: "vi" | "en" = language === "en" ? "en" : "vi";
 		try {
 			if (honeypot.trim()) {
 				// Bot trap: behave like a soft failure, create nothing.
@@ -1454,8 +1482,7 @@ export function TechCheckoutView() {
 				return;
 			}
 			const cartToken = cart.accessToken ?? storedTechCart().token;
-			const session = await createTechCheckout(cartToken, {
-				cartId: cart.id,
+			const details = {
 				customer: {
 					name: form.name.trim(),
 					phone: form.phone.trim(),
@@ -1472,7 +1499,39 @@ export function TechCheckoutView() {
 				...(shippingMethod ? { shippingMethod } : {}),
 				...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
 				locale,
-			});
+			};
+			// Reuse the stored session for this cart when there is one:
+			// a retry after a lost place-order response must replay the
+			// same session + idempotency key (the backend returns the
+			// original order), not mint a new session that the replay
+			// guard then rejects as another shopper's. PATCH carries
+			// any details the shopper edited between attempts; a stale
+			// session (different cart, placed, expired) falls through
+			// to a fresh create with a fresh idempotency key.
+			const storedSession = storedTechCheckout();
+			let session =
+				storedSession.id && storedSession.token
+					? await updateTechCheckout(
+							storedSession.id,
+							storedSession.token,
+							details,
+						)
+					: null;
+			if (
+				session &&
+				(!session.ok ||
+					session.data.cartId !== cart.id ||
+					session.data.status !== "open")
+			) {
+				session = null;
+				clearTechIdempotencyKey();
+			}
+			if (!session) {
+				session = await createTechCheckout(cartToken, {
+					cartId: cart.id,
+					...details,
+				});
+			}
 			if (!session.ok) {
 				setStatus("failed");
 				setFailure(
@@ -1482,9 +1541,12 @@ export function TechCheckoutView() {
 				);
 				return;
 			}
+			const sessionToken =
+				session.data.accessToken ?? storedTechCheckout().token;
+			rememberTechCheckout(session.data.id, sessionToken);
 			const placedResult = await placeTechOrder(
 				session.data.id,
-				session.data.accessToken ?? "",
+				sessionToken,
 				techIdempotencyKey(),
 			);
 			if (!placedResult.ok) {
@@ -2092,7 +2154,10 @@ export function TechCheckoutView() {
 												<img
 													src={lineCover(line)}
 													alt=""
-													width={96} height={96} loading="lazy" decoding="async"
+													width={96}
+													height={96}
+													loading="lazy"
+													decoding="async"
 												/>
 												<em>{line.qty}</em>
 											</span>

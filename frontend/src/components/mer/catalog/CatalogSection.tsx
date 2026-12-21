@@ -182,9 +182,11 @@ const ProductsView = ({
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ProductRecord | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
+  // Reload/deep-link on …/bulk|import|export reopens that page; those
+  // modes are list-level and must never fall into the product editor.
+  const [bulkOpen, setBulkOpen] = useState(entity?.mode === "bulk");
+  const [importOpen, setImportOpen] = useState(entity?.mode === "import");
+  const [exportOpen, setExportOpen] = useState(entity?.mode === "export");
   const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(
     null
   );
@@ -352,7 +354,13 @@ const ProductsView = ({
     }
   };
 
-  if (entity) {
+  if (
+    entity &&
+    entity.mode !== "bulk" &&
+    entity.mode !== "import" &&
+    entity.mode !== "export" &&
+    entity.mode !== "history"
+  ) {
     const backToList = () => goProduct(PRODUCT_LIST_PATH);
     if (entity.mode === "view" || entity.mode === "delete") {
       if (!entity.entityId) {
@@ -388,9 +396,9 @@ const ProductsView = ({
           entity.mode === "duplicate" ? entity.entityId : undefined
         }
         onExit={backToList}
-        onOpenProduct={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/edit`)}
-        onDuplicate={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/duplicate`)}
-        onDelete={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/delete`)}
+        onOpenProduct={id => goProduct(`${PRODUCT_LIST_PATH}/${encodeURIComponent(id)}/edit`)}
+        onDuplicate={id => goProduct(`${PRODUCT_LIST_PATH}/${encodeURIComponent(id)}/duplicate`)}
+        onDelete={id => goProduct(`${PRODUCT_LIST_PATH}/${encodeURIComponent(id)}/delete`)}
       />
     );
   }

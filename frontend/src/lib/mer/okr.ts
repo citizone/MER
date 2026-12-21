@@ -182,7 +182,7 @@ export async function getObjective(
   orgId: string,
   objectiveId: string
 ): Promise<ObjectiveView> {
-    return merGet<ObjectiveView>(`${base(orgId)}/objectives/${objectiveId}`);
+    return merGet<ObjectiveView>(`${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}`);
 }
 
 export async function createObjective(
@@ -197,14 +197,14 @@ export async function updateObjective(
   objectiveId: string,
   body: Partial<OkrObjective>
 ): Promise<OkrObjective> {
-    return merPatch<OkrObjective>(`${base(orgId)}/objectives/${objectiveId}`, body);
+    return merPatch<OkrObjective>(`${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}`, body);
 }
 
 export async function deleteObjective(
   orgId: string,
   objectiveId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/objectives/${objectiveId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}`);
 }
 
 export async function listKeyResults(
@@ -212,7 +212,7 @@ export async function listKeyResults(
   objectiveId: string
 ): Promise<KeyResult[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/objectives/${objectiveId}/key-results`
+    `${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}/key-results`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -223,7 +223,7 @@ export async function createKeyResult(
   body: Partial<KeyResult> & { title: string }
 ): Promise<KeyResult> {
     return merPost<KeyResult>(
-    `${base(orgId)}/objectives/${objectiveId}/key-results`,
+    `${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}/key-results`,
     body
   );
 }
@@ -233,7 +233,7 @@ export async function updateKeyResult(
   keyResultId: string,
   body: Partial<KeyResult> & { targetChangeReason?: string }
 ): Promise<KeyResult> {
-    return merPatch<KeyResult>(`${base(orgId)}/key-results/${keyResultId}`, body);
+    return merPatch<KeyResult>(`${base(orgId)}/key-results/${encodeURIComponent(keyResultId)}`, body);
 }
 
 export async function listCheckIns(
@@ -241,7 +241,7 @@ export async function listCheckIns(
   keyResultId: string
 ): Promise<OkrCheckIn[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/key-results/${keyResultId}/check-ins`
+    `${base(orgId)}/key-results/${encodeURIComponent(keyResultId)}/check-ins`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -252,7 +252,7 @@ export async function createCheckIn(
   body: { value: number; confidence: number; note?: string; blocker?: string }
 ): Promise<OkrCheckIn> {
     return merPost<OkrCheckIn>(
-    `${base(orgId)}/key-results/${keyResultId}/check-ins`,
+    `${base(orgId)}/key-results/${encodeURIComponent(keyResultId)}/check-ins`,
     body
   );
 }
@@ -261,7 +261,7 @@ export async function getCycleScorecard(
   orgId: string,
   cycleId: string
 ): Promise<CycleScorecard> {
-    return merGet<CycleScorecard>(`${base(orgId)}/cycles/${cycleId}/scorecard`);
+    return merGet<CycleScorecard>(`${base(orgId)}/cycles/${encodeURIComponent(cycleId)}/scorecard`);
 }
 
 // ── Initiatives ────────────────────────────────────────────────────────────
@@ -270,7 +270,7 @@ export async function listInitiatives(
   objectiveId: string
 ): Promise<OkrInitiative[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/objectives/${objectiveId}/initiatives`
+    `${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}/initiatives`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -281,7 +281,7 @@ export async function createInitiative(
   body: Partial<OkrInitiative> & { title: string; ownerId: string }
 ): Promise<OkrInitiative> {
     return merPost<OkrInitiative>(
-    `${base(orgId)}/objectives/${objectiveId}/initiatives`,
+    `${base(orgId)}/objectives/${encodeURIComponent(objectiveId)}/initiatives`,
     body
   );
 }
@@ -328,7 +328,7 @@ export async function reviewDecision(
         ? "stop"
         : "continue";
   return merPost<ReviewDecisionResult>(
-    `${base(orgId)}/decisions/${decisionId}/review`,
+    `${base(orgId)}/decisions/${encodeURIComponent(decisionId)}/review`,
     {
       outcome: body.outcome,
       action,

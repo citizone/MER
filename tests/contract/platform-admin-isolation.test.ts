@@ -137,13 +137,16 @@ test("isolation: the tenant-facing branding read serves only the org named in th
 	assert.equal(bView.appName, "Beta B-Only");
 	assert.equal(bView.primaryColor, "#112233");
 	assert.equal(bView.logoUrl, "https://cdn.beta.example/logo.png");
-	// An org id that does not exist resolves to no tenant at all —
-	// there is no fallback record a cross-tenant probe could land on.
-	throwsApi(
-		() => s.platform.getTenantBranding(randomUUID()),
-		"TENANT_NOT_FOUND",
-		404,
-	);
+	// BUGFIX-2112: an org never provisioned as a platform tenant
+	// (owner/demo orgs) gets MER defaults instead of a 404 on every
+	// admin shell load — defaults only, no other tenant's record.
+	const unknownId = randomUUID();
+	const unknown = s.platform.getTenantBranding(unknownId);
+	assert.equal(unknown.tenantId, unknownId);
+	assert.equal(unknown.appName, "MER");
+	assert.equal(unknown.version, 0);
+	assert.notEqual(unknown.appName, "Alpha A-Only");
+	assert.notEqual(unknown.appName, "Beta B-Only");
 	// A later write on B leaves A's tenant-facing view byte-identical.
 	s.platform.updateBranding(ADMIN, b.tenant.id, {
 		appName: "Beta Renamed",

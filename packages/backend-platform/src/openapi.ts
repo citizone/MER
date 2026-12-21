@@ -14,36 +14,33 @@ import type { RegisteredRoute } from "./route-registry";
  * stub, no missing routes), which the contract test enforces.
  */
 
+// BUGFIX-2112: `data` is not always an object — list endpoints return
+// arrays and some actions return primitives, so the schema must not
+// claim `type: object` (generated clients rejected real responses).
 const ENVELOPE_SCHEMA = {
 	type: "object",
 	required: ["data"],
 	properties: {
-		data: { type: "object", additionalProperties: true },
+		data: {},
 		meta: { type: "object", additionalProperties: true },
+		requestId: { type: "string" },
 	},
 } as const;
 
+// Matches ApiError.toEnvelope: { error: { code, message, requestId,
+// details? } } — field errors live under details.fields.
 const ERROR_SCHEMA = {
 	type: "object",
 	required: ["error"],
 	properties: {
 		error: {
 			type: "object",
-			required: ["code", "message"],
+			required: ["code", "message", "requestId"],
 			properties: {
 				code: { type: "string" },
 				message: { type: "string" },
-				fields: {
-					type: "array",
-					items: {
-						type: "object",
-						properties: {
-							field: { type: "string" },
-							code: { type: "string" },
-							message: { type: "string" },
-						},
-					},
-				},
+				requestId: { type: "string" },
+				details: { type: "object", additionalProperties: true },
 			},
 		},
 	},
@@ -88,8 +85,8 @@ export function buildOpenApiDocument(
 	for (const route of routes) {
 		modules.add(route.module);
 		const openApiPath = `/api/v1/${route.path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}`;
-		const parameters = [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map(
-			(match) => ({
+		const parameters = [
+			...[...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => ({
 				name: match[1]!,
 				in: "path",
 				required: true,
@@ -97,8 +94,17 @@ export function buildOpenApiDocument(
 					match[1] === "orgId" || match[1] === "tenantId"
 						? { type: "string", format: "uuid" }
 						: { type: "string" },
-			}),
-		);
+			})),
+			// Query params the handler actually reads (@Query names from
+			// the registry scan); previously undocumented, so generated
+			// clients could not send page/pageSize/search/filters.
+			...(route.queryParams ?? []).map((name) => ({
+				name,
+				in: "query",
+				required: false,
+				schema: { type: "string" },
+			})),
+		];
 		let id = operationId(route);
 		if (seenOperationIds.has(id)) {
 			let suffix = 2;
@@ -116,7 +122,12 @@ export function buildOpenApiDocument(
 			"x-mer-permission": route.permission,
 			"x-mer-public": route.publicRoute,
 			responses: {
-				"200": {
+				// Real Nest success status: POST defaults to 201 (the
+				// document used to claim 200 for every route), an explicit
+				// @HttpCode wins, everything else is 200.
+				[String(
+					route.httpCode ?? (route.method === "POST" ? 201 : 200),
+				)]: {
 					description: "Success (MER envelope)",
 					content: {
 						"application/json": {
@@ -164,7 +175,7 @@ export function buildOpenApiDocument(
 		if (parameters.length > 0) operation.parameters = parameters;
 		if (route.publicRoute) operation.security = [];
 		else operation.security = [{ bearerAuth: [] }];
-		if (["POST", "PUT", "PATCH"].includes(route.method)) {
+		if (route.hasBody ?? ["POST", "PUT", "PATCH"].includes(route.method)) {
 			operation.requestBody = {
 				required: false,
 				content: {

@@ -123,7 +123,7 @@ export async function getCompany(
   orgId: string,
   companyId: string
 ): Promise<Company> {
-    return merGet<Company>(`${base(orgId)}/${companyId}`);
+    return merGet<Company>(`${base(orgId)}/${encodeURIComponent(companyId)}`);
 }
 
 export async function updateCompany(
@@ -136,14 +136,14 @@ export async function updateCompany(
     status?: CompanyStatus;
   }
 ): Promise<Company> {
-    return merPatch<Company>(`${base(orgId)}/${companyId}`, body);
+    return merPatch<Company>(`${base(orgId)}/${encodeURIComponent(companyId)}`, body);
 }
 
 export async function listSubsidiaries(
   orgId: string,
   companyId: string
 ): Promise<Company[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/${companyId}/subsidiaries`);
+    const data: any = await merGet<any>(`${base(orgId)}/${encodeURIComponent(companyId)}/subsidiaries`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -272,7 +272,7 @@ export async function revokeAccountantAccess(
   orgId: string,
   grantId: string
 ): Promise<AccountantGrant> {
-  return merPost<AccountantGrant>(`${base(orgId)}/accountant-grants/${grantId}/revoke`, {});
+  return merPost<AccountantGrant>(`${base(orgId)}/accountant-grants/${encodeURIComponent(grantId)}/revoke`, {});
 }
 export interface AccountantPortfolio {
   accountantId: string;

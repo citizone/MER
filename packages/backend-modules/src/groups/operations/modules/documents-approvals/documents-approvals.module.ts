@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import {
 	UserAccountsModule,
@@ -18,7 +19,7 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
  * this module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-	imports: [AuditActivityModule, UserAccountsModule],
+	imports: [SharedOutboxModule, AuditActivityModule, UserAccountsModule],
 	controllers: [DocumentsApprovalsController],
 	providers: [
 		{
@@ -27,14 +28,6 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
 				registerPersistentStore(
 					"documents-approvals:InMemoryDocumentsApprovalsStore",
 					new InMemoryDocumentsApprovalsStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"documents-approvals:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

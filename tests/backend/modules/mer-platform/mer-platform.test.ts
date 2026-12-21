@@ -555,7 +555,7 @@ test("route matrix: every mer-platform route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 72);
+	assert.equal(routes.length, 74); // + composer options/compose (CONT-3MANG-2112)
 });
 
 test("service unit: rate-limit window, oversized media, inbox bounds", async () => {

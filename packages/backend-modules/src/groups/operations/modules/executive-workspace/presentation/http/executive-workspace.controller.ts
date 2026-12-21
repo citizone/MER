@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -61,8 +62,16 @@ export class ExecutiveWorkspaceController {
 	async listWorkspaces(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("role") role?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.executive.listWorkspaces(orgId, { role }) };
+		return {
+			data: paginateListIfRequested(
+				this.executive.listWorkspaces(orgId, { role }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("workspaces/:workspaceId")

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryStrategyOkrStore } from "./application/strategy-okr-store";
 import { StrategyOkrService } from "./application/strategy-okr.service";
@@ -14,7 +15,7 @@ import { StrategyOkrController } from "./presentation/http/strategy-okr.controll
  * the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [SharedOutboxModule, AuditActivityModule],
 	controllers: [StrategyOkrController],
 	providers: [
 		{
@@ -23,14 +24,6 @@ import { StrategyOkrController } from "./presentation/http/strategy-okr.controll
 				registerPersistentStore(
 					"strategy-okr:InMemoryStrategyOkrStore",
 					new InMemoryStrategyOkrStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"strategy-okr:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

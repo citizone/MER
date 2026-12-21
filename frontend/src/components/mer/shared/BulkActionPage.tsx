@@ -73,6 +73,7 @@ export function BulkActionPage({
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Record<string, ItemResult>>({});
   const [finished, setFinished] = useState(false);
+  const itemsKey = items.map(item => item.id).join(",");
 
   useEffect(() => {
     if (isOpen) {
@@ -82,9 +83,10 @@ export function BulkActionPage({
       setFinished(false);
       setRunning(false);
     }
-    // Reset per open; actions identity changes every parent render.
+    // Reset per open and when the selected set changes while open;
+    // actions identity changes every parent render, itemsKey does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, itemsKey]);
 
   const action = actions.find(entry => entry.key === actionKey);
   const doneCount = Object.keys(results).length;

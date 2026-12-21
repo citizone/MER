@@ -208,7 +208,7 @@ export async function updateProvider(
     active?: boolean;
   }
 ): Promise<ProviderConfig> {
-    return merPatch<ProviderConfig>(`${base(orgId)}/providers/${providerId}`, body);
+    return merPatch<ProviderConfig>(`${base(orgId)}/providers/${encodeURIComponent(providerId)}`, body);
 }
 
 // ── Payments ───────────────────────────────────────────────────────────────
@@ -248,7 +248,7 @@ export async function settlePayment(
   orgId: string,
   paymentId: string
 ): Promise<PaymentTransaction> {
-    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}/succeed`, {});
+    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${encodeURIComponent(paymentId)}/succeed`, {});
 }
 
 export async function failPayment(
@@ -256,7 +256,7 @@ export async function failPayment(
   paymentId: string,
   reason: string
 ): Promise<PaymentTransaction> {
-    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}/fail`, {
+    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${encodeURIComponent(paymentId)}/fail`, {
     reason,
   });
 }
@@ -266,7 +266,7 @@ export async function refundPayment(
   paymentId: string,
   amount: number
 ): Promise<PaymentTransaction> {
-    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}/refund`, {
+    return merPost<PaymentTransaction>(`${base(orgId)}/payments/${encodeURIComponent(paymentId)}/refund`, {
     amount,
   });
 }
@@ -293,7 +293,7 @@ export async function getEInvoiceByNumber(
   invoiceNumber: string
 ): Promise<EInvoice> {
     return merGet<EInvoice>(
-    `${base(orgId)}/einvoices/by-number/${invoiceNumber}`
+    `${base(orgId)}/einvoices/by-number/${encodeURIComponent(invoiceNumber)}`
   );
 }
 
@@ -318,21 +318,21 @@ export async function issueEInvoice(
   orgId: string,
   invoiceId: string
 ): Promise<EInvoice> {
-    return merPost<EInvoice>(`${base(orgId)}/einvoices/${invoiceId}/issue`, {});
+    return merPost<EInvoice>(`${base(orgId)}/einvoices/${encodeURIComponent(invoiceId)}/issue`, {});
 }
 
 export async function cancelEInvoice(
   orgId: string,
   invoiceId: string
 ): Promise<EInvoice> {
-    return merPost<EInvoice>(`${base(orgId)}/einvoices/${invoiceId}/cancel`, {});
+    return merPost<EInvoice>(`${base(orgId)}/einvoices/${encodeURIComponent(invoiceId)}/cancel`, {});
 }
 
 export async function replaceEInvoice(
   orgId: string,
   invoiceId: string
 ): Promise<EInvoice> {
-    return merPost<EInvoice>(`${base(orgId)}/einvoices/${invoiceId}/replace`, {});
+    return merPost<EInvoice>(`${base(orgId)}/einvoices/${encodeURIComponent(invoiceId)}/replace`, {});
 }
 
 // ── Cash registers ─────────────────────────────────────────────────────────
@@ -356,7 +356,7 @@ export async function updateRegister(
   registerId: string,
   body: Partial<Pick<CashRegister, "name" | "provider" | "series" | "status">>
 ): Promise<CashRegister> {
-    return merPatch<CashRegister>(`${base(orgId)}/cash-registers/${registerId}`, body);
+    return merPatch<CashRegister>(`${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}`, body);
 }
 
 export async function listBatches(
@@ -365,7 +365,7 @@ export async function listBatches(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<CashRegisterBatch>> {
-    return toPage<CashRegisterBatch>(await merGet<any>(`${base(orgId)}/cash-registers/${registerId}/transmission-batches`, { params: { page, pageSize } }), { page, pageSize });
+    return toPage<CashRegisterBatch>(await merGet<any>(`${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}/transmission-batches`, { params: { page, pageSize } }), { page, pageSize });
 }
 
 export async function createBatch(
@@ -374,7 +374,7 @@ export async function createBatch(
   body: { periodStart: string; periodEnd: string }
 ): Promise<CashRegisterBatch> {
     return merPost<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/transmission-batches`,
+    `${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}/transmission-batches`,
     body
   );
 }
@@ -385,7 +385,7 @@ export async function retryBatch(
   batchId: string
 ): Promise<CashRegisterBatch> {
   return merPost<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/transmission-batches/${batchId}/retry`,
+    `${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}/transmission-batches/${encodeURIComponent(batchId)}/retry`,
     {}
   );
 }
@@ -403,21 +403,21 @@ export async function getPayment(
   orgId: string,
   paymentId: string
 ): Promise<PaymentTransaction> {
-  return merGet<PaymentTransaction>(`${base(orgId)}/payments/${paymentId}`);
+  return merGet<PaymentTransaction>(`${base(orgId)}/payments/${encodeURIComponent(paymentId)}`);
 }
 
 export async function getEInvoice(
   orgId: string,
   invoiceId: string
 ): Promise<EInvoice> {
-  return merGet<EInvoice>(`${base(orgId)}/einvoices/${invoiceId}`);
+  return merGet<EInvoice>(`${base(orgId)}/einvoices/${encodeURIComponent(invoiceId)}`);
 }
 
 export async function getRegister(
   orgId: string,
   registerId: string
 ): Promise<CashRegister> {
-  return merGet<CashRegister>(`${base(orgId)}/cash-registers/${registerId}`);
+  return merGet<CashRegister>(`${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}`);
 }
 
 export async function getBatch(
@@ -426,6 +426,6 @@ export async function getBatch(
   batchId: string
 ): Promise<CashRegisterBatch> {
   return merGet<CashRegisterBatch>(
-    `${base(orgId)}/cash-registers/${registerId}/transmission-batches/${batchId}`
+    `${base(orgId)}/cash-registers/${encodeURIComponent(registerId)}/transmission-batches/${encodeURIComponent(batchId)}`
   );
 }

@@ -53,7 +53,7 @@ export function DeleteConfirmModal({
       setBusy(false);
       setError(null);
     }
-  }, [isOpen]);
+  }, [isOpen, entityId]);
 
   const handleConfirm = async () => {
     setBusy(true);

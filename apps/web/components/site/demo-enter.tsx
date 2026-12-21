@@ -16,26 +16,23 @@
  * entry (`/login?demo=1`), which mints+exchanges there and shows a
  * friendly inline error with home/demo/Zalo exits if that fails too.
  */
-import React, { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import React, {
+	useRef,
+	useState,
+	type CSSProperties,
+	type ReactNode,
+} from "react";
 import { useLanguage } from "./language";
+import { merPlatformApiBase } from "./mer-platform";
 
 export const DEMO_ORG_ID =
 	process.env.NEXT_PUBLIC_MER_DEMO_ORG_ID ||
 	"457d18c5-f962-5c77-b6c7-cc075302f3d8";
 
 function apiBase(): string {
-	const fromEnv = process.env.NEXT_PUBLIC_MER_API_URL;
-	if (fromEnv) return fromEnv.replace(/\/+$/, "");
-	if (typeof window !== "undefined") {
-		const host = window.location.hostname;
-		if (host === "localhost" || host === "127.0.0.1") {
-			return "http://localhost:13001/api/v1";
-		}
-		if (host === "mercms.shop" || host.endsWith(".mercms.shop")) {
-			return "https://api.mercms.shop/api/v1";
-		}
-	}
-	return "https://api.mercms.shop/api/v1";
+	// Shared normalization (env shape + localhost rule) with every
+	// other public call site — this copy used to drift on its own.
+	return merPlatformApiBase();
 }
 
 function adminBase(): string {

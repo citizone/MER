@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
 import { PosSalesModule } from "../../../sales/modules/pos-sales/pos-sales.module";
@@ -24,6 +25,7 @@ import { Up26ReportingService } from "./application/up26-reporting.service";
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		PosSalesModule,
 		CatalogInventoryModule,
@@ -38,14 +40,6 @@ import { Up26ReportingService } from "./application/up26-reporting.service";
 				registerPersistentStore(
 					"reporting-alerts:InMemoryReportingAlertsStore",
 					new InMemoryReportingAlertsStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"reporting-alerts:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

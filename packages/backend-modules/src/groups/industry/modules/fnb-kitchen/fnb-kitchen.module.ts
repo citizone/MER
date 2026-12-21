@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { PosSalesModule } from "../../../sales/modules/pos-sales/pos-sales.module";
 import { PosSalesService } from "../../../sales/modules/pos-sales/application/pos-sales.service";
@@ -23,6 +24,7 @@ import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		PosSalesModule,
 		CatalogInventoryModule,
@@ -37,14 +39,6 @@ import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller
 				registerPersistentStore(
 					"fnb-kitchen:InMemoryFnbKitchenStore",
 					new InMemoryFnbKitchenStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"fnb-kitchen:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

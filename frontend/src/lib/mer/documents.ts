@@ -146,7 +146,7 @@ export async function getDocument(
   orgId: string,
   documentId: string
 ): Promise<DocumentRecord> {
-    return merGet<DocumentRecord>(`${base(orgId)}/${documentId}`);
+    return merGet<DocumentRecord>(`${base(orgId)}/${encodeURIComponent(documentId)}`);
 }
 
 export async function createDocument(
@@ -160,7 +160,7 @@ export async function listVersions(
   orgId: string,
   documentId: string
 ): Promise<DocumentVersion[]> {
-    return toList<DocumentVersion>(await merGet<any>(`${base(orgId)}/${documentId}/versions`));
+    return toList<DocumentVersion>(await merGet<any>(`${base(orgId)}/${encodeURIComponent(documentId)}/versions`));
 }
 
 export async function addVersion(
@@ -168,14 +168,14 @@ export async function addVersion(
   documentId: string,
   body: { content: string; storageRef?: string }
 ): Promise<DocumentVersion> {
-    return merPost<DocumentVersion>(`${base(orgId)}/${documentId}/versions`, body);
+    return merPost<DocumentVersion>(`${base(orgId)}/${encodeURIComponent(documentId)}/versions`, body);
 }
 
 export async function listSignatures(
   orgId: string,
   documentId: string
 ): Promise<SignatureRecord[]> {
-    return toList<SignatureRecord>(await merGet<any>(`${base(orgId)}/${documentId}/signatures`));
+    return toList<SignatureRecord>(await merGet<any>(`${base(orgId)}/${encodeURIComponent(documentId)}/signatures`));
 }
 
 // ── Approval workflows ─────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ export async function getWorkflow(
   orgId: string,
   workflowId: string
 ): Promise<ApprovalWorkflow> {
-    return merGet<ApprovalWorkflow>(`${base(orgId)}/approvals/${workflowId}`);
+    return merGet<ApprovalWorkflow>(`${base(orgId)}/approvals/${encodeURIComponent(workflowId)}`);
 }
 
 export async function startApproval(
@@ -198,7 +198,7 @@ export async function startApproval(
   documentId: string,
   steps: ApprovalStepInput[]
 ): Promise<ApprovalWorkflow> {
-    return merPost<ApprovalWorkflow>(`${base(orgId)}/${documentId}/approvals`, {
+    return merPost<ApprovalWorkflow>(`${base(orgId)}/${encodeURIComponent(documentId)}/approvals`, {
     steps,
   });
 }
@@ -208,7 +208,7 @@ export async function decideWorkflow(
   workflowId: string,
   body: { decision: "approved" | "rejected"; note?: string }
 ): Promise<ApprovalWorkflow> {
-    return merPost<ApprovalWorkflow>(`${base(orgId)}/approvals/${workflowId}/decide`, body);
+    return merPost<ApprovalWorkflow>(`${base(orgId)}/approvals/${encodeURIComponent(workflowId)}/decide`, body);
 }
 
 // ── Approval inbox / bulk signing / OCR (UP26) ─────────────────────────────
@@ -242,7 +242,7 @@ export async function decideOneTap(
   body: { decision: "approved" | "rejected"; note?: string }
 ): Promise<ApprovalWorkflow> {
   return merPost<ApprovalWorkflow>(
-    `${base(orgId)}/approvals/${workflowId}/decide-one-tap`,
+    `${base(orgId)}/approvals/${encodeURIComponent(workflowId)}/decide-one-tap`,
     body
   );
 }

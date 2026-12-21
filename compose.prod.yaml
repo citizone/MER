@@ -142,6 +142,11 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      # Same-origin /api proxy target (BUGFIX-2112): if the
+      # NEXT_PUBLIC_MER_API_URL build arg is ever missing, the admin
+      # browser calls /api/v1 on its own origin and next.config
+      # rewrites to the internal api service instead of localhost.
+      API_ORIGIN: "http://api:3001"
       # Single-URL fallback read by the image-level HEALTHCHECK in
       # frontend/Dockerfile. The compose probe below is authoritative.
       # The app serves at the root of its host (no basePath), so the

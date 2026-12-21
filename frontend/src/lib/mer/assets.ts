@@ -131,7 +131,7 @@ export async function listAssets(
 }
 
 export async function getAsset(orgId: string, assetId: string): Promise<Asset> {
-    return merGet<Asset>(`${base(orgId)}/${assetId}`);
+    return merGet<Asset>(`${base(orgId)}/${encodeURIComponent(assetId)}`);
 }
 
 export async function createAsset(orgId: string, body: AssetBody): Promise<Asset> {
@@ -143,11 +143,11 @@ export async function updateAsset(
   assetId: string,
   body: Partial<Pick<AssetBody, "name" | "category" | "location" | "departmentId">>
 ): Promise<Asset> {
-    return merPatch<Asset>(`${base(orgId)}/${assetId}`, body);
+    return merPatch<Asset>(`${base(orgId)}/${encodeURIComponent(assetId)}`, body);
 }
 
 export async function retireAsset(orgId: string, assetId: string): Promise<Asset> {
-    return merPost<Asset>(`${base(orgId)}/${assetId}/retire`, {});
+    return merPost<Asset>(`${base(orgId)}/${encodeURIComponent(assetId)}/retire`, {});
 }
 
 export async function getDepreciation(
@@ -155,7 +155,7 @@ export async function getDepreciation(
   assetId: string,
   at?: number
 ): Promise<DepreciationSnapshot> {
-    return merGet<DepreciationSnapshot>(`${base(orgId)}/${assetId}/depreciation`, {
+    return merGet<DepreciationSnapshot>(`${base(orgId)}/${encodeURIComponent(assetId)}/depreciation`, {
     params: at ? { at } : {},
   });
 }
@@ -225,7 +225,7 @@ async function ticketAction(
   action: "start"
 ): Promise<MaintenanceTicket> {
     return merPost<MaintenanceTicket>(
-    `${base(orgId)}/maintenance/${ticketId}/${action}`,
+    `${base(orgId)}/maintenance/${encodeURIComponent(ticketId)}/${encodeURIComponent(action)}`,
     {}
   );
 }
@@ -239,7 +239,7 @@ export async function completeTicket(
   cost: number
 ): Promise<MaintenanceTicket> {
     return merPost<MaintenanceTicket>(
-    `${base(orgId)}/maintenance/${ticketId}/complete`,
+    `${base(orgId)}/maintenance/${encodeURIComponent(ticketId)}/complete`,
     { cost }
   );
 }
@@ -289,7 +289,7 @@ export async function lifecycleCost(
   orgId: string,
   assetId: string
 ): Promise<LifecycleCost> {
-  return merGet<LifecycleCost>(`${base(orgId)}/${assetId}/lifecycle-cost`);
+  return merGet<LifecycleCost>(`${base(orgId)}/${encodeURIComponent(assetId)}/lifecycle-cost`);
 }
 export interface DepreciationJournalProposal {
   id: string;
@@ -311,7 +311,7 @@ export async function createJournalProposal(
   period: string
 ): Promise<DepreciationJournalProposal> {
   return merPost<DepreciationJournalProposal>(
-    `${base(orgId)}/${assetId}/depreciation-journal-proposal`,
+    `${base(orgId)}/${encodeURIComponent(assetId)}/depreciation-journal-proposal`,
     { period }
   );
 }

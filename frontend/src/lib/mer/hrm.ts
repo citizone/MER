@@ -300,7 +300,7 @@ export async function updateDepartment(
   departmentId: string,
   body: { name?: string; parentId?: string }
 ): Promise<Department> {
-    return merPatch<Department>(`${base(orgId)}/departments/${departmentId}`, body);
+    return merPatch<Department>(`${base(orgId)}/departments/${encodeURIComponent(departmentId)}`, body);
 }
 
 export interface PositionBody {
@@ -352,7 +352,7 @@ export async function getEmployee(
   orgId: string,
   employeeId: string
 ): Promise<Employee> {
-    return merGet<Employee>(`${base(orgId)}/employees/${employeeId}`);
+    return merGet<Employee>(`${base(orgId)}/employees/${encodeURIComponent(employeeId)}`);
 }
 
 export async function createEmployee(
@@ -367,7 +367,7 @@ export async function updateEmployee(
   employeeId: string,
   body: Partial<EmployeeBody> & { status?: EmployeeStatus }
 ): Promise<Employee> {
-    return merPatch<Employee>(`${base(orgId)}/employees/${employeeId}`, body);
+    return merPatch<Employee>(`${base(orgId)}/employees/${encodeURIComponent(employeeId)}`, body);
 }
 
 export async function getShiftEligibility(
@@ -376,7 +376,7 @@ export async function getShiftEligibility(
   date?: string
 ): Promise<ShiftEligibility> {
     return merGet<ShiftEligibility>(
-    `${base(orgId)}/employees/${employeeId}/shift-eligibility`,
+    `${base(orgId)}/employees/${encodeURIComponent(employeeId)}/shift-eligibility`,
     { params: { date } }
   );
 }
@@ -411,7 +411,7 @@ export async function endContract(
   orgId: string,
   contractId: string
 ): Promise<EmploymentContract> {
-    return merPost<EmploymentContract>(`${base(orgId)}/contracts/${contractId}/end`, {});
+    return merPost<EmploymentContract>(`${base(orgId)}/contracts/${encodeURIComponent(contractId)}/end`, {});
 }
 
 // ── Attendance ─────────────────────────────────────────────────────────────
@@ -471,7 +471,7 @@ export async function decideLeaveRequest(
   leaveId: string,
   decision: "approved" | "rejected"
 ): Promise<LeaveRequest> {
-    return merPost<LeaveRequest>(`${base(orgId)}/leave-requests/${leaveId}/decide`, {
+    return merPost<LeaveRequest>(`${base(orgId)}/leave-requests/${encodeURIComponent(leaveId)}/decide`, {
     decision,
   });
 }
@@ -486,7 +486,7 @@ export async function getPayrollRun(
   orgId: string,
   runId: string
 ): Promise<PayrollRun> {
-    return merGet<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}`);
+    return merGet<PayrollRun>(`${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}`);
 }
 
 export async function listPayslips(
@@ -494,7 +494,7 @@ export async function listPayslips(
   runId: string
 ): Promise<Payslip[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/payroll-runs/${runId}/payslips`
+    `${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/payslips`
   );
   return toList<Payslip>(data);
 }
@@ -510,14 +510,14 @@ export async function postPayrollRun(
   orgId: string,
   runId: string
 ): Promise<PayrollRun> {
-  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}/post`, {});
+  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/post`, {});
 }
 
 export async function payPayrollRun(
   orgId: string,
   runId: string
 ): Promise<PayrollRun> {
-  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${runId}/pay`, {});
+  return merPost<PayrollRun>(`${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/pay`, {});
 }
 
 export interface IncludeCommissionsResult {
@@ -531,7 +531,7 @@ export async function includeCommissions(
   runId: string
 ): Promise<IncludeCommissionsResult> {
   return merPost<IncludeCommissionsResult>(
-    `${base(orgId)}/payroll-runs/${runId}/include-commissions`,
+    `${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/include-commissions`,
     {}
   );
 }
@@ -577,7 +577,7 @@ export async function updateJobPosting(
   postingId: string,
   body: { title?: string; openings?: number; status?: "open" | "closed" }
 ): Promise<JobPosting> {
-    return merPatch<JobPosting>(`${base(orgId)}/job-postings/${postingId}`, body);
+    return merPatch<JobPosting>(`${base(orgId)}/job-postings/${encodeURIComponent(postingId)}`, body);
 }
 
 export interface CandidateBody {
@@ -603,7 +603,7 @@ export async function getCandidate(
   orgId: string,
   candidateId: string
 ): Promise<Candidate> {
-    return merGet<Candidate>(`${base(orgId)}/candidates/${candidateId}`);
+    return merGet<Candidate>(`${base(orgId)}/candidates/${encodeURIComponent(candidateId)}`);
 }
 
 export async function createCandidate(
@@ -618,7 +618,7 @@ export async function moveCandidateStage(
   candidateId: string,
   body: { stage: CandidateStage; note?: string; rejectionReason?: string }
 ): Promise<Candidate> {
-    return merPost<Candidate>(`${base(orgId)}/candidates/${candidateId}/stage`, body);
+    return merPost<Candidate>(`${base(orgId)}/candidates/${encodeURIComponent(candidateId)}/stage`, body);
 }
 
 export async function convertCandidateToEmployee(
@@ -632,7 +632,7 @@ export async function convertCandidateToEmployee(
   } = {}
 ): Promise<Employee> {
     return merPost<Employee>(
-    `${base(orgId)}/candidates/${candidateId}/convert-to-employee`,
+    `${base(orgId)}/candidates/${encodeURIComponent(candidateId)}/convert-to-employee`,
     body
   );
 }
@@ -642,35 +642,35 @@ export async function getDepartment(
   orgId: string,
   departmentId: string
 ): Promise<Department> {
-  return merGet<Department>(`${base(orgId)}/departments/${departmentId}`);
+  return merGet<Department>(`${base(orgId)}/departments/${encodeURIComponent(departmentId)}`);
 }
 
 export async function getPosition(
   orgId: string,
   positionId: string
 ): Promise<Position> {
-  return merGet<Position>(`${base(orgId)}/positions/${positionId}`);
+  return merGet<Position>(`${base(orgId)}/positions/${encodeURIComponent(positionId)}`);
 }
 
 export async function getContract(
   orgId: string,
   contractId: string
 ): Promise<EmploymentContract> {
-  return merGet<EmploymentContract>(`${base(orgId)}/contracts/${contractId}`);
+  return merGet<EmploymentContract>(`${base(orgId)}/contracts/${encodeURIComponent(contractId)}`);
 }
 
 export async function getLeaveRequest(
   orgId: string,
   leaveId: string
 ): Promise<LeaveRequest> {
-  return merGet<LeaveRequest>(`${base(orgId)}/leave-requests/${leaveId}`);
+  return merGet<LeaveRequest>(`${base(orgId)}/leave-requests/${encodeURIComponent(leaveId)}`);
 }
 
 export async function getJobPosting(
   orgId: string,
   postingId: string
 ): Promise<JobPosting> {
-  return merGet<JobPosting>(`${base(orgId)}/job-postings/${postingId}`);
+  return merGet<JobPosting>(`${base(orgId)}/job-postings/${encodeURIComponent(postingId)}`);
 }
 
 export interface PayslipExplanationLine {
@@ -695,7 +695,7 @@ export async function getPayslipExplanation(
   employeeId: string
 ): Promise<PayslipExplanation> {
   return merGet<PayslipExplanation>(
-    `${base(orgId)}/payroll-runs/${runId}/payslips/${employeeId}/explanation`
+    `${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/payslips/${encodeURIComponent(employeeId)}/explanation`
   );
 }
 
@@ -721,7 +721,7 @@ export async function getPayrollFlow(
   orgId: string,
   runId: string
 ): Promise<PayrollFlow> {
-  return merGet<PayrollFlow>(`${base(orgId)}/payroll-runs/${runId}/flow`);
+  return merGet<PayrollFlow>(`${base(orgId)}/payroll-runs/${encodeURIComponent(runId)}/flow`);
 }
 
 // ── Attendance sites, QR/GPS/face punch, shift days (HRM-UP26) ─────────────

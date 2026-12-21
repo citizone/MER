@@ -461,38 +461,44 @@ export function FoodCard({ item }: { item: FoodItem }) {
 	const { pick } = useLanguage();
 	return (
 		<div>
-		<ItemCard
-			href={`/mer-market/an-vat/${item.slug}`}
-			item={item}
-			categories={FOOD_CATEGORIES}
-			fallbackImage={FOOD_IMAGE}
-			priceSuffix={item.unit ? `/ ${item.unit}` : undefined}
-			badges={
-				<>
-					{item.available === true ? (
-						<span className={`${pillar.badge} ${pillar.badgeOk}`}>
-							{pick({
-								vi: "Đang nhận đặt",
-								en: "Available to order",
-							})}
-						</span>
-					) : item.available === false ? (
-						<span className={`${pillar.badge} ${pillar.badgeOut}`}>
-							{pick({ vi: "Tạm hết", en: "Temporarily out" })}
-						</span>
-					) : null}
-					{featuredBadge(item.featured, pick)}
-				</>
-			}
-			meta={
-				item.unit
-					? [`${pick({ vi: "Đơn vị", en: "Unit" })}: ${item.unit}`]
-					: []
-			}
-		/>
-		<div className={pillar.techCardActions}>
-			<FoodAddButton item={item} />
-		</div>
+			<ItemCard
+				href={`/mer-market/an-vat/${item.slug}`}
+				item={item}
+				categories={FOOD_CATEGORIES}
+				fallbackImage={FOOD_IMAGE}
+				priceSuffix={item.unit ? `/ ${item.unit}` : undefined}
+				badges={
+					<>
+						{item.available === true ? (
+							<span
+								className={`${pillar.badge} ${pillar.badgeOk}`}
+							>
+								{pick({
+									vi: "Đang nhận đặt",
+									en: "Available to order",
+								})}
+							</span>
+						) : item.available === false ? (
+							<span
+								className={`${pillar.badge} ${pillar.badgeOut}`}
+							>
+								{pick({ vi: "Tạm hết", en: "Temporarily out" })}
+							</span>
+						) : null}
+						{featuredBadge(item.featured, pick)}
+					</>
+				}
+				meta={
+					item.unit
+						? [
+								`${pick({ vi: "Đơn vị", en: "Unit" })}: ${item.unit}`,
+							]
+						: []
+				}
+			/>
+			<div className={pillar.techCardActions}>
+				<FoodAddButton item={item} />
+			</div>
 		</div>
 	);
 }
@@ -661,13 +667,17 @@ function PriceRangeFilter({
 	return (
 		<>
 			<label>
-				<span>{pick({ vi: "Giá từ (đ)", en: "Price from (VND)" })}</span>
+				<span>
+					{pick({ vi: "Giá từ (đ)", en: "Price from (VND)" })}
+				</span>
 				<input
 					type="text"
 					inputMode="numeric"
 					placeholder="0"
 					value={min}
-					onChange={(event) => onMin(event.target.value.replace(/[^\d]/g, ""))}
+					onChange={(event) =>
+						onMin(event.target.value.replace(/[^\d]/g, ""))
+					}
 				/>
 			</label>
 			<label>
@@ -677,7 +687,9 @@ function PriceRangeFilter({
 					inputMode="numeric"
 					placeholder={pick({ vi: "Không giới hạn", en: "No limit" })}
 					value={max}
-					onChange={(event) => onMax(event.target.value.replace(/[^\d]/g, ""))}
+					onChange={(event) =>
+						onMax(event.target.value.replace(/[^\d]/g, ""))
+					}
 				/>
 			</label>
 		</>
@@ -5150,9 +5162,15 @@ export function ListingDetailView({
 				</div>
 			</Section>
 
-			<Section>
-				<ReportListingForm slug={listing.slug} />
-			</Section>
+			{/* Report targets the classifieds module by slug; a legacy
+			    CMS-only listing has no backend row to report (the call
+			    404s), so only backend listings get the form — CMS rows
+			    keep the Zalo moderation path in the safety box above. */}
+			{listing.source === "classifieds" ? (
+				<Section>
+					<ReportListingForm slug={listing.slug} />
+				</Section>
+			) : null}
 
 			{related.length > 0 ? (
 				<Section tint>

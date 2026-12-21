@@ -1,4 +1,5 @@
 import {
+  MER_API_URL,
   merDelete,
   merGet,
   merPatch,
@@ -201,8 +202,7 @@ const adminBase = (orgId: string) => `/orgs/${orgId}/product-seo`;
 
 export const productSeoOrgId = (): string => getDefaultOrgId();
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_MER_API_URL || "http://localhost:3001/api/v1";
+const API_BASE = MER_API_URL;
 
 async function pageOf<T>(
   dataPromise: Promise<any>,
@@ -256,7 +256,7 @@ export async function getPublishedProduct(
   orgId: string,
   productId: string
 ): Promise<PublishedProduct> {
-    return merGet<PublishedProduct>(`${adminBase(orgId)}/products/${productId}`);
+    return merGet<PublishedProduct>(`${adminBase(orgId)}/products/${encodeURIComponent(productId)}`);
 }
 
 export interface PublishBody {
@@ -289,7 +289,7 @@ export async function unpublishProduct(
   productId: string
 ): Promise<PublishedProduct> {
     return merPost<PublishedProduct>(
-    `${adminBase(orgId)}/products/${productId}/unpublish`,
+    `${adminBase(orgId)}/products/${encodeURIComponent(productId)}/unpublish`,
     {}
   );
 }
@@ -299,7 +299,7 @@ export async function updateProductSlug(
   productId: string,
   slug: string
 ): Promise<PublishedProduct> {
-    return merPut<PublishedProduct>(`${adminBase(orgId)}/products/${productId}/slug`, {
+    return merPut<PublishedProduct>(`${adminBase(orgId)}/products/${encodeURIComponent(productId)}/slug`, {
     slug,
   });
 }
@@ -336,11 +336,11 @@ export async function updateCategory(
   categoryId: string,
   body: Partial<CategoryBody>
 ): Promise<SeoCategory> {
-    return merPatch<SeoCategory>(`${adminBase(orgId)}/categories/${categoryId}`, body);
+    return merPatch<SeoCategory>(`${adminBase(orgId)}/categories/${encodeURIComponent(categoryId)}`, body);
 }
 
 export async function deleteCategory(orgId: string, categoryId: string): Promise<void> {
-    await merDelete(`${adminBase(orgId)}/categories/${categoryId}`);
+    await merDelete(`${adminBase(orgId)}/categories/${encodeURIComponent(categoryId)}`);
 }
 
 // ── Admin: tags ────────────────────────────────────────────────────────────
@@ -367,7 +367,7 @@ export async function listTags(
 }
 
 export async function getTagOverview(orgId: string, tagId: string): Promise<TagOverview> {
-    return merGet<TagOverview>(`${adminBase(orgId)}/tags/${tagId}`);
+    return merGet<TagOverview>(`${adminBase(orgId)}/tags/${encodeURIComponent(tagId)}`);
 }
 
 export interface TagBody {
@@ -387,11 +387,11 @@ export async function updateTag(
   tagId: string,
   body: Partial<TagBody>
 ): Promise<SeoTag> {
-    return merPatch<SeoTag>(`${adminBase(orgId)}/tags/${tagId}`, body);
+    return merPatch<SeoTag>(`${adminBase(orgId)}/tags/${encodeURIComponent(tagId)}`, body);
 }
 
 export async function deleteTag(orgId: string, tagId: string): Promise<void> {
-    await merDelete(`${adminBase(orgId)}/tags/${tagId}`);
+    await merDelete(`${adminBase(orgId)}/tags/${encodeURIComponent(tagId)}`);
 }
 
 // ── Admin: storefronts ─────────────────────────────────────────────────────
@@ -404,7 +404,7 @@ export async function getStorefront(
   orgId: string,
   slug: string
 ): Promise<StorefrontConfig> {
-    return merGet<StorefrontConfig>(`${adminBase(orgId)}/storefronts/${slug}`);
+    return merGet<StorefrontConfig>(`${adminBase(orgId)}/storefronts/${encodeURIComponent(slug)}`);
 }
 
 export interface StorefrontBody {
@@ -452,7 +452,7 @@ export async function fetchPublicProductPage(
   slug: string
 ): Promise<PublicPageResult<PublicProductPage>> {
     return publicPage<PublicProductPage>(
-    `/public/${storefront}/products/${encodeURIComponent(slug)}`
+    `/public/${encodeURIComponent(storefront)}/products/${encodeURIComponent(slug)}`
   );
 }
 
@@ -461,7 +461,7 @@ export async function fetchPublicCategoryPage(
   slug: string
 ): Promise<PublicPageResult<PublicListingPage>> {
     return publicPage<PublicListingPage>(
-    `/public/${storefront}/categories/${encodeURIComponent(slug)}`
+    `/public/${encodeURIComponent(storefront)}/categories/${encodeURIComponent(slug)}`
   );
 }
 
@@ -470,27 +470,27 @@ export async function fetchPublicTagPage(
   slug: string
 ): Promise<PublicPageResult<PublicListingPage>> {
     return publicPage<PublicListingPage>(
-    `/public/${storefront}/tags/${encodeURIComponent(slug)}`
+    `/public/${encodeURIComponent(storefront)}/tags/${encodeURIComponent(slug)}`
   );
 }
 
 export async function fetchSitemapIndex(storefront: string): Promise<PublicResponse> {
-    return publicFetch(`/public/${storefront}/sitemap.xml`);
+    return publicFetch(`/public/${encodeURIComponent(storefront)}/sitemap.xml`);
 }
 
 export async function fetchSitemapFile(
   storefront: string,
   fileName: string
 ): Promise<PublicResponse> {
-    return publicFetch(`/public/${storefront}/sitemaps/${encodeURIComponent(fileName)}`);
+    return publicFetch(`/public/${encodeURIComponent(storefront)}/sitemaps/${encodeURIComponent(fileName)}`);
 }
 
 export async function fetchRobots(storefront: string): Promise<PublicResponse> {
-    return publicFetch(`/public/${storefront}/robots.txt`);
+    return publicFetch(`/public/${encodeURIComponent(storefront)}/robots.txt`);
 }
 
 export async function fetchMerchantFeed(storefront: string): Promise<PublicResponse> {
-    return publicFetch(`/public/${storefront}/feeds/google-merchant.xml`);
+    return publicFetch(`/public/${encodeURIComponent(storefront)}/feeds/google-merchant.xml`);
 }
 
 // ── Admin: brand landing pages (SEO-12, Batch 14) ─────────────────────────
@@ -638,12 +638,12 @@ export async function fetchPublicBrandPage(
   slug: string
 ): Promise<PublicPageResult<PublicBrandPage>> {
     return publicPage<PublicBrandPage>(
-    `/public/${storefront}/brands/${encodeURIComponent(slug)}`
+    `/public/${encodeURIComponent(storefront)}/brands/${encodeURIComponent(slug)}`
   );
 }
 
 export async function fetchPublicTradeInPage(
   storefront: string
 ): Promise<PublicPageResult<PublicTradeInPage>> {
-    return publicPage<PublicTradeInPage>(`/public/${storefront}/trade-in`);
+    return publicPage<PublicTradeInPage>(`/public/${encodeURIComponent(storefront)}/trade-in`);
 }

@@ -120,13 +120,13 @@ export const getOwnerOverview = (orgId: string) =>
 export const listGrowthActions = async (orgId: string, status?: GrowthActionStatus) =>
   pageResult<GrowthAction>(await merGet<any>(`${base(orgId)}/actions`, { params: { ...(status ? { status } : {}), page: 1, pageSize: 100 } }));
 export const approveGrowthAction = (orgId: string, actionId: string) =>
-  merPost<GrowthAction>(`${base(orgId)}/actions/${actionId}/approve`, {});
+  merPost<GrowthAction>(`${base(orgId)}/actions/${encodeURIComponent(actionId)}/approve`, {});
 export const rejectGrowthAction = (orgId: string, actionId: string, note?: string) =>
-  merPost<GrowthAction>(`${base(orgId)}/actions/${actionId}/reject`, { note });
+  merPost<GrowthAction>(`${base(orgId)}/actions/${encodeURIComponent(actionId)}/reject`, { note });
 export const runGrowthForecast = (orgId: string, body: { windowDays?: number; horizonDays?: number }) =>
   merPost<DemandForecastRun>(`${base(orgId)}/forecasts/run`, body);
 export const createReorderProposals = (orgId: string, runId: string) =>
-  merPost<unknown>(`${base(orgId)}/forecasts/${runId}/reorder-proposals`, {});
+  merPost<unknown>(`${base(orgId)}/forecasts/${encodeURIComponent(runId)}/reorder-proposals`, {});
 export const simulatePricing = (orgId: string, body: {
   sku: string; currentPrice: number; costPrice: number;
   candidatePrice?: number; discountPercent?: number; monthlyVolume?: number;
@@ -154,7 +154,7 @@ export const createSeasonalEvent = (orgId: string, body: {
   name: string; startDate: string; endDate: string; upliftFactor: number;
 }) => merPost<SeasonalEvent>(`${base(orgId)}/seasonal-events`, body);
 export const deleteSeasonalEvent = (orgId: string, eventId: string) =>
-  merDelete<unknown>(`${base(orgId)}/seasonal-events/${eventId}`);
+  merDelete<unknown>(`${base(orgId)}/seasonal-events/${encodeURIComponent(eventId)}`);
 export const submitGrowthCommand = (orgId: string, text: string) =>
   merPost<any>(`${base(orgId)}/commands`, { text });
 export const listInboxMessages = async (orgId: string) =>

@@ -32,7 +32,11 @@ import {
 	type TechListItem,
 	type TechReviewsResult,
 } from "./tech-commerce-api";
-import { addToTechCart, ensureTechServerCart } from "./tech-cart";
+import {
+	addToTechCart,
+	ensureTechServerCart,
+	syncTechCartFromServer,
+} from "./tech-cart";
 
 const FALLBACK_COVER = "/images/mer-wide-img-electronics.svg";
 
@@ -188,7 +192,10 @@ function ListItemCard({
 					<img
 						src={item.imageUrl || FALLBACK_COVER}
 						alt=""
-						width={640} height={400} loading="lazy" decoding="async"
+						width={640}
+						height={400}
+						loading="lazy"
+						decoding="async"
 					/>
 				</Link>
 			) : (
@@ -197,7 +204,10 @@ function ListItemCard({
 					<img
 						src={item.imageUrl || FALLBACK_COVER}
 						alt=""
-						width={640} height={400} loading="lazy" decoding="async"
+						width={640}
+						height={400}
+						loading="lazy"
+						decoding="async"
 					/>
 				</span>
 			)}
@@ -342,6 +352,9 @@ export function TechWishlistView() {
 			cart.accessToken ?? storedTechCart().token,
 		);
 		if (result.ok) {
+			// Mirror the returned server cart locally, otherwise the
+			// cart page/badge keep showing the pre-move snapshot.
+			syncTechCartFromServer(result.data.cart);
 			setNotice(
 				pick({
 					vi: `Đã chuyển ${result.data.moved.length} sản phẩm vào giỏ${result.data.skipped.length ? `, ${result.data.skipped.length} sản phẩm không còn bán nên được giữ lại trong danh sách` : ""}.`,
@@ -388,7 +401,11 @@ export function TechWishlistView() {
 									en: "Could not load your saved list. Check your connection and retry, or message MER on Zalo.",
 								})}
 							</p>
-							<button type="button" className={styles.btnGold} onClick={() => void load()}>
+							<button
+								type="button"
+								className={styles.btnGold}
+								onClick={() => void load()}
+							>
 								{pick({ vi: "Thử tải lại", en: "Retry" })}
 							</button>
 						</div>
@@ -527,7 +544,11 @@ export function TechCompareView() {
 									en: "Could not load the comparison. Check your connection and retry.",
 								})}
 							</p>
-							<button type="button" className={styles.btnGold} onClick={() => void load()}>
+							<button
+								type="button"
+								className={styles.btnGold}
+								onClick={() => void load()}
+							>
 								{pick({ vi: "Thử tải lại", en: "Retry" })}
 							</button>
 						</div>
@@ -563,7 +584,10 @@ export function TechCompareView() {
 															FALLBACK_COVER
 														}
 														alt=""
-														width={320} height={200} loading="lazy" decoding="async"
+														width={320}
+														height={200}
+														loading="lazy"
+														decoding="async"
 													/>
 													<span>
 														{item.available &&

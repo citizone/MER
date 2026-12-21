@@ -256,7 +256,7 @@ export async function getNotification(
   orgId: string,
   id: string
 ): Promise<NotificationItem> {
-  return merGet<NotificationItem>(`${base(orgId)}/${id}`);
+  return merGet<NotificationItem>(`${base(orgId)}/${encodeURIComponent(id)}`);
 }
 
 export async function updateNotification(
@@ -265,7 +265,7 @@ export async function updateNotification(
   patch: { read?: boolean; archived?: boolean }
 ): Promise<NotificationItem> {
   return merPatch<NotificationItem>(
-    `${base(orgId)}/${id}`,
+    `${base(orgId)}/${encodeURIComponent(id)}`,
     patch
   );
 }
@@ -274,7 +274,7 @@ export async function deleteNotification(
   orgId: string,
   id: string
 ): Promise<void> {
-  await merDelete(`${base(orgId)}/${id}`);
+  await merDelete(`${base(orgId)}/${encodeURIComponent(id)}`);
 }
 
 export async function bulkUpdateNotifications(

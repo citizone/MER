@@ -251,7 +251,7 @@ export async function getExtraction(
   orgId: string,
   extractionId: string
 ): Promise<AiDocumentExtraction> {
-    return merGet<AiDocumentExtraction>(`${base(orgId)}/documents/${extractionId}`);
+    return merGet<AiDocumentExtraction>(`${base(orgId)}/documents/${encodeURIComponent(extractionId)}`);
 }
 
 export async function createProposal(
@@ -259,7 +259,7 @@ export async function createProposal(
   extractionId: string
 ): Promise<AccountingProposal> {
     return merPost<AccountingProposal>(
-    `${base(orgId)}/documents/${extractionId}/accounting-proposal`,
+    `${base(orgId)}/documents/${encodeURIComponent(extractionId)}/accounting-proposal`,
     {}
   );
 }
@@ -271,7 +271,7 @@ export async function decideProposal(
   body: { manualConfirmed?: boolean; note?: string } = {}
 ): Promise<AccountingProposal> {
     return merPost<AccountingProposal>(
-    `${base(orgId)}/accounting-proposals/${proposalId}/${decision}`,
+    `${base(orgId)}/accounting-proposals/${encodeURIComponent(proposalId)}/${encodeURIComponent(decision)}`,
     body
   );
 }
@@ -301,7 +301,7 @@ export async function getForecast(
   orgId: string,
   runId: string
 ): Promise<ForecastRun> {
-    return merGet<ForecastRun>(`${base(orgId)}/forecasts/${runId}`);
+    return merGet<ForecastRun>(`${base(orgId)}/forecasts/${encodeURIComponent(runId)}`);
 }
 
 export async function listAnomalies(orgId: string): Promise<AnomalyAlert[]> {

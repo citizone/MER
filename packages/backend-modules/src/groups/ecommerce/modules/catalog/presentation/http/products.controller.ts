@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -323,8 +324,11 @@ export class ProductsController {
 
 	@Get("sku-rules")
 	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
-	async listSkuRules(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.products.listSkuRules(orgId) }
+	async listSkuRules(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return { data: paginateListIfRequested(this.products.listSkuRules(orgId), page, pageSize) };
 	}
 
 	// ── STOREFRONT-01: global options, taxonomy, review moderation ──
@@ -654,8 +658,10 @@ export class ProductsController {
 	async listVariants(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: await this.products.listVariants(orgId, productId) }
+		return { data: paginateListIfRequested(await this.products.listVariants(orgId, productId), page, pageSize) };
 	}
 
 	@Post(":productId/variants")

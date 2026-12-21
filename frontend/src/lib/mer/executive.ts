@@ -133,7 +133,7 @@ export async function getWorkspace(
   orgId: string,
   workspaceId: string
 ): Promise<WorkspaceConfig> {
-    return merGet<WorkspaceConfig>(`${base(orgId)}/workspaces/${workspaceId}`);
+    return merGet<WorkspaceConfig>(`${base(orgId)}/workspaces/${encodeURIComponent(workspaceId)}`);
 }
 
 export async function createWorkspace(
@@ -148,7 +148,7 @@ export async function updateWorkspace(
   workspaceId: string,
   body: Partial<WorkspaceConfig>
 ): Promise<WorkspaceConfig> {
-    return merPatch<WorkspaceConfig>(`${base(orgId)}/workspaces/${workspaceId}`, body);
+    return merPatch<WorkspaceConfig>(`${base(orgId)}/workspaces/${encodeURIComponent(workspaceId)}`, body);
 }
 
 // ── Overview, briefing, approvals, action items ────────────────────────────
@@ -176,7 +176,7 @@ export async function decideApproval(
   body: { decision: "approved" | "rejected"; note?: string }
 ): Promise<Record<string, unknown>> {
     return merPost<Record<string, unknown>>(
-    `${base(orgId)}/approvals/${workflowId}/decide`,
+    `${base(orgId)}/approvals/${encodeURIComponent(workflowId)}/decide`,
     body
   );
 }

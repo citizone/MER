@@ -115,6 +115,9 @@ async function fetchOptions(): Promise<ComposerOptions | null> {
 	try {
 		const response = await fetch(`${siteBase()}/composer/options`, {
 			headers: { accept: "application/json" },
+			// No timeout here hung the page on "loading" forever when
+			// the API stalled; fail into the retry/Zalo state instead.
+			signal: AbortSignal.timeout(12000),
 		});
 		if (!response.ok) return null;
 		const payload = (await response.json()) as { data?: ComposerOptions };
@@ -135,6 +138,7 @@ async function composeSolution(
 				accept: "application/json",
 			},
 			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(12000),
 		});
 		if (!response.ok) return null;
 		const payload = (await response.json()) as { data?: ComposedSolution };
@@ -197,7 +201,11 @@ export function SolutionComposerView() {
 				scale,
 				branches: Math.min(10000, Math.max(1, branches || 1)),
 				users: Math.min(100000, Math.max(1, users || 1)),
-				extraModules: extras,
+				extraModules: extras.filter(
+					(slug) =>
+						!pack?.recommendedModules.includes(slug) &&
+						!options?.modules.find((m) => m.slug === slug)?.core,
+				),
 			}).then((data) => {
 				if (composeSeq.current !== seq) return;
 				setComposing(false);
@@ -210,6 +218,7 @@ export function SolutionComposerView() {
 			});
 		}, 300);
 		return () => window.clearTimeout(timer);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [options, packCode, scale, branches, users, extras]);
 
 	const moduleName = useCallback(
@@ -285,7 +294,11 @@ export function SolutionComposerView() {
 				recommendedTier: result.recommendedTier,
 				complexityPoints: result.estimate.complexityPoints,
 				modules: result.modules,
-				extraModules: extras,
+				extraModules: extras.filter(
+					(slug) =>
+						!pack?.recommendedModules.includes(slug) &&
+						!options?.modules.find((m) => m.slug === slug)?.core,
+				),
 			},
 		});
 		setLeadState(saved.ok ? "saved" : "failed");

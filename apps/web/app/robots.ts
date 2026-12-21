@@ -29,8 +29,16 @@ const AI_CRAWLERS = [
 export default function robots(): MetadataRoute.Robots {
 	return {
 		rules: [
-			{ userAgent: "*", allow: "/" },
-			...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: "/" })),
+			// /api/ is the same-origin proxy to the REST api (JSON,
+			// form/checkout/order endpoints): never crawlable
+			// content, and crawling it burns the api rate-limit
+			// bucket real customers submit through.
+			{ userAgent: "*", allow: "/", disallow: "/api/" },
+			...AI_CRAWLERS.map((userAgent) => ({
+				userAgent,
+				allow: "/",
+				disallow: "/api/",
+			})),
 		],
 		sitemap: "https://mercms.shop/sitemap.xml",
 		host: "https://mercms.shop",

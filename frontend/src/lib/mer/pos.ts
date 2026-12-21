@@ -245,7 +245,7 @@ export async function closeShift(
   shiftId: string,
   body: { closingCash?: number; countedCash?: number } = {}
 ): Promise<Shift> {
-  return merPost<Shift>(`${base(orgId)}/shifts/${shiftId}/close`, body);
+  return merPost<Shift>(`${base(orgId)}/shifts/${encodeURIComponent(shiftId)}/close`, body);
 }
 
 // ── Orders (read-only in the admin) ────────────────────────────────────────
@@ -271,14 +271,14 @@ export async function getOrder(
   orgId: string,
   orderId: string
 ): Promise<PosOrder> {
-  return merGet<PosOrder>(`${base(orgId)}/orders/${orderId}`);
+  return merGet<PosOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}`);
 }
 
 export async function getReceipt(
   orgId: string,
   orderId: string
 ): Promise<OrderReceipt> {
-  return merGet<OrderReceipt>(`${base(orgId)}/orders/${orderId}/receipt`);
+  return merGet<OrderReceipt>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/receipt`);
 }
 
 export async function getDisplayState(
@@ -286,7 +286,7 @@ export async function getDisplayState(
   orderId: string
 ): Promise<OrderDisplayState> {
   return merGet<OrderDisplayState>(
-    `${base(orgId)}/orders/${orderId}/display-state`
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/display-state`
   );
 }
 
@@ -295,7 +295,7 @@ export async function listOrderReturns(
   orderId: string
 ): Promise<PosReturn[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/orders/${orderId}/returns`
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/returns`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -305,7 +305,7 @@ export async function listOrderExchanges(
   orderId: string
 ): Promise<PosExchange[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/orders/${orderId}/exchanges`
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/exchanges`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -317,7 +317,7 @@ export async function getUpsellSuggestions(
   filter: { warehouseId?: string; limit?: number } = {}
 ): Promise<UpsellSuggestion[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/products/${productId}/upsell-suggestions`,
+    `${base(orgId)}/products/${encodeURIComponent(productId)}/upsell-suggestions`,
     { params: filter }
   );
   return Array.isArray(data) ? data : (data?.suggestions ?? data?.items ?? []);
@@ -337,7 +337,7 @@ export async function getComboAvailability(
   warehouseId: string
 ): Promise<ComboAvailability> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/products/${productId}/combo-availability`,
+    `${base(orgId)}/products/${encodeURIComponent(productId)}/combo-availability`,
     { params: { warehouseId } }
   );
   return { ...data, available: data?.available ?? data?.combosAvailable ?? 0 };
@@ -394,7 +394,7 @@ export async function getBuildOrder(
   orgId: string,
   buildOrderId: string
 ): Promise<PosBuildOrder> {
-  return merGet<PosBuildOrder>(`${base(orgId)}/build-orders/${buildOrderId}`);
+  return merGet<PosBuildOrder>(`${base(orgId)}/build-orders/${encodeURIComponent(buildOrderId)}`);
 }
 
 export async function cancelBuildOrder(
@@ -402,7 +402,7 @@ export async function cancelBuildOrder(
   buildOrderId: string
 ): Promise<PosBuildOrder> {
   return merPost<PosBuildOrder>(
-    `${base(orgId)}/build-orders/${buildOrderId}/cancel`,
+    `${base(orgId)}/build-orders/${encodeURIComponent(buildOrderId)}/cancel`,
     {}
   );
 }
@@ -434,7 +434,7 @@ export async function checkoutOrder(
 }
 
 export async function getShift(orgId: string, shiftId: string): Promise<Shift> {
-  return merGet<Shift>(`${base(orgId)}/shifts/${shiftId}`);
+  return merGet<Shift>(`${base(orgId)}/shifts/${encodeURIComponent(shiftId)}`);
 }
 
 export async function createReturn(
@@ -443,7 +443,7 @@ export async function createReturn(
   body: { lines: { sku: string; quantity: number }[]; reason: string }
 ): Promise<PosReturn> {
   const data: any = await merPost<any>(
-    `${base(orgId)}/orders/${orderId}/returns`,
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/returns`,
     body
   );
   return (data?.return ?? data?.record ?? data) as PosReturn;
@@ -459,7 +459,7 @@ export async function createExchange(
   }
 ): Promise<PosExchange> {
   return merPost<PosExchange>(
-    `${base(orgId)}/orders/${orderId}/exchanges`,
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/exchanges`,
     body
   );
 }
@@ -488,7 +488,7 @@ export async function completeBuildOrder(
   }
 ): Promise<PosBuildOrder> {
   const data: any = await merPost<any>(
-    `${base(orgId)}/build-orders/${buildOrderId}/complete`,
+    `${base(orgId)}/build-orders/${encodeURIComponent(buildOrderId)}/complete`,
     body
   );
   return (data?.buildOrder ?? data) as PosBuildOrder;

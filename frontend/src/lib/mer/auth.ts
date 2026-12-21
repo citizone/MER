@@ -478,7 +478,7 @@ export async function logout(session: {
   try {
     if (session?.orgId && session?.accountId && session?.sessionId) {
       await merApi.delete(
-        `${accountsBase(session.orgId)}/${session.accountId}/sessions/${session.sessionId}`
+        `${accountsBase(session.orgId)}/${encodeURIComponent(session.accountId)}/sessions/${encodeURIComponent(session.sessionId)}`
       );
     }
   } catch {

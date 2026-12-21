@@ -242,7 +242,7 @@ export async function getCampaign(
   orgId: string,
   campaignId: string
 ): Promise<PromoCampaign> {
-    return merGet<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`);
+    return merGet<PromoCampaign>(`${base(orgId)}/campaigns/${encodeURIComponent(campaignId)}`);
 }
 
 export async function createCampaign(
@@ -257,7 +257,7 @@ export async function updateCampaign(
   campaignId: string,
   body: Partial<CampaignBody>
 ): Promise<PromoCampaign> {
-    return merPatch<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}`, body);
+    return merPatch<PromoCampaign>(`${base(orgId)}/campaigns/${encodeURIComponent(campaignId)}`, body);
 }
 
 async function campaignAction(
@@ -265,7 +265,7 @@ async function campaignAction(
   campaignId: string,
   action: "activate" | "pause" | "end"
 ): Promise<PromoCampaign> {
-    return merPost<PromoCampaign>(`${base(orgId)}/campaigns/${campaignId}/${action}`, {});
+    return merPost<PromoCampaign>(`${base(orgId)}/campaigns/${encodeURIComponent(campaignId)}/${encodeURIComponent(action)}`, {});
 }
 
 export const activateCampaign = (orgId: string, campaignId: string) =>
@@ -282,7 +282,7 @@ export async function getCampaignBudgetLog(
   pageSize = 20
 ): Promise<PageResult<PromotionUsage>> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/campaigns/${campaignId}/budget-log`
+    `${base(orgId)}/campaigns/${encodeURIComponent(campaignId)}/budget-log`
   );
   const usages: PromotionUsage[] = Array.isArray(data)
     ? data
@@ -361,7 +361,7 @@ export async function disableVoucher(
   orgId: string,
   voucherId: string
 ): Promise<Voucher> {
-    return merPost<Voucher>(`${base(orgId)}/vouchers/${voucherId}/disable`, {});
+    return merPost<Voucher>(`${base(orgId)}/vouchers/${encodeURIComponent(voucherId)}/disable`, {});
 }
 
 export async function redeemVoucher(
@@ -411,7 +411,7 @@ export async function reserveFlashItem(
   itemId: string,
   body: { quantity: number; orderReference: string }
 ): Promise<FlashReservation> {
-    return merPost<FlashReservation>(`${base(orgId)}/flash-sales/${itemId}/reserve`, body);
+    return merPost<FlashReservation>(`${base(orgId)}/flash-sales/${encodeURIComponent(itemId)}/reserve`, body);
 }
 
 async function reservationAction(
@@ -420,7 +420,7 @@ async function reservationAction(
   action: "confirm" | "release"
 ): Promise<FlashReservation> {
     return merPost<FlashReservation>(
-    `${base(orgId)}/flash-sales/reservations/${reservationId}/${action}`,
+    `${base(orgId)}/flash-sales/reservations/${encodeURIComponent(reservationId)}/${encodeURIComponent(action)}`,
     {}
   );
 }
@@ -579,14 +579,14 @@ export async function getVoucher(
   orgId: string,
   voucherId: string
 ): Promise<Voucher> {
-  return merGet<Voucher>(`${base(orgId)}/vouchers/${voucherId}`);
+  return merGet<Voucher>(`${base(orgId)}/vouchers/${encodeURIComponent(voucherId)}`);
 }
 
 export async function getFlashItem(
   orgId: string,
   itemId: string
 ): Promise<FlashSaleItem> {
-  return merGet<FlashSaleItem>(`${base(orgId)}/flash-sales/${itemId}`);
+  return merGet<FlashSaleItem>(`${base(orgId)}/flash-sales/${encodeURIComponent(itemId)}`);
 }
 
 export const triggerJourney = (
@@ -608,6 +608,6 @@ export const recordOfferRevenue = (
   body: { orderRevenue: number; discountGranted?: number }
 ) =>
   merPost<PersonalOffer>(
-    `${base(orgId)}/personal-offers/${offerId}/revenue`,
+    `${base(orgId)}/personal-offers/${encodeURIComponent(offerId)}/revenue`,
     body
   );

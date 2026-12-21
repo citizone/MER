@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { ProjectsTasksModule } from "../../../operations/modules/projects-tasks/projects-tasks.module";
 import { ProjectsTasksService } from "../../../operations/modules/projects-tasks/application/projects-tasks.service";
@@ -16,7 +17,7 @@ import { Up26AutomationService } from "./application/up26-automation.service";
  * AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule, ProjectsTasksModule],
+	imports: [SharedOutboxModule, AuditActivityModule, ProjectsTasksModule],
 	controllers: [AutomationApiController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { Up26AutomationService } from "./application/up26-automation.service";
 				registerPersistentStore(
 					"automation-api:InMemoryAutomationApiStore",
 					new InMemoryAutomationApiStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"automation-api:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -48,12 +41,18 @@ import { Up26AutomationService } from "./application/up26-automation.service";
 				audit: AuditStore,
 				outbox: OutboxStore,
 				projects: ProjectsTasksService,
-			) =>
-				new AutomationApiService(store, {
+			) => {
+				const service = new AutomationApiService(store, {
 					audit,
 					outbox,
 					projects,
-				}),
+				});
+				// BUGFIX-2112: without this the webhook/rule fan-out never
+				// subscribed to the shared outbox, so no real module event
+				// ever produced a delivery (only manual /events/handle did).
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 		{
 			provide: Up26AutomationService,

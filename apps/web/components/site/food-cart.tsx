@@ -377,6 +377,7 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 				})),
 				zoneCode: zoneCode || undefined,
 				deliveryArea: form.area || undefined,
+				locale: language,
 			}).then((result) => {
 				if (quoteSeq.current !== seq) return;
 				if (result.ok) {

@@ -120,7 +120,11 @@ export interface MerPlatformResolved extends MerPlatformFallback {
 	announcementHref: string;
 	maintenance: string;
 	footerText: string;
-	theme: { primaryColor: string; accentColor: string; backgroundColor: string };
+	theme: {
+		primaryColor: string;
+		accentColor: string;
+		backgroundColor: string;
+	};
 	menuItems: { label: string; href: string }[];
 	/** True when at least one value came from the published API content. */
 	fromApi: boolean;
@@ -161,7 +165,8 @@ export function resolveMerPlatformContent(
 		menuItems: [],
 		fromApi: false,
 	};
-	if (!content || typeof content !== "object" || !content.settings) return base;
+	if (!content || typeof content !== "object" || !content.settings)
+		return base;
 	const settings = content.settings;
 	const items = content.items ?? {};
 	const localItems = (kind: string): MerPlatformItem[] =>
@@ -169,8 +174,12 @@ export function resolveMerPlatformContent(
 			(item) => item && (item.locale === locale || !item.locale),
 		);
 
-	const faqItems = localItems("faq").filter((item) => text(item.title) && text(item.body));
-	const pricingItems = localItems("pricing-plan").filter((item) => text(item.title));
+	const faqItems = localItems("faq").filter(
+		(item) => text(item.title) && text(item.body),
+	);
+	const pricingItems = localItems("pricing-plan").filter((item) =>
+		text(item.title),
+	);
 	const seoItem = localItems("seo").find(
 		(item) => text(item.data?.path) === "/",
 	);
@@ -179,11 +188,21 @@ export function resolveMerPlatformContent(
 		...base,
 		fromApi: true,
 		heroKicker:
-			pickLocale(settings, "home", "heroKickerVi", "heroKickerEn", locale) ||
-			fallback.heroKicker,
+			pickLocale(
+				settings,
+				"home",
+				"heroKickerVi",
+				"heroKickerEn",
+				locale,
+			) || fallback.heroKicker,
 		heroTitle:
-			pickLocale(settings, "home", "heroTitleVi", "heroTitleEn", locale) ||
-			fallback.heroTitle,
+			pickLocale(
+				settings,
+				"home",
+				"heroTitleVi",
+				"heroTitleEn",
+				locale,
+			) || fallback.heroTitle,
 		heroLead:
 			pickLocale(settings, "home", "heroLeadVi", "heroLeadEn", locale) ||
 			fallback.heroLead,
@@ -195,14 +214,21 @@ export function resolveMerPlatformContent(
 		zaloLabel: zaloPhone
 			? `Zalo ${text(settings.contact?.hotline) || zaloPhone}`
 			: fallback.zaloLabel,
-		messengerUrl: text(settings.contact?.messengerUrl) || fallback.messengerUrl,
+		messengerUrl:
+			text(settings.contact?.messengerUrl) || fallback.messengerUrl,
 		seoTitle:
 			text(seoItem?.title) ||
 			pickLocale(settings, "seo", "titleVi", "titleEn", locale) ||
 			fallback.seoTitle,
 		seoDescription:
 			text(seoItem?.summary) ||
-			pickLocale(settings, "seo", "descriptionVi", "descriptionEn", locale) ||
+			pickLocale(
+				settings,
+				"seo",
+				"descriptionVi",
+				"descriptionEn",
+				locale,
+			) ||
 			fallback.seoDescription,
 		ogImageUrl:
 			text(seoItem?.data?.ogImageUrl) ||
@@ -223,7 +249,8 @@ export function resolveMerPlatformContent(
 						features: Array.isArray(item.data?.features)
 							? item.data.features.filter(
 									(feature): feature is string =>
-										typeof feature === "string" && feature.trim().length > 0,
+										typeof feature === "string" &&
+										feature.trim().length > 0,
 								)
 							: [],
 						popular: item.data?.popular === true,
@@ -266,12 +293,48 @@ export function resolveMerPlatformContent(
 	return resolved;
 }
 
+/**
+ * Normalize an API base to the versioned root every public call site
+ * appends `/public/mer-platform/...` to. Operators configure this in
+ * three shapes in the wild — origin only (`http://api:3001`, the
+ * API_ORIGIN compose/dev-local value), origin + `/api`, and the full
+ * `.../api/v1` — and only the last one used to work: the others
+ * produced `/public/...` or `/api/public/...` 404s on every module.
+ */
+export function normalizeMerApiBase(value: string): string {
+	const base = value.trim().replace(/\/+$/, "");
+	if (!base) return "";
+	if (/\/api\/v1$/i.test(base)) return base;
+	if (/\/api$/i.test(base)) return `${base}/v1`;
+	return `${base}/api/v1`;
+}
+
 export function merPlatformApiBase(): string {
-	const fromEnv =
-		typeof process !== "undefined"
-			? process.env.MER_API_URL || process.env.NEXT_PUBLIC_MER_API_URL
-			: undefined;
-	return (fromEnv || "https://api.mercms.shop/api/v1").replace(/\/+$/, "");
+	const env = typeof process !== "undefined" ? process.env : undefined;
+	if (typeof window === "undefined") {
+		// Server rendering must reach the API next to this process:
+		// compose and scripts/dev-local.mjs both inject API_ORIGIN
+		// (http://api:3001 / http://127.0.0.1:13001) for exactly this,
+		// but nothing read it, so SSR silently called the production
+		// API — wrong tenant data locally, a public hairpin + TLS hop
+		// in Docker, and stale content whenever prod lagged develop.
+		const server =
+			env?.MER_API_URL || env?.API_ORIGIN || env?.NEXT_PUBLIC_MER_API_URL;
+		if (server) return normalizeMerApiBase(server);
+	} else {
+		if (env?.NEXT_PUBLIC_MER_API_URL) {
+			return normalizeMerApiBase(env.NEXT_PUBLIC_MER_API_URL);
+		}
+		// Local dev without a build-time public URL talks to the local
+		// API (same rule demo-enter already used), never production:
+		// forms/cart/checkout from a dev browser must not create real
+		// leads or orders on mercms.shop.
+		const host = window.location.hostname;
+		if (host === "localhost" || host === "127.0.0.1") {
+			return "http://localhost:13001/api/v1";
+		}
+	}
+	return "https://api.mercms.shop/api/v1";
 }
 
 export function merPlatformSiteKey(): string {
@@ -293,7 +356,7 @@ export async function fetchMerPlatformContent(
 ): Promise<MerPlatformPublicContent | null> {
 	try {
 		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), 2500);
+		const timer = setTimeout(() => controller.abort(), 5000);
 		try {
 			const response = await fetchImpl(
 				`${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/content${locale ? `?locale=${locale}` : ""}`,
@@ -308,7 +371,8 @@ export async function fetchMerPlatformContent(
 				data?: MerPlatformPublicContent;
 			};
 			const data = payload?.data;
-			if (!data || typeof data !== "object" || !data.settings) return null;
+			if (!data || typeof data !== "object" || !data.settings)
+				return null;
 			return data;
 		} finally {
 			clearTimeout(timer);

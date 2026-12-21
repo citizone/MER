@@ -37,6 +37,7 @@ import { MODULE_DASHBOARDS } from "./moduleDashboardConfig";
 import {
   actionQueue,
   dailyTrend,
+  dashboardRows,
   moneySum,
   recentItems,
   statusSlices,
@@ -109,38 +110,20 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
     const settled = await Promise.allSettled(
       sources.map(async source => {
         const response = await merApi.get(
-          source.path.replace(":orgId", orgId),
+          source.path.replaceAll(":orgId", encodeURIComponent(orgId)),
           { params: { page: 1, pageSize: PAGE_SIZE } }
         );
         const data: unknown = response.data;
         const meta: any = (response as any).meta ?? {};
         const pagination = meta.pagination ?? meta;
-        let items: unknown[] | null = null;
-        let total: number | null = null;
-        if (Array.isArray(data)) {
-          items = data;
-          total =
-            typeof pagination.total === "number" ? pagination.total : null;
-        } else if (
-          data &&
-          typeof data === "object" &&
-          Array.isArray((data as any).items)
-        ) {
-          items = (data as any).items;
-          total =
-            typeof (data as any).total === "number"
-              ? (data as any).total
-              : typeof pagination.total === "number"
-                ? pagination.total
-                : null;
-        }
-        if (items === null) {
+        const unwrapped = dashboardRows(data);
+        if (unwrapped === null) {
           throw new Error(t("mer.moduleDashboard.noListData"));
         }
-        const rows = items.filter(
-          (row): row is DashboardRow =>
-            !!row && typeof row === "object" && !Array.isArray(row)
-        );
+        const rows = unwrapped.rows;
+        const total =
+          unwrapped.total ??
+          (typeof pagination.total === "number" ? pagination.total : null);
         return { rows, total: total ?? rows.length };
       })
     );
@@ -159,10 +142,14 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
               rows: [],
               total: 0,
               capped: false,
-              error: errText(
+              error: `${
+                (outcome.reason as { status?: number })?.status === 403
+                  ? "403:"
+                  : ""
+              }${errText(
                 outcome.reason,
                 t("mer.moduleDashboard.loadFailed")
-              ),
+              )}`,
             }
       )
     );
@@ -176,7 +163,11 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
   if (sources.length === 0) return null;
 
   const ok = (results ?? []).filter(r => !r.error);
-  const failed = (results ?? []).filter(r => r.error);
+  // A source the signed-in role may not read (portal/platform scope)
+  // is omitted, not warned about on every module landing.
+  const failed = (results ?? []).filter(
+    r => r.error && !r.error.startsWith("403:")
+  );
   const primary = ok[0];
   const slices = primary ? statusSlices(primary.rows, t) : [];
   const trend = primary

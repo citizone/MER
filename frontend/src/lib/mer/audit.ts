@@ -80,10 +80,6 @@ function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   };
 }
 
-const EV1 = "ae111111-1111-4111-8111-111111111111";
-const EV2 = "ae222222-2222-4222-8222-222222222222";
-const EV3 = "ae333333-3333-4333-8333-333333333333";
-const T0 = 1733500000000;
 
 // ── Queries ────────────────────────────────────────────────────────────────
 export async function queryAuditLogs(
@@ -99,7 +95,7 @@ export async function getAuditEvent(
   orgId: string,
   eventId: string
 ): Promise<AuditEvent> {
-    return merGet<AuditEvent>(`${base(orgId)}/${eventId}`);
+    return merGet<AuditEvent>(`${base(orgId)}/${encodeURIComponent(eventId)}`);
 }
 
 export async function listAuditAlerts(
@@ -116,7 +112,7 @@ export async function getUserTimeline(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<AuditEvent>> {
-    return toPage<AuditEvent>(await merGet<any>(`${base(orgId)}/timeline/${userId}`, { params: {
+    return toPage<AuditEvent>(await merGet<any>(`${base(orgId)}/timeline/${encodeURIComponent(userId)}`, { params: {
     page,
     pageSize,
   } }), page, pageSize);

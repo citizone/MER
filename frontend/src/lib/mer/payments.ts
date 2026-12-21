@@ -312,11 +312,11 @@ export async function paymentsDashboard(
   assertModule(module);
   switch (module) {
     case "payment-gateways":
-      return merGet<PaymentsDashboard>(`/orgs/${orgId}/payment-gateways/dashboard`);
+      return merGet<PaymentsDashboard>(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/dashboard`);
     case "wallet-payments":
-      return merGet<PaymentsDashboard>(`/orgs/${orgId}/wallet-payments/dashboard`);
+      return merGet<PaymentsDashboard>(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/dashboard`);
     case "bank-qr-payments":
-      return merGet<PaymentsDashboard>(`/orgs/${orgId}/bank-qr-payments/dashboard`);
+      return merGet<PaymentsDashboard>(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/dashboard`);
   }
 }
 
@@ -328,15 +328,15 @@ export async function paymentsProviders(
   switch (module) {
     case "payment-gateways":
       return toArray<PaymentProvider>(
-        await merGet(`/orgs/${orgId}/payment-gateways/providers`)
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/providers`)
       );
     case "wallet-payments":
       return toArray<PaymentProvider>(
-        await merGet(`/orgs/${orgId}/wallet-payments/providers`)
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/providers`)
       );
     case "bank-qr-payments":
       return toArray<PaymentProvider>(
-        await merGet(`/orgs/${orgId}/bank-qr-payments/providers`)
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/providers`)
       );
   }
 }
@@ -351,17 +351,17 @@ export async function paymentsConnections(
   switch (module) {
     case "payment-gateways":
       return toPage<PaymentConnection>(
-        await merGet(`/orgs/${orgId}/payment-gateways/connections`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections`, { params }),
         query
       );
     case "wallet-payments":
       return toPage<PaymentConnection>(
-        await merGet(`/orgs/${orgId}/wallet-payments/connections`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/connections`, { params }),
         query
       );
     case "bank-qr-payments":
       return toPage<PaymentConnection>(
-        await merGet(`/orgs/${orgId}/bank-qr-payments/connections`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/connections`, { params }),
         query
       );
   }
@@ -374,7 +374,7 @@ export async function createPaymentConnection(
   body: PaymentConnectionBody
 ): Promise<PaymentConnection> {
   return merPost<PaymentConnection>(
-    `/orgs/${orgId}/payment-gateways/connections`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections`,
     body
   );
 }
@@ -385,7 +385,7 @@ export async function updatePaymentConnection(
   body: Partial<PaymentConnectionBody>
 ): Promise<PaymentConnection> {
   return merPatch<PaymentConnection>(
-    `/orgs/${orgId}/payment-gateways/connections/${connectionId}`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections/${encodeURIComponent(connectionId)}`,
     body
   );
 }
@@ -395,7 +395,7 @@ export async function deletePaymentConnection(
   connectionId: string
 ): Promise<void> {
   await merDelete(
-    `/orgs/${orgId}/payment-gateways/connections/${connectionId}`
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections/${encodeURIComponent(connectionId)}`
   );
 }
 
@@ -404,7 +404,7 @@ export async function testPaymentConnection(
   connectionId: string
 ): Promise<PaymentConnection> {
   return merPost<PaymentConnection>(
-    `/orgs/${orgId}/payment-gateways/connections/${connectionId}/test`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections/${encodeURIComponent(connectionId)}/test`,
     {}
   );
 }
@@ -416,12 +416,12 @@ export async function setPaymentConnectionEnabled(
 ): Promise<PaymentConnection> {
   if (enabled) {
     return merPost<PaymentConnection>(
-      `/orgs/${orgId}/payment-gateways/connections/${connectionId}/enable`,
+      `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections/${encodeURIComponent(connectionId)}/enable`,
       {}
     );
   }
   return merPost<PaymentConnection>(
-    `/orgs/${orgId}/payment-gateways/connections/${connectionId}/disable`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/connections/${encodeURIComponent(connectionId)}/disable`,
     {}
   );
 }
@@ -438,17 +438,17 @@ export async function paymentsTransactions(
   switch (module) {
     case "payment-gateways":
       return toPage<PaymentTransaction>(
-        await merGet(`/orgs/${orgId}/payment-gateways/transactions`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions`, { params }),
         query
       );
     case "wallet-payments":
       return toPage<PaymentTransaction>(
-        await merGet(`/orgs/${orgId}/wallet-payments/transactions`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/transactions`, { params }),
         query
       );
     case "bank-qr-payments":
       return toPage<PaymentTransaction>(
-        await merGet(`/orgs/${orgId}/bank-qr-payments/transactions`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/transactions`, { params }),
         query
       );
   }
@@ -468,17 +468,17 @@ export async function createPaymentSession(
   switch (module) {
     case "payment-gateways":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/payment-gateways/transactions`,
+        `/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions`,
         body
       );
     case "wallet-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/wallet-payments/sessions`,
+        `/orgs/${encodeURIComponent(orgId)}/wallet-payments/sessions`,
         body
       );
     case "bank-qr-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/bank-qr-payments/sessions`,
+        `/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/sessions`,
         body
       );
   }
@@ -493,15 +493,15 @@ export async function paymentTransaction(
   switch (module) {
     case "payment-gateways":
       return merGet<PaymentTransaction>(
-        `/orgs/${orgId}/payment-gateways/transactions/${transactionId}`
+        `/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions/${encodeURIComponent(transactionId)}`
       );
     case "wallet-payments":
       return merGet<PaymentTransaction>(
-        `/orgs/${orgId}/wallet-payments/transactions/${transactionId}`
+        `/orgs/${encodeURIComponent(orgId)}/wallet-payments/transactions/${encodeURIComponent(transactionId)}`
       );
     case "bank-qr-payments":
       return merGet<PaymentTransaction>(
-        `/orgs/${orgId}/bank-qr-payments/transactions/${transactionId}`
+        `/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/transactions/${encodeURIComponent(transactionId)}`
       );
   }
 }
@@ -515,17 +515,17 @@ export async function cancelPaymentTransaction(
   switch (module) {
     case "payment-gateways":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/payment-gateways/transactions/${transactionId}/cancel`,
+        `/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions/${encodeURIComponent(transactionId)}/cancel`,
         {}
       );
     case "wallet-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/wallet-payments/transactions/${transactionId}/cancel`,
+        `/orgs/${encodeURIComponent(orgId)}/wallet-payments/transactions/${encodeURIComponent(transactionId)}/cancel`,
         {}
       );
     case "bank-qr-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/bank-qr-payments/transactions/${transactionId}/cancel`,
+        `/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/transactions/${encodeURIComponent(transactionId)}/cancel`,
         {}
       );
   }
@@ -540,17 +540,17 @@ export async function queryPaymentTransaction(
   switch (module) {
     case "payment-gateways":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/payment-gateways/transactions/${transactionId}/query`,
+        `/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions/${encodeURIComponent(transactionId)}/query`,
         {}
       );
     case "wallet-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/wallet-payments/transactions/${transactionId}/query`,
+        `/orgs/${encodeURIComponent(orgId)}/wallet-payments/transactions/${encodeURIComponent(transactionId)}/query`,
         {}
       );
     case "bank-qr-payments":
       return merPost<PaymentTransaction>(
-        `/orgs/${orgId}/bank-qr-payments/transactions/${transactionId}/query`,
+        `/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/transactions/${encodeURIComponent(transactionId)}/query`,
         {}
       );
   }
@@ -566,17 +566,17 @@ export async function refundPaymentTransaction(
   switch (module) {
     case "payment-gateways":
       return merPost<PaymentRefund>(
-        `/orgs/${orgId}/payment-gateways/transactions/${transactionId}/refunds`,
+        `/orgs/${encodeURIComponent(orgId)}/payment-gateways/transactions/${encodeURIComponent(transactionId)}/refunds`,
         body
       );
     case "wallet-payments":
       return merPost<PaymentRefund>(
-        `/orgs/${orgId}/wallet-payments/transactions/${transactionId}/refunds`,
+        `/orgs/${encodeURIComponent(orgId)}/wallet-payments/transactions/${encodeURIComponent(transactionId)}/refunds`,
         body
       );
     case "bank-qr-payments":
       return merPost<PaymentRefund>(
-        `/orgs/${orgId}/bank-qr-payments/transactions/${transactionId}/refunds`,
+        `/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/transactions/${encodeURIComponent(transactionId)}/refunds`,
         body
       );
   }
@@ -594,17 +594,17 @@ export async function paymentsRefunds(
   switch (module) {
     case "payment-gateways":
       return toPage<PaymentRefund>(
-        await merGet(`/orgs/${orgId}/payment-gateways/refunds`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/refunds`, { params }),
         query
       );
     case "wallet-payments":
       return toPage<PaymentRefund>(
-        await merGet(`/orgs/${orgId}/wallet-payments/refunds`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/refunds`, { params }),
         query
       );
     case "bank-qr-payments":
       return toPage<PaymentRefund>(
-        await merGet(`/orgs/${orgId}/bank-qr-payments/refunds`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/refunds`, { params }),
         query
       );
   }
@@ -616,7 +616,7 @@ export async function completePaymentRefund(
   refundId: string
 ): Promise<PaymentRefund> {
   return merPost<PaymentRefund>(
-    `/orgs/${orgId}/payment-gateways/refunds/${refundId}/complete`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/refunds/${encodeURIComponent(refundId)}/complete`,
     {}
   );
 }
@@ -628,7 +628,7 @@ export async function paymentsWebhookEvents(
   query: PaymentListQuery = {}
 ): Promise<PageResult<PaymentWebhookEvent>> {
   return toPage<PaymentWebhookEvent>(
-    await merGet(`/orgs/${orgId}/payment-gateways/webhook-events`, {
+    await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/webhook-events`, {
       params: cleanParams(query),
     }),
     query
@@ -644,12 +644,12 @@ export async function paymentsReconciliation(
   switch (module) {
     case "payment-gateways":
       return toPage<PaymentReconciliationItem>(
-        await merGet(`/orgs/${orgId}/payment-gateways/reconciliation`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/reconciliation`, { params }),
         query
       );
     case "bank-qr-payments":
       return toPage<PaymentReconciliationItem>(
-        await merGet(`/orgs/${orgId}/bank-qr-payments/reconciliation`, { params }),
+        await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/reconciliation`, { params }),
         query
       );
   }
@@ -665,7 +665,7 @@ export async function resolvePaymentReconciliation(
   }
 ): Promise<PaymentReconciliationItem> {
   return merPost<PaymentReconciliationItem>(
-    `/orgs/${orgId}/payment-gateways/reconciliation/${itemId}/resolve`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/reconciliation/${encodeURIComponent(itemId)}/resolve`,
     body
   );
 }
@@ -679,11 +679,11 @@ export async function paymentsSettings(
   assertModule(module);
   switch (module) {
     case "payment-gateways":
-      return merGet<PaymentsSettings>(`/orgs/${orgId}/payment-gateways/settings`);
+      return merGet<PaymentsSettings>(`/orgs/${encodeURIComponent(orgId)}/payment-gateways/settings`);
     case "wallet-payments":
-      return merGet<PaymentsSettings>(`/orgs/${orgId}/wallet-payments/settings`);
+      return merGet<PaymentsSettings>(`/orgs/${encodeURIComponent(orgId)}/wallet-payments/settings`);
     case "bank-qr-payments":
-      return merGet<PaymentsSettings>(`/orgs/${orgId}/bank-qr-payments/settings`);
+      return merGet<PaymentsSettings>(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/settings`);
   }
 }
 
@@ -693,7 +693,7 @@ export async function updatePaymentsSettings(
   body: Partial<PaymentsSettings>
 ): Promise<PaymentsSettings> {
   return merPatch<PaymentsSettings>(
-    `/orgs/${orgId}/payment-gateways/settings`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/settings`,
     body
   );
 }
@@ -703,7 +703,7 @@ export async function runPaymentSimulator(
   body: PaymentSimulatorBody
 ): Promise<PaymentTransaction> {
   const data = await merPost<PaymentTransaction | { transaction: PaymentTransaction }>(
-    `/orgs/${orgId}/payment-gateways/simulator/scenarios`,
+    `/orgs/${encodeURIComponent(orgId)}/payment-gateways/simulator/scenarios`,
     body
   );
   return "transaction" in data && data.transaction ? data.transaction : (data as PaymentTransaction);
@@ -711,6 +711,6 @@ export async function runPaymentSimulator(
 
 export async function paymentBanks(orgId: string): Promise<PaymentBank[]> {
   return toArray<PaymentBank>(
-    await merGet(`/orgs/${orgId}/bank-qr-payments/banks`)
+    await merGet(`/orgs/${encodeURIComponent(orgId)}/bank-qr-payments/banks`)
   );
 }

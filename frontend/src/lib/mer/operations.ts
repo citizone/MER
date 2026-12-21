@@ -45,7 +45,7 @@ export async function listTraces(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<TraceView>> {
-    const data: any = await merGet<any>(`/orgs/${orgId}/traces`, {
+    const data: any = await merGet<any>(`/orgs/${encodeURIComponent(orgId)}/traces`, {
     params: { page, pageSize },
   });
   const items: TraceView[] = data?.items ?? [];
@@ -62,13 +62,13 @@ export async function listTraces(
 export async function getMetricsSnapshot(
   orgId: string
 ): Promise<MetricPoint[]> {
-    const data: any = await merGet<any>(`/orgs/${orgId}/operations/metrics`);
+    const data: any = await merGet<any>(`/orgs/${encodeURIComponent(orgId)}/operations/metrics`);
   return Array.isArray(data) ? data : [];
 }
 
 export async function listModuleRegistry(
   orgId: string
 ): Promise<ModuleClassification[]> {
-    const data: any = await merGet<any>(`/orgs/${orgId}/operations/modules`);
+    const data: any = await merGet<any>(`/orgs/${encodeURIComponent(orgId)}/operations/modules`);
   return Array.isArray(data) ? data : [];
 }

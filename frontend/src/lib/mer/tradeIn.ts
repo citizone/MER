@@ -163,7 +163,7 @@ export async function getValuation(
   orgId: string,
   valuationId: string
 ): Promise<TradeInValuation> {
-    return merGet<TradeInValuation>(`${base(orgId)}/valuations/${valuationId}`);
+    return merGet<TradeInValuation>(`${base(orgId)}/valuations/${encodeURIComponent(valuationId)}`);
 }
 
 export async function createValuation(
@@ -179,7 +179,7 @@ export async function acceptValuation(
   body: { orderReference?: string; salePrice?: number } = {}
 ): Promise<TradeInValuation> {
     return merPost<TradeInValuation>(
-    `${base(orgId)}/valuations/${valuationId}/accept`,
+    `${base(orgId)}/valuations/${encodeURIComponent(valuationId)}/accept`,
     body
   );
 }
@@ -190,7 +190,7 @@ export async function collectValuation(
   body: { warehouseId?: string } = {}
 ): Promise<TradeInValuation> {
     return merPost<TradeInValuation>(
-    `${base(orgId)}/valuations/${valuationId}/collect`,
+    `${base(orgId)}/valuations/${encodeURIComponent(valuationId)}/collect`,
     body
   );
 }

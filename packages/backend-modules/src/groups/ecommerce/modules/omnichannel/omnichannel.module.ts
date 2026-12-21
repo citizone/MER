@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
 import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
@@ -26,6 +27,7 @@ import { OmnichannelController } from "./presentation/http/omnichannel.controlle
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		CatalogInventoryModule,
 		AccountingModule,
@@ -40,14 +42,6 @@ import { OmnichannelController } from "./presentation/http/omnichannel.controlle
 				registerPersistentStore(
 					"omnichannel:InMemoryOmnichannelStore",
 					new InMemoryOmnichannelStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"omnichannel:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

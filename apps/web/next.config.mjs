@@ -1,5 +1,55 @@
+/**
+ * API plumbing (BUGFIX-SEO-2112).
+ *
+ * Every deployment surface sets API_ORIGIN (compose.yaml /
+ * compose.prod.yaml: http://api:3001, scripts/dev-local.mjs:
+ * http://127.0.0.1:13001) but no code ever read it: the storefront
+ * clients read MER_API_URL / NEXT_PUBLIC_MER_API_URL and fell back
+ * to https://api.mercms.shop/api/v1, so a local/staging web app
+ * silently submitted forms, checkout, orders and listings to the
+ * PRODUCTION api (and SSR sitemap/content/catalog hair-pinned the
+ * public host instead of the internal api service). Bridge the
+ * parameter here, in the one config both `next dev` and
+ * `next start` load:
+ *
+ * - server side: MER_API_URL defaults to ${API_ORIGIN}/api/v1, so
+ *   SSR/sitemap fetches hit the co-deployed api directly;
+ * - browser side: NEXT_PUBLIC_MER_API_URL defaults to the
+ *   same-origin "/api/v1" and the rewrite below proxies it to
+ *   API_ORIGIN, so form/checkout/order/listing calls need no CORS
+ *   and can never land on the wrong host. An explicitly configured
+ *   NEXT_PUBLIC_MER_API_URL (build arg) still wins.
+ *
+ * API_ORIGIN may be given with or without the /api/v1 suffix.
+ * Without API_ORIGIN the rewrite falls back to the canonical api
+ * host, matching the clients' previous default.
+ */
+function normalizeApiOrigin(raw) {
+    const value = (raw || "").trim().replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+    return /^https?:\/\/[^/]+/.test(value) ? value : "";
+}
+const apiOrigin =
+    normalizeApiOrigin(process.env.API_ORIGIN) ||
+    normalizeApiOrigin(process.env.MER_API_URL) ||
+    normalizeApiOrigin(process.env.NEXT_PUBLIC_MER_API_URL) ||
+    "https://api.mercms.shop";
+if (!process.env.MER_API_URL) {
+    process.env.MER_API_URL = `${apiOrigin}/api/v1`;
+}
+
 /** @type {import('next').NextConfig} */
 export default {
+    env: process.env.NEXT_PUBLIC_MER_API_URL
+        ? {}
+        : { NEXT_PUBLIC_MER_API_URL: "/api/v1" },
+    async rewrites() {
+        return [
+            {
+                source: "/api/:path*",
+                destination: `${apiOrigin}/api/:path*`,
+            },
+        ];
+    },
     transpilePackages: ["@mer/api-client", "@mer/i18n", "@mer/ui"],
     // One canonical URL shape: no trailing slash (Next 308-redirects
     // /bang-gia/ -> /bang-gia), matching canonicals and the sitemap.

@@ -206,6 +206,8 @@ export function listFrontendCalls(): FrontendCall[] {
 				let path: string | null = null;
 				if (raw.startsWith("`") || raw.startsWith('"') || raw.startsWith("'")) {
 					let tpl = raw.slice(1, -1);
+					// BUGFIX-2112: ${encodeURIComponent(id)} is one encoded segment.
+					tpl = tpl.replace(/\$\{encodeURIComponent\([^}]*\)\}/g, ":param");
 					tpl = tpl.replace(/\$\{(\w+)\([^}]*\)\}/g, (whole, fn) => {
 						const h = helpers.get(fn);
 						return h ? h : whole;
@@ -228,6 +230,7 @@ export function listFrontendCalls(): FrontendCall[] {
 				/\bmerApi\.(get|post|patch|put|delete)\s*(?:<[^>]*>)?\s*\(\s*(`[^`]*`|"[^"]*"|'[^']*')/g;
 			while ((m = re2.exec(src)) !== null) {
 				let tpl = m[2]!.slice(1, -1);
+				tpl = tpl.replace(/\$\{encodeURIComponent\([^}]*\)\}/g, ":param");
 				tpl = tpl.replace(/\$\{(\w+)\([^}]*\)\}/g, (whole, fn) => {
 					const h = helpers.get(fn);
 					return h ? h : whole;

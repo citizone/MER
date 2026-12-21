@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -33,8 +34,18 @@ export class AccountingController {
 
 	@Get("accounts")
 	@SetMetadata(ACCOUNTING_PERMISSION, "accounting.read")
-	async listAccounts(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.accounting.listAccounts(orgId) };
+	async listAccounts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: paginateListIfRequested(
+				this.accounting.listAccounts(orgId),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("accounts/:accountCode")

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
 import { CustomerCrmModule } from "../../../sales/modules/customer-crm/customer-crm.module";
@@ -33,6 +34,7 @@ import { GrowthCommerceController } from "./presentation/http/growth-commerce.co
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		AiCopilotModule,
 		AccountingModule,
@@ -49,14 +51,6 @@ import { GrowthCommerceController } from "./presentation/http/growth-commerce.co
 				registerPersistentStore(
 					"growth-ai:InMemoryGrowthAiStore",
 					new InMemoryGrowthAiStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"growth-ai:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

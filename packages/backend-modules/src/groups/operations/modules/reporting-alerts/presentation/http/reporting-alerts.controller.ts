@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -249,8 +250,16 @@ export class ReportingAlertsController {
 	async listSchedules(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.reporting.listSchedules(orgId, { q }) };
+		return {
+			data: paginateListIfRequested(
+				this.reporting.listSchedules(orgId, { q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Post("schedules/run-due")
@@ -340,8 +349,16 @@ export class ReportingAlertsController {
 	async listRules(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.reporting.listRules(orgId, { q }) };
+		return {
+			data: paginateListIfRequested(
+				this.reporting.listRules(orgId, { q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Patch("alert-rules/:ruleId")
@@ -478,15 +495,23 @@ export class ReportingAlertsController {
 		@Query("windowDays") windowDays?: string,
 		@Query("safetyStock") safetyStock?: string,
 		@Query("warehouseId") warehouseId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.reporting.getPurchaseSuggestions(orgId, {
-				windowDays: windowDays ? parseInt(windowDays, 10) : undefined,
-				safetyStock: safetyStock
-					? parseInt(safetyStock, 10)
-					: undefined,
-				warehouseId,
-			}),
+			data: paginateListIfRequested(
+				this.reporting.getPurchaseSuggestions(orgId, {
+					windowDays: windowDays
+						? parseInt(windowDays, 10)
+						: undefined,
+					safetyStock: safetyStock
+						? parseInt(safetyStock, 10)
+						: undefined,
+					warehouseId,
+				}),
+				page,
+				pageSize,
+			),
 		};
 	}
 

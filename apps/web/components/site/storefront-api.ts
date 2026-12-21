@@ -75,7 +75,12 @@ async function postJson(
 	body: Record<string, unknown>,
 	fetchImpl: typeof fetch,
 	timeoutMs = 8000,
-): Promise<{ ok: boolean; status: number; data: Record<string, unknown> | null; code: string }> {
+): Promise<{
+	ok: boolean;
+	status: number;
+	data: Record<string, unknown> | null;
+	code: string;
+}> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
@@ -229,7 +234,9 @@ function hasSeedFlag(value: unknown): boolean {
 			if (folded.startsWith("seed")) return true;
 			return (
 				["demo", "isdemo", "seed", "isseed"].includes(folded) &&
-				["true", "1", "yes"].includes(String(entry).trim().toLowerCase())
+				["true", "1", "yes"].includes(
+					String(entry).trim().toLowerCase(),
+				)
 			);
 		},
 	);
@@ -244,8 +251,9 @@ function toTechVariant(raw: unknown): TechVariant | null {
 	if (SEED_SKU.test(sku) || hasSeedFlag(row.attributes)) return null;
 	const rawState =
 		row.attributes && typeof row.attributes === "object"
-			? text((row.attributes as Record<string, unknown>).stockState)
-					.toLowerCase()
+			? text(
+					(row.attributes as Record<string, unknown>).stockState,
+				).toLowerCase()
 			: "";
 	if (rawState === "expired" || rawState === "damaged") return null;
 	const attributes = publicAttributes(row.attributes);
@@ -294,12 +302,14 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 	const stockStatus = text(row.stockStatus);
 	const categoryIds = Array.isArray(row.categoryIds)
 		? row.categoryIds.filter(
-				(value): value is string => typeof value === "string" && !!value,
+				(value): value is string =>
+					typeof value === "string" && !!value,
 			)
 		: [];
 	const categorySlugs = Array.isArray(row.categorySlugs)
 		? row.categorySlugs.filter(
-				(value): value is string => typeof value === "string" && !!value,
+				(value): value is string =>
+					typeof value === "string" && !!value,
 			)
 		: [];
 	const slugList = (value: unknown): string[] =>
@@ -331,6 +341,21 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 		row.seo && typeof row.seo === "object"
 			? (row.seo as Record<string, unknown>)
 			: {};
+	// The storefront sections are the six top-level Tech categories;
+	// a product filed under a child slug (cpu-vi-xu-ly, laptop-gaming)
+	// must still land in its section for labels/covers/breadcrumbs —
+	// categorySlugs carries the ancestors, so pick the section from
+	// there and keep the precise slug in categorySlug below.
+	const TECH_SECTIONS = [
+		"linh-kien",
+		"laptop",
+		"pc-may-ban",
+		"dien-thoai",
+		"may-tinh-bang",
+		"phu-kien",
+	];
+	const section =
+		TECH_SECTIONS.find((slug) => categoryRefs.includes(slug)) ?? "";
 	return {
 		slug,
 		locale: "vi",
@@ -338,20 +363,25 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 		summary: description.slice(0, 300),
 		body: content || description,
 		sortOrder: 0,
-		category: (
-			text(row.categorySlug) ||
-			categorySlugs[0] ||
-			text(row.categoryId) ||
-			categoryIds[0] ||
-			""
-		).toLowerCase(),
+		category:
+			section ||
+			(
+				text(row.categorySlug) ||
+				categorySlugs[0] ||
+				text(row.categoryId) ||
+				categoryIds[0] ||
+				""
+			).toLowerCase(),
 		priceVnd: price(row.priceVnd),
 		coverImageUrl: coverUrl(row.featuredImage),
 		tags: (slugList(row.tagNames).length
 			? slugList(row.tagNames)
 			: slugList(row.tags)
 		).filter(
-			(tag) => !["demo-nganh-hang", "demo", "seed"].includes(tag.toLowerCase()),
+			(tag) =>
+				!["demo-nganh-hang", "demo", "seed"].includes(
+					tag.toLowerCase(),
+				),
 		),
 		featured: row.isFeatured === true,
 		brand: text(row.brandName),
@@ -365,15 +395,16 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 			row.rating && typeof row.rating === "object"
 				? {
 						average:
-							typeof (row.rating as Record<string, unknown>).average ===
-							"number"
+							typeof (row.rating as Record<string, unknown>)
+								.average === "number"
 								? ((row.rating as Record<string, unknown>)
 										.average as number)
 								: null,
 						count:
-							typeof (row.rating as Record<string, unknown>).count ===
-							"number"
-								? ((row.rating as Record<string, unknown>).count as number)
+							typeof (row.rating as Record<string, unknown>)
+								.count === "number"
+								? ((row.rating as Record<string, unknown>)
+										.count as number)
 								: 0,
 					}
 				: undefined,
@@ -394,7 +425,10 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 				? row.availableQuantity
 				: null,
 		variants,
-		galleryImages: (Array.isArray(row.galleryImages) ? row.galleryImages : [])
+		galleryImages: (Array.isArray(row.galleryImages)
+			? row.galleryImages
+			: []
+		)
 			.map(coverUrl)
 			.filter(Boolean),
 		attributes,
@@ -414,6 +448,7 @@ export async function fetchCatalogProducts(
 	const first = (await getJson(
 		"/catalog/products?page=1&pageSize=100&sort=newest",
 		fetchImpl,
+		8000,
 	)) as { items?: unknown[]; totalPages?: number } | null;
 	if (!first || !Array.isArray(first.items)) return null;
 	const products = first.items
@@ -428,6 +463,7 @@ export async function fetchCatalogProducts(
 			getJson(
 				`/catalog/products?page=${index + 2}&pageSize=100&sort=newest`,
 				fetchImpl,
+				8000,
 			),
 		),
 	);
@@ -447,8 +483,9 @@ export async function fetchCatalogProduct(
 	fetchImpl: typeof fetch = fetch,
 ): Promise<TechProduct | null> {
 	const data = await getJson(
-		`/catalog/products/${encodeURIComponent(slug)}`,
+		`/catalog/products/${encodeURIComponent(slug.trim().toLowerCase())}`,
 		fetchImpl,
+		8000,
 	);
 	return data ? catalogProductToTech(data) : null;
 }
@@ -535,6 +572,7 @@ export async function fetchClassifiedListings(
 	const first = (await getJson(
 		"/classifieds/listings?page=1&pageSize=100&sort=newest",
 		fetchImpl,
+		8000,
 	)) as { items?: unknown[]; totalPages?: number } | null;
 	if (!first || !Array.isArray(first.items)) return null;
 	const listings = first.items
@@ -548,6 +586,7 @@ export async function fetchClassifiedListings(
 		const next = (await getJson(
 			`/classifieds/listings?page=${page}&pageSize=100&sort=newest`,
 			fetchImpl,
+			8000,
 		)) as { items?: unknown[] } | null;
 		if (!next || !Array.isArray(next.items)) break;
 		listings.push(
@@ -564,8 +603,9 @@ export async function fetchClassifiedListing(
 	fetchImpl: typeof fetch = fetch,
 ): Promise<ClassifiedListing | null> {
 	const data = await getJson(
-		`/classifieds/listings/${encodeURIComponent(slug)}`,
+		`/classifieds/listings/${encodeURIComponent(slug.trim().toLowerCase())}`,
 		fetchImpl,
+		8000,
 	);
 	return data ? classifiedToListing(data) : null;
 }
@@ -594,7 +634,10 @@ export function mergeClassifiedListings(
 		...realBackend,
 		...realCms
 			.filter((item) => !backendSlugs.has(item.slug))
-			.map((item) => ({ ...item, source: item.source ?? ("cms" as const) })),
+			.map((item) => ({
+				...item,
+				source: item.source ?? ("cms" as const),
+			})),
 	];
 }
 
@@ -622,13 +665,18 @@ export async function postClassifiedListing(
 	const result = await postJson(
 		"/classifieds/listings",
 		{
-			title: input.title,
-			categoryCode: input.category,
-			priceVnd: input.priceVnd ?? undefined,
-			province: input.area,
-			description: input.description,
-			name: input.name,
-			phone: input.phone,
+			title: input.title.trim(),
+			categoryCode: input.category.trim().toLowerCase(),
+			priceVnd:
+				input.priceVnd !== null &&
+				Number.isFinite(input.priceVnd) &&
+				input.priceVnd > 0
+					? Math.round(input.priceVnd)
+					: undefined,
+			province: input.area.trim(),
+			description: input.description.trim(),
+			name: input.name.trim(),
+			phone: input.phone.trim(),
 			locale: input.locale ?? "vi",
 			website: input.honeypot ?? "",
 			idempotencyKey: idempotencyKeyFor("listing", input),
@@ -653,10 +701,10 @@ export async function reportClassifiedListing(
 	fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: boolean; status: number; code: string }> {
 	const result = await postJson(
-		`/classifieds/listings/${encodeURIComponent(slug)}/report`,
+		`/classifieds/listings/${encodeURIComponent(slug.trim().toLowerCase())}/report`,
 		{
-			reason: input.reason,
-			reporterPhone: input.phone || undefined,
+			reason: input.reason.trim(),
+			reporterPhone: input.phone?.trim() || undefined,
 			website: input.honeypot ?? "",
 		},
 		fetchImpl,
@@ -697,7 +745,11 @@ export async function trackMerOrder(
 	phone: string,
 	fetchImpl: typeof fetch = fetch,
 ): Promise<TrackOrderResult> {
-	const result = await postJson("/orders/track", { code, phone }, fetchImpl);
+	const result = await postJson(
+		"/orders/track",
+		{ code: code.trim(), phone: phone.trim() },
+		fetchImpl,
+	);
 	if (!result.ok || !result.data) {
 		return { ok: false, status: result.status, code: result.code };
 	}
@@ -733,7 +785,9 @@ export async function trackMerOrder(
 					? totals.grandTotalVnd
 					: null,
 			paidAmountVnd:
-				typeof row.paidAmountVnd === "number" ? row.paidAmountVnd : null,
+				typeof row.paidAmountVnd === "number"
+					? row.paidAmountVnd
+					: null,
 			timeline: (Array.isArray(row.timeline) ? row.timeline : []).map(
 				(entry) => {
 					const item =
@@ -770,9 +824,10 @@ const EMPTY_SITEMAP_SLUGS: SitemapSlugs = {
 export async function fetchSitemapSlugs(
 	fetchImpl: typeof fetch = fetch,
 ): Promise<SitemapSlugs> {
-	const data = (await getJson("/sitemap-slugs", fetchImpl)) as
-		| Partial<SitemapSlugs>
-		| null;
+	const data = (await getJson(
+		"/sitemap-slugs",
+		fetchImpl,
+	)) as Partial<SitemapSlugs> | null;
 	if (!data || typeof data !== "object") return EMPTY_SITEMAP_SLUGS;
 	const rows = (value: unknown) =>
 		(Array.isArray(value) ? value : [])
@@ -853,7 +908,10 @@ export interface FoodQuote {
 	zoneConfigured: boolean;
 }
 
-export interface FoodOrderView extends Omit<FoodQuote, "zoneConfigured" | "deliveryZoneCode"> {
+export interface FoodOrderView extends Omit<
+	FoodQuote,
+	"zoneConfigured" | "deliveryZoneCode"
+> {
 	code: string;
 	status: string;
 	preferredDate: string;
@@ -893,9 +951,11 @@ function parseFeeStatus(value: unknown): FoodFeeStatus {
 export async function fetchFoodDeliveryZones(
 	fetchImpl: typeof fetch = fetch,
 ): Promise<{ zones: FoodDeliveryZone[]; configured: boolean } | null> {
-	const data = (await getJson("/food/delivery-zones", fetchImpl, 8000)) as
-		| Record<string, unknown>
-		| null;
+	const data = (await getJson(
+		"/food/delivery-zones",
+		fetchImpl,
+		8000,
+	)) as Record<string, unknown> | null;
 	if (!data || typeof data !== "object") return null;
 	const zones = (Array.isArray(data.zones) ? data.zones : []).map((entry) => {
 		const row =
@@ -920,17 +980,35 @@ export type FoodQuoteResult =
 	| { ok: true; quote: FoodQuote }
 	| { ok: false; status: number; code: string };
 
+/** Backend line guard: slug + integer quantity 1-99 + optional note only. */
+function cleanFoodLines(lines: FoodCartLineInput[]): FoodCartLineInput[] {
+	return lines.map((line) => ({
+		slug: line.slug.trim().toLowerCase(),
+		quantity: Math.min(99, Math.max(1, Math.round(line.quantity) || 1)),
+		...(line.note?.trim() ? { note: line.note.trim() } : {}),
+	}));
+}
+
 /** Price a cart server-side (menu prices + configured zone fee). */
 export async function quoteFoodOrder(
-	input: { lines: FoodCartLineInput[]; zoneCode?: string; deliveryArea?: string },
+	input: {
+		lines: FoodCartLineInput[];
+		zoneCode?: string;
+		deliveryArea?: string;
+		locale?: "vi" | "en";
+	},
 	fetchImpl: typeof fetch = fetch,
 ): Promise<FoodQuoteResult> {
 	const result = await postJson(
 		"/food/quote",
 		{
-			lines: input.lines,
-			zoneCode: input.zoneCode || undefined,
-			deliveryArea: input.deliveryArea || undefined,
+			lines: cleanFoodLines(input.lines),
+			zoneCode: input.zoneCode?.trim().toLowerCase() || undefined,
+			deliveryArea: input.deliveryArea?.trim() || undefined,
+			// Quote in the same locale the order will be placed in:
+			// omitting it defaulted to vi, so an en menu could quote
+			// one dish row and order another.
+			locale: input.locale ?? "vi",
 		},
 		fetchImpl,
 	);
@@ -1009,17 +1087,17 @@ export async function placeFoodOrder(
 	const result = await postJson(
 		"/food/orders",
 		{
-			name: input.name,
-			phone: input.phone,
-			address: input.address,
-			deliveryArea: input.deliveryArea || undefined,
-			zoneCode: input.zoneCode || undefined,
-			note: input.note || undefined,
+			name: input.name.trim(),
+			phone: input.phone.trim(),
+			address: input.address.trim(),
+			deliveryArea: input.deliveryArea?.trim() || undefined,
+			zoneCode: input.zoneCode?.trim().toLowerCase() || undefined,
+			note: input.note?.trim() || undefined,
 			preferredDate: input.preferredDate || undefined,
 			preferredTime: input.preferredTime || undefined,
 			locale: input.locale ?? "vi",
 			website: input.honeypot ?? "",
-			lines: input.lines,
+			lines: cleanFoodLines(input.lines),
 			idempotencyKey: idempotencyKeyFor("food-order", input),
 		},
 		fetchImpl,
@@ -1036,7 +1114,11 @@ export async function trackFoodOrder(
 	phone: string,
 	fetchImpl: typeof fetch = fetch,
 ): Promise<PlaceFoodOrderResult> {
-	const result = await postJson("/food/orders/track", { code, phone }, fetchImpl);
+	const result = await postJson(
+		"/food/orders/track",
+		{ code: code.trim().toUpperCase(), phone: phone.trim() },
+		fetchImpl,
+	);
 	if (!result.ok || !result.data) {
 		return { ok: false, status: result.status, code: result.code };
 	}

@@ -703,8 +703,22 @@ export class PlatformAdminService {
 	 */
 	getTenantBranding(orgId: string): TenantBranding {
 		const tenant = this.store.findTenantById(orgId);
-		if (!tenant)
-			throw new ApiError("TENANT_NOT_FOUND", "Tenant not found", 404);
+		if (!tenant) {
+			// BUGFIX-2112: the admin shell reads branding on every page;
+			// an org that was never provisioned as a platform tenant
+			// (owner/demo orgs) got a 404 each load. Branding is
+			// cosmetic — answer MER defaults, leak nothing.
+			return {
+				tenantId: orgId,
+				appName: "MER",
+				primaryColor: DEFAULT_BRANDING.primaryColor,
+				accentColor: DEFAULT_BRANDING.accentColor,
+				timezone: DEFAULT_BRANDING.timezone,
+				locale: DEFAULT_BRANDING.locale,
+				version: 0,
+				updatedAt: 0,
+			};
+		}
 		return this.requireBranding(tenant.id);
 	}
 

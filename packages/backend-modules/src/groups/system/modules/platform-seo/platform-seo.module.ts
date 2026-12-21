@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { ProductSeoModule } from "../../../ecommerce/modules/product-seo/product-seo.module";
 import { ProductSeoService } from "../../../ecommerce/modules/product-seo/application/product-seo.service";
@@ -26,21 +27,13 @@ import { PlatformSeoHealthController } from "./presentation/http/platform-seo-he
  * trail; Google access sits behind the SearchProvider seam.
  */
 @Module({
-	imports: [AuditActivityModule, ProductSeoModule],
+	imports: [SharedOutboxModule, AuditActivityModule, ProductSeoModule],
 	controllers: [
 		PlatformSeoController,
 		PlatformSeoVisibilityController,
 		PlatformSeoHealthController,
 	],
 	providers: [
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"platform-seo:OutboxStore",
-					new OutboxStore(),
-				),
-		},
 		{
 			provide: InMemoryPlatformSeoStore,
 			useFactory: () =>

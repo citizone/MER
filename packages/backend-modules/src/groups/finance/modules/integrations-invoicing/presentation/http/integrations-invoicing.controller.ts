@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -351,14 +352,20 @@ export class IntegrationsInvoicingController {
 	async listCashRegisters(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.integrations.listCashRegisters(orgId, {
-				status:
-					status === "active" || status === "inactive"
-						? status
-						: undefined,
-			}),
+			data: paginateListIfRequested(
+				this.integrations.listCashRegisters(orgId, {
+					status:
+						status === "active" || status === "inactive"
+							? status
+							: undefined,
+				}),
+				page,
+				pageSize,
+			),
 		};
 	}
 
@@ -430,9 +437,15 @@ export class IntegrationsInvoicingController {
 	async listCashRegisterBatches(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("registerId", new ParseUUIDPipe()) registerId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.integrations.listCashRegisterBatches(orgId, registerId),
+			data: paginateListIfRequested(
+				this.integrations.listCashRegisterBatches(orgId, registerId),
+				page,
+				pageSize,
+			),
 		};
 	}
 

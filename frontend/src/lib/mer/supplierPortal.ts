@@ -213,7 +213,7 @@ export async function deactivateAccount(
   accountId: string
 ): Promise<SupplierAccount> {
     return merPost<SupplierAccount>(
-    `${base(orgId)}/accounts/${accountId}/deactivate`,
+    `${base(orgId)}/accounts/${encodeURIComponent(accountId)}/deactivate`,
     {}
   );
 }
@@ -251,7 +251,7 @@ export async function confirmPurchaseOrder(
   }
 ): Promise<PoConfirmation> {
     return merPost<PoConfirmation>(
-    `${base(orgId)}/purchase-orders/${orderId}/confirm`,
+    `${base(orgId)}/purchase-orders/${encodeURIComponent(orderId)}/confirm`,
     body
   );
 }
@@ -353,7 +353,7 @@ export async function updateDocumentStatus(
   body: { status: "verified" | "rejected"; note?: string }
 ): Promise<SupplierDocument> {
     return merPatch<SupplierDocument>(
-    `${base(orgId)}/documents/${documentId}/status`,
+    `${base(orgId)}/documents/${encodeURIComponent(documentId)}/status`,
     body
   );
 }

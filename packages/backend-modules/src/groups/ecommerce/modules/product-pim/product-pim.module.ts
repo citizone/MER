@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogModule } from "../catalog/catalog.module";
 import { InMemoryProductPimStore } from "./application/product-pim-store";
@@ -21,7 +22,7 @@ import { ProductPimController } from "./presentation/http/product-pim.controller
  * at this composition root (PIM-05).
  */
 @Module({
-	imports: [AuditActivityModule, CatalogModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogModule],
 	controllers: [ProductPimController],
 	providers: [
 		{
@@ -30,14 +31,6 @@ import { ProductPimController } from "./presentation/http/product-pim.controller
 				registerPersistentStore(
 					"product-pim:InMemoryProductPimStore",
 					new InMemoryProductPimStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"product-pim:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
