@@ -1,0 +1,116 @@
+/*
+ * Global reset for the public MER Platform site (apps/web).
+ *
+ * The old Velzon Bootstrap landing stylesheet (which carried the
+ * reboot that zeroed the body margin) is no longer loaded, and the
+ * landing/site styles are scoped CSS modules, so without this file
+ * the browser default body margin (8px) and white canvas show as a
+ * white frame around every page. Keep this minimal: page-level
+ * styling stays in the CSS modules.
+ */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	/* Espresso, matching --espresso in landing.module.css, so
+	   overscroll never reveals a white canvas. */
+	background-color: #0e0b09;
+	scroll-behavior: smooth;
+}
+
+body {
+	background-color: #0e0b09;
+	font-family:
+		var(--font-be-vietnam),
+		system-ui,
+		-apple-system,
+		"Segoe UI",
+		sans-serif;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+img,
+picture,
+video,
+canvas,
+svg {
+	display: block;
+	max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
+
+/* HQ imagery motion: gentle zoom inside cards, no layout shift */
+@media (prefers-reduced-motion: no-preference) {
+  a img { transition: transform .45s cubic-bezier(.22,.61,.36,1); }
+  a:hover img { transform: scale(1.035); }
+}
+
+/*
+ * Poster-with-text images never crop. Launch/backend posters
+ * and admin/project screenshots
+ * screenshots carry headline or UI text at their edges; the
+ * module styles crop every frame with object-fit: cover, which
+ * cut headline lines off whenever the frame ratio differed from
+ * the artwork (square poster in the wide featured frame, portrait
+ * poster in a 16/9 card, small thumbnails). Poster artwork is
+ * therefore always shown whole and centred: contain, a small
+ * breathing padding so text never touches the frame edge, and an
+ * espresso/gold gradient behind it filling the rest of the frame
+ * so grids keep one even height. Plain photos keep cover.
+ *
+ * Classification lives in components/site/images.ts
+ * (POSTER_IMAGE_PREFIXES + imageFit); render sites tag
+ * data-fit="poster". The src-prefix selectors mirror that registry
+ * as a safety net for any render site without the tag — keep the
+ * two lists in sync. !important is deliberate: this is a
+ * never-crop-text system rule that must beat every module's
+ * cover/hover-zoom rule, present and future.
+ */
+img[data-fit="poster"],
+img[src*="mer-poster-"],
+img[src*="mer-admin-"],
+img[src*="mer-shot-"],
+img[src*="mer-ba-"] {
+	object-fit: contain !important;
+	object-position: center !important;
+	padding: clamp(5px, 1.4%, 14px);
+	background:
+		radial-gradient(
+			120% 90% at 50% 0%,
+			rgba(214, 169, 79, 0.3),
+			transparent 55%
+		),
+		linear-gradient(155deg, #2b1d10, #17100a 60%, #241708);
+}
+/* Hover zoom would re-crop the text the contain just saved. */
+:hover img[data-fit="poster"],
+:hover img[src*="mer-poster-"],
+:hover img[src*="mer-admin-"],
+:hover img[src*="mer-shot-"],
+:hover :hover img[src*="mer-ba-"] {
+	transform: none !important;
+}

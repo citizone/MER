@@ -4,7 +4,7 @@
  * Modules in this group sell and keep customers: the CRM master record
  * and the point of sale that orchestrates inventory, accounting and
  * loyalty for every transaction. See
- * docs/modules/backend-modules.md for the group taxonomy.
+ * docs/index.md for the group taxonomy.
  * NOTE: this barrel is not yet re-exported from
  * packages/backend-modules/src/public.ts — see the batch-1
  * registration checklist.
@@ -26,6 +26,14 @@ export { MarketingAutomationModule } from "./modules/marketing-automation/market
 export { MARKETING_AUTOMATION_PERMISSION } from "./modules/marketing-automation/presentation/http/permission";
 export { MarketingAutomationService } from "./modules/marketing-automation/application/marketing-automation.service";
 export { InMemoryMarketingAutomationStore } from "./modules/marketing-automation/application/marketing-automation-store";
+export { SocialLiveCommerceModule } from "./modules/social-live-commerce/social-live-commerce.module";
+export { SOCIAL_LIVE_COMMERCE_PERMISSION } from "./modules/social-live-commerce/presentation/http/permission";
+export { SocialLiveCommerceService } from "./modules/social-live-commerce/application/social-live-commerce.service";
+export { InMemorySocialLiveCommerceStore } from "./modules/social-live-commerce/application/social-live-commerce-store";
+export { CustomerSelfServiceModule } from "./modules/customer-self-service/customer-self-service.module";
+export { CUSTOMER_SELF_SERVICE_PERMISSION } from "./modules/customer-self-service/presentation/http/permission";
+export { CustomerSelfServiceService } from "./modules/customer-self-service/application/customer-self-service.service";
+export { InMemoryCustomerSelfServiceStore } from "./modules/customer-self-service/application/customer-self-service-store";
 export { TradeInModule } from "./modules/trade-in/trade-in.module";
 export { TRADE_IN_PERMISSION } from "./modules/trade-in/presentation/http/permission";
 export { TradeInService } from "./modules/trade-in/application/trade-in.service";

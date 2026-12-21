@@ -7,7 +7,7 @@ import type { ModuleClassification } from "../../../../../module-catalog";
  * code folder — so admin tooling renders the same taxonomy the API runs.
  */
 export class ListModules {
-    execute(): ModuleClassification[] {
-        return [...MODULE_CATALOG];
-    }
+	execute(): ModuleClassification[] {
+		return [...MODULE_CATALOG];
+	}
 }

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
 import { CustomerCrmService } from "../customer-crm/application/customer-crm.service";
@@ -22,50 +23,57 @@ import { B2bSalesController } from "./presentation/http/b2b-sales.controller";
  * fin.payment-received handler on the shared outbox.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        CustomerCrmModule,
-        CatalogInventoryModule,
-        AccountingModule,
-        FinanceReceivablesModule,
-    ],
-    controllers: [B2bSalesController],
-    providers: [
-        {
-            provide: InMemoryB2bSalesStore,
-            useFactory: () => new InMemoryB2bSalesStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: B2bSalesService,
-            inject: [
-                InMemoryB2bSalesStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-                CatalogInventoryService,
-                AccountingService,
-                FinanceReceivablesService,
-            ],
-            useFactory: (
-                store: InMemoryB2bSalesStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-                inventory: CatalogInventoryService,
-                accounting: AccountingService,
-                finance: FinanceReceivablesService,
-            ) =>
-                new B2bSalesService(store, {
-                    audit,
-                    outbox,
-                    crm,
-                    inventory,
-                    accounting,
-                    finance,
-                }),
-        },
-    ],
-    exports: [B2bSalesService, InMemoryB2bSalesStore],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		CustomerCrmModule,
+		CatalogInventoryModule,
+		AccountingModule,
+		FinanceReceivablesModule,
+	],
+	controllers: [B2bSalesController],
+	providers: [
+		{
+			provide: InMemoryB2bSalesStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"b2b-sales:InMemoryB2bSalesStore",
+					new InMemoryB2bSalesStore(),
+				),
+		},
+		{
+			provide: B2bSalesService,
+			inject: [
+				InMemoryB2bSalesStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+				CatalogInventoryService,
+				AccountingService,
+				FinanceReceivablesService,
+			],
+			useFactory: (
+				store: InMemoryB2bSalesStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+				inventory: CatalogInventoryService,
+				accounting: AccountingService,
+				finance: FinanceReceivablesService,
+			) => {
+				const service = new B2bSalesService(store, {
+					audit,
+					outbox,
+					crm,
+					inventory,
+					accounting,
+					finance,
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
+		},
+	],
+	exports: [B2bSalesService, InMemoryB2bSalesStore],
 })
 export class B2bSalesModule {}

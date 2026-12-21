@@ -1,0 +1,20 @@
+# MER — admin host IP allowlist (ARCH-19), EXAMPLE — NOT ACTIVE.
+#
+# The decision whether admin.mercms.shop is restricted by IP/VPN is
+# William's. Nothing reads this file until he decides "yes" AND an
+# operator activates it:
+#
+#   1. Copy this file to admin-allowlist.conf in the same directory
+#      and replace the example ranges with the real office/VPN ranges.
+#   2. Uncomment the include line in the admin server block of
+#      infra/nginx/templates/mer.conf.template.
+#   3. Reload nginx (docker compose ... exec nginx nginx -s reload)
+#      and verify a blocked IP gets 403 while an allowed IP logs in.
+#
+# Until then the admin host relies on HTTPS + application login +
+# MFA (USR-09) + the nginx auth rate limit, like the rest of MER.
+#
+# syntax: one allow per line, deny all at the end. Example ranges:
+# allow 203.0.113.0/24;    # office network (REPLACE)
+# allow 198.51.100.10;     # VPN exit (REPLACE)
+# deny all;

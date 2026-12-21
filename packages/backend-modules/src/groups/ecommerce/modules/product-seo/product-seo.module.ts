@@ -1,11 +1,13 @@
 import { Module } from "@nestjs/common";
 import { ProductSeoService } from "./application/product-seo.service";
 import { InMemoryCategoryStore } from "./domain/category";
+import { InMemoryLandingPageStore } from "./domain/landing";
 import { InMemoryPublishedProductStore } from "./domain/published-product";
 import { RedirectRegistry } from "./domain/slug";
 import { InMemoryTagStore } from "./domain/tag";
 import { AdminSeoController } from "./presentation/http/admin-seo.controller";
 import { PublicSeoController } from "./presentation/http/public-seo.controller";
+import { registerPersistentStore } from "@mer/backend-platform";
 
 /**
  * modules-product-seo: the public storefront SEO pipeline (published
@@ -14,40 +16,86 @@ import { PublicSeoController } from "./presentation/http/public-seo.controller";
  * behind stable interfaces, ready for PostgreSQL implementations.
  */
 @Module({
-    controllers: [PublicSeoController, AdminSeoController],
-    providers: [
-        {
-            provide: InMemoryPublishedProductStore,
-            useFactory: () => new InMemoryPublishedProductStore(),
-        },
-        {
-            provide: InMemoryCategoryStore,
-            useFactory: () => new InMemoryCategoryStore(),
-        },
-        { provide: InMemoryTagStore, useFactory: () => new InMemoryTagStore() },
-        { provide: RedirectRegistry, useFactory: () => new RedirectRegistry() },
-        {
-            provide: ProductSeoService,
-            inject: [
-                InMemoryPublishedProductStore,
-                InMemoryCategoryStore,
-                InMemoryTagStore,
-                RedirectRegistry,
-            ],
-            useFactory: (
-                products: InMemoryPublishedProductStore,
-                categories: InMemoryCategoryStore,
-                tags: InMemoryTagStore,
-                redirects: RedirectRegistry,
-            ) => new ProductSeoService(products, categories, tags, redirects),
-        },
-    ],
-    exports: [
-        ProductSeoService,
-        InMemoryPublishedProductStore,
-        InMemoryCategoryStore,
-        InMemoryTagStore,
-        RedirectRegistry,
-    ],
+	controllers: [PublicSeoController, AdminSeoController],
+	providers: [
+		{
+			provide: InMemoryPublishedProductStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryPublishedProductStore",
+					new InMemoryPublishedProductStore(),
+				),
+		},
+		{
+			provide: InMemoryCategoryStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryCategoryStore",
+					new InMemoryCategoryStore(),
+				),
+		},
+		{
+			provide: InMemoryTagStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryTagStore",
+					new InMemoryTagStore(),
+				),
+		},
+		{
+			provide: RedirectRegistry,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:RedirectRegistry",
+					new RedirectRegistry(),
+				),
+		},
+		{
+			provide: InMemoryLandingPageStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"product-seo:InMemoryLandingPageStore",
+					new InMemoryLandingPageStore(),
+				),
+		},
+		{
+			provide: ProductSeoService,
+			inject: [
+				InMemoryPublishedProductStore,
+				InMemoryCategoryStore,
+				InMemoryTagStore,
+				RedirectRegistry,
+				InMemoryLandingPageStore,
+			],
+			useFactory: (
+				products: InMemoryPublishedProductStore,
+				categories: InMemoryCategoryStore,
+				tags: InMemoryTagStore,
+				redirects: RedirectRegistry,
+				landings: InMemoryLandingPageStore,
+			) =>
+				// Registered for its own storefront-config map; injected
+				// stores are class instances and excluded from the snapshot.
+				registerPersistentStore(
+					"product-seo:ProductSeoServiceState",
+					new ProductSeoService(
+						products,
+						categories,
+						tags,
+						redirects,
+						undefined,
+						landings,
+					),
+				),
+		},
+	],
+	exports: [
+		ProductSeoService,
+		InMemoryPublishedProductStore,
+		InMemoryCategoryStore,
+		InMemoryTagStore,
+		RedirectRegistry,
+		InMemoryLandingPageStore,
+	],
 })
 export class ProductSeoModule {}

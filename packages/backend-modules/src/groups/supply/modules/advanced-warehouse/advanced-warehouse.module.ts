@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../catalog-inventory/catalog-inventory.module";
 import { CatalogInventoryService } from "../catalog-inventory/application/catalog-inventory.service";
@@ -16,35 +17,41 @@ import { AdvancedWarehouseController } from "./presentation/http/advanced-wareho
  * that owns the shared outbox (receipts → putaway, omni orders → picks).
  */
 @Module({
-    imports: [AuditActivityModule, CatalogInventoryModule],
-    controllers: [AdvancedWarehouseController],
-    providers: [
-        {
-            provide: InMemoryAdvancedWarehouseStore,
-            useFactory: () => new InMemoryAdvancedWarehouseStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: AdvancedWarehouseService,
-            inject: [
-                InMemoryAdvancedWarehouseStore,
-                AuditStore,
-                OutboxStore,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryAdvancedWarehouseStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                inventory: CatalogInventoryService,
-            ) =>
-                new AdvancedWarehouseService(store, {
-                    audit,
-                    outbox,
-                    inventory,
-                }),
-        },
-    ],
-    exports: [AdvancedWarehouseService, InMemoryAdvancedWarehouseStore],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogInventoryModule],
+	controllers: [AdvancedWarehouseController],
+	providers: [
+		{
+			provide: InMemoryAdvancedWarehouseStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"advanced-warehouse:InMemoryAdvancedWarehouseStore",
+					new InMemoryAdvancedWarehouseStore(),
+				),
+		},
+		{
+			provide: AdvancedWarehouseService,
+			inject: [
+				InMemoryAdvancedWarehouseStore,
+				AuditStore,
+				OutboxStore,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryAdvancedWarehouseStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				inventory: CatalogInventoryService,
+			) => {
+				const service = new AdvancedWarehouseService(store, {
+					audit,
+					outbox,
+					inventory,
+				});
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
+		},
+	],
+	exports: [AdvancedWarehouseService, InMemoryAdvancedWarehouseStore],
 })
 export class AdvancedWarehouseModule {}

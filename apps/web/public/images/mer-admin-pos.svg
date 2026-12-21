@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" role="img" aria-label="MER admin POS illustration">
+<!-- MER admin illustration (programmatic artwork, fictional data). Pure MER POS: no external brand, no person name or face. Labelled on-site as "Giao dien admin MER (minh hoa)". -->
+<rect x="0" y="0" width="232" height="800" rx="0" fill="#2b1a12"/>
+<text x="28" y="52" font-family="'Segoe UI',Arial,sans-serif" font-size="30" font-weight="700" fill="#d6b36a">M</text>
+<text x="62" y="52" font-family="'Segoe UI',Arial,sans-serif" font-size="26" font-weight="700" letter-spacing="3" fill="#f3e5cd">MER</text>
+<text x="63" y="72" font-family="'Segoe UI',Arial,sans-serif" font-size="10" letter-spacing="2.5" fill="#c9a24b">ERP · ADMIN</text>
+<circle cx="34" cy="113" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="118" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Tổng quan</text>
+<rect x="14" y="144" width="204" height="42" rx="10" fill="#6b4226"/>
+<circle cx="34" cy="165" r="4" fill="#d6b36a"/>
+<text x="52" y="170" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="600" fill="#fff3dd">Bán hàng POS</text>
+<circle cx="34" cy="217" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="222" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Đơn hàng</text>
+<circle cx="34" cy="269" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="274" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Kho</text>
+<circle cx="34" cy="321" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="326" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Sản phẩm</text>
+<circle cx="34" cy="373" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="378" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Khách hàng</text>
+<circle cx="34" cy="425" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="430" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Nhân sự</text>
+<circle cx="34" cy="477" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="482" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Báo cáo</text>
+<circle cx="34" cy="529" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="534" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Phân quyền</text>
+<circle cx="34" cy="581" r="4" fill="none" stroke="#c9a24b" stroke-width="1.6"/>
+<text x="52" y="586" font-family="'Segoe UI',Arial,sans-serif" font-size="16" fill="#d9c6ab">Cài đặt</text>
+<rect x="18" y="692" width="196" height="76" rx="12" fill="none" stroke="#6b4226"/>
+<text x="34" y="722" font-family="'Segoe UI',Arial,sans-serif" font-size="14" fill="#f3e5cd">60 module thật</text>
+<text x="34" y="746" font-family="'Segoe UI',Arial,sans-serif" font-size="12" fill="#c9a24b">Bật / tắt theo nhu cầu</text>
+<rect x="232" y="0" width="1048" height="800" rx="0" fill="#faf3e7"/>
+<text x="264" y="56" font-family="'Segoe UI',Arial,sans-serif" font-size="25" font-weight="700" fill="#33241a">POS bán hàng tại quầy</text>
+<text x="264" y="82" font-family="'Segoe UI',Arial,sans-serif" font-size="14" fill="#8a7460">Chọn sản phẩm một chạm · quét mã vạch · thanh toán QR</text>
+<rect x="548" y="28" width="186" height="42" rx="21" fill="#fffdf8" stroke="#e8dcc8"/>
+<text x="566" y="55" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" fill="#8a7460">Tìm / quét mã vạch…</text>
+<circle cx="758" cy="49" r="20" fill="#c9a24b"/>
+<text x="758" y="55" font-family="'Segoe UI',Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="#2b1a12">TN</text>
+<text x="786" y="45" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="600" fill="#33241a">Thu ngân ca sáng</text>
+<text x="786" y="64" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">Quầy 01</text>
+<rect x="264" y="104" width="77.19999999999999" height="36" rx="18" fill="#2b1a12"/>
+<text x="302.6" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" font-weight="600" text-anchor="middle" fill="#f3e5cd">Tất cả</text>
+<rect x="351.2" y="104" width="85.39999999999999" height="36" rx="18" fill="#fffdf8" stroke="#e8dcc8"/>
+<text x="393.9" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="middle" fill="#6b543f">Đồ uống</text>
+<rect x="446.59999999999997" y="104" width="60.8" height="36" rx="18" fill="#fffdf8" stroke="#e8dcc8"/>
+<text x="476.99999999999994" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="middle" fill="#6b543f">Bánh</text>
+<rect x="517.4" y="104" width="93.6" height="36" rx="18" fill="#fffdf8" stroke="#e8dcc8"/>
+<text x="564.1999999999999" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="middle" fill="#6b543f">Sản phẩm</text>
+<rect x="621.0" y="104" width="85.39999999999999" height="36" rx="18" fill="#fffdf8" stroke="#e8dcc8"/>
+<text x="663.7" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="middle" fill="#6b543f">Dịch vụ</text>
+<text x="872" y="127" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" text-anchor="end" fill="#8a7460">48 sản phẩm</text>
+<rect x="264" y="156" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="280" y="172" width="160" height="62" rx="12" fill="#f1e3c8"/>
+<circle cx="360" cy="203" r="24" fill="#c9a24b"/>
+<text x="360" y="209" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">CS</text>
+<text x="280" y="258" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Cà phê sữa</text>
+<text x="280" y="277" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-001 · Ly</text>
+<text x="280" y="298" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">29.000 đ</text>
+<circle cx="432" cy="286" r="13" fill="#2b1a12"/>
+<text x="432" y="292" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="472" y="156" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="488" y="172" width="160" height="62" rx="12" fill="#e9d3ae"/>
+<circle cx="568" cy="203" r="24" fill="#c9a24b"/>
+<text x="568" y="209" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">CĐ</text>
+<text x="488" y="258" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Cà phê đen</text>
+<text x="488" y="277" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-002 · Ly</text>
+<text x="488" y="298" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">25.000 đ</text>
+<circle cx="640" cy="286" r="13" fill="#2b1a12"/>
+<text x="640" y="292" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="680" y="156" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="696" y="172" width="160" height="62" rx="12" fill="#f6e8cf"/>
+<circle cx="776" cy="203" r="24" fill="#c9a24b"/>
+<text x="776" y="209" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">TĐ</text>
+<text x="696" y="258" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Trà đào</text>
+<text x="696" y="277" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-003 · Ly</text>
+<text x="696" y="298" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">35.000 đ</text>
+<circle cx="848" cy="286" r="13" fill="#2b1a12"/>
+<text x="848" y="292" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="264" y="324" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="280" y="340" width="160" height="62" rx="12" fill="#f1e3c8"/>
+<circle cx="360" cy="371" r="24" fill="#c9a24b"/>
+<text x="360" y="377" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">TS</text>
+<text x="280" y="426" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Trà sữa</text>
+<text x="280" y="445" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-004 · Ly</text>
+<text x="280" y="466" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">39.000 đ</text>
+<circle cx="432" cy="454" r="13" fill="#2b1a12"/>
+<text x="432" y="460" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="472" y="324" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="488" y="340" width="160" height="62" rx="12" fill="#e9d3ae"/>
+<circle cx="568" cy="371" r="24" fill="#c9a24b"/>
+<text x="568" y="377" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">NC</text>
+<text x="488" y="426" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Nước ép cam</text>
+<text x="488" y="445" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-005 · Ly</text>
+<text x="488" y="466" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">40.000 đ</text>
+<circle cx="640" cy="454" r="13" fill="#2b1a12"/>
+<text x="640" y="460" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="680" y="324" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="696" y="340" width="160" height="62" rx="12" fill="#f6e8cf"/>
+<circle cx="776" cy="371" r="24" fill="#c9a24b"/>
+<text x="776" y="377" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">BC</text>
+<text x="696" y="426" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Bánh croissant</text>
+<text x="696" y="445" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-006 · Cái</text>
+<text x="696" y="466" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">32.000 đ</text>
+<circle cx="848" cy="454" r="13" fill="#2b1a12"/>
+<text x="848" y="460" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="264" y="492" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="280" y="508" width="160" height="62" rx="12" fill="#f1e3c8"/>
+<circle cx="360" cy="539" r="24" fill="#c9a24b"/>
+<text x="360" y="545" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">BM</text>
+<text x="280" y="594" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Bánh mì kẹp</text>
+<text x="280" y="613" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-007 · Cái</text>
+<text x="280" y="634" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">28.000 đ</text>
+<circle cx="432" cy="622" r="13" fill="#2b1a12"/>
+<text x="432" y="628" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="472" y="492" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="488" y="508" width="160" height="62" rx="12" fill="#e9d3ae"/>
+<circle cx="568" cy="539" r="24" fill="#c9a24b"/>
+<text x="568" y="545" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">BN</text>
+<text x="488" y="594" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Bánh ngọt</text>
+<text x="488" y="613" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-008 · Cái</text>
+<text x="488" y="634" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">30.000 đ</text>
+<circle cx="640" cy="622" r="13" fill="#2b1a12"/>
+<text x="640" y="628" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<rect x="680" y="492" width="192" height="152" rx="16" fill="#fffdf8" stroke="#e8dcc8"/>
+<rect x="696" y="508" width="160" height="62" rx="12" fill="#f6e8cf"/>
+<circle cx="776" cy="539" r="24" fill="#c9a24b"/>
+<text x="776" y="545" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="#2b1a12">CB</text>
+<text x="696" y="594" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="600" fill="#33241a">Combo buổi sáng</text>
+<text x="696" y="613" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" fill="#8a7460">SP-009 · Bộ</text>
+<text x="696" y="634" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#8a5a1e">55.000 đ</text>
+<circle cx="848" cy="622" r="13" fill="#2b1a12"/>
+<text x="848" y="628" font-family="'Segoe UI',Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#f3d894">+</text>
+<text x="264" y="692" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" fill="#8a7460">Hiển thị 9 / 48 sản phẩm · tồn kho trừ tự động khi thanh toán</text>
+<text x="264" y="722" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="600" fill="#b07d1e">Dữ liệu minh họa — không phải dữ liệu khách hàng thật.</text>
+<rect x="264" y="738" width="608" height="40" rx="12" fill="#f1e3c8"/>
+<text x="284" y="763" font-family="'Segoe UI',Arial,sans-serif" font-size="13" font-weight="600" fill="#6b4226">Cuối ca: đối soát tiền mặt · thẻ · QR tự động, lệch là báo ngay.</text>
+<rect x="896" y="24" width="360" height="752" rx="20" fill="#241408"/>
+<text x="924" y="64" font-family="'Segoe UI',Arial,sans-serif" font-size="19" font-weight="700" fill="#fff3dd">Đơn tại quầy</text>
+<text x="1232" y="64" font-family="'Segoe UI',Arial,sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#d6b36a">#HD-1024</text>
+<rect x="924" y="80" width="304" height="38" rx="12" fill="#3a2412"/>
+<text x="940" y="104" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" fill="#f3e5cd">Khách lẻ · tại quầy</text>
+<rect x="924" y="146" width="304" height="58" rx="12" fill="#33200f"/>
+<text x="940" y="170" font-family="'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#fff3dd">Cà phê sữa</text>
+<text x="940" y="190" font-family="'Segoe UI',Arial,sans-serif" font-size="12" fill="#c9a87c">29.000 đ × 2</text>
+<text x="1212" y="181" font-family="'Segoe UI',Arial,sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#f3d894">58.000 đ</text>
+<rect x="924" y="216" width="304" height="58" rx="12" fill="#33200f"/>
+<text x="940" y="240" font-family="'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#fff3dd">Trà đào</text>
+<text x="940" y="260" font-family="'Segoe UI',Arial,sans-serif" font-size="12" fill="#c9a87c">35.000 đ × 1</text>
+<text x="1212" y="251" font-family="'Segoe UI',Arial,sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#f3d894">35.000 đ</text>
+<rect x="924" y="286" width="304" height="58" rx="12" fill="#33200f"/>
+<text x="940" y="310" font-family="'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#fff3dd">Bánh croissant</text>
+<text x="940" y="330" font-family="'Segoe UI',Arial,sans-serif" font-size="12" fill="#c9a87c">32.000 đ × 1</text>
+<text x="1212" y="321" font-family="'Segoe UI',Arial,sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#f3d894">32.000 đ</text>
+<text x="924" y="362" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" fill="#d9c6ab">Tạm tính</text>
+<text x="1228" y="362" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="end" fill="#f3e5cd">125.000 đ</text>
+<text x="924" y="390" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" fill="#d9c6ab">Giảm giá</text>
+<text x="1228" y="390" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" text-anchor="end" fill="#f3e5cd">0 đ</text>
+<line x1="924" y1="402" x2="1228" y2="402" stroke="#6b4226" stroke-width="1"/>
+<text x="924" y="430" font-family="'Segoe UI',Arial,sans-serif" font-size="15" font-weight="700" fill="#fff3dd">Tổng thanh toán</text>
+<text x="1228" y="432" font-family="'Segoe UI',Arial,sans-serif" font-size="21" font-weight="700" text-anchor="end" fill="#d6b36a">125.000 đ</text>
+<rect x="924" y="456" width="96" height="38" rx="10" fill="#3a2412"/>
+<text x="972" y="480" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" font-weight="700" text-anchor="middle" fill="#f3e5cd">Tiền mặt</text>
+<rect x="1028" y="456" width="96" height="38" rx="10" fill="#3a2412"/>
+<text x="1076" y="480" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" font-weight="700" text-anchor="middle" fill="#f3e5cd">Thẻ</text>
+<rect x="1132" y="456" width="96" height="38" rx="10" fill="#d6b36a"/>
+<text x="1180" y="480" font-family="'Segoe UI',Arial,sans-serif" font-size="13.5" font-weight="700" text-anchor="middle" fill="#2b1a12">QR</text>
+<rect x="924" y="508" width="304" height="52" rx="14" fill="#d6b36a"/>
+<text x="1076" y="542" font-family="'Segoe UI',Arial,sans-serif" font-size="16.5" font-weight="700" text-anchor="middle" fill="#2b1a12">Thanh toán 125.000 đ</text>
+<rect x="924" y="578" width="84" height="84" rx="10" fill="#fffdf8"/>
+<rect x="934" y="588" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="944" y="588" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="964" y="588" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="984" y="588" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="994" y="588" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="944" y="598" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="954" y="598" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="964" y="598" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="974" y="598" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="984" y="598" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="934" y="608" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="944" y="608" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="984" y="608" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="934" y="618" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="954" y="618" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="964" y="618" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="974" y="618" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="984" y="618" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="934" y="628" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="964" y="628" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="984" y="628" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="994" y="628" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="934" y="638" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="954" y="638" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="964" y="638" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="994" y="638" width="8" height="8" rx="1" fill="#2b1a12"/>
+<rect x="954" y="648" width="8" height="8" rx="1" fill="#2b1a12"/>
+<text x="1026" y="608" font-family="'Segoe UI',Arial,sans-serif" font-size="14" font-weight="600" fill="#fff3dd">Quét QR để thanh toán</text>
+<text x="1026" y="630" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" fill="#c9a87c">Tự đối soát khi tiền về</text>
+<text x="1026" y="652" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5" fill="#c9a87c">In hóa đơn một chạm</text>
+</svg>

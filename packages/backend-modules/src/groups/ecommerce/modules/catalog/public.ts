@@ -1,16 +1,66 @@
 export { CatalogModule } from "./catalog.module"
 export { ManageProducts } from "./application/manage-products"
 export type {
-    ProductMasterDataInput,
-    VariantConditionInput,
+	ProductMasterDataInput,
+	VariantConditionInput,
+	VariantStorefrontInput,
 } from "./application/manage-products"
-export { PRODUCT_CONDITIONS, USED_GRADES } from "./domain/product"
-export type {
-    Product,
-    ProductCondition,
-    ProductRecord,
-    ProductStatus,
-    ProductVariant,
-    UsedGrade,
+export {
+	FACET_SORTS,
+	GLOBAL_OPTION_TYPES,
+	PRODUCT_CONDITIONS,
+	PRODUCT_PUBLISH_STATUSES,
+	PRODUCT_REVIEW_STATUSES,
+	PRODUCT_TAXONOMY_KINDS,
+	PRODUCT_TYPES,
+	USED_GRADES,
+	slugifyProductName,
 } from "./domain/product"
+export type {
+	BarcodeRegistryPort,
+	BuildCompatibilityRule,
+	BuildSlot,
+	BuildSpec,
+	ComboAvailability,
+	ComboComponent,
+	ComboComponentAvailability,
+	ComboSpec,
+	FacetGroup,
+	FacetSort,
+	FacetStockLookup,
+	FacetValueCount,
+	GlobalOptionType,
+	GlobalOptionValue,
+	GlobalProductOption,
+	FacetedSearchItem,
+	FacetedSearchQuery,
+	FacetedSearchResult,
+	Product,
+	ProductCondition,
+	ProductFaq,
+	ProductPublishStatus,
+	ProductRatingSummary,
+	ProductRecord,
+	ProductReview,
+	ProductReviewStatus,
+	ProductSeo,
+	ProductStorefront,
+	ProductTaxonomyItem,
+	ProductTaxonomyKind,
+	ProductStatus,
+	ProductType,
+	ProductVariant,
+	SkuGenerationRule,
+	SkuTransactionLookup,
+	UnitConversion,
+	UsedGrade,
+	VariationAttribute,
+} from "./domain/product"
+export { evaluateBuild } from "./domain/build-config"
+export type {
+	BuildComponent,
+	BuildEvaluation,
+	BuildSelection,
+	BuildViolation,
+} from "./domain/build-config"
 export { PRODUCT_LIST_PERMISSION } from "./presentation/http/permission"

@@ -1,61 +1,292 @@
 import {
-    CanActivate,
-    ExecutionContext,
-    ForbiddenException,
-    Inject,
-    Injectable,
-    UnauthorizedException,
+	CanActivate,
+	ExecutionContext,
+	ForbiddenException,
+	Inject,
+	Injectable,
+	UnauthorizedException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { DATABASE, createDatabase } from "@mer/backend-platform";
+import {
+	DATABASE,
+	PLATFORM_TENANT_ID,
+	PUBLIC_ROUTE,
+	checkModuleEntitlement,
+	createDatabase,
+	entitlementEnforcementEnabled,
+	moduleSlugFromApiPath,
+	sharedTenantStatusRegistry,
+} from "@mer/backend-platform";
 import { HealthController } from "./health.controller";
 import {
-    PRODUCT_LIST_PERMISSION,
-    PublicSeoController,
+	DEMO_READONLY_PERMISSION,
+	PRODUCT_LIST_PERMISSION,
+	PublicSeoController,
 } from "@mer/backend-modules";
 import { Reflector } from "@nestjs/core";
 
+/**
+ * Deterministic demo-tenant id (same name-based UUID scheme as the
+ * demo seeder, apps/api/src/seed/seed-demo-data.ts): the public demo
+ * organisation is reserved under the `mer-demo` slug, so the guard
+ * can recognise its sessions even for accounts that do not carry the
+ * demo role (e.g. the provisioned demo owner). Operators who seed
+ * the demo into a different org set MER_DEMO_TENANT_ID explicitly.
+ */
+export function demoTenantIdFromEnv(
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	const explicit = env.MER_DEMO_TENANT_ID?.trim().toLowerCase();
+	if (explicit) return explicit;
+	const slug = env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() || "mer-demo";
+	const hash = createHash("sha256")
+		.update(`mer:demo-seed:${slug}`)
+		.digest("hex");
+	const variant = ((parseInt(hash.charAt(16), 16) & 0x3) | 0x8).toString(16);
+	return [
+		hash.slice(0, 8),
+		hash.slice(8, 12),
+		`5${hash.slice(13, 16)}`,
+		`${variant}${hash.slice(17, 20)}`,
+		hash.slice(20, 32),
+	].join("-");
+}
+
+const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Reform B permission model, enforced here at the guard (never by
+ * hiding UI buttons):
+ *  - Super admin = owner/admin, marked by "user-accounts.manage":
+ *    CRUD on every tenant-scoped route of its own tenant, even a
+ *    permission a future module declares before the role catalog
+ *    catches up. Platform-scope (`platform.*`) and other tenants
+ *    stay out of reach.
+ *  - Viewer/demo = a session whose permissions are all read-like
+ *    ("*.read" / "*.readonly", incl. the demo marker), or any
+ *    session inside the reserved demo tenant: reads only, every
+ *    POST/PUT/PATCH/DELETE refused 403 before the handler runs —
+ *    including POST "compute" endpoints declared with `.read`.
+ */
+export const SUPER_ADMIN_PERMISSION = "user-accounts.manage";
+export const READ_ONLY_FORBIDDEN_MESSAGE =
+	"Bạn không có quyền: tài khoản chỉ xem (viewer/demo) không thể tạo, sửa hoặc xóa dữ liệu. / You do not have permission: a viewer/demo account cannot create, edit or delete data.";
+export const FORBIDDEN_MESSAGE =
+	"Bạn không có quyền thực hiện thao tác này. / You do not have permission to perform this action.";
+
+export function isSuperAdminPermissions(
+	permissions: readonly string[],
+): boolean {
+	return permissions.includes(SUPER_ADMIN_PERMISSION);
+}
+
+export function isReadOnlyPermissions(permissions: readonly string[]): boolean {
+	if (isSuperAdminPermissions(permissions)) return false;
+	return permissions.every(
+		(permission) =>
+			permission.endsWith(".read") || permission.endsWith(".readonly"),
+	);
+}
+
+/**
+ * The one write a demo session may perform: revoking its own
+ * session (logout). Everything else — create/update/delete, POS
+ * checkout, approvals, profile edits, even POST "compute" endpoints
+ * declared with a `.read` permission — is refused at the guard.
+ */
+function isOwnSessionLogout(
+	method: string,
+	url: string,
+	accountId: string | null,
+): boolean {
+	if (method !== "DELETE" || !accountId) return false;
+	const path = url.split("?")[0] ?? "";
+	const match =
+		/\/user-accounts\/([0-9a-f-]{36})\/sessions\/[0-9a-f-]{36}$/i.exec(
+			path,
+		);
+	return match?.[1]?.toLowerCase() === accountId.toLowerCase();
+}
+
 @Injectable()
 export class SessionGuard implements CanActivate {
-    constructor(
-        @Inject(DATABASE)
-        private readonly db: ReturnType<typeof createDatabase>,
-        @Inject(Reflector) private readonly reflector: Reflector,
-    ) {}
-    async canActivate(ctx: ExecutionContext) {
-        if (
-            ctx.getClass() === HealthController ||
-            ctx.getClass() === PublicSeoController
-        )
-            return true;
-        const req = ctx
-            .switchToHttp()
-            .getRequest<{
-                headers: { authorization?: string };
-                params: { orgId?: string };
-            }>();
-        const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
-            req.headers.authorization ?? "",
-        )?.[1];
-        if (!token) throw new UnauthorizedException();
-        const permission = this.reflector.get<string>(
-            PRODUCT_LIST_PERMISSION,
-            ctx.getHandler(),
-        );
-        if (!permission) throw new ForbiddenException();
-        const rows = await this.db.query<
-            { tenant_id: string; permissions: string[] }[]
-        >(
-            "SELECT tenant_id, permissions FROM api_sessions WHERE token_hash = $1 AND expires_at > now()",
-            [createHash("sha256").update(token).digest("hex")],
-        );
-        const session = rows[0];
-        if (!session) throw new UnauthorizedException();
-        if (
-            session.tenant_id !== req.params.orgId?.toLowerCase() ||
-            !session.permissions.includes(permission)
-        )
-            throw new ForbiddenException();
-        return true;
-    }
+	constructor(
+		@Inject(DATABASE)
+		private readonly db: ReturnType<typeof createDatabase>,
+		@Inject(Reflector) private readonly reflector: Reflector,
+	) {}
+	async canActivate(ctx: ExecutionContext) {
+		const req = ctx.switchToHttp().getRequest<{
+			headers: { authorization?: string; "x-actor-id"?: string };
+			params: { orgId?: string };
+			method?: string;
+			url?: string;
+			originalUrl?: string;
+		}>();
+		// Never trust a client-supplied actor identity: it is only
+		// set below, from the authenticated session row. This strip
+		// runs BEFORE every exemption — public/health handlers and
+		// the actor-identity interceptor must never see a spoofed
+		// x-actor-id / x-actor-permissions header.
+		delete req.headers["x-actor-id"];
+		delete (req.headers as Record<string, unknown>)["x-actor-permissions"];
+		if (
+			ctx.getClass() === HealthController ||
+			ctx.getClass() === PublicSeoController
+		)
+			return true;
+		// Pre-auth login chain (credential verification, MFA
+		// enrolment/challenge, session issuance): these handlers run
+		// before any session can exist, so they are exempted by
+		// metadata. The handlers themselves keep their issuance gates
+		// (credential check, MFA enrolment) in the service layer.
+		// Handler-level only: a class-level PUBLIC_ROUTE is NOT
+		// honoured, so one decorator cannot open a whole controller.
+		if (this.reflector.get<boolean>(PUBLIC_ROUTE, ctx.getHandler()))
+			return true;
+		const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
+			req.headers.authorization ?? "",
+		)?.[1];
+		if (!token) throw new UnauthorizedException();
+		const rows = await this.db.query<
+			{
+				tenant_id: string;
+				account_id: string | null;
+				permissions: string[];
+			}[]
+		>(
+			"SELECT tenant_id, account_id, permissions FROM api_sessions WHERE token_hash = $1 AND expires_at > now()",
+			[createHash("sha256").update(token).digest("hex")],
+		);
+		const row = rows[0];
+		if (!row) throw new UnauthorizedException();
+		// A corrupt session row must degrade to "no permissions"
+		// (403 below), never crash the guard into a 500.
+		const session = {
+			...row,
+			permissions: Array.isArray(row.permissions)
+				? row.permissions.filter(
+						(permission): permission is string =>
+							typeof permission === "string",
+					)
+				: [],
+		};
+		// orgId is a UUID: normalise case once here so the handler's
+		// tenant key always matches the session tenant (an uppercase
+		// orgId must not address a shadow tenant namespace).
+		if (typeof req.params.orgId === "string")
+			req.params.orgId = req.params.orgId.toLowerCase();
+		// Public demo read-only enforcement (backend, not UI hiding):
+		// a session carrying the demo marker permission — or any
+		// session inside the reserved demo tenant — may only read.
+		// This runs before the per-handler permission check so no
+		// module's permission naming can accidentally open a write
+		// path (several POST compute endpoints declare `.read`).
+		const isReadOnlySession =
+			session.permissions.includes(DEMO_READONLY_PERMISSION) ||
+			session.tenant_id === demoTenantIdFromEnv() ||
+			isReadOnlyPermissions(session.permissions);
+		if (isReadOnlySession) {
+			const method = (req.method ?? "GET").toUpperCase();
+			if (
+				!READ_ONLY_METHODS.has(method) &&
+				!isOwnSessionLogout(
+					method,
+					req.originalUrl ?? req.url ?? "",
+					session.account_id,
+				)
+			)
+				throw new ForbiddenException(READ_ONLY_FORBIDDEN_MESSAGE);
+		}
+		// Logout: revoking your OWN session needs no module permission
+		// (the route declares user-accounts.manage, which staff/demo
+		// sessions do not hold, so their logout call always failed).
+		// The account id in the path must be the session's own and the
+		// tenant must match; the service re-checks session ownership.
+		if (
+			isOwnSessionLogout(
+				(req.method ?? "").toUpperCase(),
+				req.originalUrl ?? req.url ?? "",
+				session.account_id,
+			) &&
+			session.tenant_id === req.params.orgId?.toLowerCase()
+		) {
+			if (session.account_id)
+				req.headers["x-actor-id"] = session.account_id;
+			return true;
+		}
+		// Fail-closed permission gate: a route that declares no
+		// permission metadata (handler or controller class) is
+		// refused for EVERY session, super-admin included — a new
+		// module that forgets the decorator must not silently open
+		// an RBAC hole. Checked after session validation so an
+		// invalid token answers 401, not a metadata-leaking 403.
+		// Non-string metadata (a module typo) is likewise a clean
+		// 403, never a TypeError 500.
+		const permission =
+			this.reflector.get<unknown>(
+				PRODUCT_LIST_PERMISSION,
+				ctx.getHandler(),
+			) ??
+			this.reflector.get<unknown>(
+				PRODUCT_LIST_PERMISSION,
+				ctx.getClass(),
+			);
+		if (typeof permission !== "string" || permission.length === 0)
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
+		// Stamp the session's permission set for handlers that re-check
+		// it in the service layer (platform-admin): the value comes
+		// from the session row, never from the client.
+		(req.headers as Record<string, unknown>)["x-actor-permissions"] =
+			session.permissions.join(",");
+		if (permission.startsWith("platform.")) {
+			// Platform-scoped routes (CORE-01) have no orgId in the
+			// path: only a platform session — the reserved `platform`
+			// tenant scope — carrying the declared platform permission
+			// may pass. A tenant's own session never satisfies this,
+			// whatever roles it holds inside its tenant.
+			if (
+				session.tenant_id !== PLATFORM_TENANT_ID ||
+				!session.permissions.includes(permission)
+			)
+				throw new ForbiddenException(FORBIDDEN_MESSAGE);
+			return true;
+		}
+		// Super admin CRUDs everything in its own tenant; other
+		// roles need the exact declared permission. Tenant match is
+		// never waived.
+		if (
+			session.tenant_id !== req.params.orgId?.toLowerCase() ||
+			(!session.permissions.includes(permission) &&
+				!isSuperAdminPermissions(session.permissions))
+		)
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		// CORE-01 lifecycle: while a tenant is suspended on the
+		// platform registry, all of its org-scoped traffic is refused.
+		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
+			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		// Package entitlements (Platform P0): when the operator turns
+		// MER_ENTITLEMENT_ENFORCEMENT=on, a module outside the tenant's
+		// package (and not granted by override) is refused here, before
+		// the handler — the same fail-closed shape as suspension. The
+		// platform-core surface itself is a CORE module, so a tenant
+		// can always read why it was refused.
+		if (entitlementEnforcementEnabled()) {
+			const moduleSlug = moduleSlugFromApiPath(
+				req.originalUrl ?? req.url ?? "",
+			);
+			if (moduleSlug) {
+				const decision = checkModuleEntitlement(
+					session.tenant_id,
+					moduleSlug,
+				);
+				if (!decision.allowed)
+					throw new ForbiddenException(
+						`Module ${moduleSlug} is not included in this organisation's package (${decision.reason}). / Module ${moduleSlug} không thuộc gói của tổ chức (${decision.reason}).`,
+					);
+			}
+		}
+		return true;
+	}
 }

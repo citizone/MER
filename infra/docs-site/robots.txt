@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+# Public documentation host (ARCH-21, PSEO-23): the public half of
+# MER's documentation is indexable on purpose. The admin and API
+# hosts publish their own disallow-all robots.txt at the edge.

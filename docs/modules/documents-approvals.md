@@ -1,68 +1,70 @@
-# modules-documents-approvals (DMS)
+# Documents & Approvals — Tài liệu & Phê duyệt
 
-**Group:** operations · **Notion:** modules-documents-approvals · **REST base:** `/api/v1/orgs/:orgId/documents`
+[← Mục lục tài liệu](../index.md) · Nhóm F — Vận hành & quản trị nội bộ
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `documents-approvals` | F — Vận hành & quản trị nội bộ | core | starter, growth, business, enterprise |
 
-Keep the paper trail of the business: document records (optionally
-referencing a source object such as a purchase order or an invoice),
-versioned content with hashes, sequential multi-step approval
-workflows, and a signature record for every completed approval.
+## Nhiệm vụ
 
-## Notion scope mapping
+Giữ vết giấy tờ của doanh nghiệp: hồ sơ tài liệu tham chiếu chứng từ gốc, nội dung có phiên bản kèm mã băm, quy trình phê duyệt nhiều bước tuần tự. Mỗi phê duyệt hoàn tất đều có bản ghi chữ ký trong hệ thống.
 
-- Core scope (DMS cards): documents with type, source reference
-  (sourceType + sourceId) and versions; approval flows of sequential
-  steps, each step bound to an approver id and/or role; approve/reject
-  with notes — a rejection stops the flow, the final approval approves
-  the document and emits `dms.approval-approved` (rejections emit
-  `dms.approval-rejected`); signature records on completion.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/documents-approvals.test.ts` and the cross-module
-  flow in `tests/contract/batch3-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Signature limitation (important)
+- Tài liệu theo loại, tham chiếu nguồn (loại và mã chứng từ gốc)
+- Phiên bản nội dung có mã băm, đóng băng khi đang phê duyệt
+- Luồng phê duyệt tuần tự theo người duyệt/vai trò, duyệt hoặc từ chối kèm ghi chú
+- Hộp thư phê duyệt và duyệt một chạm (one-tap)
+- Bản ghi chữ ký khi hoàn tất: người ký, thời gian, mã băm phiên bản đã duyệt
+- Lô ký số và tác vụ OCR qua nhà cung cấp, nhận kết quả trả về
 
-The signature is a **record, not PKI**: signer id, timestamp and the
-SHA-256 hash of the approved version's content, stored inside MER. It
-proves which content was approved by whom and when, within the
-system's own audit trail. It is **not** a qualified digital signature:
-no certificates, no CA, no hardware keys, and no legal standing as an
-e-signature under e-transaction law. Integrating a real PKI/CA
-provider is future work.
+## API
 
-## Rules worth knowing
+**19 route**, base `/api/v1/orgs/:orgId/documents` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Steps are decided strictly in order and only the current step can be
-  decided; deciding a finished workflow or an already-decided step is
-  rejected (409). A step naming an approver can only be decided by
-  that approver (403 otherwise).
-- Versions are frozen while a workflow is running (409), so the
-  content under approval cannot change mid-flow.
-- One running workflow per document; an approved document cannot be
-  sent through approval again.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:documentId` | 6 | `GET /api/v1/orgs/:orgId/documents/:documentId` |
+| `(gốc)` | 2 | `POST /api/v1/orgs/:orgId/documents` |
+| `approval-inbox` | 1 | `GET /api/v1/orgs/:orgId/documents/approval-inbox` |
+| `approvals` | 4 | `GET /api/v1/orgs/:orgId/documents/approvals` |
+| `ocr-jobs` | 3 | `POST /api/v1/orgs/:orgId/documents/ocr-jobs` |
+| `signing-batches` | 3 | `POST /api/v1/orgs/:orgId/documents/signing-batches` |
 
-## Linkage
+<details><summary>Toàn bộ 19 route</summary>
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| References | any module | documents point at source objects by `sourceType` + `sourceId` (e.g. a PUR purchase order) — referenced, never owned |
-| Emits events | — | `dms.approval-approved`, `dms.approval-rejected` (stable event ids) |
-| Audits to | modules-audit-activity | document, version and decision actions append to the shared AuditStore |
+- `POST /api/v1/orgs/:orgId/documents`
+- `GET /api/v1/orgs/:orgId/documents`
+- `GET /api/v1/orgs/:orgId/documents/approvals`
+- `GET /api/v1/orgs/:orgId/documents/approvals/:workflowId`
+- `POST /api/v1/orgs/:orgId/documents/approvals/:workflowId/decide`
+- `GET /api/v1/orgs/:orgId/documents/:documentId`
+- `POST /api/v1/orgs/:orgId/documents/:documentId/versions`
+- `GET /api/v1/orgs/:orgId/documents/:documentId/versions`
+- `GET /api/v1/orgs/:orgId/documents/:documentId/versions/:versionNumber`
+- `POST /api/v1/orgs/:orgId/documents/:documentId/approvals`
+- `GET /api/v1/orgs/:orgId/documents/:documentId/signatures`
+- `GET /api/v1/orgs/:orgId/documents/approval-inbox`
+- `POST /api/v1/orgs/:orgId/documents/approvals/:workflowId/decide-one-tap`
+- `POST /api/v1/orgs/:orgId/documents/signing-batches`
+- `GET /api/v1/orgs/:orgId/documents/signing-batches`
+- `POST /api/v1/orgs/:orgId/documents/signing-batches/:batchId/provider-result`
+- `POST /api/v1/orgs/:orgId/documents/ocr-jobs`
+- `GET /api/v1/orgs/:orgId/documents/ocr-jobs`
+- `POST /api/v1/orgs/:orgId/documents/ocr-jobs/:jobId/provider-result`
 
-## Remaining work
+</details>
 
-- Persistent (PostgreSQL) DocumentsApprovalsStore and object storage for file binaries.
-- Parallel approval steps and delegation/substitute approvers.
-- Real PKI/CA signature integration.
+## Phụ thuộc
 
-## REST additions (ARCH-22)
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: [executive-workspace](executive-workspace.md)
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+## Vị trí code & test
 
-- GET `/api/v1/orgs/:orgId/documents/approvals/:workflowId` — single approval workflow.
-- GET `/api/v1/orgs/:orgId/documents/:documentId/versions/:versionNumber` — single document version.
+- Backend: `packages/backend-modules/src/groups/operations/modules/documents-approvals/`
+- Admin: menu `/modules/documents-approvals/documents` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/documents-approvals/`, `tests/frontend-api/modules/documents-approvals/`
+
+[← Mục lục tài liệu](../index.md)

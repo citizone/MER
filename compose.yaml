@@ -5,6 +5,14 @@
 # Secrets come from .env (see .env.example / ARCH-17). The defaults below
 # exist only so a fresh clone runs locally; compose.prod.yaml refuses to
 # start without real secrets.
+#
+# Stack identity: the Compose project is pinned to `mer-cms` (below) so
+# containers, volumes, networks and locally built images are namespaced
+# mer-cms-* / mer-cms_* on every machine — this stack shares its
+# production VPS with another project and must never collide with it.
+# Services also carry explicit container_name values (mer-cms-<service>).
+
+name: mer-cms
 
 x-logging: &default-logging
   driver: json-file
@@ -13,10 +21,56 @@ x-logging: &default-logging
     max-file: "3"
 
 x-app: &app
-  build: { context: ., dockerfile: infra/docker/Dockerfile }
+  # One shared backend image for migrate/api/worker (target runtime-api:
+  # deps + sources, no compile step). The web storefront overrides this
+  # with its own image/target below so backend-only changes skip the
+  # tsc + Next build and web-only changes skip the backend entirely.
+  image: mer-cms-app:latest
+  build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-api }
   environment:
     NODE_ENV: ${NODE_ENV:-development}
+    # CORS (ARCH-20): apps/api derives its browser allowlist from
+    # DOMAIN (apex + admin subdomain) unless the operator overrides
+    # it via CORS_ALLOWED_ORIGINS / CORS_ALLOWED_ORIGIN_SUFFIXES.
+    # These MUST reach the api container: without DOMAIN the API
+    # fails closed and every browser Origin is refused (the
+    # 2026-12-09 production login outage — nginx and the frontend
+    # build received DOMAIN, the api never did).
+    DOMAIN: ${DOMAIN:-}
+    CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
+    # Trust X-Forwarded-For/Proto by default: in production the API is
+    # only reachable through the panel gateway + MER nginx, which set
+    # XFF themselves (infra/nginx real_ip + proxy_set_header). Without
+    # this every visitor shares the nginx container IP, so per-IP
+    # guards (public form rate limit, auth limiter) key on ONE bucket
+    # for all customers at once and real submissions get 429s. Set
+    # API_TRUST_PROXY=false in .env only if the API port is ever
+    # exposed directly to untrusted clients.
+    API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
     DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:-mer_dev_password}@db:5432/${POSTGRES_DB:-mer}
+    # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
+    # only by the api service at startup; empty means disabled. Shared
+    # via this anchor like DATABASE_URL — worker/migrate ignore them.
+    BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-}
+    BOOTSTRAP_ORG_SLUG: ${BOOTSTRAP_ORG_SLUG:-}
+    BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+    BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
+    MER_DEMO_ADMIN_ENABLED: ${MER_DEMO_ADMIN_ENABLED:-}
+    MER_DEMO_ADMIN_EMAIL: ${MER_DEMO_ADMIN_EMAIL:-}
+    MER_DEMO_ADMIN_PASSWORD: ${MER_DEMO_ADMIN_PASSWORD:-}
+    MER_DEMO_ORG_SLUG: ${MER_DEMO_ORG_SLUG:-}
+    MER_DEMO_ORG_NAME: ${MER_DEMO_ORG_NAME:-}
+    MER_DEMO_TENANT_ID: ${MER_DEMO_TENANT_ID:-}
+    # Public website owner org (super admin org) for the mer-platform
+    # site-key claim verification; see compose.prod.yaml.
+    MER_PLATFORM_OWNER_ORG_ID: ${MER_PLATFORM_OWNER_ORG_ID:-}
+    NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
+    # MFA TOTP secret encryption key (docs/runbooks/mfa-recovery.md):
+    # production enrolment refuses without it.
+    MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}
   depends_on:
     migrate: { condition: service_completed_successfully }
   logging: *default-logging
@@ -24,6 +78,7 @@ x-app: &app
 
 services:
   db:
+    container_name: mer-cms-db
     image: postgres:16.11-bookworm
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mer}
@@ -40,13 +95,22 @@ services:
 
   migrate:
     <<: *app
+    container_name: mer-cms-migrate
     command: [pnpm, migrate]
     depends_on:
       db: { condition: service_healthy }
 
   api:
     <<: *app
-    ports: ["127.0.0.1:3001:3001"]
+    container_name: mer-cms-api
+    # Host-side debug port is deliberately unusual (13001) so a local
+    # stack never clashes with other projects on the same machine;
+    # the container still listens on 3001.
+    ports: ["127.0.0.1:13001:3001"]
+    # Uploaded media (DATA-SAFETY): host bind-mount OUTSIDE the git tree.
+    # Rebuilding or recreating this container can never delete uploads.
+    # See docs/data-safety.md.
+    volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -56,16 +120,33 @@ services:
 
   worker:
     <<: *app
+    container_name: mer-cms-worker
     command: [pnpm, "dev:worker"]
+    # Workers process uploaded files (imports, image jobs) from the same
+    # host bind-mount as the API. See docs/data-safety.md.
+    volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
+    # The worker serves no HTTP, so the image's fetch-based HEALTHCHECK
+    # can never pass for it. Probe the process instead: the compose
+    # command is exec-form, so PID 1 IS pnpm, and pnpm exits when the
+    # worker process it runs dies — PID-1 liveness tracks the worker.
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   web:
     <<: *app
+    image: mer-cms-web:latest
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-web }
+    container_name: mer-cms-web
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       API_ORIGIN: "http://api:3001"
       HEALTHCHECK_URL: "http://127.0.0.1:3000/"
     command: [pnpm, --filter, "@mer/web", start]
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:13000:3000"]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -76,15 +157,16 @@ services:
   # pgAdmin (ARCH-16) — PostgreSQL admin UI. MER uses PostgreSQL, so the
   # correct tool is pgAdmin; phpMyAdmin only supports MySQL/MariaDB and is
   # intentionally NOT part of this stack.
-  #   docker compose --profile admin up -d pgadmin   -> 127.0.0.1:5050
+  #   docker compose --profile admin up -d pgadmin   -> 127.0.0.1:15050
   pgadmin:
+    container_name: mer-cms-pgadmin
     image: dpage/pgadmin4:8.14
     profiles: ["admin"]
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@mer.local}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?PGADMIN_DEFAULT_PASSWORD must be set in .env (see .env.example)}
       PGADMIN_CONFIG_SERVER_MODE: "True"
-    ports: ["127.0.0.1:5050:80"]
+    ports: ["127.0.0.1:15050:80"]
     volumes:
       - mer-pgadmin:/var/lib/pgadmin
       - ./infra/pgadmin/servers.json:/pgadmin4/servers.json:ro
@@ -95,7 +177,9 @@ services:
 
 networks:
   mer-net:
-    name: mer-net
+    # The key stays `mer-net` (service references), but the real network
+    # name is pinned into the mer-cms namespace like everything else.
+    name: mer-cms-net
     driver: bridge
 
 volumes:

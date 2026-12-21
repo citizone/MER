@@ -1,40 +1,99 @@
 # syntax=docker/dockerfile:1
-# MER monorepo image (ARCH-11) — one image, four roles (migrate/api/worker/web).
-# The role is chosen by the compose `command:`; this Dockerfile only builds.
+# MER monorepo images (ARCH-11) — two targets sharing the deps layers:
+#   runtime-api  migrate/api/worker (tsx runs the TS sources directly, so
+#                no compile step is needed to ship a backend change)
+#   runtime-web  the @mer/web storefront (tsc gate + Next build)
+# Splitting the targets means a backend-only change no longer pays for
+# the tsc typecheck + web Next build, and vice versa.
 #
-# Stages: base -> deps (pnpm store fetched from the lockfile only, cacheable)
-#         -> build (typecheck + web build) -> runtime (fresh slim image).
+# Stages: base -> deps (pnpm store fetched from the lockfile only, cacheable;
+#         install runs on workspace manifests BEFORE sources are copied, so
+#         source-only changes do not re-run it — see docs/deployment.md §12)
+#         -> build (typecheck + web build, web target only).
+#
+# The runtime targets extend deps/build directly instead of COPYing the
+# whole tree into a fresh image: that copy re-exported the full
+# node_modules (~470 MB) as a new layer on EVERY rebuild.
 #
 # NOTE (production runtime): the api/worker entry points still execute the
 # TypeScript sources through `tsx` (see root package.json scripts dev:api /
-# dev:worker) and the web app is served by `next start`, so the runtime image
-# intentionally ships the full workspace (sources + node_modules + .next).
+# dev:worker) and the web app is served by `next start`, so the images
+# intentionally ship the full workspace (sources + node_modules + .next).
 # Do NOT prune devDependencies until the entry points are compiled to plain
 # JS; see docs/runbooks/deployment-docker-ssl.md, section "Known limits".
 
 FROM node:22.22.0-bookworm-slim AS base
 WORKDIR /srv
-RUN npm install -g pnpm@10.28.2
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g pnpm@10.28.2
 
 FROM base AS deps
 # Fetch the pnpm store from the lockfile alone so this layer is reused
-# unless dependencies actually change.
+# unless dependencies actually change. The BuildKit cache mount keeps the
+# store across builds even when a layer is invalidated, so a lockfile
+# change downloads only the delta instead of the full store.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch --frozen-lockfile
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm fetch --frozen-lockfile
+# Install from the workspace MANIFESTS only, before any source is copied.
+# pnpm links the workspace from these manifests; the `COPY . .` below then
+# lands the real sources over them. This keeps the (comparatively slow)
+# install layer valid across source-only changes — previously ANY file
+# change in the context re-ran the install.
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/worker/package.json ./apps/worker/package.json
+COPY packages/api-client/package.json ./packages/api-client/package.json
+COPY packages/backend-modules/package.json ./packages/backend-modules/package.json
+COPY packages/backend-platform/package.json ./packages/backend-platform/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/i18n/package.json ./packages/i18n/package.json
+COPY packages/tooling/package.json ./packages/tooling/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --offline
 COPY . .
-RUN pnpm install --frozen-lockfile --offline
 
 FROM deps AS build
-RUN pnpm build
+ENV NEXT_TELEMETRY_DISABLED=1
+# Incremental tsc: the .tsbuildinfo lives in a BuildKit cache mount, so a
+# repeat typecheck re-checks only what changed (~4 s vs ~30 s cold here).
+# Production config only: the root tsconfig.json also typechecks tests/,
+# whose frontend-api/contract suites import frontend/src — a tree this
+# image's build context deliberately excludes (.dockerignore), so using
+# it here fails the build with TS2307 for every frontend module. Tests
+# stay typechecked locally/CI through the root config.
+# Explicit heap for the build steps only (not ENV: runtime-web inherits
+# this stage and its container cap is far smaller). The VPS has 11 GiB;
+# a 3 GiB build heap avoids "Reached heap limit" on cold tsc/Next builds
+# while leaving room for the always-on services during `manage.sh update`.
+RUN --mount=type=cache,target=/root/.cache/mer-tsc \
+    NODE_OPTIONS=--max-old-space-size=3072 \
+    ./node_modules/.bin/tsc -p tsconfig.build.json --incremental \
+      --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.build.tsbuildinfo
+# Cache mount keeps the @mer/web Next build cache across rebuilds, so a
+# source-only change recompiles only what changed instead of cold-building.
+RUN --mount=type=cache,target=/srv/apps/web/.next/cache \
+    NODE_OPTIONS=--max-old-space-size=3072 \
+    pnpm --filter @mer/web build
 
-FROM node:22.22.0-bookworm-slim AS runtime
-WORKDIR /srv
+# Backend runtime: deps + sources, no compile step, no whole-tree copy.
+FROM deps AS runtime-api
 ENV NODE_ENV=production
-RUN npm install -g pnpm@10.28.2
-COPY --from=build --chown=node:node /srv ./
 # Never run as root (ARCH-11).
 USER node
-# Default probe targets the API; compose overrides HEALTHCHECK_URL for web.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["pnpm", "dev:api"]
+
+# Storefront runtime: the build stage itself (sources + node_modules +
+# .next), again with no whole-tree copy layer.
+FROM build AS runtime-web
+ENV NODE_ENV=production
+# next start writes its runtime cache here; the rest stays root-owned
+# and read-only for the node user.
+RUN mkdir -p apps/web/.next/cache && chown node:node apps/web/.next/cache
+USER node
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+CMD ["pnpm", "--filter", "@mer/web", "start"]

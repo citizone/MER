@@ -1,0 +1,6 @@
+# Binary template assets mirrored from template_admin/ by
+# scripts/sync-landing-assets.sh — template_admin/ is the source of truth,
+# these copies are build inputs on each clone/VPS and are not committed.
+public/fonts/
+public/images/landing/
+public/images/modal-bg.png

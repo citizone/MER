@@ -11,18 +11,27 @@ this document owns the infrastructure mechanics.
 ## 0. Topology at a glance
 
 ```
-internet ──80/443──> nginx ──/api/──> api:3001 ──┐
+internet ──80/443──> [host front proxy, shared VPS] ──18080/18443──> nginx ──/api/──> api:3001 ──┐
                       │                            ├── db:5432 (PostgreSQL)
-                      ├─────/admin/──> admin:3000 (frontend admin, Velzon)
+                      ├─────/admin/──> frontend:3000 (admin console, Velzon)
+                      ├─────/uploads/─> host dir /www/wwwroot/mer-uploads (ro)
                       └────────────> web:3000 ────┘   worker (jobs, outbox)
 certbot ──webroot──> nginx /.well-known/acme-challenge/
-pgAdmin (profile "admin") ── 127.0.0.1:5050 only, via SSH tunnel
+pgAdmin (profile "admin") ── 127.0.0.1:15050 only, via SSH tunnel
 ```
 
-Only nginx publishes ports in production. api/web/db have no host ports
-(`ports: !reset []` in `compose.prod.yaml`); everything talks over the
-internal `mer-net` bridge network. Container logs use the `json-file`
-driver with rotation (10 MB × 3 files) so disks cannot fill with logs.
+Only nginx publishes ports in production, and even those are
+env-parameterized: host `${MER_HTTP_PORT:-18080}` /
+`${MER_HTTPS_PORT:-18443}` → container 80/443. The unusual defaults
+let MER share a VPS with another stack that owns host 80/443 — the
+host's front proxy terminates the public ports and forwards the
+mercms.shop hosts to 18080/18443. On a dedicated VPS set
+`MER_HTTP_PORT=80` / `MER_HTTPS_PORT=443` in `.env` and nginx is
+exposed directly (the front-proxy hop disappears). api/web/db have
+no host ports (`ports: !reset []` in `compose.prod.yaml`); everything
+talks over the internal `mer-cms-net` bridge network. Container logs use
+the `json-file` driver with rotation (10 MB × 3 files) so disks
+cannot fill with logs.
 
 ## 1. Prepare the server and DNS
 
@@ -30,7 +39,10 @@ driver with rotation (10 MB × 3 files) so disks cannot fill with logs.
 2. Point DNS **A/AAAA records for `$DOMAIN` and `www.$DOMAIN`** at the
    server and wait for propagation — `init-ssl.sh` checks this and
    refuses to continue on a mismatch (`--force` overrides).
-3. Open firewall ports 22 (SSH), 80 and 443 only.
+3. Open firewall ports 22 (SSH) plus the two MER host ports
+   (`MER_HTTP_PORT` / `MER_HTTPS_PORT`, defaults 18080/18443). On a
+   shared VPS, public 80/443 belong to the host's front proxy — MER
+   itself must not try to bind them.
 4. Clone the repo and check out the release commit.
 
 ## 2. Create the environment file (secrets, ARCH-17)
@@ -75,7 +87,7 @@ challenge — `init-ssl.sh` breaks the cycle with a 1-day dummy cert:
 ```
 
 What it does: DNS preflight → dummy self-signed cert in the
-`mer-letsencrypt` volume → start nginx → delete dummy → request the real
+`mer-cms_mer-letsencrypt` volume → start nginx → delete dummy → request the real
 cert for `$DOMAIN` + `www.$DOMAIN` via webroot → reload nginx.
 
 ## 5. Start the full stack and verify
@@ -94,7 +106,7 @@ tests/e2e/infra-smoke.sh                                      # static checks
 
 Automatic: the `certbot` service runs `certbot renew` every 12 hours.
 On a successful renewal its deploy hook drops a flag file into the shared
-`mer-nginx-signal` volume; the nginx container notices within a minute
+`mer-cms_mer-nginx-signal` volume; the nginx container notices within a minute
 and reloads gracefully — no dropped connections, no host cron needed.
 
 Manual / monitoring hooks:
@@ -119,21 +131,22 @@ phpMyAdmin only supports MySQL/MariaDB and is deliberately not installed.
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml --profile admin up -d pgadmin
-ssh -L 5050:127.0.0.1:5050 user@server        # from your workstation
-# open http://localhost:5050, log in with PGADMIN_DEFAULT_EMAIL/PASSWORD
+ssh -L 15050:127.0.0.1:15050 user@server      # from your workstation
+# open http://localhost:15050, log in with PGADMIN_DEFAULT_EMAIL/PASSWORD
 ```
 
 The `db` server is pre-registered (`infra/pgadmin/servers.json`); pgAdmin
 asks for the PostgreSQL password (`POSTGRES_PASSWORD`) on first connect.
-pgAdmin binds localhost only — never publish port 5050.
+pgAdmin binds localhost only — never publish port 15050.
 
 ## 8. Troubleshooting
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| nginx exits: `cannot load certificate` | Cert not issued yet, or the `mer-letsencrypt` volume was wiped. Re-run §4 (`init-ssl.sh` recreates the dummy and re-issues). |
+| nginx exits: `cannot load certificate` | Cert not issued yet, or the `mer-cms_mer-letsencrypt` volume was wiped. Re-run §4 (`init-ssl.sh` recreates the dummy and re-issues). |
+| nginx runs but serves nothing (no vhosts, empty logs) | The rendered `conf.d/mer.conf` is missing. The wrapper command renders it explicitly and runs `nginx -t` before starting, so recreate the container (`up -d --force-recreate nginx`) and check `docker exec mer-cms-nginx ls /etc/nginx/conf.d/`. |
 | certbot: DNS problem / NXDOMAIN / wrong IP | Records for `$DOMAIN`/`www.$DOMAIN` missing or not propagated. Fix DNS, wait, re-run `init-ssl.sh`. Use `--staging` while debugging to avoid Let's Encrypt rate limits. |
-| `port is already allocated` on 80/443 | A host web server (apache/nginx installed by the OS) holds the port. Stop/disable it; only the container may bind 80/443. |
+| `port is already allocated` on 18080/18443 | Another process holds the MER host ports (`MER_HTTP_PORT`/`MER_HTTPS_PORT`). Find it with `ss -ltnp`; either free the port or pick different values in `.env`. (On a shared VPS, host 80/443 belonging to the other project's front proxy is expected — MER must not bind them.) |
 | api/web unhealthy in `docker compose ps` | Read their logs (`docker compose ... logs api`); the healthchecks probe `/api/v1/health` and `/` with node `fetch` from inside the container. |
 | 502 from nginx on /api/ | api container down or still starting; nginx starts only after api/web report healthy (`depends_on: service_healthy`). |
 | `POSTGRES_PASSWORD must be set` on `up` | `.env` missing or incomplete — see §2. This is intentional. |
@@ -146,7 +159,7 @@ commit, then
 `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.
 Application rollback (previous image/version + migration notes) is in
 `ci-cd-release.md` §5. Database restore is in `backup-restore.md`.
-Named volumes (`mer-db`, `mer-letsencrypt`, `mer-pgadmin`) survive
+Named volumes (`mer-cms_mer-db`, `mer-cms_mer-letsencrypt`, `mer-cms_mer-pgadmin`) survive
 `docker compose down`; never use `down -v` outside a deliberate wipe.
 
 ## Known limits (read before optimising)
@@ -159,34 +172,44 @@ Named volumes (`mer-db`, `mer-letsencrypt`, `mer-pgadmin`) survive
 - One host, one replica per service. Horizontal scaling is an ADR-0002
   "split on measured bottlenecks" step, not a compose edit.
 
-## 10. Frontend admin (FED-01..FED-03)
+## 10. Frontend admin
 
-The Velzon admin console (`template_admin/`) ships as the `admin` service,
-defined in `compose.prod.yaml` and built by `template_admin/Dockerfile`
-(multi-stage: `npm ci` → `next build` → `next start`, non-root, port 3000).
+The admin console lives in `frontend/` (scaffolded from the Velzon
+template in `template_admin/`, which remains the UI/UX standard) and
+ships as the `frontend` service, defined in `compose.prod.yaml` and built
+by `frontend/Dockerfile` (multi-stage: `npm ci` → `next build` →
+`next start`, non-root, port 3000). On a fresh clone, run
+`bash frontend/scripts/sync-template-assets.sh` once before the first
+build — it mirrors the template's binary assets (fonts, images) that are
+not duplicated into `frontend/` in git.
 
 ```bash
-docker compose -f compose.yaml -f compose.prod.yaml up -d --build admin
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build frontend
 curl -fsSI https://$DOMAIN/admin/login | head -n1     # admin via nginx
 ```
 
 Key facts:
 
-- **Routing (FED-03):** nginx proxies `/admin/` to `admin:3000`. The app is
+- **Routing:** nginx proxies `/admin/` to `frontend:3000`. The app is
   built with `basePath=/admin` (`NEXT_PUBLIC_BASE_PATH`, wired through
-  `template_admin/next.config.js`), so no path rewrite is needed and the
+  `frontend/next.config.js`), so no path rewrite is needed and the
   existing `$DOMAIN` + `www.$DOMAIN` certificate covers it — no extra
   subdomain or certificate.
-- **Build-time env (FED-02):** `NEXT_PUBLIC_MER_API_URL`,
-  `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_MER_ORG_ID` and
+- **Build-time env:** `NEXT_PUBLIC_MER_API_URL`,
+  `NEXT_PUBLIC_MER_ORG_ID` and
   `NEXT_PUBLIC_BASE_PATH` are inlined into the client bundle at build time
   (see `.env.production.example`). Changing any of them requires
-  `--build admin`; a container restart is not enough.
+  `--build frontend`; a container restart is not enough.
 - **API access:** the browser calls the public API origin
   (`https://$DOMAIN/api/v1`) — the same nginx `/api/` route as the web app.
-  The admin container itself publishes no host port.
+  The frontend container itself publishes no host port.
 - **Healthcheck:** the container probes `http://127.0.0.1:3000/admin/login`;
-  nginx waits for `admin` to be healthy (`depends_on: service_healthy`).
-- **Local dev:** run `npm install && npm run dev` inside `template_admin/`
-  (base path empty, API at `http://localhost:3001/api/v1` per
-  `template_admin/.env.example`), or build the production image as above.
+  nginx waits for `frontend` to be healthy (`depends_on: service_healthy`).
+- **Local dev:** run `npm install && npm run dev` inside `frontend/`
+  (base path empty, API at `http://localhost:13001/api/v1` per
+  `frontend/.env.example` — the host port the compose stack publishes
+  the API on), or build the production image as above.
+- **Uploads:** user-uploaded media is NOT in this image and NOT in the
+  repo — it lives on the host at `$MER_UPLOADS_DIR` and is served by
+  nginx at `/uploads/`. See `docs/data-safety.md` before touching any
+  volume or mount.

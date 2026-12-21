@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-api=http://localhost:3001/api/v1
+api=http://localhost:13001/api/v1
 curl --retry 30 --retry-all-errors --retry-delay 2 -fsS "$api/health" | jq -e '.status == "ok"'
-curl --retry 30 --retry-all-errors -fsS http://localhost:3000/ | grep -q 'API đang hoạt động'
+curl --retry 30 --retry-all-errors -fsS http://localhost:13000/ | grep -q 'API đang hoạt động'
 org=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
 other=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb
 token=$(openssl rand -hex 32)

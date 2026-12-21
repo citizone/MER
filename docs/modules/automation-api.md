@@ -1,65 +1,77 @@
-# modules-automation-api (AUT)
+# Automation & API — Tự động hoá & API
 
-**Group:** system · **Notion:** modules-automation-api · **REST base:** `/api/v1/orgs/:orgId/automation`
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `automation-api` | G — Nền tảng hệ thống & tăng trưởng | extended | growth, business, enterprise |
 
-Open the ERP to machines safely: tenant API keys that are stored only
-as hashes, webhook subscriptions fed by the domain-event outbox, and
-simple automation rules that react to events with internal actions —
-every fan-out recorded, replayable and loop-free.
+## Nhiệm vụ
 
-## Scope
+Mở ERP cho máy móc một cách an toàn: API key theo tenant, đăng ký webhook từ outbox sự kiện và luật tự động hoá phản ứng theo sự kiện, mọi lần phát đều có ghi vết.
 
-- **API keys**: creation returns the plain key (`mer_live_…`) exactly
-  once; storage keeps only its SHA-256 hash plus a display prefix,
-  scopes and a per-minute rate-limit setting. Verification is a hash
-  lookup that stamps last use; unknown and revoked keys are refused
-  identically (`API_KEY_INVALID`, 401). Revocation is idempotent.
-- **Webhooks**: subscriptions name event types (validated against the
-  platform event registry, or `*`) and a URL; the secret is stored as
-  a hash. Delivery is a simulated dispatch recorded in a delivery
-  ledger — no real HTTP leaves the process: a reachable URL succeeds
-  on attempt 1 with a simulated 200, a URL containing `unreachable`
-  fails after 3 attempts with a simulated 503. Successful deliveries
-  emit `aut.webhook-delivered`. Deliveries are idempotent per
-  (subscription, event id), so a redelivered envelope never produces
-  a second record.
-- **Rules**: trigger event type (registry-validated), an optional
-  condition (dot-path payload field + eq/neq/gt/gte/lt/lte/contains),
-  and one internal action — notification record, action-log entry, or
-  a task created in projects-tasks through its service. Executions
-  are logged with succeeded / skipped (condition unmet) / failed and
-  are idempotent per (rule, trigger event); success emits
-  `aut.rule-executed`.
-- **Fan-out**: `registerOutboxHandlers` subscribes the module to the
-  shared outbox (`*`); its own `aut.*` events are skipped so output
-  can never loop back into input. The simulate endpoint
-  (`POST /events/handle`) runs the exact same entry point.
+## Chức năng chính
 
-## Notion scope mapping
+- Tạo, xác minh và thu hồi API key; khoá chỉ hiện một lần và lưu dưới dạng hash kèm phạm vi quyền
+- Đăng ký webhook theo loại sự kiện, tạm dừng/tiếp tục và xem sổ giao webhook
+- Luật tự động hoá theo sự kiện kèm điều kiện trên dữ liệu, hành động nội bộ như tạo thông báo hoặc tạo công việc
+- Chạy thử luật (dry-run) và xem nhật ký thực thi thành công/bỏ qua/thất bại
+- Mẫu tự động hoá có sẵn để khởi tạo nhanh và đăng ký sự kiện cho đối tác
 
-- Core scope (AUT cards): API key lifecycle, webhook subscriptions +
-  delivery ledger, automation rules + execution log — 17 REST routes.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/automation-api.test.ts` and
-  `tests/contract/batch4b-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## API
 
-## Linkage
+**24 route**, base `/api/v1/orgs/:orgId/automation` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Subscribes to | backend-platform outbox | `registerOutboxHandlers` — every domain event fans out to subscriptions and rules |
-| Creates tasks in | modules-projects-tasks | `createTask` for create-task rule actions, with side effects owned by AUT |
-| Validates against | backend-platform event registry | subscription and rule event types must be registered domain events |
-| Emits events | — | `aut.webhook-delivered`, `aut.rule-executed` |
-| Audits to | modules-audit-activity | key, subscription and rule actions |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `api-keys` | 4 | `POST /api/v1/orgs/:orgId/automation/api-keys` |
+| `events` | 1 | `POST /api/v1/orgs/:orgId/automation/events/handle` |
+| `executions` | 1 | `GET /api/v1/orgs/:orgId/automation/executions` |
+| `partner-events` | 1 | `GET /api/v1/orgs/:orgId/automation/partner-events` |
+| `partner-subscriptions` | 2 | `POST /api/v1/orgs/:orgId/automation/partner-subscriptions` |
+| `rules` | 6 | `POST /api/v1/orgs/:orgId/automation/rules` |
+| `templates` | 3 | `GET /api/v1/orgs/:orgId/automation/templates` |
+| `webhook-deliveries` | 1 | `GET /api/v1/orgs/:orgId/automation/webhook-deliveries` |
+| `webhooks` | 5 | `POST /api/v1/orgs/:orgId/automation/webhooks` |
 
-## Remaining work
+<details><summary>Toàn bộ 24 route</summary>
 
-- Persistent (PostgreSQL) AutomationApiStore behind the existing interface.
-- Real webhook transport (signed HTTP POST with backoff) behind the delivery ledger.
-- Rate-limit enforcement middleware for API keys, and key rotation.
+- `POST /api/v1/orgs/:orgId/automation/api-keys`
+- `GET /api/v1/orgs/:orgId/automation/api-keys`
+- `POST /api/v1/orgs/:orgId/automation/api-keys/verify`
+- `POST /api/v1/orgs/:orgId/automation/api-keys/:keyId/revoke`
+- `POST /api/v1/orgs/:orgId/automation/webhooks`
+- `GET /api/v1/orgs/:orgId/automation/webhooks`
+- `GET /api/v1/orgs/:orgId/automation/webhooks/:subscriptionId`
+- `POST /api/v1/orgs/:orgId/automation/webhooks/:subscriptionId/pause`
+- `POST /api/v1/orgs/:orgId/automation/webhooks/:subscriptionId/resume`
+- `GET /api/v1/orgs/:orgId/automation/webhook-deliveries`
+- `POST /api/v1/orgs/:orgId/automation/events/handle`
+- `POST /api/v1/orgs/:orgId/automation/rules`
+- `GET /api/v1/orgs/:orgId/automation/rules`
+- `GET /api/v1/orgs/:orgId/automation/rules/:ruleId`
+- `POST /api/v1/orgs/:orgId/automation/rules/:ruleId/pause`
+- `POST /api/v1/orgs/:orgId/automation/rules/:ruleId/resume`
+- `GET /api/v1/orgs/:orgId/automation/executions`
+- `GET /api/v1/orgs/:orgId/automation/templates`
+- `GET /api/v1/orgs/:orgId/automation/templates/:templateId`
+- `POST /api/v1/orgs/:orgId/automation/templates/:templateId/instantiate`
+- `GET /api/v1/orgs/:orgId/automation/partner-events`
+- `POST /api/v1/orgs/:orgId/automation/partner-subscriptions`
+- `GET /api/v1/orgs/:orgId/automation/partner-subscriptions`
+- `POST /api/v1/orgs/:orgId/automation/rules/dry-run`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [audit-activity](audit-activity.md)
+- Module khác phụ thuộc vào module này: [growth-ai](growth-ai.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/automation-api/`
+- Admin: menu `/modules/automation-api/rules` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/automation-api/`, `tests/frontend-api/modules/automation-api/`
+
+[← Mục lục tài liệu](../index.md)

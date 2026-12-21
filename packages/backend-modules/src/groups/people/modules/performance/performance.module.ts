@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../hrm-payroll/hrm-payroll.module";
@@ -15,30 +15,41 @@ import { PerformanceController } from "./presentation/http/performance.controlle
  * module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-    imports: [AuditActivityModule, HrmPayrollModule],
-    controllers: [PerformanceController],
-    providers: [
-        {
-            provide: InMemoryPerformanceStore,
-            useFactory: () => new InMemoryPerformanceStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: PerformanceService,
-            inject: [
-                InMemoryPerformanceStore,
-                AuditStore,
-                OutboxStore,
-                HrmPayrollService,
-            ],
-            useFactory: (
-                store: InMemoryPerformanceStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                hrm: HrmPayrollService,
-            ) => new PerformanceService(store, { audit, outbox, hrm }),
-        },
-    ],
-    exports: [PerformanceService, InMemoryPerformanceStore],
+	imports: [AuditActivityModule, HrmPayrollModule],
+	controllers: [PerformanceController],
+	providers: [
+		{
+			provide: InMemoryPerformanceStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"performance:InMemoryPerformanceStore",
+					new InMemoryPerformanceStore(),
+				),
+		},
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"performance:OutboxStore",
+					new OutboxStore(),
+				),
+		},
+		{
+			provide: PerformanceService,
+			inject: [
+				InMemoryPerformanceStore,
+				AuditStore,
+				OutboxStore,
+				HrmPayrollService,
+			],
+			useFactory: (
+				store: InMemoryPerformanceStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				hrm: HrmPayrollService,
+			) => new PerformanceService(store, { audit, outbox, hrm }),
+		},
+	],
+	exports: [PerformanceService, InMemoryPerformanceStore],
 })
 export class PerformanceModule {}

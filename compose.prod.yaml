@@ -1,11 +1,26 @@
 # Production overlay (ARCH-12..ARCH-16):
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d
-# Only nginx publishes ports (80/443). api/web/db stay on the internal
-# mer-net network; pgAdmin stays on localhost under the "admin" profile.
+# Only nginx publishes ports, on the host ports MER_HTTP_PORT /
+# MER_HTTPS_PORT (defaults 18080/18443 — deliberately unusual so MER
+# can share a VPS with another stack that owns host 80/443; the host's
+# front proxy forwards the public hosts to these ports. On a dedicated
+# VPS set MER_HTTP_PORT=80 / MER_HTTPS_PORT=443 in .env to expose
+# nginx directly). api/web/db stay on the internal mer-cms-net network;
+# pgAdmin stays on localhost under the "admin" profile.
 # Requires Docker Compose >= 2.24 (for the `!reset` tag used to unpublish
 # the api/web ports from the base file). Real secrets are mandatory: the
 # `:?` interpolations below abort `docker compose up` when .env is missing
 # values (see .env.production.example and ARCH-17).
+#
+# Resource caps: every service carries deploy.resources.limits sized
+# so the always-on services together cap at ~80% of the production
+# host (6 CPUs / 11 GiB RAM -> 4.8 CPUs / ~8.8 GiB of limits). The VPS
+# is shared with another project, so these are LIMITS only — no memory
+# reservations: MER containers consume only what they actually use and
+# never pin RAM away from the other stack. The five big services are
+# tunable from .env (MER_DB_*, MER_API_*, MER_WORKER_*, MER_WEB_*,
+# MER_FRONTEND_* — CPU/MEM each); the small services are hard-coded
+# next to their definition. See docs/deployment.md §11.
 
 x-logging: &default-logging
   driver: json-file
@@ -15,7 +30,47 @@ x-logging: &default-logging
 
 x-prod-env: &prod-env
   NODE_ENV: production
+  # CORS (ARCH-20): same wiring as the base x-app anchor — the api
+  # derives its browser allowlist from DOMAIN (apex + admin
+  # subdomain) unless CORS_ALLOWED_ORIGINS /
+  # CORS_ALLOWED_ORIGIN_SUFFIXES override it. DOMAIN is already
+  # mandatory in .env (nginx refuses to start without it); without
+  # passing it through here the API fails closed and refuses every
+  # browser Origin (2026-12-09 production login outage).
+  DOMAIN: ${DOMAIN:-}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+  CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
+  # Same wiring as the base x-app anchor: trust X-Forwarded-For/Proto
+  # (panel gateway + MER nginx set XFF; api publishes no host port in
+  # prod). Without it all visitors share the nginx IP and per-IP
+  # rate limits (public form intake, auth) block real customers
+  # collectively. Override with API_TRUST_PROXY=false only if the API
+  # is ever exposed directly.
+  API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
   DATABASE_URL: postgres://${POSTGRES_USER:-mer}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-mer}
+  # First-run bootstrap (docs/runbooks/first-run-bootstrap.md): read
+  # only by the api service at startup; empty means disabled.
+  BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-}
+  BOOTSTRAP_ORG_SLUG: ${BOOTSTRAP_ORG_SLUG:-}
+  BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+  BOOTSTRAP_PACKAGE_TIER: ${BOOTSTRAP_PACKAGE_TIER:-}
+  MER_DEMO_ADMIN_ENABLED: ${MER_DEMO_ADMIN_ENABLED:-}
+  MER_DEMO_ADMIN_EMAIL: ${MER_DEMO_ADMIN_EMAIL:-}
+  MER_DEMO_ADMIN_PASSWORD: ${MER_DEMO_ADMIN_PASSWORD:-}
+  MER_DEMO_ORG_SLUG: ${MER_DEMO_ORG_SLUG:-}
+  MER_DEMO_ORG_NAME: ${MER_DEMO_ORG_NAME:-}
+  MER_DEMO_TENANT_ID: ${MER_DEMO_TENANT_ID:-}
+  # Public website (mercms.shop) owner org: the organisation the super
+  # admin signs in to. The API verifies/repairs the "mercms" site-key
+  # claim against this org at startup so form submissions land in the
+  # super admin MER Platform inbox, never the demo/wrong org.
+  MER_PLATFORM_OWNER_ORG_ID: ${MER_PLATFORM_OWNER_ORG_ID:-}
+  NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
+  # MFA TOTP secret encryption key (docs/runbooks/mfa-recovery.md):
+  # production enrolment refuses without it.
+  MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}
 
 services:
   db:
@@ -24,11 +79,20 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     deploy:
       resources:
-        limits: { cpus: "2.0", memory: 1G }
-        reservations: { memory: 256M }
+        limits: { cpus: "${MER_DB_CPU:-1.5}", memory: "${MER_DB_MEM:-3584M}" }
 
   migrate:
     restart: "no"
+    # One-shot (migrate + db:seed), outside the always-on budget.
+    # The seed runs through tsx and loads the full API app (60 modules)
+    # into RAM: the old 512M cap gave Node a ~256MB heap and the large
+    # seed died with "Reached heap limit" (2026-12-12). 2G cap + an
+    # explicit 1536MB heap keeps seed/migrate comfortably inside it.
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=1536"
+    deploy:
+      resources:
+        limits: { cpus: "${MER_MIGRATE_CPU:-1.0}", memory: "${MER_MIGRATE_MEM:-2048M}" }
 
   api:
     restart: unless-stopped
@@ -36,16 +100,14 @@ services:
     environment: *prod-env
     deploy:
       resources:
-        limits: { cpus: "1.0", memory: 512M }
-        reservations: { memory: 128M }
+        limits: { cpus: "${MER_API_CPU:-1.25}", memory: "${MER_API_MEM:-1536M}" }
 
   worker:
     restart: unless-stopped
     environment: *prod-env
     deploy:
       resources:
-        limits: { cpus: "1.0", memory: 512M }
-        reservations: { memory: 128M }
+        limits: { cpus: "${MER_WORKER_CPU:-0.75}", memory: "${MER_WORKER_MEM:-1280M}" }
 
   web:
     restart: unless-stopped
@@ -56,29 +118,37 @@ services:
       HEALTHCHECK_URL: "http://127.0.0.1:3000/"
     deploy:
       resources:
-        limits: { cpus: "1.0", memory: 512M }
-        reservations: { memory: 128M }
+        limits: { cpus: "${MER_WEB_CPU:-0.5}", memory: "${MER_WEB_MEM:-1024M}" }
 
-  # Frontend admin (FED-01/FED-02) — the Velzon console in template_admin/,
-  # built by its own Dockerfile. It is defined here (not in compose.yaml)
-  # because its NEXT_PUBLIC_* values are inlined at build time and the
-  # production values depend on DOMAIN. nginx serves it under /admin/
-  # (FED-03); the container publishes no host port.
-  admin:
+  # Frontend admin — the dedicated admin console in frontend/ (scaffolded
+  # from the Velzon template in template_admin/, which remains the UI/UX
+  # standard). It is defined here (not in compose.yaml) because its
+  # NEXT_PUBLIC_* values are inlined at build time and the production
+  # values depend on DOMAIN. nginx serves it on the admin.${DOMAIN}
+  # subdomain (ARCH-19), where the app lives at the root of the host
+  # (no basePath); the container publishes no host port.
+  frontend:
+    container_name: mer-cms-frontend
+    image: mer-cms-frontend:latest
     build:
-      context: ./template_admin
+      context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://${DOMAIN:?DOMAIN must be set in .env}/api/v1}
-        NEXT_PUBLIC_USE_MOCK: ${NEXT_PUBLIC_USE_MOCK:-false}
+        NEXT_PUBLIC_MER_API_URL: ${NEXT_PUBLIC_MER_API_URL:-https://api.${DOMAIN:?DOMAIN must be set in .env}/api/v1}
         NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
-        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-/admin}
+        NEXT_PUBLIC_MER_DEMO_ORG_ID: ${NEXT_PUBLIC_MER_DEMO_ORG_ID:-}
+        NEXT_PUBLIC_MER_DEMO_EMAIL: ${NEXT_PUBLIC_MER_DEMO_EMAIL:-}
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      HEALTHCHECK_URL: "http://127.0.0.1:3000/admin/login"
+      # Single-URL fallback read by the image-level HEALTHCHECK in
+      # frontend/Dockerfile. The compose probe below is authoritative.
+      # The app serves at the root of its host (no basePath), so the
+      # login page is /login.
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/login"
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/admin/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -87,39 +157,62 @@ services:
     networks: [mer-net]
     deploy:
       resources:
-        limits: { cpus: "1.0", memory: 512M }
-        reservations: { memory: 128M }
+        limits: { cpus: "${MER_FRONTEND_CPU:-0.5}", memory: "${MER_FRONTEND_MEM:-1280M}" }
 
   # Reverse proxy (ARCH-13). The only public entry point.
-  # Config: infra/nginx/nginx.conf + infra/nginx/templates/mer.conf.template
-  # (the official image renders templates with envsubst; only variables that
-  # exist in the container environment — DOMAIN — are substituted, nginx
-  # $variables pass through untouched).
+  # Config: infra/nginx/nginx.conf + infra/nginx/templates/mer.conf.template.
+  # The wrapper command below renders the template EXPLICITLY with
+  # envsubst restricted to ${DOMAIN} only (nginx $variables and the
+  # $mer_*_upstream variables pass through untouched) — the image
+  # entrypoint's own template rendering proved unreliable on the
+  # production VPS (it left conf.d/ empty, so nginx ran with no vhosts
+  # at all), so the stack no longer depends on it. The entrypoint may
+  # still render the same file to the same path with the same content;
+  # the wrapper's render runs afterwards and wins.
   nginx:
+    container_name: mer-cms-nginx
     image: nginx:1.27-alpine
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
-    ports: ["80:80", "443:443"]
+    # Host ports are env-parameterized (defaults 18080/18443) so this
+    # stack never clashes with another project owning host 80/443 on a
+    # shared VPS; inside the container nginx still listens on 80/443.
+    ports: ["${MER_HTTP_PORT:-18080}:80", "${MER_HTTPS_PORT:-18443}:443"]
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/templates:/etc/nginx/templates:ro
+      # Snippets (ARCH-19 admin allowlist hook): mounted so the
+      # operator can activate admin-allowlist.conf without an image
+      # rebuild; only the .example file is committed.
+      - ./infra/nginx/snippets:/etc/nginx/snippets:ro
       - mer-letsencrypt:/etc/letsencrypt:ro
       - mer-certbot-www:/var/www/certbot:ro
       - mer-nginx-signal:/var/run/nginx-signal
+      # Uploaded media, served read-only at /uploads/ (DATA-SAFETY:
+      # host bind-mount outside the git tree — see docs/data-safety.md).
+      - ${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/var/www/uploads:ro
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
-      admin: { condition: service_healthy }
-    # The wrapper drops the image's stock default server, then runs a
-    # watcher: certbot's deploy hook drops a flag file in the shared
-    # mer-nginx-signal volume after a renewal, and nginx reloads within a
-    # minute without dropping connections.
+      frontend: { condition: service_healthy }
+    # The wrapper drops the image's stock default server, renders the
+    # MER vhosts explicitly (see the service comment above), verifies
+    # the result with `nginx -t`, then runs a watcher: certbot's deploy
+    # hook drops a flag file in the shared mer-nginx-signal volume
+    # after a renewal, and nginx reloads within a minute without
+    # dropping connections.
+    # NOTE the doubled $$ in the envsubst line: Compose interpolates
+    # ${...} in this file itself, so $${DOMAIN} is how a literal
+    # ${DOMAIN} reaches the container shell.
     command:
       - sh
       - -c
       - |
+        set -e
         rm -f /etc/nginx/conf.d/default.conf
+        envsubst '$${DOMAIN}' < /etc/nginx/templates/mer.conf.template > /etc/nginx/conf.d/mer.conf
+        nginx -t
         ( while true; do
             if [ -f /var/run/nginx-signal/.reload-nginx ]; then
               rm -f /var/run/nginx-signal/.reload-nginx
@@ -132,26 +225,64 @@ services:
     networks: [mer-net]
     deploy:
       resources:
-        limits: { cpus: "0.5", memory: 128M }
+        limits: { cpus: "0.2", memory: 128M }
 
   # Let's Encrypt (ARCH-14/ARCH-15). The long-running entrypoint renews
   # every 12h via the webroot shared with nginx; the deploy hook signals
   # nginx to reload (see the nginx service above). One-shot use from the
   # host scripts overrides this entrypoint:
   #   docker compose ... run --rm --entrypoint certbot certbot certonly ...
+  # NOTE (ARCH-22): this stock image renews the webroot lineage
+  # (apex + www). The WILDCARD lineage (*.${DOMAIN}, DNS-01) needs a
+  # DNS plugin this image does not ship — renew it from the host with
+  # infra/scripts/renew-ssl.sh --wildcard (which runs the matching
+  # certbot/dns-<plugin> image against the same volumes) or let the
+  # host cron/systemd timer from docs/runbooks/domain-mercms-shop.md
+  # do it. The DNS plugin credentials directory is mounted read-only
+  # at /etc/certbot-dns for the scripts; real credentials never enter
+  # git (see infra/certbot/credentials.example.ini).
   certbot:
+    container_name: mer-cms-certbot
     image: certbot/certbot:v3.1.0
     restart: unless-stopped
     volumes:
       - mer-letsencrypt:/etc/letsencrypt
       - mer-certbot-www:/var/www/certbot
       - mer-nginx-signal:/var/run/nginx-signal
+      - ./infra/certbot:/etc/certbot-dns:ro
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'; sleep 12h; done"]
     logging: *default-logging
     networks: [mer-net]
+    # Idle renewal loop: smallest hard-coded cap in the stack.
+    deploy:
+      resources:
+        limits: { cpus: "0.1", memory: 128M }
+
+  # Public documentation site (ARCH-21), opt-in profile "docs":
+  #   docker compose -f compose.yaml -f compose.prod.yaml --profile docs up -d docs
+  # Serves the static public docs (infra/docs-site/) that nginx
+  # proxies for docs.${DOMAIN}. Internal documentation is NOT part of
+  # this site — it stays in the repo under docs/ (GitHub access).
+  docs:
+    container_name: mer-cms-docs
+    image: nginx:1.27-alpine
+    profiles: ["docs"]
+    restart: unless-stopped
+    volumes:
+      - ./infra/docs-site:/usr/share/nginx/html:ro
+    logging: *default-logging
+    networks: [mer-net]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
 
   pgadmin:
     restart: unless-stopped
+    # Profile "admin" only: small hard-coded cap so enabling it can
+    # never blow the resource budget.
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 256M }
 
 volumes:
   mer-letsencrypt:

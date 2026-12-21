@@ -2,9 +2,11 @@ import {
     Body,
     Controller,
     Get,
+    Headers,
     Inject,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Query,
     SetMetadata,
@@ -18,6 +20,7 @@ import type {
     PaymentMethod,
 } from "../../domain/finance-receivables";
 import { FINANCE_RECEIVABLES_PERMISSION } from "./permission";
+import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface CreateDocumentBody {
     sourceType: string;
@@ -139,11 +142,12 @@ export class FinanceReceivablesController {
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async recordPayment(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: PaymentBody,
     ) {
         return {
             data: this.finance.recordPayment(orgId, body, {
-                actorId: body.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }
@@ -185,6 +189,79 @@ export class FinanceReceivablesController {
             data: this.finance.getAging(orgId, {
                 asOf: asOf ? Number(asOf) : undefined,
             }),
+        };
+    }
+
+    /** FIN-UP26: weekly cashflow forecast from open documents. */
+    @Get("cashflow-forecast")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getCashflowForecast(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("weeks") weeks?: string,
+    ) {
+        return {
+            data: this.finance.getCashflowForecast(orgId, {
+                weeks: weeks === undefined ? undefined : Number(weeks),
+            }),
+        };
+    }
+
+    @Post("debt-reminders/rules")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async upsertReminderRule(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            direction?: "receivable" | "payable";
+            tier: "before-due" | "due" | "overdue";
+            offsetDays?: number;
+            channel: "email" | "sms" | "zalo" | "internal";
+            template: string;
+            active?: boolean;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.upsertReminderRule(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("debt-reminders/run")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async runDebtReminders(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            asOf?: number;
+            direction?: "receivable" | "payable";
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.runDebtReminders(orgId, body ?? {}, {
+                actorId: body?.actorId,
+            }),
+        };
+    }
+
+    @Get("debt-reminders/log")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listReminderLog(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("documentId") documentId?: string,
+        @Query("counterpartyId") counterpartyId?: string,
+        @Query("tier") tier?: "before-due" | "due" | "overdue",
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.finance.listReminderLog(
+                orgId,
+                { documentId, counterpartyId, tier },
+                { page, pageSize },
+            ),
         };
     }
 
@@ -328,11 +405,12 @@ export class FinanceReceivablesController {
     async approveInstallmentContract(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: { actorId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "approve", {
-                actorId: body?.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }
@@ -342,11 +420,12 @@ export class FinanceReceivablesController {
     async rejectInstallmentContract(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
+        @Headers("x-actor-id") actorHeader: string | undefined,
         @Body() body: { actorId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "reject", {
-                actorId: body?.actorId,
+                actorId: requireSessionActor(actorHeader),
             }),
         };
     }
@@ -362,6 +441,127 @@ export class FinanceReceivablesController {
             data: this.finance.cancelInstallmentContract(orgId, contractId, {
                 actorId: body?.actorId,
             }),
+        };
+    }
+
+    // ── GAP-18: agency bill collection ─────────────────────────────
+
+    @Post("agency-partners")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async createAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            code: string;
+            name: string;
+            commissionPercent: number;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.createAgencyPartner(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-partners")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencyPartners(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+    ) {
+        return { data: this.finance.listAgencyPartners(orgId) };
+    }
+
+    @Get("agency-partners/:partnerId")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("partnerId", new ParseUUIDPipe()) partnerId: string,
+    ) {
+        return { data: this.finance.getAgencyPartner(orgId, partnerId) };
+    }
+
+    @Patch("agency-partners/:partnerId")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async updateAgencyPartner(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Param("partnerId", new ParseUUIDPipe()) partnerId: string,
+        @Body()
+        body: {
+            name?: string;
+            commissionPercent?: number;
+            status?: "active" | "inactive";
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.updateAgencyPartner(orgId, partnerId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Post("agency-collections")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async recordAgencyCollection(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body()
+        body: {
+            partnerId: string;
+            externalReference: string;
+            customerReference?: string;
+            amount: number;
+            method?: PaymentMethod;
+            actorId?: string;
+        },
+    ) {
+        return {
+            data: this.finance.recordAgencyCollection(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-collections")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencyCollections(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("partnerId") partnerId?: string,
+        @Query("status") status?: "collected" | "settled",
+        @Query("page") page?: string,
+        @Query("pageSize") pageSize?: string,
+    ) {
+        return {
+            data: this.finance.listAgencyCollections(
+                orgId,
+                { partnerId, status },
+                { page, pageSize },
+            ),
+        };
+    }
+
+    @Post("agency-settlements")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
+    async runAgencySettlement(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { partnerId: string; actorId?: string },
+    ) {
+        return {
+            data: this.finance.runAgencySettlement(orgId, body, {
+                actorId: body.actorId,
+            }),
+        };
+    }
+
+    @Get("agency-settlements")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async listAgencySettlementRuns(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("partnerId") partnerId?: string,
+    ) {
+        return {
+            data: this.finance.listAgencySettlementRuns(orgId, { partnerId }),
         };
     }
 }

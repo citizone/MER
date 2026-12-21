@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
@@ -20,46 +20,57 @@ import { ServicesBookingController } from "./presentation/http/services-booking.
  * AuditStore.
  */
 @Module({
-    imports: [
-        AuditActivityModule,
-        HrmPayrollModule,
-        CustomerCrmModule,
-        AccountingModule,
-    ],
-    controllers: [ServicesBookingController],
-    providers: [
-        {
-            provide: InMemoryServicesBookingStore,
-            useFactory: () => new InMemoryServicesBookingStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: ServicesBookingService,
-            inject: [
-                InMemoryServicesBookingStore,
-                AuditStore,
-                OutboxStore,
-                HrmPayrollService,
-                CustomerCrmService,
-                AccountingService,
-            ],
-            useFactory: (
-                store: InMemoryServicesBookingStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                hrm: HrmPayrollService,
-                crm: CustomerCrmService,
-                accounting: AccountingService,
-            ) =>
-                new ServicesBookingService(store, {
-                    audit,
-                    outbox,
-                    hrm,
-                    crm,
-                    accounting,
-                }),
-        },
-    ],
-    exports: [ServicesBookingService, InMemoryServicesBookingStore],
+	imports: [
+		AuditActivityModule,
+		HrmPayrollModule,
+		CustomerCrmModule,
+		AccountingModule,
+	],
+	controllers: [ServicesBookingController],
+	providers: [
+		{
+			provide: InMemoryServicesBookingStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"services-booking:InMemoryServicesBookingStore",
+					new InMemoryServicesBookingStore(),
+				),
+		},
+		{
+			provide: OutboxStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"services-booking:OutboxStore",
+					new OutboxStore(),
+				),
+		},
+		{
+			provide: ServicesBookingService,
+			inject: [
+				InMemoryServicesBookingStore,
+				AuditStore,
+				OutboxStore,
+				HrmPayrollService,
+				CustomerCrmService,
+				AccountingService,
+			],
+			useFactory: (
+				store: InMemoryServicesBookingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				hrm: HrmPayrollService,
+				crm: CustomerCrmService,
+				accounting: AccountingService,
+			) =>
+				new ServicesBookingService(store, {
+					audit,
+					outbox,
+					hrm,
+					crm,
+					accounting,
+				}),
+		},
+	],
+	exports: [ServicesBookingService, InMemoryServicesBookingStore],
 })
 export class ServicesBookingModule {}

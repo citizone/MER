@@ -1,74 +1,65 @@
-# modules-architecture-operations
+# Architecture & Operations — Vận hành kiến trúc
 
-Architecture, REST API, Security & Operations · *Ghi chú tiếng Việt: Kiến trúc · REST API · bảo mật & vận hành.*
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-This module standardizes architecture, API contracts, testing and operations
-for every MER development team. Platform primitives live in
-`@mer/backend-platform`; this module owns the operations-facing surface
-(trace lookup endpoint, permissions, runbooks).
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `architecture-operations` | G — Nền tảng hệ thống & tăng trưởng | core | starter, growth, business, enterprise |
 
-## Structure
+## Nhiệm vụ
 
-- `architecture-operations.module.ts` — NestJS module wiring.
-- `application/get-trace.ts` — tenant-scoped trace lookup use case.
-- `presentation/http/traces.controller.ts` — `GET /api/v1/orgs/:orgId/traces/:correlationId`,
-  requires permission `architecture-operations.trace.read`.
-- `presentation/http/permission.ts` — permission metadata key (same pattern as catalog).
-- Platform code: `packages/backend-platform/src/api-standard.ts` (ARCH-03),
-  `packages/backend-platform/src/tenant.ts` (ARCH-04),
-  `packages/backend-platform/src/observability/` (ARCH-06).
+Chuẩn hoá kiến trúc, hợp đồng REST API, bảo mật và vận hành cho toàn bộ MER, đồng thời cung cấp bề mặt tra cứu vận hành theo từng tenant.
 
-## Decisions and runbooks
+## Chức năng chính
 
-- ADR: `docs/adr/0002-architecture-operations.md` (ARCH-01)
-- CI/CD and release: `docs/runbooks/ci-cd-release.md` (ARCH-05)
-- Backup/restore: `docs/runbooks/backup-restore.md` (ARCH-07)
-- Security: `docs/security/threat-model.md`, `docs/runbooks/incident-response.md` (ARCH-08)
-- i18n standard: `docs/standards/i18n-standard.md` (ARCH-09)
+- Tra cứu trace theo correlation ID và danh sách trace theo khoảng thời gian, gồm các bước API/outbox/worker
+- Xem ảnh chụp chỉ số vận hành (metrics) và sức khoẻ hệ thống theo tenant
+- Xem danh mục module trong registry kèm phân loại và thư mục code
+- Đồng bộ offline theo lô và theo dõi/hoàn tất từng thao tác đồng bộ
+- Lập lịch sao lưu, chạy các lịch đến hạn và ghi nhận diễn tập khôi phục (backup drill)
 
-## Development
+## API
 
-```bash
-pnpm install
-pnpm test          # contract tests, includes tests/contract/tracing.test.ts
-pnpm build         # typecheck + web build
-pnpm dev:api       # API on PORT (default 3001)
-pnpm dev:worker    # worker context; jobs run through runTracedJob
-```
+**13 route**, base `/api/v1/orgs/:orgId/traces` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-Seed/config notes: the module needs no extra seed data. It reads the shared
-`DATABASE_URL`/`PORT` environment used by the whole monorepo, and the trace
-store is in-memory until a persistent (PostgreSQL/OTLP) implementation lands
-behind the same `TraceStore` interface.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:correlationId` | 1 | `GET /api/v1/orgs/:orgId/traces/:correlationId` |
+| `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/traces` |
+| `backup-drills` | 2 | `GET /api/v1/orgs/:orgId/operations/backup-drills` |
+| `backup-schedules` | 3 | `POST /api/v1/orgs/:orgId/operations/backup-schedules` |
+| `health` | 1 | `GET /api/v1/orgs/:orgId/operations/health` |
+| `metrics` | 1 | `GET /api/v1/orgs/:orgId/operations/metrics` |
+| `modules` | 1 | `GET /api/v1/orgs/:orgId/operations/modules` |
+| `offline-sync` | 3 | `POST /api/v1/orgs/:orgId/operations/offline-sync/batch` |
 
-## Implementation checklist (Notion cards NC01–NC05 for ARCH-06)
+<details><summary>Toàn bộ 13 route</summary>
 
-- [x] **ARCH-NC01 — Data & API design:** correlation id created at the API edge;
-  `OutboxEnvelope` carries `(correlationId, tenantId, type, payload)`; trace
-  query contract is `TraceView { steps[], totalDurationMs, lastError? }`.
-- [x] **ARCH-NC02 — Main flow:** API step → outbox step → worker step
-  (`runTracedJob` in `apps/worker/src/traced-job.ts`) recorded under one id;
-  lookup endpoint returns steps in order.
-- [x] **ARCH-NC03 — Exceptions & recovery:** failing steps are recorded with
-  error code, redacted message and category (`data` vs `connection`);
-  errors are rethrown so control flow and retries are unchanged.
-- [x] **ARCH-NC04 — Tests & evidence:** `tests/contract/tracing.test.ts`
-  covers the 3-point trace, log redaction and cross-tenant invisibility.
-- [ ] **ARCH-NC05 — Pilot release & measurement:** enable trace lookup for the
-  pilot tenant group, watch `api_requests_total`/error counters for two
-  weeks, then decide rollout in the release runbook (operational step).
+- `GET /api/v1/orgs/:orgId/traces`
+- `GET /api/v1/orgs/:orgId/traces/:correlationId`
+- `GET /api/v1/orgs/:orgId/operations/metrics`
+- `GET /api/v1/orgs/:orgId/operations/modules`
+- `POST /api/v1/orgs/:orgId/operations/offline-sync/batch`
+- `GET /api/v1/orgs/:orgId/operations/offline-sync/operations`
+- `POST /api/v1/orgs/:orgId/operations/offline-sync/operations/:clientOpId/complete`
+- `GET /api/v1/orgs/:orgId/operations/health`
+- `POST /api/v1/orgs/:orgId/operations/backup-schedules`
+- `GET /api/v1/orgs/:orgId/operations/backup-schedules`
+- `POST /api/v1/orgs/:orgId/operations/backup-schedules/run-due`
+- `GET /api/v1/orgs/:orgId/operations/backup-drills`
+- `POST /api/v1/orgs/:orgId/operations/backup-drills/:drillId/complete`
 
-## ARCH-18 — Group folders & completed REST surface
+</details>
 
-This module now lives in the **system** group folder
-(`packages/backend-modules/src/groups/system/modules/architecture-operations`);
-the package root (`@mer/backend-modules`) re-exports the same names through
-the group barrels, so consumers did not change. New read endpoints:
+## Phụ thuộc
 
-- `GET /api/v1/orgs/:orgId/traces` — paginated trace list for the tenant,
-  optional `from`/`to` window; permission `architecture-operations.trace.read`.
-- `GET /api/v1/orgs/:orgId/operations/metrics` — metrics snapshot filtered
-  to the tenant; permission `architecture-operations.read`.
-- `GET /api/v1/orgs/:orgId/operations/modules` — the CORE-11 module
-  registry (classification incl. code folder); permission
-  `architecture-operations.read`.
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: [audit-activity](audit-activity.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/architecture-operations/`
+- Admin: menu `/modules/architecture-operations/operations` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/architecture-operations/`, `tests/frontend-api/modules/architecture-operations/`
+
+[← Mục lục tài liệu](../index.md)

@@ -1,26 +1,54 @@
-# MER — virtual hosts (ARCH-13/ARCH-14). Rendered to conf.d/mer.conf by the
-# nginx image entrypoint; ${DOMAIN} comes from the container environment.
+# MER — virtual hosts for the mercms.shop domain architecture
+# (ARCH-18..ARCH-23). Rendered to conf.d/mer.conf by the nginx
+# service's wrapper command in compose.prod.yaml (explicit envsubst
+# restricted to ${DOMAIN}; the image entrypoint renders the same file
+# the same way when it runs). ${DOMAIN} comes from the container
+# environment and is the apex (production: mercms.shop). Every public
+# host is a subdomain by role:
+#
+#   ${DOMAIN}          apex — main site / storefront (apps/web), indexable
+#   www.${DOMAIN}      301 -> apex (one canonical host, ARCH-18)
+#   admin.${DOMAIN}    frontend admin console, noindex (ARCH-19)
+#   api.${DOMAIN}      REST API gateway, noindex (ARCH-20)
+#   docs.${DOMAIN}     public API documentation, indexable (ARCH-21)
+#
+# TLS: ONE certificate lineage named ${DOMAIN} covers the apex plus
+# the wildcard *.${DOMAIN} (DNS-01, ARCH-22), so every vhost below
+# points at the same two files. Issue/renew it with
+# infra/scripts/init-ssl-wildcard.sh; the older webroot flow
+# (init-ssl.sh) still works for the apex + www names only.
+#
+# Indexing policy is enforced twice on purpose: here at the edge
+# (X-Robots-Tag + robots.txt on admin/api) and in the SEO foundation
+# (platform-seo host policy, PSEO-23), so neither layer alone can
+# leak the internal hosts into Google's index.
 
-upstream mer_api {
-  server api:3001;
-  keepalive 32;
-}
+# ---------------------------------------------------------------------
+# Upstreams are resolved DYNAMICALLY at request time — the pattern
+# the docs vhost at the bottom of this file has used from the start:
+# every proxy location sets
+#   resolver 127.0.0.11 valid=10s ipv6=off;
+#   set $mer_<name>_upstream http://<service>:<port>;
+#   proxy_pass $mer_<name>_upstream;
+# Static `upstream {}` blocks resolve the container names ONCE when
+# nginx starts, so recreating a service container (new IP) left nginx
+# proxying to the stale address and every host answered 502 until
+# nginx was restarted. With the resolver + variable form, Docker's
+# embedded DNS is re-queried at request time (10s cache), and
+# container recreations need no nginx restart.
+# In-container ports: api 3001, web 3000, frontend 3000 (the frontend
+# admin is the Velzon console, served at the root of its subdomain —
+# no basePath).
+# ---------------------------------------------------------------------
 
-upstream mer_web {
-  server web:3000;
-  keepalive 32;
-}
-
-# Frontend admin (FED-03): the Velzon console, built with basePath /admin.
-upstream mer_admin {
-  server admin:3000;
-  keepalive 32;
-}
-
-# HTTP: only the ACME challenge is served; everything else goes to HTTPS.
+# ---------------------------------------------------------------------
+# HTTP: the ACME webroot stays available for the legacy HTTP-01 flow;
+# everything else upgrades to HTTPS on the SAME host (the www host
+# then takes its second hop to the apex in its HTTPS block below).
+# ---------------------------------------------------------------------
 server {
   listen 80;
-  server_name ${DOMAIN} www.${DOMAIN};
+  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN};
 
   location /.well-known/acme-challenge/ {
     root /var/www/certbot;
@@ -32,11 +60,42 @@ server {
   }
 }
 
-# HTTPS: /api/ -> NestJS API, /admin/ -> frontend admin, else -> Next.js web.
+server {
+  listen 80;
+  server_name www.${DOMAIN};
+
+  location / {
+    return 301 https://${DOMAIN}$request_uri;
+  }
+}
+
+# ---------------------------------------------------------------------
+# www -> apex (ARCH-18): permanent, path and query preserved, so the
+# apex is the only canonical host ever serving storefront content.
+# ---------------------------------------------------------------------
 server {
   listen 443 ssl;
   http2 on;
-  server_name ${DOMAIN} www.${DOMAIN};
+  server_name www.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  return 301 https://${DOMAIN}$request_uri;
+}
+
+# ---------------------------------------------------------------------
+# Apex — main site / storefront (ARCH-18). Indexable.
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${DOMAIN};
 
   ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
@@ -54,10 +113,15 @@ server {
 
   client_max_body_size 25m;
 
+  # Same-origin API path, kept for the storefront web app and for
+  # backwards compatibility. The canonical API host is api.${DOMAIN}
+  # (ARCH-20); new integrations must use that host.
   location /api/ {
     limit_req zone=api_limit burst=20 nodelay;
 
-    proxy_pass http://mer_api;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -69,11 +133,116 @@ server {
     proxy_read_timeout 60s;
   }
 
-  # The admin app is built with basePath=/admin, so the path is passed
-  # through unchanged (no rewrite). Its own middleware guards the pages;
-  # the API it calls stays under /api/ above.
+  # The admin console moved to its own subdomain (ARCH-19), where it
+  # serves at the ROOT (no /admin basePath). The old /admin/ path on
+  # the apex permanently redirects with the prefix stripped, so
+  # existing bookmarks land on the same screen on admin.${DOMAIN}.
   location /admin/ {
-    proxy_pass http://mer_admin;
+    rewrite ^/admin/(.*)$ https://admin.${DOMAIN}/$1 permanent;
+  }
+  location = /admin {
+    return 301 https://admin.${DOMAIN}/;
+  }
+
+  # Uploaded media (DATA-SAFETY): files live on the host at
+  # ${MER_UPLOADS_DIR} (default /www/wwwroot/mer-uploads), OUTSIDE the
+  # git tree and outside every container layer, bind-mounted
+  # read-only here. Rebuilding any container never touches them.
+  # See docs/data-safety.md.
+  location /uploads/ {
+    alias /var/www/uploads/;
+    expires 7d;
+    add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
+  }
+
+  location / {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 60s;
+  }
+}
+
+# ---------------------------------------------------------------------
+# Admin console (ARCH-19) — admin.${DOMAIN}
+#
+# - HTTPS only, X-Robots-Tag noindex + robots.txt disallow-all: the
+#   console must never appear in Google's index (see also PSEO-23).
+# - The frontend app serves at the ROOT of this host (built with
+#   NEXT_PUBLIC_BASE_PATH empty — no basePath), so / redirects
+#   straight to the login page at /login.
+# - Session cookies: the admin app must set them HOST-ONLY for
+#   admin.${DOMAIN} (no Domain attribute, never Domain=.${DOMAIN}),
+#   so a session can never leak to the apex or the API host. This is
+#   an application setting — nginx cannot scope cookies for it.
+# - IP/VPN restriction is WILLIAM'S DECISION and is NOT enabled here.
+#   To enable it after the decision, fill in
+#   infra/nginx/snippets/admin-allowlist.conf.example, copy it to
+#   admin-allowlist.conf next to this template's rendered output and
+#   uncomment the include line below; reload nginx afterwards.
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name admin.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 25m;
+
+  # include /etc/nginx/snippets/admin-allowlist.conf;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  location = / {
+    return 302 /login;
+  }
+
+  # The login PAGE is deliberately NOT rate-limited here. It is a
+  # document, not a credential attempt: one page view fans out into
+  # the document plus a burst of Next.js RSC prefetch requests for
+  # /login, /register and /forgot-password, and nginx location
+  # matching ignores the query string, so every /login?_rsc=...
+  # prefetch used to land in this exact-match location. With the
+  # auth_limit zone keyed on the proxy address (every public request
+  # arrives via the panel gateway), a few reloads exhausted the
+  # shared bucket and even plain GET /login answered 503 for ~1
+  # minute — and an RSC request failing mid-navigation surfaces in
+  # Next.js as the generic client-side "Application error" page
+  # (incident 2026-12-09). Brute-force protection lives where the
+  # credentials actually move: the API host's auth_limit zone on
+  # the auth endpoints (see the api vhost below) plus the USR-09
+  # account lockout in the app itself.
+  location = /login {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -86,7 +255,9 @@ server {
   }
 
   location / {
-    proxy_pass http://mer_web;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -98,3 +269,128 @@ server {
     proxy_read_timeout 60s;
   }
 }
+
+# ---------------------------------------------------------------------
+# REST API gateway (ARCH-20) — api.${DOMAIN}
+#
+# - The API keeps its /api/v1 prefix on this host (the Nest app sets
+#   a global "api" prefix + URI versioning), so paths pass through
+#   unchanged: https://api.${DOMAIN}/api/v1/...
+# - CORS is enforced by the API itself (apps/api/src/cors-options.ts,
+#   env-driven allowlist: apex + admin subdomain + tenant domains the
+#   operator adds). Unknown origins get no CORS headers and browsers
+#   block the response.
+# - Rate limits: api_limit for the whole surface, the stricter
+#   auth_limit on credential verification (USR-09).
+# - Health: GET /api/v1/health is intentionally PUBLIC and minimal —
+#   it returns only {"status":"ok"} (no versions, no internals), so
+#   uptime monitors can use it; detailed health stays inside the
+#   Docker network (container healthchecks).
+# - APIs are not documents: noindex + robots disallow-all (PSEO-23).
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name api.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 25m;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  # Credential verification gets the strict zone (ARCH-20 + USR-09
+  # lockout in the app itself).
+  location ~ ^/api/v1/orgs/[^/]+/user-accounts/auth/ {
+    limit_req zone=auth_limit burst=10 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+  }
+
+  location / {
+    limit_req zone=api_limit burst=20 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 60s;
+  }
+}
+
+# ---------------------------------------------------------------------
+# Documentation portal (ARCH-21) — docs.${DOMAIN}
+#
+# Serves the PUBLIC docs site (infra/docs-site/: portal, integration
+# guide and the OpenAPI reference generated from the ARCH-03 route
+# contracts by infra/scripts/generate-openapi.mjs). The site runs as
+# the opt-in "docs" compose profile service; the proxy resolves it
+# through Docker DNS at request time, so this vhost never blocks
+# nginx startup when the docs profile is off — it answers 502 until
+# the profile is started. INTERNAL documentation is never published
+# here: it stays in the repo under docs/ behind GitHub access.
+# The public half is indexable on purpose (PSEO-23).
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name docs.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+  location / {
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set $mer_docs_upstream http://docs:80;
+    proxy_pass $mer_docs_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+  }
+}
+

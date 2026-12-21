@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" role="img" aria-label="MER Platform">
+  <defs>
+    <linearGradient id="mer-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F3D98B"/>
+      <stop offset="0.45" stop-color="#D4AF37"/>
+      <stop offset="0.75" stop-color="#B8860B"/>
+      <stop offset="1" stop-color="#8A5A1E"/>
+    </linearGradient>
+  </defs>
+  <text x="113" y="56" text-anchor="middle" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-size="60" font-weight="700" letter-spacing="6" fill="url(#mer-gold)">MER</text>
+  <text x="114" y="84" text-anchor="middle" font-family="'Be Vietnam Pro', Arial, Helvetica, sans-serif" font-size="15" font-weight="600" letter-spacing="8" fill="url(#mer-gold)">PLATFORM</text>
+</svg>

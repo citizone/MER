@@ -1,46 +1,76 @@
-# modules-delivery-cod (LOG)
+# Delivery & COD — Giao hàng & COD
 
-**Group:** industry · **Notion:** modules-delivery-cod · **REST base:** `/api/v1/orgs/:orgId/delivery`
+[← Mục lục tài liệu](../index.md) · Nhóm D — Bán hàng & khách hàng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `delivery-cod` | D — Bán hàng & khách hàng | extended | growth, business, enterprise |
 
-The last mile of a sale that already exists: deliveries over POS,
-B2B and omnichannel orders, a transport lifecycle with proof of
-delivery, and the COD money trail — what each shipper collected,
-what they handed back, and what is still in their hands.
+## Nhiệm vụ
 
-## Notion scope mapping
+Quản lý chặng giao cuối cho đơn POS, B2B và đa kênh, kèm bằng chứng giao hàng và dòng tiền COD của từng shipper.
 
-- Core scope (LOG cards): deliveries referencing a source order by
-  `sourceType` + `sourceId` (`pos-order`, `b2b-order`, `omni-order`)
-  — LOG never owns the sale; shipper assignment to an HRM employee
-  or an external partner by name (reassignment allowed until
-  dispatch); lifecycle created → picked → in-transit → delivered /
-  failed / returned with out-of-order transitions rejected; proof of
-  delivery as a record (receiver name, time, note); COD state per
-  delivery (none / pending / collected / remitted) flipped to
-  collected by a successful delivery; per-shipper COD summary
-  (collected vs remitted vs outstanding) and remittances that settle
-  a set of collected deliveries and record the difference
-  (remitted − expected) for follow-up.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/delivery-cod.test.ts` and
-  `tests/contract/batch4a-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Linkage
+- Tạo vận đơn gắn với đơn POS, B2B hoặc đa kênh
+- Gán shipper nội bộ hoặc đối tác bên ngoài, đổi người giao trước khi xuất phát
+- Theo dõi vòng đời lấy hàng, đang giao, đã giao, thất bại hoặc hoàn trả
+- Ghi nhận bằng chứng giao hàng gồm người nhận, thời gian và ghi chú
+- Theo dõi COD đã thu, đã nộp, còn giữ và đối soát theo đợt
+- Bảng phí giao hàng, khung SLA và cảnh báo giao hàng thất bại
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| References orders of | modules-pos-sales, modules-b2b-sales, modules-omnichannel | `sourceType` + `sourceId` on the delivery — reference only, no runtime coupling |
-| Validates shippers via | modules-hrm-payroll | `getEmployee` when an in-house shipper is assigned |
-| Emits events | — | `log.delivery-completed`, `log.cod-collected` |
-| Audits to | modules-audit-activity | delivery lifecycle and remittance actions |
+## API
 
-## Remaining work
+**26 route**, base `/api/v1/orgs/:orgId/delivery` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-- Persistent (PostgreSQL) DeliveryCodStore behind the existing interface.
-- Carrier integrations (rate quotes, label printing, tracking webhooks) behind the partner-name seam.
-- Photo/signature capture on the proof record; COD settlement posting into ACC/FIN.
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `cod` | 6 | `GET /api/v1/orgs/:orgId/delivery/cod/summary` |
+| `deliveries` | 9 | `POST /api/v1/orgs/:orgId/delivery/deliveries` |
+| `failure-alerts` | 1 | `GET /api/v1/orgs/:orgId/delivery/failure-alerts` |
+| `fee-tables` | 5 | `POST /api/v1/orgs/:orgId/delivery/fee-tables` |
+| `sla-windows` | 5 | `POST /api/v1/orgs/:orgId/delivery/sla-windows` |
+
+<details><summary>Toàn bộ 26 route</summary>
+
+- `POST /api/v1/orgs/:orgId/delivery/deliveries`
+- `GET /api/v1/orgs/:orgId/delivery/deliveries`
+- `GET /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/assign`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/pick`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/dispatch`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/deliver`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/fail`
+- `POST /api/v1/orgs/:orgId/delivery/deliveries/:deliveryId/return`
+- `GET /api/v1/orgs/:orgId/delivery/cod/summary`
+- `POST /api/v1/orgs/:orgId/delivery/cod/remittances`
+- `GET /api/v1/orgs/:orgId/delivery/cod/remittances`
+- `POST /api/v1/orgs/:orgId/delivery/fee-tables`
+- `GET /api/v1/orgs/:orgId/delivery/fee-tables`
+- `GET /api/v1/orgs/:orgId/delivery/fee-tables/:feeTableId`
+- `PATCH /api/v1/orgs/:orgId/delivery/fee-tables/:feeTableId`
+- `DELETE /api/v1/orgs/:orgId/delivery/fee-tables/:feeTableId`
+- `POST /api/v1/orgs/:orgId/delivery/sla-windows`
+- `GET /api/v1/orgs/:orgId/delivery/sla-windows`
+- `GET /api/v1/orgs/:orgId/delivery/sla-windows/:slaWindowId`
+- `PATCH /api/v1/orgs/:orgId/delivery/sla-windows/:slaWindowId`
+- `DELETE /api/v1/orgs/:orgId/delivery/sla-windows/:slaWindowId`
+- `POST /api/v1/orgs/:orgId/delivery/cod/reconcile-batch`
+- `POST /api/v1/orgs/:orgId/delivery/cod/settlement-schedule`
+- `GET /api/v1/orgs/:orgId/delivery/cod/settlement-calendar`
+- `GET /api/v1/orgs/:orgId/delivery/failure-alerts`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [b2b-sales](b2b-sales.md), [omnichannel](omnichannel.md)
+- Module khác phụ thuộc vào module này: [logistics-fulfilment](logistics-fulfilment.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/industry/modules/delivery-cod/`
+- Admin: menu `/modules/delivery-cod/deliveries` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/delivery-cod/`, `tests/frontend-api/modules/delivery-cod/`
+
+[← Mục lục tài liệu](../index.md)

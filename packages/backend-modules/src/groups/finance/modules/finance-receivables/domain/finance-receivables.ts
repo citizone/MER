@@ -181,3 +181,188 @@ export interface InstallmentPeriod {
     createdAt: number;
     updatedAt: number;
 }
+
+// ── Debt reminders (FIN-REMIND-01, Phase-2 Batch 5) ─────────────────
+
+export type DebtReminderTier = "before-due" | "due" | "overdue";
+
+export type DebtReminderChannel = "email" | "sms" | "zalo" | "internal";
+
+/**
+ * One tiered reminder rule. `offsetDays` positions the tier: for
+ * before-due it is how many days before the due date the reminder
+ * fires; for overdue, how many days past due it must be before the
+ * reminder fires; for the due tier it is ignored (the due date
+ * itself). The template may use {counterpartyId}, {amount},
+ * {dueDate}, {days} and {documentId} placeholders.
+ */
+export interface DebtReminderRule {
+    id: string;
+    tenantId: string;
+    direction: FinanceDirection;
+    tier: DebtReminderTier;
+    offsetDays: number;
+    channel: DebtReminderChannel;
+    template: string;
+    active: boolean;
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}
+
+/** One reminder actually sent (or attempted) by a reminder run. */
+export interface DebtReminderLog {
+    id: string;
+    tenantId: string;
+    ruleId: string;
+    documentId: string;
+    counterpartyId: string;
+    direction: FinanceDirection;
+    tier: DebtReminderTier;
+    channel: DebtReminderChannel;
+    /** Outstanding amount at send time (VND). */
+    outstanding: number;
+    renderedMessage: string;
+    status: "sent" | "failed";
+    /** documentId + ruleId + run day — a debt is reminded at most
+     * once per tier rule per day. */
+    idempotencyKey: string;
+    correlationId: string;
+    /** Epoch milliseconds. */
+    sentAt: number;
+}
+
+/**
+ * The reminder tier of a document at a point in time, with the day
+ * distance that positions it inside the tier (days before due for
+ * before-due, days past due for overdue, 0 on the due date itself).
+ */
+export function reminderTierFor(
+    dueDate: number,
+    asOf: number,
+): { tier: DebtReminderTier; days: number } {
+    const daysOverdue = Math.floor((asOf - dueDate) / 86_400_000);
+    if (daysOverdue < 0) return { tier: "before-due", days: -daysOverdue };
+    if (daysOverdue === 0) return { tier: "due", days: 0 };
+    return { tier: "overdue", days: daysOverdue };
+}
+
+// ── Agency bill collection (GAP-18, Phase-2 Batch 9) ───────────────
+
+/**
+ * A third-party service provider whose bills the store collects at
+ * the counter (utilities, telecom, ...). The store is only an agent:
+ * the cash it takes in is the partner's money, the store keeps a
+ * commission and owes the rest. `commissionPercent` is a percentage
+ * with up to two decimals (e.g. 1.5 = 1.5%).
+ */
+export interface AgencyPartner {
+    id: string;
+    tenantId: string;
+    /** Short partner code, unique per tenant (e.g. EVN, VNPT). */
+    code: string;
+    name: string;
+    commissionPercent: number;
+    status: "active" | "inactive";
+    /** Epoch milliseconds. */
+    createdAt: number;
+    updatedAt: number;
+}
+
+export type AgencyCollectionStatus = "collected" | "settled";
+
+/**
+ * One agency collection: cash taken from a walk-in customer for a
+ * partner bill. The collection books a payable document of
+ * `payableAmount` (= amount - commissionAmount) owed to the partner
+ * and a journal (Dr cash / Cr payable / Cr service revenue for the
+ * commission). Collections are idempotent by (partnerId,
+ * externalReference): re-recording the same bill returns the
+ * original record and never books twice.
+ */
+export interface AgencyCollection {
+    id: string;
+    tenantId: string;
+    partnerId: string;
+    /** Bill / service reference at the partner (e.g. the invoice code). */
+    externalReference: string;
+    /** Optional payer reference (customer code at the partner). */
+    customerReference?: string;
+    /** POS order that carried the collection line, when sold at the till. */
+    posOrderId?: string;
+    /** Cash collected from the customer (VND). */
+    amount: number;
+    /** Commission kept by the store (VND). */
+    commissionAmount: number;
+    /** Amount owed to the partner: amount - commissionAmount (VND). */
+    payableAmount: number;
+    /** Finance payable document carrying the amount owed. */
+    payableDocumentId: string;
+    status: AgencyCollectionStatus;
+    /** Settlement run that settled this collection, once settled. */
+    settlementRunId?: string;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}
+
+/**
+ * One periodic settlement run over a partner's unsettled collections:
+ * the totals the store must remit (totalPayable) and keeps
+ * (totalCommission). Payment itself flows through the normal
+ * recordPayment pipeline against the per-collection payable
+ * documents; the run is the auditable grouping of what was settled.
+ */
+export interface AgencySettlementRun {
+    id: string;
+    tenantId: string;
+    partnerId: string;
+    collectionIds: string[];
+    collectionCount: number;
+    totalCollected: number;
+    totalCommission: number;
+    totalPayable: number;
+    correlationId: string;
+    createdBy?: string;
+    /** Epoch milliseconds. */
+    createdAt: number;
+}
+
+/** Commission for a collection: round(amount * percent / 100), integer VND. */
+export function agencyCommission(amount: number, percent: number): number {
+    return Math.round((amount * percent) / 100);
+}
+
+// ── FIN-UP26: cashflow forecast ──────────────────────────────────────
+
+/** One forecast week; week 0 also carries everything already overdue. */
+export interface CashflowForecastWeek {
+    /** 0-based week index from the forecast start. */
+    index: number;
+    /** Epoch milliseconds, inclusive. */
+    periodStart: number;
+    /** Epoch milliseconds, exclusive. */
+    periodEnd: number;
+    /** Outstanding receivables due in this week (VND). */
+    inflow: number;
+    /** Outstanding payables due in this week (VND). */
+    outflow: number;
+    /** inflow - outflow. */
+    net: number;
+    /** Running sum of net from week 0 through this week. */
+    cumulativeNet: number;
+    receivableCount: number;
+    payableCount: number;
+}
+
+export interface CashflowForecast {
+    /** Epoch milliseconds the forecast was generated at. */
+    generatedAt: number;
+    weeks: CashflowForecastWeek[];
+    totals: { inflow: number; outflow: number; net: number };
+    /** Open documents due after the forecast horizon. */
+    beyondHorizon: { inflow: number; outflow: number; documentCount: number };
+    /** First week whose cumulative net is negative, or null. */
+    firstNegativeWeek: number | null;
+}

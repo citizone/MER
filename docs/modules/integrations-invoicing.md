@@ -1,59 +1,74 @@
-# modules-integrations-invoicing (INT)
+# Integrations & Invoicing — Tích hợp & Hoá đơn điện tử
 
-**Group:** finance · **Notion:** modules-integrations-invoicing · **REST base:** `/api/v1/orgs/:orgId/integrations`
+[← Mục lục tài liệu](../index.md) · Nhóm C — Tài chính & kế toán
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `integrations-invoicing` | C — Tài chính & kế toán | extended | growth, business, enterprise |
 
-Model what happens outside the till: the payment-gateway transaction
-behind every card/QR/wallet payment, reconciled against provider
-statements, and the electronic invoice the law requires on top of a
-sale — drafted from the source document, issued through a provider
-adapter, and traceable by number for its whole life.
+## Nhiệm vụ
 
-## Gap coverage (retail gap analysis, seed-data/GAP-ANALYSIS.md)
+Mô hình hoá những gì diễn ra ngoài quầy thu ngân: giao dịch cổng thanh toán sau mỗi khoản thẻ/QR/ví, đối soát với sao kê nhà cung cấp, và hoá đơn điện tử lập từ chứng từ gốc, phát hành qua bộ chuyển đổi nhà cung cấp.
 
-- **GAP-14 — payment gateways & e-invoicing.** Payment transactions
-  sit behind a provider abstraction (card / QR / wallet /
-  bank-transfer): each is recorded once, keyed by (provider,
-  provider reference), so duplicate callbacks and client retries
-  collapse onto one record; the lifecycle is pending → succeeded /
-  failed with partial or full refunds, and `reconcileProvider` sorts
-  a provider statement into matched, missing-in-system,
-  missing-at-provider and amount mismatches without side effects.
-  E-invoices are drafted from a source document — when the source is
-  a finance-receivables document, its totals are pulled from FIN so
-  the tax invoice can never disagree with the receivable — and issued
-  through `EInvoiceProviderAdapter`; the bundled
-  `MockEInvoiceProviderAdapter` honours the same contract (allocates
-  the tenant-sequential invoice number, returns the provider invoice
-  id) until a licensed provider is wired. Issued invoices can be
-  cancelled or replaced; lookup by invoice number is supported. No
-  real gateway or tax authority is called. Provider configurations
-  are per tenant, unique per kind + provider.
+## Chức năng chính
 
-## Notion scope mapping
+- Cấu hình nhà cung cấp tích hợp theo doanh nghiệp, duy nhất theo loại và nhà cung cấp
+- Sổ giao dịch thanh toán thẻ/QR/ví/chuyển khoản, chống trùng theo mã tham chiếu nhà cung cấp
+- Vòng đời giao dịch chờ, thành công, thất bại và hoàn tiền một phần/toàn phần
+- Đối soát sao kê nhà cung cấp: khớp, thiếu ở hệ thống, thiếu ở nhà cung cấp, lệch số tiền
+- Hoá đơn điện tử: lập nháp từ chứng từ gốc, phát hành, huỷ, thay thế, tra cứu theo số
+- Máy tính tiền kết nối thuế: đăng ký máy và lô truyền dữ liệu, thử lại khi lỗi
 
-- Core scope (INT cards): provider configuration, payment transaction
-  ledger + refunds, provider reconciliation, e-invoice draft → issue
-  → cancel/replace lifecycle — 17 REST routes.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/integrations-invoicing.test.ts` and
-  `tests/contract/batch4b-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## API
 
-## Linkage
+**25 route**, base `/api/v1/orgs/:orgId/integrations` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Pulls totals from | modules-finance-receivables | `getDocument` when an e-invoice is drafted from a finance document |
-| References | modules-accounting | payments settle documents whose journals ACC owns; INT keeps the gateway ledger, not the books |
-| Emits events | — | `int.payment-succeeded`, `int.einvoice-issued` |
-| Audits to | modules-audit-activity | provider, payment, refund and e-invoice actions |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `cash-registers` | 8 | `POST /api/v1/orgs/:orgId/integrations/cash-registers` |
+| `einvoices` | 7 | `POST /api/v1/orgs/:orgId/integrations/einvoices` |
+| `payments` | 7 | `POST /api/v1/orgs/:orgId/integrations/payments` |
+| `providers` | 3 | `POST /api/v1/orgs/:orgId/integrations/providers` |
 
-## Remaining work
+<details><summary>Toàn bộ 25 route</summary>
 
-- Persistent (PostgreSQL) IntegrationsInvoicingStore behind the existing interface.
-- Real provider adapters (a licensed e-invoice provider; MoMo/VNPay/ZaloPay gateways) behind the existing interfaces.
-- Webhook callback endpoints with signature verification per provider.
+- `POST /api/v1/orgs/:orgId/integrations/providers`
+- `GET /api/v1/orgs/:orgId/integrations/providers`
+- `PATCH /api/v1/orgs/:orgId/integrations/providers/:providerId`
+- `POST /api/v1/orgs/:orgId/integrations/payments`
+- `GET /api/v1/orgs/:orgId/integrations/payments`
+- `GET /api/v1/orgs/:orgId/integrations/payments/:transactionId`
+- `POST /api/v1/orgs/:orgId/integrations/payments/:transactionId/succeed`
+- `POST /api/v1/orgs/:orgId/integrations/payments/:transactionId/fail`
+- `POST /api/v1/orgs/:orgId/integrations/payments/:transactionId/refund`
+- `POST /api/v1/orgs/:orgId/integrations/payments/reconcile`
+- `POST /api/v1/orgs/:orgId/integrations/einvoices`
+- `GET /api/v1/orgs/:orgId/integrations/einvoices`
+- `GET /api/v1/orgs/:orgId/integrations/einvoices/by-number/:number`
+- `GET /api/v1/orgs/:orgId/integrations/einvoices/:einvoiceId`
+- `POST /api/v1/orgs/:orgId/integrations/einvoices/:einvoiceId/issue`
+- `POST /api/v1/orgs/:orgId/integrations/einvoices/:einvoiceId/cancel`
+- `POST /api/v1/orgs/:orgId/integrations/einvoices/:einvoiceId/replace`
+- `POST /api/v1/orgs/:orgId/integrations/cash-registers`
+- `GET /api/v1/orgs/:orgId/integrations/cash-registers`
+- `GET /api/v1/orgs/:orgId/integrations/cash-registers/:registerId`
+- `PATCH /api/v1/orgs/:orgId/integrations/cash-registers/:registerId`
+- `POST /api/v1/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches`
+- `GET /api/v1/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches`
+- `GET /api/v1/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches/:batchId`
+- `POST /api/v1/orgs/:orgId/integrations/cash-registers/:registerId/transmission-batches/:batchId/retry`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [accounting](accounting.md), [finance-receivables](finance-receivables.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/finance/modules/integrations-invoicing/`
+- Admin: menu `/modules/integrations-invoicing/einvoices` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/integrations-invoicing/`, `tests/frontend-api/modules/integrations-invoicing/`
+
+[← Mục lục tài liệu](../index.md)

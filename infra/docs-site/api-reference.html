@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="ahrefs-site-verification" content="a25c3f2b947f112947f37b79764967b319a26b8e8645b1f145881d9ca6356484">
+<!-- Google tag (gtag.js) G-SS0HEQPR5S: only on mercms.shop and its subdomains. Keep in sync with apps/web/app/layout.tsx and frontend/src/app/layout.tsx. -->
+<script>
+(function () {
+  var host = window.location.hostname;
+  if (host !== "mercms.shop" && !host.endsWith(".mercms.shop")) return;
+  var script = document.createElement("script");
+  script.async = true;
+  script.src = "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
+  document.head.appendChild(script);
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  window.gtag = gtag;
+  gtag("js", new Date());
+  gtag("config", "G-SS0HEQPR5S");
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MER ERP — API Reference</title>
+<meta name="description" content="OpenAPI reference for the MER ERP REST API, generated from the ARCH-03 route contracts.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+<style> body { margin: 0; } .topbar { display: none; } </style>
+</head>
+<body>
+<div id="swagger-ui"></div>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" charset="UTF-8"></script>
+<script>
+  window.onload = () => {
+    window.ui = SwaggerUIBundle({
+      url: "/openapi.json",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      docExpansion: "none",
+      defaultModelsExpandDepth: 0
+    });
+  };
+</script>
+</body>
+</html>

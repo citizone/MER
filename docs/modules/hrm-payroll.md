@@ -1,74 +1,104 @@
-# modules-hrm-payroll (HRM)
+# HRM & Payroll — Nhân sự & Lương
 
-**Group:** people · **Notion:** modules-hrm-payroll · **REST base:** `/api/v1/orgs/:orgId/hrm`
+[← Mục lục tài liệu](../index.md) · Nhóm B — Nhân sự
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `hrm-payroll` | B — Nhân sự | core | starter, growth, business, enterprise |
 
-Own the people master data and the monthly payroll: departments,
-positions, employees (optionally linked to a user-accounts login via
-`userId`), employment contracts, attendance, leave, and payroll runs
-that post their cost into the accounting ledger.
+## Nhiệm vụ
 
-## Notion scope mapping
+Sở hữu dữ liệu gốc nhân sự và bảng lương hàng tháng: phòng ban, chức danh, nhân viên, hợp đồng, chấm công, nghỉ phép. Kỳ lương tạo phiếu lương cho từng nhân viên và hạch toán chi phí vào sổ kế toán.
 
-- Core scope (HRM cards): department/position master data; employee
-  records with a per-tenant unique code; contracts (type, base salary,
-  allowances, overtime rate); attendance check-in/out per day; leave
-  requests (draft → approved/rejected, paid vs unpaid); payroll runs
-  producing one payslip per employee; posting to accounting and paying
-  the run.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/hrm-payroll.test.ts` and the cross-module flow in
-  `tests/contract/batch3-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Payroll model (reduced — read before trusting the numbers)
+- Quản lý phòng ban, chức danh, hồ sơ nhân viên và hợp đồng lao động
+- Tuyển dụng: tin tuyển dụng, ứng viên theo giai đoạn, chuyển ứng viên thành nhân viên
+- Chấm công check-in/check-out, điểm chấm công QR và ca làm việc
+- Đơn nghỉ phép: tạo, duyệt/từ chối, phân biệt nghỉ có lương/không lương
+- Kỳ lương: phiếu lương, tính bảo hiểm và thuế TNCN, gộp hoa hồng, giải thích phiếu lương
+- Hạch toán và chi trả kỳ lương sang module kế toán
 
-- Insurance base = contractual base salary. Employee: BHXH 8% + BHYT
-  1.5% + BHTN 1% (10.5%). Employer: BHXH 17.5% + BHYT 3% + BHTN 1%
-  (21.5%), an extra employer cost, never deducted from the employee.
-- PIT: standard 7-bracket progressive monthly table, personal
-  deduction 11,000,000 VND/month. Dependent deductions, the insurance
-  salary cap, annual finalisation and non-resident rules are NOT
-  modelled.
-- Unpaid leave deducts baseSalary / workingDays per day (default 26
-  working days); paid leave does not deduct. Overtime hours come from
-  attendance beyond 8h/day (or an explicit run adjustment) at the
-  contract's flat hourly rate (derived as base / (days × 8) × 1.5 when
-  the contract sets none).
-- Posting a run: Dr 642 = gross + employer insurance; Cr 334 = net pay;
-  Cr 338 = employee + employer insurance; Cr 3335 = PIT. Accounts
-  334/338/3335 are ensured per tenant via accounting's `createAccount`
-  (the finance/133 pattern); if one cannot be ensured its amount folds
-  into 334 so the entry always balances. Paying: Dr 334 / Cr 111.
-- One run per period per tenant: re-creating is rejected (409),
-  re-posting a posted run is a safe no-op, and the journal itself is
-  idempotent by (referenceType, run id).
+## API
 
-## Linkage
+**49 route**, base `/api/v1/orgs/:orgId/hrm` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Posts journals via | modules-accounting | `postEntry` with references `payroll-run` / `payroll-payment` |
-| References | modules-user-accounts | employee `userId` link only — accounts stay owned by user-accounts |
-| Emits events | — | `hrm.employee-created`, `hrm.payroll-posted`, `hrm.payroll-paid` (stable event ids) |
-| Consumed by | modules-performance, modules-projects-tasks | employee master data read through `HrmPayrollService` |
-| Audits to | modules-audit-activity | department, employee, contract, leave and payroll actions append to the shared AuditStore |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `attendance` | 9 | `POST /api/v1/orgs/:orgId/hrm/attendance/check-in` |
+| `candidates` | 5 | `POST /api/v1/orgs/:orgId/hrm/candidates` |
+| `contracts` | 4 | `POST /api/v1/orgs/:orgId/hrm/contracts` |
+| `departments` | 4 | `POST /api/v1/orgs/:orgId/hrm/departments` |
+| `employees` | 5 | `POST /api/v1/orgs/:orgId/hrm/employees` |
+| `job-postings` | 4 | `POST /api/v1/orgs/:orgId/hrm/job-postings` |
+| `leave-requests` | 4 | `POST /api/v1/orgs/:orgId/hrm/leave-requests` |
+| `payroll-runs` | 9 | `POST /api/v1/orgs/:orgId/hrm/payroll-runs` |
+| `positions` | 3 | `POST /api/v1/orgs/:orgId/hrm/positions` |
+| `store-org-config` | 2 | `GET /api/v1/orgs/:orgId/hrm/store-org-config` |
 
-## Remaining work
+<details><summary>Toàn bộ 49 route</summary>
 
-- Persistent (PostgreSQL) HrmPayrollStore behind the existing interface.
-- Dependent deductions, insurance salary cap and annual PIT
-  finalisation in the payroll model.
-- Shift calendars and holiday calendars for attendance/overtime.
+- `POST /api/v1/orgs/:orgId/hrm/departments`
+- `GET /api/v1/orgs/:orgId/hrm/departments`
+- `GET /api/v1/orgs/:orgId/hrm/departments/:departmentId`
+- `PATCH /api/v1/orgs/:orgId/hrm/departments/:departmentId`
+- `POST /api/v1/orgs/:orgId/hrm/positions`
+- `GET /api/v1/orgs/:orgId/hrm/positions`
+- `GET /api/v1/orgs/:orgId/hrm/positions/:positionId`
+- `POST /api/v1/orgs/:orgId/hrm/employees`
+- `GET /api/v1/orgs/:orgId/hrm/employees`
+- `GET /api/v1/orgs/:orgId/hrm/employees/:employeeId`
+- `PATCH /api/v1/orgs/:orgId/hrm/employees/:employeeId`
+- `POST /api/v1/orgs/:orgId/hrm/contracts`
+- `GET /api/v1/orgs/:orgId/hrm/contracts`
+- `GET /api/v1/orgs/:orgId/hrm/contracts/:contractId`
+- `POST /api/v1/orgs/:orgId/hrm/contracts/:contractId/end`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/check-in`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/check-out`
+- `GET /api/v1/orgs/:orgId/hrm/attendance`
+- `POST /api/v1/orgs/:orgId/hrm/leave-requests`
+- `GET /api/v1/orgs/:orgId/hrm/leave-requests`
+- `GET /api/v1/orgs/:orgId/hrm/leave-requests/:leaveId`
+- `POST /api/v1/orgs/:orgId/hrm/leave-requests/:leaveId/decide`
+- `POST /api/v1/orgs/:orgId/hrm/payroll-runs`
+- `GET /api/v1/orgs/:orgId/hrm/payroll-runs`
+- `GET /api/v1/orgs/:orgId/hrm/payroll-runs/:runId`
+- `GET /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/payslips`
+- `POST /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/post`
+- `POST /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/pay`
+- `GET /api/v1/orgs/:orgId/hrm/employees/:employeeId/shift-eligibility`
+- `POST /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/include-commissions`
+- `GET /api/v1/orgs/:orgId/hrm/store-org-config`
+- `PUT /api/v1/orgs/:orgId/hrm/store-org-config`
+- `POST /api/v1/orgs/:orgId/hrm/job-postings`
+- `GET /api/v1/orgs/:orgId/hrm/job-postings`
+- `GET /api/v1/orgs/:orgId/hrm/job-postings/:postingId`
+- `PATCH /api/v1/orgs/:orgId/hrm/job-postings/:postingId`
+- `POST /api/v1/orgs/:orgId/hrm/candidates`
+- `GET /api/v1/orgs/:orgId/hrm/candidates`
+- `GET /api/v1/orgs/:orgId/hrm/candidates/:candidateId`
+- `POST /api/v1/orgs/:orgId/hrm/candidates/:candidateId/stage`
+- `POST /api/v1/orgs/:orgId/hrm/candidates/:candidateId/convert-to-employee`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/sites`
+- `GET /api/v1/orgs/:orgId/hrm/attendance/sites`
+- `GET /api/v1/orgs/:orgId/hrm/attendance/sites/:siteId/qr-token`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/punch`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/face-punches/:punchId/provider-result`
+- `POST /api/v1/orgs/:orgId/hrm/attendance/shift-day`
+- `GET /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/payslips/:employeeId/explanation`
+- `GET /api/v1/orgs/:orgId/hrm/payroll-runs/:runId/flow`
 
-## REST additions (ARCH-22)
+</details>
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+## Phụ thuộc
 
-- GET `/api/v1/orgs/:orgId/hrm/positions/:positionId` — single position.
-- GET `/api/v1/orgs/:orgId/hrm/contracts/:contractId` — single contract.
-- GET `/api/v1/orgs/:orgId/hrm/leave-requests/:leaveId` — single leave request.
+- Phụ thuộc: [user-accounts](user-accounts.md)
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md), [performance](performance.md), [projects-tasks](projects-tasks.md), [services-booking](services-booking.md), [assets-maintenance](assets-maintenance.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/people/modules/hrm-payroll/`
+- Admin: menu `/modules/hrm-payroll/employees` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/hrm-payroll/`, `tests/frontend-api/modules/hrm-payroll/`
+
+[← Mục lục tài liệu](../index.md)

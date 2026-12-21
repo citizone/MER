@@ -1,52 +1,68 @@
-# modules-multi-company (GOV)
+# Multi-Company — Đa công ty
 
-**Group:** system · **Notion:** modules-multi-company · **REST base:** `/api/v1/orgs/:orgId/companies`
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `multi-company` | G — Nền tảng hệ thống & tăng trưởng | extended | growth, business, enterprise |
 
-Govern the group structure inside one tenant: the registry of
-subsidiaries and branches, who owns whom, the intercompany
-transactions between them, and a reduced consolidated view of the
-group's books.
+## Nhiệm vụ
 
-## Notion scope mapping
+Quản trị cấu trúc tập đoàn trong một tenant: danh mục công ty con/chi nhánh, quan hệ sở hữu, giao dịch nội bộ và báo cáo hợp nhất rút gọn.
 
-- Core scope (GOV cards): company registry (code, name, tax code as
-  text, status) with parent → child ownership links; intercompany
-  transaction records (from/to company, type, amount, reference —
-  record-only, with the mirror booking described for the counterparty's
-  books); reduced consolidated reporting.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/multi-company.test.ts` and the cross-module flow in
-  `tests/contract/batch3-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Consolidation limitations (important)
+- Đăng ký công ty với mã, tên, mã số thuế, trạng thái và liên kết công ty mẹ — công ty con
+- Ghi nhận giao dịch nội bộ giữa các công ty và đối chiếu (matching) giao dịch nội bộ
+- Hợp nhất bảng cân đối thử của các công ty, gồm bản hợp nhất thời gian thực
+- Quyết toán điểm (points settlement) giữa các công ty trong nhóm
+- Cấp/thu hồi quyền cho kế toán viên và xem danh mục công ty kế toán viên phụ trách
 
-`consolidate(orgIds)` sums the trial balances of the given org ids
-account by account through one `AccountingService`. That means:
+## API
 
-- It only sees companies whose books live in the **same process and
-  accounting store**. A subsidiary keeping its books in another
-  deployment contributes nothing — cross-process consolidation needs
-  a reporting pipeline, not this service call.
-- It is a **gross sum**: intercompany sales/purchases/loans between
-  group companies are NOT eliminated, so group revenue and balances
-  are overstated by internal trade until an elimination step exists.
-- Ownership percentages and minority interests are not modelled; the
-  registry records parent links only.
+**15 route**, base `/api/v1/orgs/:orgId/companies` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-## Linkage
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:companyId` | 3 | `GET /api/v1/orgs/:orgId/companies/:companyId` |
+| `(gốc)` | 2 | `POST /api/v1/orgs/:orgId/companies` |
+| `accountant-grants` | 3 | `POST /api/v1/orgs/:orgId/companies/accountant-grants` |
+| `accountant-portfolio` | 1 | `GET /api/v1/orgs/:orgId/companies/accountant-portfolio` |
+| `consolidated-realtime` | 1 | `POST /api/v1/orgs/:orgId/companies/consolidated-realtime` |
+| `consolidation` | 1 | `POST /api/v1/orgs/:orgId/companies/consolidation` |
+| `intercompany-matching` | 1 | `GET /api/v1/orgs/:orgId/companies/intercompany-matching` |
+| `intercompany-transactions` | 2 | `POST /api/v1/orgs/:orgId/companies/intercompany-transactions` |
+| `points-settlements` | 1 | `POST /api/v1/orgs/:orgId/companies/points-settlements` |
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Reads books via | modules-accounting | `getTrialBalance(orgId)` per consolidated org |
-| Audits to | modules-audit-activity | registry and intercompany actions append to the shared AuditStore |
+<details><summary>Toàn bộ 15 route</summary>
 
-## Remaining work
+- `POST /api/v1/orgs/:orgId/companies`
+- `GET /api/v1/orgs/:orgId/companies`
+- `POST /api/v1/orgs/:orgId/companies/intercompany-transactions`
+- `GET /api/v1/orgs/:orgId/companies/intercompany-transactions`
+- `POST /api/v1/orgs/:orgId/companies/consolidation`
+- `GET /api/v1/orgs/:orgId/companies/:companyId`
+- `PATCH /api/v1/orgs/:orgId/companies/:companyId`
+- `GET /api/v1/orgs/:orgId/companies/:companyId/subsidiaries`
+- `POST /api/v1/orgs/:orgId/companies/points-settlements`
+- `POST /api/v1/orgs/:orgId/companies/consolidated-realtime`
+- `GET /api/v1/orgs/:orgId/companies/intercompany-matching`
+- `POST /api/v1/orgs/:orgId/companies/accountant-grants`
+- `GET /api/v1/orgs/:orgId/companies/accountant-grants`
+- `POST /api/v1/orgs/:orgId/companies/accountant-grants/:grantId/revoke`
+- `GET /api/v1/orgs/:orgId/companies/accountant-portfolio`
 
-- Persistent (PostgreSQL) MultiCompanyStore behind the existing interface.
-- Intercompany elimination rules and ownership percentages.
-- Cross-process consolidation fed by the reporting layer (batch-4).
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: [accounting](accounting.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/multi-company/`
+- Admin: menu `/modules/multi-company/companies` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/multi-company/`, `tests/frontend-api/modules/multi-company/`
+
+[← Mục lục tài liệu](../index.md)

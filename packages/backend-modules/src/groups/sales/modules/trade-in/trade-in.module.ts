@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CustomerCrmModule } from "../customer-crm/customer-crm.module";
 import { CustomerCrmService } from "../customer-crm/application/customer-crm.service";
@@ -18,32 +19,40 @@ import { TradeInController } from "./presentation/http/trade-in.controller";
  * `tradein.device-collected` on the shared outbox pattern.
  */
 @Module({
-    imports: [AuditActivityModule, CustomerCrmModule, CatalogInventoryModule],
-    controllers: [TradeInController],
-    providers: [
-        {
-            provide: InMemoryTradeInStore,
-            useFactory: () => new InMemoryTradeInStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: TradeInService,
-            inject: [
-                InMemoryTradeInStore,
-                AuditStore,
-                OutboxStore,
-                CustomerCrmService,
-                CatalogInventoryService,
-            ],
-            useFactory: (
-                store: InMemoryTradeInStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                crm: CustomerCrmService,
-                inventory: CatalogInventoryService,
-            ) => new TradeInService(store, { audit, outbox, crm, inventory }),
-        },
-    ],
-    exports: [TradeInService, InMemoryTradeInStore],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		CustomerCrmModule,
+		CatalogInventoryModule,
+	],
+	controllers: [TradeInController],
+	providers: [
+		{
+			provide: InMemoryTradeInStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"trade-in:InMemoryTradeInStore",
+					new InMemoryTradeInStore(),
+				),
+		},
+		{
+			provide: TradeInService,
+			inject: [
+				InMemoryTradeInStore,
+				AuditStore,
+				OutboxStore,
+				CustomerCrmService,
+				CatalogInventoryService,
+			],
+			useFactory: (
+				store: InMemoryTradeInStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				crm: CustomerCrmService,
+				inventory: CatalogInventoryService,
+			) => new TradeInService(store, { audit, outbox, crm, inventory }),
+		},
+	],
+	exports: [TradeInService, InMemoryTradeInStore],
 })
 export class TradeInModule {}

@@ -1,0 +1,6 @@
+template_admin/
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+frontend/node_modules/

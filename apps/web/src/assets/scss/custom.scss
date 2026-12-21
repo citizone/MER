@@ -1,0 +1,41 @@
+/*
+Template Name: Velzon - Admin & Dashboard Template
+Author: Themesbrand
+Website: https://themesbrand.com/
+Contact: support@themesbrand.com
+File: Custom Css File
+*/
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MER brand runtime overrides (FE-01).
+// custom.scss is imported last in themes.scss, so these CSS variables win
+// over the per-theme definitions compiled from the template defaults and
+// guarantee the approved MER palette at runtime:
+//   coffee brown #6B3F2D · warm brown #8C5E41 · cream #F5EFE4 ·
+//   ink #2A211C · energy #E4572E
+// ─────────────────────────────────────────────────────────────────────────────
+:root,
+[data-bs-theme="light"] {
+  --vz-primary: #6b3f2d;
+  --vz-primary-rgb: 107, 63, 45;
+  --vz-secondary: #8c5e41;
+  --vz-secondary-rgb: 140, 94, 65;
+  --vz-success: #2e7d4f;
+  --vz-success-rgb: 46, 125, 79;
+  --vz-warning: #d9930d;
+  --vz-warning-rgb: 217, 147, 13;
+  --vz-danger: #e4572e;
+  --vz-danger-rgb: 228, 87, 46;
+  --vz-dark: #2a211c;
+  --vz-dark-rgb: 42, 33, 28;
+  --vz-light: #f5efe4;
+  --vz-light-rgb: 245, 239, 228;
+  --vz-body-bg: #f5efe4;
+  --vz-body-color: #2a211c;
+  --vz-body-color-rgb: 42, 33, 28;
+  --vz-link-color: #6b3f2d;
+  --vz-link-color-rgb: 107, 63, 45;
+  --vz-link-hover-color: #54301f;
+  --vz-font-sans-serif: "Be Vietnam Pro", "Poppins", system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

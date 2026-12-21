@@ -1,71 +1,35 @@
 # Module classification & catalog taxonomy (CORE-11)
 
+> Danh sách module hiện hành, nhóm A–H và số route: xem [index.md](index.md)
+> (sinh tự động từ code). File này chỉ giữ quy tắc phân loại.
+
 Every MER module is classified in one catalog — in code at
 `packages/backend-modules/src/module-catalog.ts` (`MODULE_CATALOG`) — so
 product, billing and the tenant admin UI all read the same taxonomy
-instead of keeping their own lists.
-
-## Groups (A–G)
-
-| Group | Scope |
-| --- | --- |
-| A | Operations (product scope, executive workspace, reporting, BI/budget, strategy/OKR, progress) |
-| B | HR (people & payroll, performance, projects & tasks) |
-| C | Finance (accounting, finance & debt, multi-company governance, documents & approvals) |
-| D | Sales (POS, product/PIM, customer CRM, B2B sales, omnichannel commerce, marketing automation, warranty care) |
-| E | Supply (catalog & inventory, advanced warehouse, purchasing, delivery & COD, manufacturing & quality, assets & maintenance) |
-| F | Industry solutions (business/industry packs, booking services, F&B) |
-| G | Platform (platform & access, UI experience, architecture & operations, integrations & invoicing, automation & API, user accounts, audit & activity) |
+instead of keeping their own lists. Each entry declares `slug`, `name`,
+`group` (A–H; H is MER Platform & Website), `tier`
+(`core` / `extended` / `industry`), `packageTiers`, `dependencies` and
+`folder`.
 
 ## Code folders (ARCH-18)
 
-Modules also live in a physical group folder,
+Modules live in a physical group folder,
 `packages/backend-modules/src/groups/<folder>/modules/<slug>`, recorded
 on every catalog entry as `folder` and mirrored by the `GROUP_FOLDERS`
 map in `module-catalog.ts` (the single source of truth for the mapping).
-
-| Code folder | Notion group(s) | Modules today |
-| --- | --- | --- |
-| `system` | G | architecture-operations, user-accounts, audit-activity |
-| `ecommerce` | D / E | catalog, product-seo |
-| `operations` | A | — (roadmap) |
-| `people` | B | — (roadmap) |
-| `finance` | C | — (roadmap) |
-| `sales` | D | — (roadmap) |
-| `supply` | E | — (roadmap) |
-| `industry` | F | — (roadmap) |
-
-`ecommerce` is deliberately cross-cutting: catalog and product-seo keep
-their Notion group (E) in the catalog, but sit in one folder because
-they jointly serve the public storefront surface. Group barrels
-(`src/groups/<folder>/index.ts`) re-export each folder's modules, and
-the package root re-exports the barrels, so consumers import the same
-names regardless of layout. See `docs/modules/backend-modules.md`
-for the conventions when adding a module.
+Each module keeps the same internal layout — `domain/`, `application/`,
+`presentation/http/`, `<module>.module.ts`, `public.ts`. Consumers never
+import deep paths: `src/public.ts` re-exports every module through the
+group barrels (`src/groups/<folder>/index.ts`).
 
 ## Tiers
 
-- **core** — foundation modules every deployment relies on (identity,
-  audit, architecture, catalog). Included in all package tiers.
+- **core** — foundation modules every deployment relies on; included in
+  all package tiers.
 - **extended** — cross-cutting capabilities layered on top of core
   modules; available from mid package tiers up.
-- **industry** — vertical packs for a specific trade (group F); sold as
-  add-ons for that industry.
-
-## Classification record
-
-Each catalog entry declares:
-
-```ts
-{
-  slug: 'user-accounts',          // stable, code-safe identifier
-  group: 'G',
-  tier: 'core',
-  packageTiers: ['starter', 'growth', 'business', 'enterprise'],
-  dependencies: ['audit-activity'],
-  folder: 'system',               // code folder (ARCH-18)
-}
-```
+- **industry** — vertical packs for a specific trade; sold as add-ons
+  for that industry.
 
 Rules enforced by `validateModuleCatalog` (and by
 `tests/contract/module-classification.test.ts`): slugs are unique, group
@@ -76,19 +40,16 @@ is a valid folder that matches `GROUP_FOLDERS`.
 ## Tenant lookup & enablement (entitlements, CORE-05)
 
 A tenant never toggles modules by editing the catalog. At runtime the
-tenant's **entitlements** (CORE-05) decide what is on:
+tenant's **entitlements** decide what is on: a module is *available*
+when `isModuleEnabledForPackage(slug, tier)` is true and every module in
+its `dependencies` is also available; the tenant admin can switch an
+available module on or off (stored as a tenant entitlement override,
+never in the catalog), and the API/UI only expose enabled modules.
 
-1. The tenant's package tier is looked up from its subscription.
-2. A module is *available* when `isModuleEnabledForPackage(slug, tier)`
-   is true and every module in its `dependencies` is also available.
-3. The tenant admin can switch an available module on or off; the choice
-   is stored as a tenant entitlement override, never in the catalog.
-4. The API checks entitlements per request (module routes are only
-   registered for enabled modules), and the UI builds its navigation
-   from the same enabled set, grouped by A–G.
+## Adding a module
 
-Current catalog: `architecture-operations` (G, core, system),
-`catalog` (E, core, ecommerce), `product-seo` (E, extended, ecommerce,
-depends on catalog), `audit-activity` (G, core, system, depends on
-architecture-operations), `user-accounts` (G, core, system, depends on
-audit-activity).
+1. Add the code folder + catalog entry (`MODULE_CATALOG` + `GROUP_FOLDERS`).
+2. Add its routes to `ROUTE_INVENTORY` and its test folders.
+3. Add its description to `scripts/module-docs-data.json`, then run
+   `node scripts/generate-module-docs.mjs` — this creates
+   `docs/modules/<slug>.md` and updates [index.md](index.md).

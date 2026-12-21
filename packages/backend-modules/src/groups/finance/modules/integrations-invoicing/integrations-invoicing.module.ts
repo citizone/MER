@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { AuditStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { AccountingModule } from "../accounting/accounting.module";
 import { FinanceReceivablesModule } from "../finance-receivables/finance-receivables.module";
@@ -17,35 +18,43 @@ import { IntegrationsInvoicingController } from "./presentation/http/integration
  * outbox.
  */
 @Module({
-    imports: [AuditActivityModule, AccountingModule, FinanceReceivablesModule],
-    controllers: [IntegrationsInvoicingController],
-    providers: [
-        {
-            provide: InMemoryIntegrationsInvoicingStore,
-            useFactory: () => new InMemoryIntegrationsInvoicingStore(),
-        },
-        { provide: OutboxStore, useFactory: () => new OutboxStore() },
-        {
-            provide: IntegrationsInvoicingService,
-            inject: [
-                InMemoryIntegrationsInvoicingStore,
-                AuditStore,
-                OutboxStore,
-                FinanceReceivablesService,
-            ],
-            useFactory: (
-                store: InMemoryIntegrationsInvoicingStore,
-                audit: AuditStore,
-                outbox: OutboxStore,
-                fin: FinanceReceivablesService,
-            ) =>
-                new IntegrationsInvoicingService(store, {
-                    audit,
-                    outbox,
-                    fin,
-                }),
-        },
-    ],
-    exports: [IntegrationsInvoicingService, InMemoryIntegrationsInvoicingStore],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		AccountingModule,
+		FinanceReceivablesModule,
+	],
+	controllers: [IntegrationsInvoicingController],
+	providers: [
+		{
+			provide: InMemoryIntegrationsInvoicingStore,
+			useFactory: () =>
+				registerPersistentStore(
+					"integrations-invoicing:InMemoryIntegrationsInvoicingStore",
+					new InMemoryIntegrationsInvoicingStore(),
+				),
+		},
+		{
+			provide: IntegrationsInvoicingService,
+			inject: [
+				InMemoryIntegrationsInvoicingStore,
+				AuditStore,
+				OutboxStore,
+				FinanceReceivablesService,
+			],
+			useFactory: (
+				store: InMemoryIntegrationsInvoicingStore,
+				audit: AuditStore,
+				outbox: OutboxStore,
+				fin: FinanceReceivablesService,
+			) =>
+				new IntegrationsInvoicingService(store, {
+					audit,
+					outbox,
+					fin,
+				}),
+		},
+	],
+	exports: [IntegrationsInvoicingService, InMemoryIntegrationsInvoicingStore],
 })
 export class IntegrationsInvoicingModule {}

@@ -11,11 +11,11 @@ code: a pnpm + TypeScript monorepo with a NestJS-style modular backend.
 
 ## Architecture at a glance
 
-- **19 backend modules in 7 group folders** under
-  `packages/backend-modules/src/groups/` — system, ecommerce, finance,
-  sales, supply, people, operations. Each module owns its domain, exposes
-  a full REST API (234 routes, ARCH-03 standard) and documents itself in
-  [docs/modules/](docs/modules/).
+- **Backend modules in group folders** under
+  `packages/backend-modules/src/groups/`. Each module owns its domain and
+  exposes a full REST API (ARCH-03 standard); the current module list,
+  groups and route counts live in [docs/index.md](docs/index.md), with one
+  document per module in [docs/modules/](docs/modules/).
 - **Cross-module backbone:** modules never copy each other's data. They
   reference shared master data by id (product, customer, warehouse,
   account), emit domain events through a transactional **outbox**
@@ -27,7 +27,7 @@ code: a pnpm + TypeScript monorepo with a NestJS-style modular backend.
   in `packages/backend-platform`; contracts, generated API client, UI and
   i18n live in the other `packages/*`.
 
-Full documentation index: **[docs/README.md](docs/README.md)**.
+Full documentation index: **[docs/index.md](docs/index.md)**.
 
 ## Option 1 — Run the full stack with Docker Compose
 
@@ -61,7 +61,7 @@ pgAdmin (phpMyAdmin only supports MySQL/MariaDB). It is behind the
 `admin` profile and binds to localhost only:
 
 ```bash
-docker compose --profile admin up -d pgadmin   # http://127.0.0.1:5050
+docker compose --profile admin up -d pgadmin   # http://127.0.0.1:15050
 ```
 
 On a server, reach it through an SSH tunnel — never publish it.
@@ -71,36 +71,49 @@ publishes the database on `127.0.0.1:5432` for host-side tools:
 
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml up --build
-# web: http://localhost:3000 · api health: http://localhost:3001/api/v1/health
+# web: http://localhost:13000 · api health: http://localhost:13001/api/v1/health
 ```
 
-## Option 2 — Run on localhost (no Docker)
+## Option 2 — Run on localhost, database on the VPS (no Docker on the laptop)
 
-For day-to-day development you can run everything directly on your
-machine; Docker is only needed if you want it to provide PostgreSQL.
-
-**Requirements:** Node **22.22.0** (see `.nvmrc`) and pnpm **10.28.2**
-(the `packageManager` pinned in `package.json`).
+Day-to-day development mode: the apps run directly on your laptop
+under Node, and the database is the isolated dev database `mer_dev`
+in Docker on the VPS (`db.mercms.shop:15432`, TLS). The laptop needs
+**only nvm + Node 22** (see `.nvmrc`) — no Docker, no PostgreSQL, no
+WAMP. pnpm is activated through Corepack, which ships with Node.
 
 ```bash
-pnpm install
-cp .env.example .env    # DATABASE_URL points at localhost:5432 by default
+git clone -b develop https://github.com/citizone/MER.git
+cd MER
+nvm install 22 && nvm use 22     # Windows: nvm-windows, new terminal after
+node scripts/setup-local.mjs     # env files, template assets, deps, migrate
 ```
 
-Provide a PostgreSQL database in one of two ways:
+The setup script creates `.env.local` / `frontend/.env.local` (never
+overwriting), syncs the `template_admin` binary assets, installs root
+and frontend dependencies, and migrates `mer_dev`. The one manual
+step: replace `CHANGE_ME` in `.env.local` with `MER_DEV_DB_PASSWORD`
+from the VPS `.env`, then re-run
+`node scripts/setup-local.mjs --skip-install`.
 
-- a local PostgreSQL install matching `DATABASE_URL` in `.env`, or
-- just the database container from the dev stack, nothing else:
-  `docker compose -f compose.yaml -f compose.dev.yaml up db`
-
-Then, in separate terminals:
+Then one command runs everything (Ctrl+C stops all):
 
 ```bash
-pnpm migrate     # apply database migrations
-pnpm dev:api     # API on port 3001 (PORT env) — health: http://localhost:3001/api/v1/health
-pnpm dev:web     # Next.js web app on http://localhost:3000
-pnpm dev:worker  # background worker
+pnpm dev
+# storefront  http://localhost:13000
+# API health  http://localhost:13001/api/v1/health
+# admin       http://localhost:13002/
 ```
+
+Demo data (no frontend mock mode — the admin always calls the real
+API): `pnpm db:seed:local` seeds `seed-data/*.json` into a demo org
+in the database through the domain services; module data persists in
+Postgres across restarts. See `docs/runbooks/database-seed.md`.
+
+Laptop mode can never touch production data: the `mer_dev` role owns
+only the `mer_dev` database and is locked out of production by both
+privileges and `pg_hba.conf`. Full walkthrough (including the one-time
+VPS setup): [docs/runbooks/local-dev-laptop.md](docs/runbooks/local-dev-laptop.md).
 
 ## Everyday commands
 
@@ -119,11 +132,11 @@ Code formatting is uniform across the repo: **one indentation level is
 | Path | Contents |
 | --- | --- |
 | `apps/` | `api`, `web`, `worker` |
-| `packages/backend-modules/` | the 19 business modules, grouped in 7 folders |
+| `packages/backend-modules/` | the business modules, grouped in folders (see docs/index.md) |
 | `packages/backend-platform/` | events/outbox, database, observability |
 | `packages/contracts/`, `packages/api-client/` | OpenAPI contract + generated client |
 | `packages/ui/`, `packages/i18n/`, `packages/tooling/` | shared UI, translations, tooling |
 | `database/` | migrations (transactional, advisory-locked) |
 | `infra/` | Nginx config, pgAdmin seed, SSL scripts |
 | `tests/` | contract tests + e2e smoke scripts |
-| `docs/` | all documentation — start at [docs/README.md](docs/README.md) |
+| `docs/` | all documentation — start at [docs/index.md](docs/index.md) |

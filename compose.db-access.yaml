@@ -1,0 +1,74 @@
+# Remote database access overlay (ARCH-28) — OPT-IN, server-side only.
+#   docker compose -f compose.yaml -f compose.prod.yaml -f compose.db-access.yaml up -d db
+#
+# What this overlay changes (and ONLY this):
+#   * PostgreSQL is published on the host port MER_DB_PORT (default
+#     15432 — deliberately unusual, this VPS is shared) so William's
+#     laptop can reach it at db.mercms.shop:15432.
+#   * PostgreSQL runs with SSL ON, using the ARCH-22 wildcard
+#     certificate (*.mercms.shop — it covers db.mercms.shop) from the
+#     mer-letsencrypt volume, and with the pg_hba.conf in
+#     infra/postgres/: every connection that does not come from the
+#     Docker networks must use TLS (hostssl) + scram-sha-256, and the
+#     dev role mer_dev is pinned to the mer_dev database and rejected
+#     everywhere else.
+#   * The production database stays unreachable with the dev
+#     credentials: mer_dev owns ONLY mer_dev
+#     (infra/scripts/init-dev-db.sh) and holds no privileges on the
+#     production database.
+#
+# Preconditions:
+#   * The wildcard certificate already exists
+#     (infra/scripts/init-ssl-wildcard.sh has been run): the entrypoint
+#     wrapper below refuses to start without it, because postgres
+#     with ssl=on and a missing key file would otherwise fail with a
+#     far less clear error.
+#   * DNS: the db.mercms.shop A record points at this server
+#     (docs/dns-inventory.md §1).
+#   * infra/scripts/init-dev-db.sh has run once (creates mer_dev).
+#
+# Certificate / key permission pattern (why the wrapper exists):
+# certbot stores privkey.pem root-owned, mode 600, behind symlinks in
+# /etc/letsencrypt/live/<DOMAIN>/, and PostgreSQL refuses keys with
+# loose permissions or owned by the wrong user. The postgres image's
+# entrypoint starts as root, so a thin wrapper
+# (infra/postgres/mer-db-entrypoint.sh) runs first: it copies
+# fullchain.pem + privkey.pem (following the certbot symlinks) into
+# /var/run/postgresql-certs INSIDE the container, chowns them to the
+# postgres user with mode 600 on the key, then execs the stock
+# docker-entrypoint.sh. The copies live only in the container's
+# writable layer — no secret is written to a volume or the repo.
+# Consequence: after a certificate renewal, recreate the db
+# container so it picks up the fresh copy:
+#   docker compose -f compose.yaml -f compose.prod.yaml -f compose.db-access.yaml up -d --force-recreate db
+#
+# Firewall: the published port binds ALL host interfaces (the laptop
+# is not on this host's LAN). Restrict MER_DB_PORT at the host
+# firewall to William's current public IP whenever practical, and
+# treat MER_DEV_DB_PASSWORD as a real secret (.env, chmod 600,
+# never committed — see .env.production.example).
+
+services:
+  db:
+    # Wrapper (runs as root, like the stock entrypoint) prepares the
+    # TLS copies, then execs docker-entrypoint.sh with the command
+    # below as its arguments.
+    entrypoint: ["/bin/sh", "/usr/local/bin/mer-db-entrypoint.sh"]
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/var/run/postgresql-certs/fullchain.pem
+      - -c
+      - ssl_key_file=/var/run/postgresql-certs/privkey.pem
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    environment:
+      # The certbot lineage directory is named after the apex domain.
+      DOMAIN: ${DOMAIN:-mercms.shop}
+    ports: ["${MER_DB_PORT:-15432}:5432"]
+    volumes:
+      - mer-letsencrypt:/etc/letsencrypt:ro
+      - ./infra/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./infra/postgres/mer-db-entrypoint.sh:/usr/local/bin/mer-db-entrypoint.sh:ro

@@ -1,56 +1,75 @@
-# modules-projects-tasks (PRJ)
+# Projects & Tasks — Dự án & Công việc
 
-**Group:** operations · **Notion:** modules-projects-tasks · **REST base:** `/api/v1/orgs/:orgId/projects`
+[← Mục lục tài liệu](../index.md) · Nhóm F — Vận hành & quản trị nội bộ
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `projects-tasks` | F — Vận hành & quản trị nội bộ | core | starter, growth, business, enterprise |
 
-Deliver work as projects: a project carries a budget and milestones;
-tasks are assigned to HRM employees (or user ids) with status, due
-date and priority; time logs turn worked hours into project cost that
-rolls up against the budget in the progress report.
+## Nhiệm vụ
 
-## Notion scope mapping
+Triển khai công việc theo dự án: dự án có ngân sách và cột mốc, công việc giao cho nhân viên với trạng thái, hạn và độ ưu tiên. Nhật ký thời gian biến giờ làm thành chi phí dự án đối chiếu với ngân sách.
 
-- Core scope (PRJ cards): projects with per-tenant unique code, budget
-  and status; tasks (todo → in-progress → done) with assignee, due
-  date, priority and milestone; time logs per task; project cost =
-  logged hours × hourly rate; progress report (% tasks done, hours
-  used, cost vs budget).
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/projects-tasks.test.ts` and the cross-module flow in
-  `tests/contract/batch3-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Rules worth knowing
+- Dự án với mã duy nhất, ngân sách, trạng thái và cột mốc
+- Công việc theo trạng thái, người phụ trách, hạn, ưu tiên; tự động phân công
+- Mẫu dự án và khởi tạo dự án từ mẫu
+- Bấm giờ và nhật ký thời gian theo công việc, tính chi phí theo đơn giá giờ
+- Báo cáo tiến độ: phần trăm việc xong, giờ đã dùng, chi phí so ngân sách
+- Dự báo và phân tích lợi nhuận dự án
 
-- The hourly rate is snapshotted per time log: the log's explicit rate
-  wins, otherwise the project's default rate applies; a log with no
-  resolvable rate is rejected. Cost = minutes / 60 × rate (integer
-  VND).
-- A done task is frozen: no status change, no edits, no further time
-  logs (409).
-- A project completes only when every task is done; completing twice
-  is a safe no-op. Completion publishes the final roll-up.
+## API
 
-## Linkage
+**25 route**, base `/api/v1/orgs/:orgId/projects` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Validates against | modules-hrm-payroll | employee assignees/workers read through `HrmPayrollService` |
-| Emits events | — | `prj.task-completed`, `prj.project-completed` (stable event ids) |
-| Audits to | modules-audit-activity | project, task and time-log actions append to the shared AuditStore |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:projectId` | 11 | `GET /api/v1/orgs/:orgId/projects/:projectId` |
+| `(gốc)` | 2 | `POST /api/v1/orgs/:orgId/projects` |
+| `tasks` | 6 | `GET /api/v1/orgs/:orgId/projects/tasks` |
+| `templates` | 4 | `POST /api/v1/orgs/:orgId/projects/templates` |
+| `timers` | 2 | `POST /api/v1/orgs/:orgId/projects/timers/:timerId/stop` |
 
-## Remaining work
+<details><summary>Toàn bộ 25 route</summary>
 
-- Persistent (PostgreSQL) ProjectsTasksStore behind the existing interface.
-- Gantt/timeline views and task dependencies.
-- Billing approved project time into finance receivables.
+- `POST /api/v1/orgs/:orgId/projects`
+- `GET /api/v1/orgs/:orgId/projects`
+- `GET /api/v1/orgs/:orgId/projects/tasks`
+- `GET /api/v1/orgs/:orgId/projects/tasks/:taskId`
+- `POST /api/v1/orgs/:orgId/projects/tasks/:taskId/status`
+- `POST /api/v1/orgs/:orgId/projects/tasks/:taskId/time-logs`
+- `GET /api/v1/orgs/:orgId/projects/tasks/:taskId/time-logs`
+- `GET /api/v1/orgs/:orgId/projects/:projectId`
+- `PATCH /api/v1/orgs/:orgId/projects/:projectId`
+- `POST /api/v1/orgs/:orgId/projects/:projectId/complete`
+- `GET /api/v1/orgs/:orgId/projects/:projectId/report`
+- `POST /api/v1/orgs/:orgId/projects/:projectId/milestones`
+- `GET /api/v1/orgs/:orgId/projects/:projectId/milestones`
+- `POST /api/v1/orgs/:orgId/projects/:projectId/milestones/:milestoneId/complete`
+- `POST /api/v1/orgs/:orgId/projects/:projectId/tasks`
+- `POST /api/v1/orgs/:orgId/projects/templates`
+- `GET /api/v1/orgs/:orgId/projects/templates`
+- `GET /api/v1/orgs/:orgId/projects/templates/:templateId`
+- `POST /api/v1/orgs/:orgId/projects/templates/:templateId/instantiate`
+- `POST /api/v1/orgs/:orgId/projects/tasks/:taskId/timer/start`
+- `POST /api/v1/orgs/:orgId/projects/timers/:timerId/stop`
+- `GET /api/v1/orgs/:orgId/projects/timers/active`
+- `POST /api/v1/orgs/:orgId/projects/:projectId/auto-assign`
+- `GET /api/v1/orgs/:orgId/projects/:projectId/forecast`
+- `GET /api/v1/orgs/:orgId/projects/:projectId/profitability`
 
-## REST additions (ARCH-22)
+</details>
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+## Phụ thuộc
 
-- POST `/api/v1/orgs/:orgId/projects/:projectId/milestones/:milestoneId/complete` — complete a milestone.
+- Phụ thuộc: [hrm-payroll](hrm-payroll.md)
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/operations/modules/projects-tasks/`
+- Admin: menu `/modules/projects-tasks/projects` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/projects-tasks/`, `tests/frontend-api/modules/projects-tasks/`
+
+[← Mục lục tài liệu](../index.md)

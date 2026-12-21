@@ -1,56 +1,89 @@
-# modules-performance (PERF)
+# Performance — Hiệu suất & Hoa hồng
 
-**Group:** people · **Notion:** modules-performance · **REST base:** `/api/v1/orgs/:orgId/performance`
+[← Mục lục tài liệu](../index.md) · Nhóm B — Nhân sự
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `performance` | B — Nhân sự | extended | growth, business, enterprise |
 
-Run the review rhythm of the company: cycles (quarter/year), goals and
-KPIs per employee, self + manager assessments, a weighted final score
-with a rating band, and the per-employee review history.
+## Nhiệm vụ
 
-## Notion scope mapping
+Vận hành nhịp đánh giá hiệu suất của doanh nghiệp: chu kỳ đánh giá, mục tiêu/KPI theo nhân viên, tự đánh giá và đánh giá của quản lý. Điểm cuối có trọng số kèm xếp loại và lịch sử đánh giá từng nhân viên.
 
-- Core scope (PERF cards): review cycles with draft/open/closed
-  lifecycle; goals/KPIs attached to HRM employees with weights;
-  self-assessment and manager review (overall score and/or per-goal
-  scores); completion computing the final score and rating; history
-  per employee.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/performance.test.ts` and the cross-module flow in
-  `tests/contract/batch3-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## Chức năng chính
 
-## Scoring model
+- Chu kỳ đánh giá theo quý/năm với vòng đời nháp, mở, đóng
+- Mục tiêu/KPI cá nhân có trọng số gắn với nhân viên HRM
+- Tự đánh giá, đánh giá của quản lý, chốt điểm cuối và xếp loại
+- Quy tắc hoa hồng và khoản trích hoa hồng (commission accruals)
+- KPI nhân viên bán hàng, bảng KPI nhân viên và cảnh báo hiệu suất
+- Đánh giá nhanh và kế hoạch cải thiện (improvement plan) kèm check-in
 
-- Goal score = weight-averaged per-goal manager scores (weights are
-  normalised, they do not need to sum to 100).
-- Final score = goals 70% + manager overall score 30% when both exist;
-  otherwise whichever exists. The self-assessment is recorded but never
-  counted.
-- Rating bands (configurable thresholds): >= 90 `outstanding`,
-  >= 75 `good`, >= 60 `meets`, below `needs-improvement`.
-- A completed review is frozen: completing or editing it again is
-  rejected (409), so the history stays trustworthy.
+## API
 
-## Linkage
+**33 route**, base `/api/v1/orgs/:orgId/performance` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Validates against | modules-hrm-payroll | employee existence read through `HrmPayrollService` |
-| Emits events | — | `perf.review-completed` (stable event id = review id) |
-| Audits to | modules-audit-activity | cycle, goal and review actions append to the shared AuditStore |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `alerts` | 1 | `GET /api/v1/orgs/:orgId/performance/alerts` |
+| `commission-accruals` | 1 | `GET /api/v1/orgs/:orgId/performance/commission-accruals` |
+| `commission-rules` | 5 | `POST /api/v1/orgs/:orgId/performance/commission-rules` |
+| `cycles` | 5 | `POST /api/v1/orgs/:orgId/performance/cycles` |
+| `employees` | 1 | `GET /api/v1/orgs/:orgId/performance/employees/:employeeId/history` |
+| `goals` | 3 | `POST /api/v1/orgs/:orgId/performance/goals` |
+| `improvement-plans` | 6 | `POST /api/v1/orgs/:orgId/performance/improvement-plans` |
+| `kpi` | 2 | `GET /api/v1/orgs/:orgId/performance/kpi/employees` |
+| `quick-assessments` | 2 | `POST /api/v1/orgs/:orgId/performance/quick-assessments` |
+| `reviews` | 6 | `POST /api/v1/orgs/:orgId/performance/reviews` |
+| `salespeople` | 1 | `GET /api/v1/orgs/:orgId/performance/salespeople/:employeeId/sales-kpi` |
 
-## Remaining work
+<details><summary>Toàn bộ 33 route</summary>
 
-- Persistent (PostgreSQL) PerformanceStore behind the existing interface.
-- Calibration sessions and 360-degree feedback.
-- Rating distribution analytics for HR.
+- `POST /api/v1/orgs/:orgId/performance/cycles`
+- `GET /api/v1/orgs/:orgId/performance/cycles`
+- `GET /api/v1/orgs/:orgId/performance/cycles/:cycleId`
+- `POST /api/v1/orgs/:orgId/performance/cycles/:cycleId/open`
+- `POST /api/v1/orgs/:orgId/performance/cycles/:cycleId/close`
+- `POST /api/v1/orgs/:orgId/performance/goals`
+- `GET /api/v1/orgs/:orgId/performance/goals`
+- `GET /api/v1/orgs/:orgId/performance/goals/:goalId`
+- `POST /api/v1/orgs/:orgId/performance/reviews`
+- `GET /api/v1/orgs/:orgId/performance/reviews`
+- `GET /api/v1/orgs/:orgId/performance/reviews/:reviewId`
+- `POST /api/v1/orgs/:orgId/performance/reviews/:reviewId/self-assessment`
+- `POST /api/v1/orgs/:orgId/performance/reviews/:reviewId/manager-review`
+- `POST /api/v1/orgs/:orgId/performance/reviews/:reviewId/complete`
+- `GET /api/v1/orgs/:orgId/performance/employees/:employeeId/history`
+- `POST /api/v1/orgs/:orgId/performance/commission-rules`
+- `GET /api/v1/orgs/:orgId/performance/commission-rules`
+- `GET /api/v1/orgs/:orgId/performance/commission-rules/:ruleId`
+- `PATCH /api/v1/orgs/:orgId/performance/commission-rules/:ruleId`
+- `DELETE /api/v1/orgs/:orgId/performance/commission-rules/:ruleId`
+- `GET /api/v1/orgs/:orgId/performance/commission-accruals`
+- `GET /api/v1/orgs/:orgId/performance/salespeople/:employeeId/sales-kpi`
+- `GET /api/v1/orgs/:orgId/performance/kpi/employees`
+- `GET /api/v1/orgs/:orgId/performance/kpi/employees/:employeeId`
+- `GET /api/v1/orgs/:orgId/performance/alerts`
+- `POST /api/v1/orgs/:orgId/performance/quick-assessments`
+- `GET /api/v1/orgs/:orgId/performance/quick-assessments`
+- `POST /api/v1/orgs/:orgId/performance/improvement-plans`
+- `GET /api/v1/orgs/:orgId/performance/improvement-plans`
+- `GET /api/v1/orgs/:orgId/performance/improvement-plans/:planId`
+- `POST /api/v1/orgs/:orgId/performance/improvement-plans/:planId/check-ins`
+- `POST /api/v1/orgs/:orgId/performance/improvement-plans/:planId/complete`
+- `POST /api/v1/orgs/:orgId/performance/improvement-plans/:planId/cancel`
 
-## REST additions (ARCH-22)
+</details>
 
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
+## Phụ thuộc
 
-- GET `/api/v1/orgs/:orgId/performance/goals/:goalId` — single goal.
+- Phụ thuộc: [hrm-payroll](hrm-payroll.md)
+- Module khác phụ thuộc vào module này: [pos-sales](pos-sales.md)
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/people/modules/performance/`
+- Admin: menu `/modules/performance/cycles` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/performance/`, `tests/frontend-api/modules/performance/`
+
+[← Mục lục tài liệu](../index.md)

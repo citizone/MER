@@ -1,129 +1,82 @@
-# modules-product-seo
+# Product SEO — SEO sản phẩm
 
-Product SEO · *Ghi chú tiếng Việt: SEO sản phẩm, danh mục và tags theo chuẩn Google.*
+[← Mục lục tài liệu](../index.md) · Nhóm E — Sản phẩm, kho & chuỗi cung ứng
 
-The public storefront SEO pipeline for MER: published product profiles,
-category/tag landing pages, a Vietnamese slug engine with 301 redirects,
-metadata + JSON-LD generation, sitemaps, the Google Merchant Center
-feed, hreflang alternates and a tenant SEO audit — the "Rich Results
-Pipeline": from one product record to an indexable page, structured
-data, feed entry and sitemap entry that stay in sync. The rule set is
-documented in `docs/standards/seo-google-standard.md`.
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `product-seo` | E — Sản phẩm, kho & chuỗi cung ứng | extended | growth, business, enterprise |
 
-## Structure
+## Nhiệm vụ
 
-- `domain/published-product.ts` — public product profile + store (SEO-01).
-- `domain/category.ts` — category tree, breadcrumb, subtree ids (SEO-02).
-- `domain/tag.ts` — tags + index policy `MIN_PRODUCTS_FOR_INDEX = 3` (SEO-03).
-- `domain/slug.ts` — Vietnamese slugify, per-tenant uniqueness, 301
-  redirect registry with chain flattening and loop rejection (SEO-04).
-- `domain/metadata.ts` — title/description templates per page type and
-  the robots matrix; server-side counterpart of the ARCH-10 builder in
-  `packages/ui/src/seo.ts` (SEO-05).
-- `domain/json-ld.ts` — Product/BreadcrumbList/ItemList/Organization/
-  WebSite builders + required-field validator (SEO-06).
-- `domain/sitemap.ts` — sitemap index + per-type files, 50k URL split,
-  image extension, robots.txt (SEO-07).
-- `domain/merchant-feed.ts` — Google Merchant RSS feed + per-item
-  validation/reporting (SEO-08).
-- `domain/hreflang.ts` — locale alternates + x-default (SEO-09).
-- `domain/audit.ts` — `runSeoAudit` scoring and the Search Console
-  metrics model + summary (SEO-10).
-- `application/product-seo.service.ts` — storefront registry (one
-  storefront = one tenant + base URL) and every use case.
-- `presentation/http/public-seo.controller.ts` — public, unauthenticated
-  storefront routes (the SessionGuard exempts this controller, like
-  HealthController); `presentation/http/admin-seo.controller.ts` —
-  permission-guarded admin routes (`product-seo.read` / `.manage`).
+Vận hành pipeline SEO cho storefront công khai: từ một bản ghi sản phẩm đã xuất bản sinh trang index được, dữ liệu có cấu trúc, feed và sitemap luôn đồng bộ. Bao phủ sản phẩm, danh mục, thẻ, thương hiệu và trang thu cũ đổi mới theo chuẩn Google.
 
-## Public routes
+## Chức năng chính
 
-- `GET /api/v1/public/:storefront/products/:slug` — page payload
-  (product, metadata, JSON-LD, breadcrumbs, hreflang) or a 301 redirect
-  payload for a renamed slug.
+- Xuất bản/gỡ xuất bản hồ sơ sản phẩm công khai, quản lý slug tiếng Việt không dấu, duy nhất theo tenant, đổi slug tự tạo chuyển hướng 301 một bước
+- Trang danh mục dạng cây, thẻ (tags) và thương hiệu; thẻ chỉ index khi có từ 3 sản phẩm đã xuất bản, dưới ngưỡng thì noindex
+- Sinh metadata, canonical, hreflang và JSON-LD (Product, BreadcrumbList, ItemList, Organization, WebSite)
+- Sitemap index và sitemap con theo loại, robots.txt và feed Google Merchant Center kèm báo lỗi từng mục
+- Kiểm toán SEO theo điểm (thiếu/trùng tiêu đề, ảnh/alt, GTIN/MPN, danh mục rỗng, thẻ mỏng)
+- Đăng ký storefront theo tenant, sửa metadata hàng loạt, cảnh báo lưu lượng và tự sửa lỗi feed
+
+## API
+
+**26 route**, base `/api/v1/orgs/:orgId/product-seo` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:storefront` | 9 | `GET /api/v1/public/:storefront/products/:slug` |
+| `audit` | 1 | `GET /api/v1/orgs/:orgId/product-seo/audit` |
+| `brands` | 2 | `POST /api/v1/orgs/:orgId/product-seo/brands` |
+| `bulk-metadata` | 1 | `POST /api/v1/orgs/:orgId/product-seo/bulk-metadata` |
+| `categories` | 2 | `GET /api/v1/orgs/:orgId/product-seo/categories` |
+| `feed-auto-fix` | 1 | `POST /api/v1/orgs/:orgId/product-seo/feed-auto-fix` |
+| `products` | 4 | `POST /api/v1/orgs/:orgId/product-seo/products/:productId/publish` |
+| `storefronts` | 2 | `POST /api/v1/orgs/:orgId/product-seo/storefronts` |
+| `tags` | 1 | `GET /api/v1/orgs/:orgId/product-seo/tags` |
+| `trade-in` | 2 | `PUT /api/v1/orgs/:orgId/product-seo/trade-in/config` |
+| `traffic-alerts` | 1 | `POST /api/v1/orgs/:orgId/product-seo/traffic-alerts` |
+
+<details><summary>Toàn bộ 26 route</summary>
+
+- `POST /api/v1/orgs/:orgId/product-seo/products/:productId/publish`
+- `POST /api/v1/orgs/:orgId/product-seo/products/:productId/unpublish`
+- `PUT /api/v1/orgs/:orgId/product-seo/products/:productId/slug`
+- `GET /api/v1/orgs/:orgId/product-seo/audit`
+- `GET /api/v1/orgs/:orgId/product-seo/products`
+- `GET /api/v1/orgs/:orgId/product-seo/categories`
+- `GET /api/v1/orgs/:orgId/product-seo/tags`
+- `POST /api/v1/orgs/:orgId/product-seo/storefronts`
+- `GET /api/v1/orgs/:orgId/product-seo/storefronts/:slug`
+- `GET /api/v1/orgs/:orgId/product-seo/categories/:categoryId/sitelink-fitness`
+- `POST /api/v1/orgs/:orgId/product-seo/brands`
+- `GET /api/v1/orgs/:orgId/product-seo/brands`
+- `PUT /api/v1/orgs/:orgId/product-seo/trade-in/config`
+- `GET /api/v1/orgs/:orgId/product-seo/trade-in/config`
+- `GET /api/v1/public/:storefront/products/:slug`
 - `GET /api/v1/public/:storefront/categories/:slug`
 - `GET /api/v1/public/:storefront/tags/:slug`
-- `GET /api/v1/public/:storefront/sitemap.xml` and
-  `GET /api/v1/public/:storefront/sitemaps/:fileName` (child files are
-  named `sitemap-products.xml`, `sitemap-products-2.xml`, ...; the
-  `sitemap-:type.xml` shape is served under `sitemaps/` because the
-  router does not support parameters inside a path segment).
+- `GET /api/v1/public/:storefront/brands/:slug`
+- `GET /api/v1/public/:storefront/trade-in`
+- `GET /api/v1/public/:storefront/sitemap.xml`
+- `GET /api/v1/public/:storefront/sitemaps/:fileName`
 - `GET /api/v1/public/:storefront/robots.txt`
 - `GET /api/v1/public/:storefront/feeds/google-merchant.xml`
+- `POST /api/v1/orgs/:orgId/product-seo/bulk-metadata`
+- `POST /api/v1/orgs/:orgId/product-seo/traffic-alerts`
+- `POST /api/v1/orgs/:orgId/product-seo/feed-auto-fix`
 
-## Notion mapping (SEO-01..SEO-10)
+</details>
 
-- **SEO-01 — Published product profile:** tenant + storefront scoped,
-  draft/published, slug, SEO fields (+ optional per-locale overrides),
-  images with alt, brand, gtin/mpn, sku, price, availability, rating.
-- **SEO-02 — Categories:** parent/child tree, breadcrumb builder,
-  ItemList JSON-LD for category pages (subtree listings).
-- **SEO-03 — Tags:** many-to-many via `tagIds`; tag pages index only at
-  ≥ 3 published products, otherwise `noindex,follow`.
-- **SEO-04 — Slug engine:** full Vietnamese diacritic stripping,
-  per-tenant uniqueness with `-2`, `-3` suffixes; renames register a
-  flattened 301 (resolution is always one hop, loops rejected).
-- **SEO-05 — Metadata:** templates with `{name} {brand} {price}
-  {category} {storefront}` vars, absolute canonical from the storefront
-  base URL, robots matrix (published → index, thin tag → noindex,follow,
-  draft → noindex,nofollow).
-- **SEO-06 — JSON-LD:** Product + Offer (price, currency, schema.org
-  availability, condition, brand, gtin/mpn, aggregateRating),
-  BreadcrumbList, ItemList, Organization, WebSite + SearchAction;
-  `validateProductJsonLd` mirrors Google's required Product fields.
-- **SEO-07 — Sitemap & robots:** index + products/categories/tags/pages
-  files, split at `SITEMAP_MAX_URLS = 50000`, `lastmod` from the entity,
-  image extension with alt as title; robots.txt blocks `/api/` and
-  internal pages and ends with the Sitemap line.
-- **SEO-08 — Merchant feed:** RSS 2.0 + `g:` namespace with every
-  required attribute (`g:id`, title, description, link, `g:image_link`,
-  `g:availability`, `g:price` as `123000.00 VND`, `g:condition`,
-  `g:brand`, gtin or mpn); items missing an identifier are reported and
-  skipped, never blocking the feed.
-- **SEO-09 — Hreflang:** locale-prefixed URLs for every locale plus
-  `x-default` at the default locale; per-locale SEO field overrides on
-  the product model.
-- **SEO-10 — SEO audit:** scored report (missing/duplicate titles,
-  broken redirects, missing images/alt, gtin+mpn gaps, empty
-  categories, thin tags) and the `GscMetrics` model + `summarizeGsc`
-  aggregation (model only — no Search Console API call yet).
+## Phụ thuộc
 
-## Implementation checklist (NC01–NC05)
+- Phụ thuộc: [catalog](catalog.md)
+- Module khác phụ thuộc vào module này: [omnichannel](omnichannel.md), [platform-seo](platform-seo.md)
 
-- [x] **SEO-NC01 — Data & API design:** product/category/tag models,
-  storefront registry, slug/redirect contracts, feed + sitemap formats.
-- [x] **SEO-NC02 — Main flow:** publish → public page with metadata +
-  JSON-LD, sitemap, robots.txt and Merchant feed generated from the
-  same records.
-- [x] **SEO-NC03 — Exceptions & recovery:** slug renames keep 301
-  redirects (no chains, no loops), invalid feed items are isolated and
-  reported, thin tags fall back to noindex instead of disappearing.
-- [x] **SEO-NC04 — Tests & evidence:** `tests/contract/product-seo.test.ts`
-  and `tests/contract/product-seo-feeds.test.ts` cover slugify,
-  uniqueness, redirects, JSON-LD validation, breadcrumbs, the tag
-  threshold, sitemap splitting, feed escaping/reporting, audit findings
-  and cross-tenant isolation.
-- [ ] **SEO-NC05 — Pilot release & measurement:** publish the pilot
-  storefront catalog, submit the sitemap in Search Console, connect
-  real `GscMetrics` rows and watch rich-result coverage for two weeks
-  (operational step).
+## Vị trí code & test
 
-## Development
+- Backend: `packages/backend-modules/src/groups/ecommerce/modules/product-seo/`
+- Admin: menu `/modules/product-seo/root` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/product-seo/`, `tests/frontend-api/modules/product-seo/`
 
-```bash
-pnpm test   # includes tests/contract/product-seo*.test.ts
-pnpm build
-```
-
-Seed/config notes: register a storefront per tenant with
-`ProductSeoService.registerStorefront` (slug, tenantId, base URL,
-locales). Stores are in-memory until PostgreSQL implementations land
-behind the same interfaces.
-
-## REST additions (ARCH-22)
-
-The ARCH-22 sweep exposed service capabilities that previously had no
-route; the module surface is now fully REST-covered:
-
-- POST `/api/v1/orgs/:orgId/product-seo/storefronts` — register a storefront for the organization.
-- GET `/api/v1/orgs/:orgId/product-seo/storefronts/:slug` — read one of the organization's storefronts.
+[← Mục lục tài liệu](../index.md)

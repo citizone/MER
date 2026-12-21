@@ -1,0 +1,46 @@
+/*
+ * MER landing bundle — extracted from the Velzon template (template_admin)
+ * for the public apex site (apps/web). This entry mirrors the import order
+ * of the template's own bootstrap.scss + app.scss chains, pruned to the
+ * partials the Velzon landing page (components/landing/LandingPage) uses:
+ * no admin structure, no plugins, no other pages.
+ *
+ * Regenerate the compiled stylesheet with:
+ *   apps/web/scripts/build-landing-css.sh
+ */
+
+// Icons (landing uses Remix Icon only)
+@import 'plugins/icons/remixicon';
+
+// Bootstrap core (same order as template_admin/src/assets/scss/bootstrap.scss)
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'variables';
+@import 'variables-custom';
+@import 'variables-dark';
+@import 'components/utilities';
+@import 'bootstrap/scss/bootstrap';
+
+// Theme CSS variables (default theme, as in app.scss)
+@import 'theme/default';
+
+// Components the landing markup uses (subset of app.scss)
+@import 'components/root';
+@import 'components/reboot';
+@import 'components/type';
+@import 'components/helper';
+@import 'components/avatar';
+@import 'components/accordion';
+@import 'components/buttons';
+@import 'components/badge';
+@import 'components/card';
+@import 'components/nav';
+@import 'components/forms';
+@import 'components/form-control';
+@import 'components/form-check';
+
+// Landing page styles
+@import 'pages/landing';
+
+// MER brand runtime overrides (coffee brown / cream / Be Vietnam Pro)
+@import 'custom';

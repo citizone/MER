@@ -1,60 +1,68 @@
-# modules-industry-packs (ENT)
+# Industry Packs — Gói ngành
 
-**Group:** system · **Notion:** modules-industry-packs · **REST base:** `/api/v1/orgs/:orgId/industry-packs`
+[← Mục lục tài liệu](../index.md) · Nhóm G — Nền tảng hệ thống & tăng trưởng
 
-## Mission
+| Slug | Nhóm | Tier | Gói (package tiers) |
+| --- | --- | --- | --- |
+| `industry-packs` | G — Nền tảng hệ thống & tăng trưởng | extended | growth, business, enterprise |
 
-Turn the generic ERP into a trade-specific starting point in one
-step: an industry pack is a data template — the modules a business of
-that trade typically enables, the default operating settings observed
-in that trade, and the seed datasets that bootstrap its master data.
+## Nhiệm vụ
 
-## Scope
+Biến ERP dùng chung thành điểm khởi đầu theo ngành nghề trong một bước, bằng gói mẫu gồm module khuyến nghị, cài đặt vận hành mặc định và bộ dữ liệu seed.
 
-- **Templates** ship as constants: `retail-electronics` (built from
-  the three benchmarked Vietnamese chains — 30-day exchange window,
-  5.000.000₫ free-shipping threshold, membership tiers at 3/15/50
-  triệu, and seed datasets pointing straight at the repo's
-  `seed-data/` folder), `fnb`, `services` and `manufacturing`.
-  `getPack` validates every recommended module against the module
-  catalog and fails loudly (`PACK_TEMPLATE_INVALID`) if a template
-  ever names a module that does not exist.
-- **Applying a pack** is a registry act, not a mutation spree: the
-  application record freezes the recommended-module list and the
-  settings snapshot, and other modules read their defaults from that
-  record. Nothing here reaches into another module's store.
-  Re-applying the same pack returns the live application; applying
-  it again after another pack intervened supersedes the tenant's
-  previous application of that pack, and packs of different trades
-  may layer.
-- **Compare** answers the onboarding question — module diff
-  (only-in-A / only-in-B / common) plus per-key setting diffs between
-  two packs. **Configuration** merges a tenant's live applications in
-  application order into its effective settings and enabled-module
-  union.
+## Chức năng chính
 
-## Notion scope mapping
+- Danh mục gói ngành có sẵn như bán lẻ điện tử, F&B, dịch vụ và sản xuất
+- Áp dụng gói cho tenant, lưu ảnh chụp cài đặt và danh sách module khuyến nghị; áp lại thay thế bản cũ
+- So sánh hai gói theo module chỉ có ở một bên/phần chung và khác biệt từng cài đặt
+- Xem cấu hình hiệu lực của tenant hợp nhất từ các gói đã áp dụng
+- Bộ khởi đầu (starter kit), xem trước nhập dữ liệu rồi mới ghi nhận (import preview/commit)
+- Gợi ý nâng cấp gói và quản lý tính năng (feature) của gói ngành
 
-- Core scope (ENT cards): pack templates, apply/supersede registry,
-  pack comparison, tenant configuration — 6 REST routes.
-- NC01–NC04: covered by this implementation (data model + API design,
-  main flows, exception handling, contract tests in
-  `tests/contract/industry-packs.test.ts` and
-  `tests/contract/batch4b-integration.test.ts`).
-- NC05 (pilot rollout & measurement): still open — an operations step,
-  not code.
+## API
 
-## Linkage
+**13 route**, base `/api/v1/orgs/:orgId/industry-packs` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
-| Direction | Partner | Mechanism |
-| --- | --- | --- |
-| Validates against | module catalog (CORE-11) | every recommended slug must exist in `MODULE_CATALOG` |
-| References | `seed-data/` | pack seed datasets are the seed files built by ARCH-25/27 |
-| Read by | all modules | tenants' applied settings (exchange window, free-ship threshold, tiers) are defaults other modules consult |
-| Audits to | modules-audit-activity | pack application actions |
+| Nhóm endpoint | Số route | Ví dụ |
+| --- | ---: | --- |
+| `:code` | 2 | `GET /api/v1/orgs/:orgId/industry-packs/:code` |
+| `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/industry-packs` |
+| `applications` | 1 | `GET /api/v1/orgs/:orgId/industry-packs/applications` |
+| `compare` | 1 | `GET /api/v1/orgs/:orgId/industry-packs/compare` |
+| `configuration` | 1 | `GET /api/v1/orgs/:orgId/industry-packs/configuration` |
+| `features` | 2 | `POST /api/v1/orgs/:orgId/industry-packs/features` |
+| `import-preview` | 2 | `POST /api/v1/orgs/:orgId/industry-packs/import-preview` |
+| `starter-kit` | 1 | `POST /api/v1/orgs/:orgId/industry-packs/starter-kit/:code` |
+| `templates` | 1 | `GET /api/v1/orgs/:orgId/industry-packs/templates/:code` |
+| `upgrade-suggestions` | 1 | `POST /api/v1/orgs/:orgId/industry-packs/upgrade-suggestions` |
 
-## Remaining work
+<details><summary>Toàn bộ 13 route</summary>
 
-- Persistent (PostgreSQL) IndustryPacksStore behind the existing interface.
-- Tenant-editable overrides on top of an applied snapshot, with drift reporting against the template.
-- More trades (fashion retail, pharmacy, education) once their seed data exists.
+- `GET /api/v1/orgs/:orgId/industry-packs`
+- `GET /api/v1/orgs/:orgId/industry-packs/compare`
+- `GET /api/v1/orgs/:orgId/industry-packs/applications`
+- `GET /api/v1/orgs/:orgId/industry-packs/configuration`
+- `GET /api/v1/orgs/:orgId/industry-packs/:code`
+- `POST /api/v1/orgs/:orgId/industry-packs/:code/apply`
+- `POST /api/v1/orgs/:orgId/industry-packs/starter-kit/:code`
+- `GET /api/v1/orgs/:orgId/industry-packs/templates/:code`
+- `POST /api/v1/orgs/:orgId/industry-packs/import-preview`
+- `POST /api/v1/orgs/:orgId/industry-packs/import-preview/:previewId/commit`
+- `POST /api/v1/orgs/:orgId/industry-packs/upgrade-suggestions`
+- `POST /api/v1/orgs/:orgId/industry-packs/features`
+- `GET /api/v1/orgs/:orgId/industry-packs/features`
+
+</details>
+
+## Phụ thuộc
+
+- Phụ thuộc: không có
+- Module khác phụ thuộc vào module này: không có
+
+## Vị trí code & test
+
+- Backend: `packages/backend-modules/src/groups/system/modules/industry-packs/`
+- Admin: menu `/modules/industry-packs/industry-packs` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Test: `tests/backend/modules/industry-packs/`, `tests/frontend-api/modules/industry-packs/`
+
+[← Mục lục tài liệu](../index.md)

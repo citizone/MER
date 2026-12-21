@@ -1,0 +1,92 @@
+"use client";
+
+/**
+ * Shared language state for the whole public MER Platform site.
+ * Vietnamese by default; English only when the visitor previously
+ * chose it (same I18N_LANGUAGE storage key as the admin switcher).
+ * UI strings come from the landing dictionary (mer.landing.*);
+ * bilingual content data carries { vi, en } pairs.
+ */
+import React, {
+	createContext,
+	useContext,
+	useEffect,
+	useState,
+	type ReactNode,
+} from "react";
+import {
+	landingText,
+	type LandingKey,
+	type LandingLanguage,
+} from "../landing/locales";
+
+export type { LandingKey, LandingLanguage };
+export type Localized = { vi: string; en: string };
+
+interface LanguageState {
+	language: LandingLanguage;
+	chooseLanguage: (next: LandingLanguage) => void;
+	t: (key: LandingKey, values?: Record<string, unknown>) => string;
+	pick: (value: Localized) => string;
+}
+
+const LanguageContext = createContext<LanguageState | null>(null);
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+	const [language, setLanguage] = useState<LandingLanguage>("vi");
+	useEffect(() => {
+		if (window.localStorage.getItem("I18N_LANGUAGE") === "en") {
+			setLanguage("en");
+		}
+	}, []);
+	useEffect(() => {
+		document.documentElement.lang = language;
+	}, [language]);
+	const value: LanguageState = {
+		language,
+		chooseLanguage: (next) => {
+			setLanguage(next);
+			window.localStorage.setItem("I18N_LANGUAGE", next);
+		},
+		t: (key, values) =>
+			landingText[language][key].replace(
+				/\{\{(\w+)\}\}/g,
+				(_, name: string) => String(values?.[name] ?? ""),
+			),
+		pick: (localized) => localized[language],
+	};
+	return (
+		<LanguageContext.Provider value={value}>
+			{children}
+		</LanguageContext.Provider>
+	);
+}
+
+export function useLanguage(): LanguageState {
+	const state = useContext(LanguageContext);
+	if (!state) throw new Error("useLanguage outside LanguageProvider");
+	return state;
+}
+
+/**
+ * Search normalization per the MER standard: trim, collapse
+ * whitespace, case-fold and strip Vietnamese diacritics (including
+ * d with stroke) so spacing/diacritics never skew results.
+ */
+export function normalizeSearchText(value: string): string {
+	return value
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/\u0111/g, "d")
+		.replace(/\u0110/g, "D")
+		.trim()
+		.replace(/\s+/g, " ")
+		.toLowerCase();
+}
+
+export function matchesSearch(haystack: string, query: string): boolean {
+	const needle = normalizeSearchText(query);
+	if (!needle) return true;
+	const target = normalizeSearchText(haystack);
+	return needle.split(" ").every((word) => target.includes(word));
+}
