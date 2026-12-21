@@ -6738,9 +6738,10 @@ export async function seedExtendedModules(
 				}),
 			);
 			let record = product.record;
-			if (target === "published" && record.status !== "published")
-				record = seo.publishProduct(org, record.id);
-			if (target === "draft" && record.status === "published")
+			// Seed rows are never public listings: even the
+			// "published" specimen stays a draft projection so the
+			// public product-seo sitemap/feed cannot leak seed data.
+			if (record.status === "published")
 				record = seo.unpublishProduct(org, record.id);
 			s.done("product-seo", "products", record, product.created);
 		}
@@ -7722,7 +7723,7 @@ export async function seedExtendedModules(
 					customerId: abandonedCustomer,
 					items: [{ ...line, quantity: 1 }],
 				},
-				{ actorId: ACTOR },
+				{ actorId: ACTOR, channel: "staff" as const },
 			);
 			const foreignActive = items(
 				carts.listCarts(org, { status: "active" }, { page: 1, pageSize: 200 }),
@@ -7767,7 +7768,7 @@ export async function seedExtendedModules(
 					customerId: spec.customerId,
 					items: [{ ...line, quantity }],
 				},
-				{ actorId: ACTOR },
+				{ actorId: ACTOR, channel: "staff" as const },
 			);
 			if (spec.coupon) {
 				const validation = promotions.validateCoupon(org, {
@@ -7779,7 +7780,7 @@ export async function seedExtendedModules(
 					org,
 					cart.id,
 					{ couponCode: validation.code, discountVnd: validation.discountVnd },
-					{ actorId: ACTOR },
+					{ actorId: ACTOR, channel: "staff" as const },
 				);
 				s.tally("commerce-cart", "coupons:applied");
 			}
@@ -7965,7 +7966,7 @@ export async function seedExtendedModules(
 							: await carts.createCart(
 									org,
 									{ customerId: cartCustomer, items: [orderLine] },
-									{ actorId: ACTOR },
+									{ actorId: ACTOR, channel: "staff" as const },
 								);
 					session = await checkout.createSession(
 						org,
@@ -7974,21 +7975,21 @@ export async function seedExtendedModules(
 							cartAccessToken: cart.accessToken,
 							...details,
 						},
-						{ actorId: ACTOR },
+						{ actorId: ACTOR, channel: "staff" as const },
 					);
 					s.done("commerce-cart", "carts", cart, !existingCart, "converted");
 				} else {
 					session = await checkout.createSession(
 						org,
 						{ items: [orderLine], ...details },
-						{ actorId: ACTOR },
+						{ actorId: ACTOR, channel: "staff" as const },
 					);
 				}
 				const placed = await checkout.placeOrder(
 					org,
 					session.id,
 					{ idempotencyKey },
-					{ actorId: ACTOR },
+					{ actorId: ACTOR, channel: "staff" as const },
 				);
 				order = placed.order;
 				placedCreated = !placed.replayed;
@@ -8116,7 +8117,7 @@ export async function seedExtendedModules(
 					},
 					customerNote: `Phiên checkout demo (seed) · ${spec.key}`,
 				},
-				{ actorId: ACTOR },
+				{ actorId: ACTOR, channel: "staff" as const },
 			);
 			if (spec.cancel)
 				session = checkout.cancelSession(org, session.id, {

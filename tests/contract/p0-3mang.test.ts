@@ -316,7 +316,7 @@ test("sitemap slugs: tech from catalog only + classified, empty-safe", async () 
 	const product = await catalog.create(TENANT, {
 		sku: "SM-1",
 		name: "Sản phẩm sitemap",
-		storefront: { publishStatus: "published" },
+		storefront: { publishStatus: "published", categoryIds: ["dien-thoai"] },
 	} as never);
 	await catalog.createVariant(TENANT, product.id, { sku: "SM-1-A", price: 1000 });
 	const posted = platform.publicCreateClassifiedListing(

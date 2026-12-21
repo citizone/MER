@@ -231,8 +231,12 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		// to the seeded demo products (same bootstrap as the owner org).
 		try {
 			const bootstrap = this.catalog.ensureCatalogBootstrap(tenant.id);
+			// Withdraw any public product-seo projection of demo/seed
+			// rows; the demo admin still sees the full catalogue.
+			const reconciled =
+				await this.catalog.reconcileSeoProjections(tenant.id);
 			this.logger.log(
-				`[demo] Catalog taxonomy bootstrap for demo org: ${bootstrap.created} created, ${bootstrap.existing} existing.`,
+				`[demo] Catalog taxonomy bootstrap for demo org: ${bootstrap.created} created, ${bootstrap.existing} existing; SEO projections reconciled over ${reconciled.scanned} products.`,
 			);
 		} catch (error) {
 			this.logger.warn(

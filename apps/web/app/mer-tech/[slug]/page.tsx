@@ -57,7 +57,7 @@ export async function generateMetadata({
 	const { product } = await loadProduct(slug);
 	if (!product) return { robots: { index: false, follow: true } };
 	const category = categoryOf(TECH_CATEGORIES, product.category);
-	return pageMetadata({
+	const metadata = pageMetadata({
 		title: `${product.title} — MER Tech`,
 		description:
 			product.summary ||
@@ -68,6 +68,9 @@ export async function generateMetadata({
 		imageAlt: product.title,
 		tags: product.tags,
 	});
+	return product.seoIndex === false
+		? { ...metadata, robots: { index: false, follow: true } }
+		: metadata;
 }
 
 export default async function MerTechProductPage({

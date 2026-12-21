@@ -383,7 +383,7 @@ test("public catalog dữ liệu lớn: batch variants/stock, không N+1, thời
 	assert.ok(elapsed < 1500, `public catalog took ${elapsed}ms`);
 	const slugs = await products.publicCatalogSlugs(OWNER);
 	assert.equal(slugs.length, total);
-	const taxonomy = products.publicTaxonomy(OWNER);
+	const taxonomy = await products.publicTaxonomy(OWNER);
 	assert.ok(taxonomy.categories.some((row) => row.slug === "dien-thoai"));
 	assert.ok(taxonomy.brands.some((row) => row.slug === "apple"));
 });

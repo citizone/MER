@@ -443,8 +443,10 @@ export interface ComboAvailability {
  * Editorial visibility of the storefront page, independent of the
  * master-data lifecycle (`status` active/closed): a product can be an
  * active catalog record while its page is still a draft. Absent =
- * "published" for records created before STOREFRONT-01 (they were
- * already sellable), new editor saves always write it explicitly.
+ * NOT published on every public surface (fail-closed since the
+ * 2026-12-21 seed leak: seed rows carry no storefront profile and
+ * must never become public listings by default). Publishing is an
+ * explicit admin action; editor saves always write it explicitly.
  */
 export type ProductPublishStatus = "published" | "draft" | "pending"
 

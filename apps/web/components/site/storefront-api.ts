@@ -118,22 +118,132 @@ async function postJson(
 /* MER Tech catalog                                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Defence in depth for the 2026-12-21 seed leak: the backend gate is
+ * authoritative, but the storefront mapping independently refuses
+ * non-Tech / seed-demo rows and strips internal attribute keys, so a
+ * stale or mis-scoped API response can never render demo goods,
+ * costPrice or a raw stockState again.
+ */
+const TECH_CATEGORY_SLUGS = new Set([
+	"mer-tech",
+	"linh-kien",
+	"cpu-vi-xu-ly",
+	"mainboard-bo-mach-chu",
+	"ram-bo-nho",
+	"o-cung-ssd-hdd",
+	"card-do-hoa-vga",
+	"nguon-may-tinh-psu",
+	"vo-case-may-tinh",
+	"tan-nhiet",
+	"man-hinh-may-tinh",
+	"laptop",
+	"laptop-van-phong",
+	"laptop-gaming",
+	"laptop-do-hoa",
+	"pc-may-ban",
+	"pc-gaming",
+	"pc-van-phong",
+	"pc-workstation",
+	"dien-thoai",
+	"dien-thoai-android",
+	"dien-thoai-ios",
+	"may-tinh-bang",
+	"phu-kien",
+	"chuot-ban-phim",
+	"tai-nghe-loa",
+	"sac-cap-du-phong",
+	"op-lung-bao-da",
+]);
+const SEED_SKU = /^(MER-DEMO-|SEED-|MER-REAL-)/i;
+const INTERNAL_ATTRIBUTE_KEYS = new Set([
+	"cost",
+	"costprice",
+	"unitcost",
+	"purchaseprice",
+	"buyprice",
+	"margin",
+	"marginpct",
+	"profit",
+	"stockstate",
+	"stockstatus",
+	"inventorystate",
+	"warehouse",
+	"warehousecode",
+	"bin",
+	"bincode",
+	"zone",
+	"zonecode",
+	"supplier",
+	"supplierid",
+	"suppliername",
+	"demo",
+	"isdemo",
+	"seed",
+	"isseed",
+	"industry",
+	"industryname",
+	"internal",
+	"internalnote",
+	"adminnote",
+	"brand",
+	"category",
+	"tags",
+	"description",
+]);
+function foldedKey(key: string): string {
+	return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function isInternalKey(key: string): boolean {
+	const folded = foldedKey(key);
+	return (
+		INTERNAL_ATTRIBUTE_KEYS.has(folded) ||
+		folded.startsWith("seed") ||
+		folded.startsWith("internal")
+	);
+}
+function publicAttributes(value: unknown): Record<string, string> {
+	const attributes: Record<string, string> = {};
+	if (value && typeof value === "object") {
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (isInternalKey(key)) continue;
+			if (typeof entry === "string" && entry.trim()) {
+				attributes[key] = entry.trim();
+			}
+		}
+	}
+	return attributes;
+}
+function hasSeedFlag(value: unknown): boolean {
+	if (!value || typeof value !== "object") return false;
+	return Object.entries(value as Record<string, unknown>).some(
+		([key, entry]) => {
+			const folded = foldedKey(key);
+			if (folded.startsWith("seed")) return true;
+			return (
+				["demo", "isdemo", "seed", "isseed"].includes(folded) &&
+				["true", "1", "yes"].includes(String(entry).trim().toLowerCase())
+			);
+		},
+	);
+}
+
 function toTechVariant(raw: unknown): TechVariant | null {
 	if (!raw || typeof raw !== "object") return null;
 	const row = raw as Record<string, unknown>;
 	const sku = text(row.sku);
 	const priceVnd = price(row.priceVnd);
 	if (!sku || priceVnd === null) return null;
-	const attributes: Record<string, string> = {};
-	if (row.attributes && typeof row.attributes === "object") {
-		for (const [key, value] of Object.entries(
-			row.attributes as Record<string, unknown>,
-		)) {
-			if (typeof value === "string" && value.trim()) {
-				attributes[key] = value.trim();
-			}
-		}
-	}
+	if (SEED_SKU.test(sku) || hasSeedFlag(row.attributes)) return null;
+	const rawState =
+		row.attributes && typeof row.attributes === "object"
+			? text((row.attributes as Record<string, unknown>).stockState)
+					.toLowerCase()
+			: "";
+	if (rawState === "expired" || rawState === "damaged") return null;
+	const attributes = publicAttributes(row.attributes);
 	return {
 		id: text(row.id) || sku,
 		sku,
@@ -165,6 +275,14 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 	const slug = text(row.slug).toLowerCase();
 	const title = text(row.name);
 	if (!slug || !title) return null;
+	if (
+		SEED_SKU.test(text(row.sku)) ||
+		/^\[demo\]/i.test(title) ||
+		/\(seed\)\s*$/i.test(title) ||
+		hasSeedFlag(row.attributes)
+	) {
+		return null;
+	}
 	const variants = (Array.isArray(row.variants) ? row.variants : [])
 		.map(toTechVariant)
 		.filter((variant): variant is TechVariant => variant !== null);
@@ -192,16 +310,22 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 		typeof row.warrantyMonths === "number" && row.warrantyMonths > 0
 			? row.warrantyMonths
 			: 0;
-	const attributes: Record<string, string> = {};
-	if (row.attributes && typeof row.attributes === "object") {
-		for (const [key, value] of Object.entries(
-			row.attributes as Record<string, unknown>,
-		)) {
-			if (typeof value === "string" && value.trim()) {
-				attributes[key] = value.trim();
-			}
-		}
-	}
+	const attributes = publicAttributes(row.attributes);
+	// Must actually belong to the MER Tech tree (direct slug, ancestor
+	// slug from the backend, or canonical category id) and carry a
+	// sellable priced variant — anything else is not a Tech listing.
+	const categoryRefs = [
+		text(row.categorySlug),
+		...categorySlugs,
+		text(row.categoryId),
+		...categoryIds,
+	].map((ref) => ref.trim().toLowerCase());
+	if (!categoryRefs.some((ref) => TECH_CATEGORY_SLUGS.has(ref))) return null;
+	if (variants.length === 0 || price(row.priceVnd) === null) return null;
+	const seo =
+		row.seo && typeof row.seo === "object"
+			? (row.seo as Record<string, unknown>)
+			: {};
 	return {
 		slug,
 		locale: "vi",
@@ -218,9 +342,12 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 		).toLowerCase(),
 		priceVnd: price(row.priceVnd),
 		coverImageUrl: coverUrl(row.featuredImage),
-		tags: slugList(row.tagNames).length
+		tags: (slugList(row.tagNames).length
 			? slugList(row.tagNames)
-			: slugList(row.tags),
+			: slugList(row.tags)
+		).filter(
+			(tag) => !["demo-nganh-hang", "demo", "seed"].includes(tag.toLowerCase()),
+		),
 		featured: row.isFeatured === true,
 		brand: text(row.brandName),
 		brandSlug: text(row.brandSlug).toLowerCase() || undefined,
@@ -264,6 +391,7 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 			.map(coverUrl)
 			.filter(Boolean),
 		attributes,
+		seoIndex: seo.index === false ? false : undefined,
 	};
 }
 

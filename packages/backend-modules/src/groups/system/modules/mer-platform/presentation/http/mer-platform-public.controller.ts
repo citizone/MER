@@ -177,7 +177,7 @@ export class MerPlatformPublicController {
 		@Req() req: PublicRequest,
 	) {
 		return {
-			data: this.platform.publicCatalogTaxonomy(siteKey, {
+			data: await this.platform.publicCatalogTaxonomy(siteKey, {
 				ip: this.ip(req),
 			}),
 		};

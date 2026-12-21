@@ -26,6 +26,12 @@ import { ApiError } from "@mer/backend-platform";
  * it (admin/manual orders, and the cart where it is flagged
  * `priceSource: "manual"`); public checkout refuses it with
  * PRICE_NOT_VERIFIED instead of selling at a client-invented price.
+ *
+ * Public channel (`channel: "public"`, cart/checkout/public orders)
+ * additionally refuses every catalog line that is not explicitly
+ * published + sellable (seed/demo, draft, expired/damaged, unpriced)
+ * even when a stale storefront projection still carries a price.
+ * Staff/manual orders keep operating on the admin catalogue.
  */
 
 export type PriceSource = "catalog" | "storefront" | "flash-sale" | "manual";
@@ -54,7 +60,7 @@ export interface CommercePriceAuthority {
 	resolveItemPrice(
 		tenantId: string,
 		item: PricedItemInput,
-		options: { allowManual: boolean },
+		options: { allowManual: boolean; channel?: "public" | "staff" },
 	): Promise<ResolvedItemPrice>;
 }
 
@@ -98,6 +104,12 @@ export interface PriceCatalogLookup {
 		  }
 		| undefined
 	>;
+	/**
+	 * Public sellability (explicit publish + not seed/demo + sellable
+	 * variant). Optional for narrow test doubles; production wiring
+	 * passes ManageProducts, which implements it.
+	 */
+	isPubliclySellableSku?(tenantId: string, sku: string): Promise<boolean>;
 }
 
 /** Narrow published-storefront slice (InMemoryPublishedProductStore). */
@@ -170,7 +182,7 @@ export class CatalogPriceAuthority implements CommercePriceAuthority {
 	async resolveItemPrice(
 		tenantId: string,
 		item: PricedItemInput,
-		options: { allowManual: boolean },
+		options: { allowManual: boolean; channel?: "public" | "staff" },
 	): Promise<ResolvedItemPrice> {
 		const tenant = tenantId.trim().toLowerCase();
 		const sku = normSku(item.sku);
@@ -192,6 +204,25 @@ export class CatalogPriceAuthority implements CommercePriceAuthority {
 			base = await this.fromCatalog(tenant, item, sku, (known) => {
 				catalogProductKnown = known;
 			});
+		}
+		if (options.channel === "public") {
+			// Seed/demo SKUs are never public merchandise, whatever a
+			// stale projection or manual cart line claims.
+			if (/^(MER-DEMO-|SEED-|MER-REAL-)/i.test(sku)) {
+				throw notSellable(item, `SKU ${sku} is not a public listing`);
+			}
+			// A catalog-known line must pass the public gate; this also
+			// blocks the storefront fallback for a bare seed product.
+			if (
+				(base?.source === "catalog" || catalogProductKnown) &&
+				this.deps.catalog?.isPubliclySellableSku &&
+				!(await this.deps.catalog.isPubliclySellableSku(tenant, sku))
+			) {
+				throw notSellable(
+					item,
+					`SKU ${sku} is not published for public sale`,
+				);
+			}
 		}
 		if (!base && this.deps.published) {
 			base = this.fromStorefront(tenant, item, sku);

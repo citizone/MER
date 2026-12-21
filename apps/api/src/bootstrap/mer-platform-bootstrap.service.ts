@@ -160,8 +160,15 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 				updated?: string[];
 				conflicts?: unknown[];
 			};
+			// Public-gate reconciliation: unpublish any product-seo
+			// projection that does not pass the explicit-publish +
+			// not-seed/demo gate (seeder-published demo rows, legacy
+			// absent-means-published projections). Catalog/admin data
+			// is untouched; only the public projection is withdrawn.
+			const reconciled =
+				await this.catalog.reconcileSeoProjections(org.id);
 			this.logger.log(
-				`[catalog] Owner org ${org.slug} taxonomy bootstrap: ${bootstrap.created} created, ${bootstrap.existing} existing; tech-product migration: ${migration.legacyCount ?? 0} legacy, ${migration.created?.length ?? 0} created, ${migration.updated?.length ?? 0} updated, ${migration.conflicts?.length ?? 0} conflicts.`,
+				`[catalog] Owner org ${org.slug} taxonomy bootstrap: ${bootstrap.created} created, ${bootstrap.existing} existing; tech-product migration: ${migration.legacyCount ?? 0} legacy, ${migration.created?.length ?? 0} created, ${migration.updated?.length ?? 0} updated, ${migration.conflicts?.length ?? 0} conflicts; SEO projections reconciled over ${reconciled.scanned} products.`,
 			);
 		} catch (error) {
 			this.logger.error(
@@ -172,7 +179,26 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 
 	private async ensure(): Promise<void> {
 		const org = this.resolveOwnerOrg();
-		if (!org) return;
+		if (!org) {
+			// Fail closed: if the reserved demo org holds the public
+			// site key and no owner org can be resolved, unpublish it
+			// rather than serving demo catalogue/content publicly.
+			const demoSlug =
+				process.env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() || "mer-demo";
+			const demo = this.tenants
+				.listTenants()
+				.find((tenant) => tenant.slug === demoSlug);
+			const holder = this.platform.siteKeyOwner(SITE_KEY);
+			if (demo && holder?.toLowerCase() === demo.id.toLowerCase()) {
+				this.platform.unpublishSettings(demo.id, {
+					actorId: "mer-platform-bootstrap",
+				});
+				this.logger.error(
+					`[mer-platform] Public site "${SITE_KEY}" was claimed by the demo org and no owner org is configured; unpublished it instead of serving demo data. Set MER_PLATFORM_OWNER_ORG_ID and restart.`,
+				);
+			}
+			return;
+		}
 		const owner = this.platform.siteKeyOwner(SITE_KEY);
 		if (owner && owner.toLowerCase() !== org.id.toLowerCase()) {
 			const moved = this.platform.transferSiteKey(SITE_KEY, org.id, {

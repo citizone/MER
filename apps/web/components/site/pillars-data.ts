@@ -274,6 +274,8 @@ export interface TechProduct extends PillarItemBase {
 	upSellSlugs?: string[];
 	crossSellSlugs?: string[];
 	rating?: { average: number | null; count: number };
+	/** Admin SEO index flag; false = page must be noindex. */
+	seoIndex?: boolean;
 }
 
 export interface FoodItem extends PillarItemBase {

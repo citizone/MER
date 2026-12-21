@@ -126,7 +126,11 @@ export interface SeedSeoPort {
 		tenantId: string,
 		filter?: { status?: string },
 		pageInput?: { page?: unknown; pageSize?: unknown },
-	): { items: { catalogProductId: string }[]; totalPages: number };
+	): {
+		items: { id: string; catalogProductId: string; status?: string }[];
+		totalPages: number;
+	};
+	unpublishProduct(tenantId: string, productId: string): unknown;
 	createPublishedProduct(
 		tenantId: string,
 		input: {
@@ -1605,21 +1609,28 @@ async function seedRichDataset(
 		`created=${summary.created.richProducts ?? 0} products/${summary.created.richVariants ?? 0} variants, skipped=${summary.skipped.richProducts ?? 0}/${summary.skipped.richVariants ?? 0}`,
 	);
 	log.start("rich published/bin assignments");
-	// Published storefront projection (SEO) for every rich product.
+	// Storefront SEO projection for every rich product — created as a
+	// DRAFT (immediately unpublished): seed/demo rows must never be
+	// public listings (2026-12-21 leak). The admin still sees the
+	// projection rows; only an explicit catalog publish may go live.
 	if (services.seo) {
-		const publishedIds = new Set(
+		const existingByCatalogId = new Map(
 			paginateAll((page) =>
 				services.seo!.listPublishedProducts(orgId, {}, { page, pageSize: 200 }),
-			).map((product) => product.catalogProductId),
+			).map((product) => [product.catalogProductId, product]),
 		);
 		for (const product of dataset.products) {
 			const productId = productIdBySku.get(product.sku);
 			if (!productId) continue;
-			if (publishedIds.has(productId)) {
+			const existing = existingByCatalogId.get(productId);
+			if (existing) {
+				if (existing.status === "published") {
+					services.seo.unpublishProduct(orgId, existing.id);
+				}
 				tally(summary, "skipped", "richPublishedProducts");
 				continue;
 			}
-			services.seo.createPublishedProduct(orgId, {
+			const createdProjection = services.seo.createPublishedProduct(orgId, {
 				catalogProductId: productId,
 				slug: product.sku.toLowerCase(),
 				name: product.name,
@@ -1640,6 +1651,7 @@ async function seedRichDataset(
 					.map((tag) => seoTagIdBySlug.get(tag))
 					.filter((id): id is string => id !== undefined),
 			});
+			services.seo.unpublishProduct(orgId, createdProjection.id);
 			tally(summary, "created", "richPublishedProducts");
 		}
 	}

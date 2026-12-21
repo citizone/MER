@@ -232,6 +232,17 @@ export class FakeDatabase {
 		) {
 			return false;
 		}
+		// Public gate: explicit publishStatus only (absent = unpublished).
+		const explicitPublish = where.match(
+			/(?<!COALESCE\()storefront->>'publishStatus' = \$(\d+)/,
+		);
+		if (
+			explicitPublish &&
+			String(storefront.publishStatus ?? "") !==
+				String(params[Number(explicitPublish[1]) - 1])
+		) {
+			return false;
+		}
 		const featured = where.match(/isFeatured'\)::boolean, false\) = \$(\d+)/);
 		if (
 			featured &&

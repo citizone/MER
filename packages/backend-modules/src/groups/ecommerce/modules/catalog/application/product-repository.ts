@@ -33,6 +33,13 @@ export interface ProductListFilter {
 	labelRefs?: string[]
 	condition?: ProductCondition
 	publishStatus?: ProductPublishStatus
+	/**
+	 * Public-surface filter: only an EXPLICIT publishStatus matches.
+	 * Absent publishStatus (every seed/legacy row) is unpublished
+	 * publicly, even though the admin list filter above keeps its
+	 * historical absent-means-published reading for staff.
+	 */
+	explicitPublishStatus?: ProductPublishStatus
 	featured?: boolean
 }
 

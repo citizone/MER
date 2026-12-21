@@ -70,6 +70,12 @@ export interface CommerceCheckoutServiceDeps {
 export interface CallOptions {
 	actorId?: string;
 	correlationId?: string;
+	/**
+	 * Internal staff/seed flow only (never set by public controllers):
+	 * prices lines from the admin catalogue, including seed/demo rows
+	 * that public shoppers must never buy.
+	 */
+	channel?: "public" | "staff";
 }
 
 export interface CheckoutItemInput {
@@ -239,13 +245,14 @@ export class CommerceCheckoutService {
 	private async resolvePrices(
 		tenant: string,
 		items: CheckoutItem[],
+		channel: "public" | "staff" = "public",
 	): Promise<void> {
 		if (!this.deps.priceAuthority) return;
 		for (const item of items) {
 			const resolved = await this.deps.priceAuthority.resolveItemPrice(
 				tenant,
 				item,
-				{ allowManual: false },
+				{ allowManual: channel === "staff", channel },
 			);
 			applyResolvedPrice(item, resolved);
 			item.lineTotalVnd = item.unitPriceVnd * item.quantity;
@@ -316,7 +323,7 @@ export class CommerceCheckoutService {
 		// Reprice before the session exists: a forged cart/buy-now price
 		// is corrected (or the unverifiable line refused) up front, so
 		// the shopper sees the real total before placing the order.
-		await this.resolvePrices(tenant, items!);
+		await this.resolvePrices(tenant, items!, options.channel ?? "public");
 
 		const now = this.now();
 		const session: CheckoutSession = {
@@ -622,7 +629,7 @@ export class CommerceCheckoutService {
 		// prices may have moved since the session was created, and a
 		// manual/unverifiable line is refused here even if it entered
 		// through the cart.
-		await this.resolvePrices(tenant, session.items);
+		await this.resolvePrices(tenant, session.items, options.channel ?? "public");
 		// Another placement may have completed while prices resolved.
 		if (session.status !== "open") {
 			if (session.status === "placed" && session.orderId) {
@@ -670,7 +677,11 @@ export class CommerceCheckoutService {
 				checkoutSessionId: session.id,
 				idempotencyKey: idempotencyKey!,
 			},
-			options,
+			{
+				actorId: options.actorId,
+				correlationId: options.correlationId,
+				allowManualPrice: options.channel === "staff",
+			},
 		);
 
 		// Post-order steps, rolled back as a unit on failure: flash

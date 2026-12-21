@@ -508,7 +508,15 @@ test("http: guest cart -> checkout -> order, admin dashboard guarded", async () 
 	const ownerActor = await api.createActor(orgId, "owner");
 	const productRes = await api.request("POST", `/orgs/${orgId}/products`, {
 		token: ownerActor.token,
-		body: { sku: "MOU-01", name: "Chuột không dây" },
+		body: {
+			sku: "MOU-01",
+			name: "Chuột không dây",
+			categoryId: "phu-kien",
+			storefront: {
+				publishStatus: "published",
+				categoryIds: ["phu-kien"],
+			},
+		},
 	});
 	assert.equal(productRes.status, 201, JSON.stringify(productRes.body));
 	const variantRes = await api.request(

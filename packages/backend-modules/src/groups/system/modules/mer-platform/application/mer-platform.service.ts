@@ -104,7 +104,7 @@ export interface MerPlatformCatalogPort {
 	publicCatalogSlugs(
 		tenantId: string,
 	): Promise<{ slug: string; updatedAt?: number }[]>;
-	publicTaxonomy(tenantId: string): unknown;
+	publicTaxonomy(tenantId: string): Promise<unknown>;
 }
 
 export interface MerPlatformClassifiedsPort {
@@ -132,6 +132,19 @@ export interface MerPlatformOrdersPort {
 export interface MerPlatformServiceDeps {
 	crm?: MerPlatformCrmPort;
 	catalog?: MerPlatformCatalogPort;
+	/**
+	 * Public-catalog tenant policy (2026-12-21 seed leak): the MER
+	 * Tech catalog may only ever serve the owner organisation.
+	 * `blockedTenantIds` (the reserved demo org) and, when configured,
+	 * any tenant outside `allowedTenantIds` (the owner org) get an
+	 * empty catalog / 404 detail / no sitemap tech slugs, even if
+	 * that tenant somehow holds the published site key. The bootstrap
+	 * also transfers the key to the owner; this is defence in depth.
+	 */
+	publicCatalogTenantPolicy?: {
+		blockedTenantIds?: readonly string[];
+		allowedTenantIds?: readonly string[];
+	};
 	classifieds?: MerPlatformClassifiedsPort;
 	orders?: MerPlatformOrdersPort;
 	audit?: AuditStore;
@@ -2037,7 +2050,28 @@ export class MerPlatformService {
 		return port;
 	}
 
-	/** MER Tech public catalog list (published/active only). */
+	/** True when the tenant may serve the public MER Tech catalog. */
+	private publicCatalogTenantAllowed(tenant: string): boolean {
+		const policy = this.deps.publicCatalogTenantPolicy;
+		if (!policy) return true;
+		const normalized = tenant.trim().toLowerCase();
+		if (
+			(policy.blockedTenantIds ?? []).some(
+				(id) => id.trim().toLowerCase() === normalized,
+			)
+		) {
+			return false;
+		}
+		const allowed = (policy.allowedTenantIds ?? []).filter(
+			(id) => id.trim() !== "",
+		);
+		return (
+			allowed.length === 0 ||
+			allowed.some((id) => id.trim().toLowerCase() === normalized)
+		);
+	}
+
+	/** MER Tech public catalog list (owner org, gate-passing only). */
 	async publicCatalog(
 		siteKey: string,
 		query: Record<string, unknown>,
@@ -2045,6 +2079,9 @@ export class MerPlatformService {
 	): Promise<unknown> {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		if (!this.publicCatalogTenantAllowed(tenant)) {
+			return { items: [], total: 0, page: 1, pageSize: 0, totalPages: 0 };
+		}
 		return this.requirePort(this.deps.catalog, "catalog").publicCatalogList(
 			tenant,
 			query ?? {},
@@ -2058,6 +2095,11 @@ export class MerPlatformService {
 	): Promise<unknown> {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		if (!this.publicCatalogTenantAllowed(tenant)) {
+			throw new ApiError("PRODUCT_NOT_FOUND", "Product not found", 404, {
+				slug,
+			});
+		}
 		return this.requirePort(this.deps.catalog, "catalog").publicCatalogDetail(
 			tenant,
 			slug,
@@ -2065,12 +2107,21 @@ export class MerPlatformService {
 	}
 
 	/** Public catalog taxonomy tree for MER Tech filters/breadcrumbs. */
-	publicCatalogTaxonomy(
+	async publicCatalogTaxonomy(
 		siteKey: string,
 		meta: { ip?: string } = {},
-	): unknown {
+	): Promise<unknown> {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		this.assertPublicRateLimit(tenant, meta.ip ?? "unknown", "catalog", 240);
+		if (!this.publicCatalogTenantAllowed(tenant)) {
+			return {
+				categories: [],
+				brands: [],
+				tags: [],
+				collections: [],
+				labels: [],
+			};
+		}
 		return this.requirePort(this.deps.catalog, "catalog").publicTaxonomy(tenant);
 	}
 
@@ -2330,7 +2381,10 @@ export class MerPlatformService {
 		// both created duplicate/dead permalinks). One lightweight
 		// slug query — no variants/stock, no page-by-page catalog scan.
 		const tech = new Map<string, number | undefined>();
-		if (this.deps.catalog?.publicCatalogSlugs) {
+		if (
+			this.deps.catalog?.publicCatalogSlugs &&
+			this.publicCatalogTenantAllowed(tenant)
+		) {
 			try {
 				for (const row of await this.deps.catalog.publicCatalogSlugs(tenant)) {
 					tech.set(row.slug, row.updatedAt);

@@ -276,6 +276,14 @@ export function productRepository(
 					`COALESCE(storefront->>'publishStatus', 'published') = $${params.length}`,
 				)
 			}
+			if (filter.explicitPublishStatus) {
+				// Public gate: no COALESCE — absent means unpublished,
+				// so seed rows never reach the public catalog query.
+				params.push(filter.explicitPublishStatus)
+				clauses.push(
+					`storefront->>'publishStatus' = $${params.length}`,
+				)
+			}
 			if (filter.featured !== undefined) {
 				params.push(filter.featured)
 				clauses.push(

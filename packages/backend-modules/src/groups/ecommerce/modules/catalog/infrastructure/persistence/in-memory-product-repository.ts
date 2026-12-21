@@ -99,6 +99,12 @@ export class InMemoryProductRepository implements ProductRepository {
 			)
 			.filter(
 				(record) =>
+					filter.explicitPublishStatus === undefined ||
+					record.storefront?.publishStatus ===
+						filter.explicitPublishStatus,
+			)
+			.filter(
+				(record) =>
 					filter.featured === undefined ||
 					(record.storefront?.isFeatured === true) === filter.featured,
 			)

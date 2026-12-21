@@ -79,6 +79,13 @@ import type {
 	ProductReviewInput,
 	TaxonomyItemInput,
 } from "./product-storefront"
+import {
+	isExplicitlyPublished,
+	isMerTechCategory,
+	isMerTechPublicProduct,
+	isPublicVariant,
+	sanitizePublicAttributes,
+} from "./public-catalog-policy"
 
 /** GAP-01: optional master-data fields accepted on product create/update. */
 export interface ProductMasterDataInput {
@@ -685,6 +692,39 @@ export class ManageProducts {
 		return undefined
 	}
 
+	/** Category registry of one tenant keyed by slug (public gate). */
+	private categoryBySlugMap(
+		tenant: string,
+	): Map<string, ProductTaxonomyItem> {
+		const map = new Map<string, ProductTaxonomyItem>()
+		for (const item of this.taxonomyItems.values()) {
+			if (item.tenantId === tenant && item.kind === "categories") {
+				map.set(item.slug, item)
+			}
+		}
+		return map
+	}
+
+	/**
+	 * MER Tech public gate (see public-catalog-policy): explicitly
+	 * published + Tech category + not seed/demo. Variant sellability
+	 * is checked where variants are loaded.
+	 */
+	private isPublicTechProduct(
+		tenant: string,
+		product: ProductRecord,
+		bySlug?: ReadonlyMap<string, ProductTaxonomyItem>,
+	): boolean {
+		const categories = bySlug ?? this.categoryBySlugMap(tenant)
+		return isMerTechPublicProduct(
+			product,
+			(ref) =>
+				this.findTaxonomyBySlug(tenant, "categories", ref) ??
+				this.findTaxonomyById(tenant, ref),
+			categories,
+		)
+	}
+
 	private putTaxonomyItem(item: ProductTaxonomyItem): ProductTaxonomyItem {
 		this.taxonomyItems.set(
 			this.taxonomyKey(item.tenantId, item.kind, item.slug),
@@ -1267,7 +1307,10 @@ export class ManageProducts {
 						? (this.findTaxonomyBySlug(tenant, "brands", row.brandId)
 								?.slug ?? row.brandId)
 						: undefined,
-					publishStatus: row.storefront?.publishStatus ?? "published",
+					// Absent publishStatus = not published publicly (seed/
+				// legacy rows); the admin badge must say so truthfully
+				// instead of claiming "published" (2026-12-21 leak).
+				publishStatus: row.storefront?.publishStatus ?? "draft",
 				}
 			})
 		}
@@ -2113,7 +2156,7 @@ export class ManageProducts {
 		)
 		const skus = products.flatMap((product) =>
 			(variantsByProduct.get(product.id) ?? [])
-				.filter((variant) => variant.status === "active")
+				.filter((variant) => isPublicVariant(variant))
 				.map((variant) => variant.sku),
 		)
 		const stock = await this.stockQuantities(tenantId, skus)
@@ -2133,10 +2176,12 @@ export class ManageProducts {
 					compareAtPrice: variant.compareAtPrice,
 					condition: variant.condition ?? product.condition ?? "new",
 					grading: variant.grading ?? product.grading,
-					attributes: {
+					// Read API (incl. read-only viewer/demo roles):
+					// never expose cost/stockState/seed internals.
+					attributes: sanitizePublicAttributes({
 						...(product.attributeValues ?? {}),
 						...variant.attributes,
-					},
+					}),
 					availableQuantity: stock.has(variant.sku)
 						? (stock.get(variant.sku) ?? null)
 						: null,
@@ -2275,11 +2320,14 @@ export class ManageProducts {
 	// ── P0-3MANG: public catalog (MER Tech storefront, read-only) ──
 
 	/**
-	 * Public product list for one tenant: active products whose
-	 * storefront page is published (absent publishStatus = published
-	 * for pre-STOREFRONT-01 records, per the domain rule; draft and
-	 * pending never leak). Price/stock come from active variants and
-	 * the wired inventory lookup; unknown stock stays null.
+	 * Public MER Tech product list for one tenant. Fail-closed gate
+	 * (public-catalog-policy): active + EXPLICITLY published + MER
+	 * Tech category + not seed/demo + a priced sellable variant.
+	 * Absent publishStatus is unpublished — seed rows created without
+	 * a storefront profile can never become public listings again
+	 * (2026-12-21: 428 seeded grocery/fashion/F&B rows on /mer-tech).
+	 * Price/stock come from sellable variants and the wired inventory
+	 * lookup; unknown stock stays null, internal fields never leave.
 	 */
 	async publicCatalogList(
 		tenantId: string,
@@ -2298,7 +2346,12 @@ export class ManageProducts {
 		)
 	}
 
-	/** Public detail by permalink slug; unpublished/closed is a 404. */
+	/**
+	 * Public detail by permalink slug. Anything outside the public
+	 * gate (draft/pending/archived, seed/demo, non-Tech category, no
+	 * sellable variant) is the same 404 as a missing product, so old
+	 * demo URLs die cleanly instead of rendering fake listings.
+	 */
 	async publicCatalogDetail(
 		tenantId: string,
 		slug: string,
@@ -2309,7 +2362,7 @@ export class ManageProducts {
 				slug: wanted,
 			})
 		}
-		this.ensureBootstrapped(tenantId)
+		const tenant = this.ensureBootstrapped(tenantId)
 		// Direct slug lookup (indexed), never a whole-catalog scan.
 		let product = await this.findProductBySlug(tenantId, wanted)
 		if (!product) {
@@ -2323,34 +2376,54 @@ export class ManageProducts {
 				product = bySku
 			}
 		}
-		const publishStatus = product?.storefront?.publishStatus
-		if (
-			!product ||
-			product.status !== "active" ||
-			(publishStatus !== undefined && publishStatus !== "published")
-		) {
+		if (!product || !this.isPublicTechProduct(tenant, product)) {
 			throw new ApiError("PRODUCT_NOT_FOUND", "Product not found", 404, {
 				slug: wanted,
 			})
 		}
 		const [view] = await this.publicCatalogViews(tenantId, [product])
-		return view!
+		if (!view) {
+			throw new ApiError("PRODUCT_NOT_FOUND", "Product not found", 404, {
+				slug: wanted,
+			})
+		}
+		return view
 	}
 
-	/** Sitemap slugs only: no variants/stock, DB-filtered paging. */
+	/**
+	 * Sitemap slugs: exactly the products the public detail would
+	 * serve (same gate, incl. a sellable variant and seo.index), so
+	 * the sitemap never advertises a demo/dead URL. DB-filtered
+	 * paging + one batch variant load per page — no N+1 at seed
+	 * volume.
+	 */
 	async publicCatalogSlugs(
 		tenantId: string,
 	): Promise<{ slug: string; updatedAt?: number }[]> {
-		this.ensureBootstrapped(tenantId)
+		const tenant = this.ensureBootstrapped(tenantId)
+		const bySlug = this.categoryBySlugMap(tenant)
 		const rows: { slug: string; updatedAt?: number }[] = []
 		let page = 1
 		for (;;) {
 			const result = await this.products.list(
 				tenantId,
-				{ status: "active", publishStatus: "published" },
+				{ status: "active", explicitPublishStatus: "published" },
 				{ page, pageSize: 200 },
 			)
-			for (const product of result.items) {
+			const eligible = result.items.filter(
+				(product) =>
+					this.isPublicTechProduct(tenant, product, bySlug) &&
+					product.storefront?.seo?.index !== false,
+			)
+			const variantsByProduct = await this.variantsForProducts(
+				tenantId,
+				eligible.map((product) => product.id),
+			)
+			for (const product of eligible) {
+				const sellable = (variantsByProduct.get(product.id) ?? []).some(
+					(variant) => isPublicVariant(variant),
+				)
+				if (!sellable) continue
 				const slug =
 					product.slug ??
 					(slugifyProductName(product.name) || product.sku.toLowerCase())
@@ -2363,21 +2436,54 @@ export class ManageProducts {
 		return rows.sort((a, b) => a.slug.localeCompare(b.slug))
 	}
 
-	/** Public taxonomy (category tree / brands / tags) for storefront filters. */
-	publicTaxonomy(tenantId: string): {
+	/**
+	 * Public taxonomy for MER Tech filters: the Tech category tree
+	 * only, and brands/tags/collections/labels actually used by
+	 * gate-passing products — seed industries and their brands never
+	 * surface as storefront filters.
+	 */
+	async publicTaxonomy(tenantId: string): Promise<{
 		categories: ProductTaxonomyItem[]
 		brands: ProductTaxonomyItem[]
 		tags: ProductTaxonomyItem[]
 		collections: ProductTaxonomyItem[]
 		labels: ProductTaxonomyItem[]
-	} {
-		this.ensureBootstrapped(tenantId)
+	}> {
+		const tenant = this.ensureBootstrapped(tenantId)
+		const bySlug = this.categoryBySlugMap(tenant)
+		const categories = this.listTaxonomyItems(tenantId, "categories").filter(
+			(item) => isMerTechCategory(item, bySlug),
+		)
+		const views = await this.collectPublicCatalog(tenantId, {
+			inStock: false,
+			sort: "newest",
+		})
+		const usedBrands = new Set(
+			views.flatMap((view) =>
+				[view.brandSlug, view.brandId].filter(
+					(value): value is string => value !== undefined,
+				),
+			),
+		)
+		const usedTags = new Set(views.flatMap((view) => view.tags))
+		const usedCollections = new Set(
+			views.flatMap((view) => view.collectionSlugs),
+		)
+		const usedLabels = new Set(views.flatMap((view) => view.labelSlugs))
 		return {
-			categories: this.listTaxonomyItems(tenantId, "categories"),
-			brands: this.listTaxonomyItems(tenantId, "brands"),
-			tags: this.listTaxonomyItems(tenantId, "tags"),
-			collections: this.listTaxonomyItems(tenantId, "collections"),
-			labels: this.listTaxonomyItems(tenantId, "labels"),
+			categories,
+			brands: this.listTaxonomyItems(tenantId, "brands").filter((item) =>
+				usedBrands.has(item.slug),
+			),
+			tags: this.listTaxonomyItems(tenantId, "tags").filter((item) =>
+				usedTags.has(item.slug),
+			),
+			collections: this.listTaxonomyItems(tenantId, "collections").filter(
+				(item) => usedCollections.has(item.slug),
+			),
+			labels: this.listTaxonomyItems(tenantId, "labels").filter((item) =>
+				usedLabels.has(item.slug),
+			),
 		}
 	}
 
@@ -2454,7 +2560,9 @@ export class ManageProducts {
 		// over the already-filtered set with batch variant/stock loads.
 		const filter: ProductListFilter = {
 			status: "active",
-			publishStatus: "published",
+			// Explicit publish only: the SQL filter already drops every
+			// seed/legacy row (no storefront profile) before paging.
+			explicitPublishStatus: "published",
 			search: parsed.q,
 			condition: parsed.condition,
 		}
@@ -2495,7 +2603,13 @@ export class ManageProducts {
 			if (result.items.length === 0 || page >= result.totalPages) break
 			page += 1
 		}
-		return this.publicCatalogViews(tenantId, products)
+		// Tech-category + seed/demo gate before any variant/stock load,
+		// so a tenant full of seeded rows costs no variant queries.
+		const bySlug = this.categoryBySlugMap(tenant)
+		const eligible = products.filter((product) =>
+			this.isPublicTechProduct(tenant, product, bySlug),
+		)
+		return this.publicCatalogViews(tenantId, eligible)
 	}
 
 	private async publicCatalogViews(
@@ -2524,6 +2638,9 @@ export class ManageProducts {
 				linkedIds.add(id)
 			}
 		}
+		// Related/up-sell/cross-sell may only point at products that
+		// pass the same public gate — never a demo/draft slug.
+		const bySlug = this.categoryBySlugMap(tenant)
 		const slugById = new Map<string, string>()
 		for (const product of products) {
 			if (product.slug) slugById.set(product.id, product.slug)
@@ -2535,7 +2652,10 @@ export class ManageProducts {
 				chunk.map((id) => this.products.getById(tenantId, id)),
 			)
 			for (const row of rows) {
-				if (row?.slug && row.status === "active") {
+				if (
+					row?.slug &&
+					this.isPublicTechProduct(tenant, row, bySlug)
+				) {
 					slugById.set(row.id, row.slug)
 				}
 			}
@@ -2553,14 +2673,18 @@ export class ManageProducts {
 			this.findTaxonomyById(tenant, ref)?.slug ??
 			ref
 
-		return products.map((product) => {
+		const views: PublicCatalogProduct[] = []
+		for (const product of products) {
 			const variants: PublicCatalogVariant[] = []
 			for (const variant of variantsByProduct.get(product.id) ?? []) {
-				if (variant.status !== "active") continue
+				// Sellable only: active, priced, not seed/demo, not
+				// expired/damaged. Attributes are sanitised — costPrice,
+				// stockState and other internal fields never leave.
+				if (!isPublicVariant(variant)) continue
 				variants.push({
 					id: variant.id,
 					sku: variant.sku,
-					attributes: { ...variant.attributes },
+					attributes: sanitizePublicAttributes(variant.attributes),
 					priceVnd: variant.price,
 					compareAtPriceVnd: variant.compareAtPrice ?? null,
 					condition: variant.condition ?? product.condition ?? "new",
@@ -2623,12 +2747,18 @@ export class ManageProducts {
 					)
 				}
 			}
+			// No sellable variant = not a public listing (no fake
+			// price/stock page for an unpriced or expired product).
+			if (variants.length === 0) continue
 			const primarySlug = directCategorySlugs[0]
-			const tagSlugs = (storefront?.tagIds ?? []).map((ref) =>
-				taxonomySlug("tags", ref),
-			)
+			const tagSlugs = (storefront?.tagIds ?? [])
+				.map((ref) => taxonomySlug("tags", ref))
+				.filter(
+					(slug) =>
+						!["demo-nganh-hang", "demo", "seed"].includes(slug),
+				)
 			const rating = this.ratingSummarySync(tenant, product.id)
-			return {
+			views.push({
 				id: product.id,
 				slug:
 					product.slug ??
@@ -2668,7 +2798,12 @@ export class ManageProducts {
 				upSellSlugs: resolveSlugs(storefront?.upSellProductIds),
 				crossSellSlugs: resolveSlugs(storefront?.crossSellProductIds),
 				rating: { average: rating.average, count: rating.approvedCount },
-				attributes: { ...(product.attributeValues ?? {}) },
+				attributes: sanitizePublicAttributes(product.attributeValues, [
+					"brand",
+					"category",
+					"tags",
+					"description",
+				]),
 				priceVnd: cheapest ? cheapest.priceVnd : null,
 				compareAtPriceVnd: cheapest?.compareAtPriceVnd ?? null,
 				availableQuantity,
@@ -2683,8 +2818,9 @@ export class ManageProducts {
 				faqs: storefront?.faqs ?? [],
 				createdAt: product.createdAt,
 				updatedAt: product.updatedAt,
-			}
-		})
+			})
+		}
+		return views
 	}
 
 	private matchesPublicCatalogQuery(
@@ -3430,9 +3566,12 @@ export class ManageProducts {
 
 	/**
 	 * One publish source (CATALOG-FIX-2012): the catalog publish state
-	 * drives the product-seo projection automatically. Published +
-	 * active + priced variant -> projection upserted; draft/pending/
-	 * closed/unpriced -> projection unpublished. Admins never press a
+	 * drives the product-seo projection automatically. Explicitly
+	 * published + active + not seed/demo + sellable variant ->
+	 * projection upserted; anything else (incl. absent publishStatus,
+	 * the seed-row shape) -> projection unpublished, so the public
+	 * product-seo pages/sitemap/feed cannot leak demo rows either.
+	 * Admins never press a
 	 * second publish button in product-seo. Projection failures never
 	 * fail the catalog write (the catalog is the source of truth; the
 	 * next save re-syncs), but they are not swallowed silently in logs
@@ -3445,14 +3584,13 @@ export class ManageProducts {
 		if (!this.seoProjection) return
 		const tenant = this.tenantKey(tenantId)
 		try {
-			const publishStatus = product.storefront?.publishStatus ?? "published"
-			if (product.status !== "active" || publishStatus !== "published") {
+			if (!isExplicitlyPublished(product)) {
 				this.seoProjection.syncProduct(tenant, null, product.id)
 				return
 			}
 			const variants = (
 				await this.products.listVariants(tenantId, product.id)
-			).filter((variant) => variant.status === "active")
+			).filter((variant) => isPublicVariant(variant))
 			if (variants.length === 0) {
 				this.seoProjection.syncProduct(tenant, null, product.id)
 				return
@@ -3527,6 +3665,76 @@ export class ManageProducts {
 				`[catalog] SEO projection sync failed tenant=${tenant} product=${product.id}: ${error instanceof Error ? error.message : String(error)}`,
 			)
 		}
+	}
+
+	/**
+	 * Reconcile every product-seo projection of a tenant against the
+	 * public gate. Runs on API start for the owner/demo orgs: rows
+	 * the seeder published directly into product-seo (or projected
+	 * under the old absent-means-published rule) are unpublished,
+	 * gate-passing products are (re)projected. Catalog data itself
+	 * is never deleted — admin keeps the full demo/seed catalogue.
+	 * Paged + per-product variant loads only for explicit-published
+	 * rows; the rest short-circuit in syncSeoProjection.
+	 */
+	async reconcileSeoProjections(tenantId: string): Promise<{
+		tenantId: string
+		scanned: number
+	}> {
+		this.ensureBootstrapped(tenantId)
+		let scanned = 0
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(
+				tenantId,
+				{},
+				{ page, pageSize: 200 },
+			)
+			for (const product of result.items) {
+				scanned += 1
+				await this.syncSeoProjection(tenantId, product)
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+		return { tenantId: this.tenantKey(tenantId), scanned }
+	}
+
+	/**
+	 * Public-checkout sellability for one SKU (price authority):
+	 * explicitly published, not seed/demo, sellable variant. No
+	 * category restriction here — that is the MER Tech catalog's
+	 * rule; a tenant's own storefront may sell its other industries,
+	 * but never its seed/demo rows or unpublished products.
+	 */
+	async isPubliclySellableSku(
+		tenantId: string,
+		sku: string,
+	): Promise<boolean> {
+		this.ensureBootstrapped(tenantId)
+		const variant = await this.products.findVariantBySku(
+			tenantId,
+			sku.trim().toUpperCase(),
+		)
+		if (variant) {
+			if (!isPublicVariant(variant)) return false
+			const product = await this.products.getById(
+				tenantId,
+				variant.productId,
+			)
+			return product !== undefined && isExplicitlyPublished(product)
+		}
+		const product = await this.products.findBySku(
+			tenantId,
+			sku.trim().toUpperCase(),
+		)
+		if (!product || !isExplicitlyPublished(product)) return false
+		// Bare product SKU: only a combo carries its own price.
+		return (
+			product.productType === "combo" &&
+			product.comboSpec !== undefined &&
+			product.comboSpec.price > 0
+		)
 	}
 
 	/** Approved-review summary without the product existence check. */

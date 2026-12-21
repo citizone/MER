@@ -367,7 +367,11 @@ export class CommerceOrdersService {
 				const resolved = await this.deps.priceAuthority.resolveItemPrice(
 					tenant,
 					item,
-					{ allowManual: options.allowManualPrice === true },
+					{
+						allowManual: options.allowManualPrice === true,
+						channel:
+							options.allowManualPrice === true ? "staff" : "public",
+					},
 				);
 				applyResolvedPrice(item, resolved);
 				item.lineTotalVnd = item.unitPriceVnd * item.quantity;

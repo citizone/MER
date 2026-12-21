@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { ManageProducts } from "../../../ecommerce/modules/catalog/application/manage-products";
@@ -13,6 +14,25 @@ import { InMemoryMerPlatformStore } from "./application/mer-platform-store";
 import { MerPlatformService } from "./application/mer-platform.service";
 import { MerPlatformController } from "./presentation/http/mer-platform.controller";
 import { MerPlatformPublicController } from "./presentation/http/mer-platform-public.controller";
+
+/**
+ * Deterministic reserved demo-org id (same scheme as the demo
+ * bootstrap/seeder) so the public catalog can refuse that tenant
+ * even if it ever holds the published site key.
+ */
+function deterministicDemoOrgId(slug: string): string {
+	const hash = createHash("sha256")
+		.update(`mer:demo-seed:${slug}`)
+		.digest("hex");
+	const variant = ((parseInt(hash.charAt(16), 16) & 0x3) | 0x8).toString(16);
+	return [
+		hash.slice(0, 8),
+		hash.slice(8, 12),
+		`5${hash.slice(13, 16)}`,
+		`${variant}${hash.slice(17, 20)}`,
+		hash.slice(20, 32),
+	].join("-");
+}
 
 /**
  * MER Platform: administration of everything the public frontend and
@@ -70,6 +90,24 @@ import { MerPlatformPublicController } from "./presentation/http/mer-platform-pu
 					classifieds,
 					crm,
 					orders,
+					// Owner-org-only public catalog: demo org blocked,
+					// configured owner org is the only allowed tenant.
+					publicCatalogTenantPolicy: {
+						blockedTenantIds: [
+							deterministicDemoOrgId(
+								process.env.MER_DEMO_ORG_SLUG?.trim().toLowerCase() ||
+									"mer-demo",
+							),
+							...(process.env.MER_DEMO_TENANT_ID?.trim()
+								? [process.env.MER_DEMO_TENANT_ID.trim()]
+								: []),
+						],
+						allowedTenantIds: [
+							process.env.MER_PLATFORM_OWNER_ORG_ID?.trim() ||
+								process.env.NEXT_PUBLIC_MER_ORG_ID?.trim() ||
+								"",
+						].filter(Boolean),
+					},
 				}),
 		},
 	],

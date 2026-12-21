@@ -52,6 +52,12 @@ export interface CommerceCartServiceDeps {
 export interface CallOptions {
 	actorId?: string;
 	correlationId?: string;
+	/**
+	 * Internal staff/seed flow only (never set by public controllers):
+	 * prices lines from the admin catalogue, including seed/demo rows
+	 * that public shoppers must never buy.
+	 */
+	channel?: "public" | "staff";
 }
 
 export interface CreateCartInput {
@@ -283,13 +289,14 @@ export class CommerceCartService {
 	private async resolvePrices(
 		tenant: string,
 		lines: Array<NonNullable<ReturnType<typeof parseItemInput>>>,
+		channel: "public" | "staff" = "public",
 	): Promise<void> {
 		if (!this.deps.priceAuthority) return;
 		for (const line of lines) {
 			const resolved = await this.deps.priceAuthority.resolveItemPrice(
 				tenant,
 				line,
-				{ allowManual: true },
+				{ allowManual: true, channel },
 			);
 			applyResolvedPrice(line, resolved);
 		}
@@ -370,6 +377,7 @@ export class CommerceCartService {
 			parsedItems.filter(
 				(item): item is NonNullable<typeof item> => item !== undefined,
 			),
+			options.channel ?? "public",
 		);
 
 		// A signed-in customer keeps one active cart: reuse it instead of
@@ -494,7 +502,7 @@ export class CommerceCartService {
 		const v = new FieldValidator();
 		const parsed = parseItemInput(input, "item", v);
 		v.throwIfInvalid();
-		await this.resolvePrices(cart.tenantId, [parsed!]);
+		await this.resolvePrices(cart.tenantId, [parsed!], options.channel ?? "public");
 		this.mergeLine(cart, parsed!);
 		if (cart.status === "abandoned") this.reactivate(cart);
 		this.touch(cart);
@@ -697,7 +705,7 @@ export class CommerceCartService {
 			priceSource: item.priceSource,
 			flashSaleId: item.flashSaleId,
 		}));
-		await this.resolvePrices(guest.tenantId, guestLines);
+		await this.resolvePrices(guest.tenantId, guestLines, options.channel ?? "public");
 		for (const line of guestLines) {
 			this.mergeLine(target, line);
 		}
