@@ -1010,10 +1010,12 @@ button.chip:hover {
 .skipLink:focus-visible { top: 12px; outline: 3px solid #fff7e8; outline-offset: 2px; }
 .navMoreWrap { position: relative; display: inline-flex; }
 .navMoreBtn { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 6px 2px; cursor: pointer; border-bottom: 2px solid transparent; }
-.navMoreBtn:hover, .navMoreBtn:focus-visible { color: #e8c476; border-bottom-color: #d6a94f; outline: none; }
+.navMoreBtn:hover { color: #e8c476; border-bottom-color: #d6a94f; }
+.navMoreBtn:focus-visible { color: #e8c476; border-bottom-color: #d6a94f; outline: 3px solid #d6a94f; outline-offset: 2px; }
 .navMoreMenu { position: absolute; right: 0; top: calc(100% + 14px); z-index: 90; min-width: 240px; display: grid; gap: 4px; padding: 10px; border-radius: 18px; background: #fff7e8; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
 .navMoreMenu a { min-height: 44px; display: flex; align-items: center; padding: 10px 14px; border-radius: 12px; color: #2a1706; font-weight: 700; text-decoration: none; border-bottom: 0 !important; }
-.navMoreMenu a:hover, .navMoreMenu a:focus-visible { background: #f3dfba; outline: none; }
+.navMoreMenu a:hover { background: #f3dfba; }
+.navMoreMenu a:focus-visible { background: #f3dfba; outline: 3px solid #7a4a21; outline-offset: -3px; }
 .navMobileOnly { display: none !important; }
 @media (max-width: 900px) {
   .navMoreWrap { display: none; }

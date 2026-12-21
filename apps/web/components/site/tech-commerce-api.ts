@@ -10,6 +10,7 @@
  * live in localStorage and travel in headers, never in URLs.
  */
 import { merPlatformApiBase, merPlatformSiteKey } from "./mer-platform";
+import { idempotencyKeyFor } from "./idempotency";
 
 export const TECH_CART_ID_KEY = "mer-tech-server-cart-id-v1";
 export const TECH_CART_TOKEN_KEY = "mer-tech-server-cart-token-v1";
@@ -190,13 +191,32 @@ function storageSet(key: string, value: string): void {
 	}
 }
 
+/** CSPRNG token; Math.random is only a last resort (no WebCrypto). */
+function randomToken(prefix: string): string {
+	const webCrypto = (
+		globalThis as {
+			crypto?: {
+				randomUUID?: () => string;
+				getRandomValues?: (array: Uint8Array) => Uint8Array;
+			};
+		}
+	).crypto;
+	if (webCrypto?.randomUUID) {
+		return prefix ? `${prefix}-${webCrypto.randomUUID()}` : webCrypto.randomUUID();
+	}
+	if (webCrypto?.getRandomValues) {
+		const bytes = new Uint8Array(16);
+		webCrypto.getRandomValues(bytes);
+		const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+		return prefix ? `${prefix}-${hex}` : hex;
+	}
+	return `${prefix ? `${prefix}-` : ""}${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
 export function techGuestToken(): string {
 	let token = storageGet(TECH_GUEST_TOKEN_KEY);
 	if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) {
-		token =
-			typeof crypto !== "undefined" && "randomUUID" in crypto
-				? crypto.randomUUID()
-				: `guest-${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+		token = randomToken("guest");
 		storageSet(TECH_GUEST_TOKEN_KEY, token);
 	}
 	return token;
@@ -223,10 +243,7 @@ export function forgetTechCart(): void {
 export function techIdempotencyKey(): string {
 	let key = storageGet(TECH_IDEMPOTENCY_KEY);
 	if (!key) {
-		key =
-			typeof crypto !== "undefined" && "randomUUID" in crypto
-				? `tech-${crypto.randomUUID()}`
-				: `tech-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+		key = randomToken("tech");
 		storageSet(TECH_IDEMPOTENCY_KEY, key);
 	}
 	return key;
@@ -492,7 +509,7 @@ export function submitTechReview(
 > {
 	return request(`/products/${encodeURIComponent(slug)}/reviews`, {
 		method: "POST",
-		body: { ...body },
+		body: { ...body, idempotencyKey: idempotencyKeyFor(`review:${slug}`, body) },
 	});
 }
 

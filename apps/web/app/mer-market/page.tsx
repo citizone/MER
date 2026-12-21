@@ -12,6 +12,10 @@ import {
 import { pageMetadata } from "../../components/site/seo";
 import { JsonLd, collectionJsonLd } from "../../components/site/jsonld";
 
+// ISR 60s: public detail/list data already revalidates at 60s in
+// the storefront fetch layer; keep the HTML cacheable too.
+export const revalidate = 60;
+
 const TITLE = "MER Market — Chợ online ăn vặt & rao vặt | MER";
 const DESCRIPTION =
 	"MER Market là chợ online của MER: MER Ăn Vặt giao đồ ăn, hải sản, đặc sản tận nơi; MER Rao Vặt đăng tin mua bán quanh bạn, mọi tin được duyệt trước khi hiển thị.";

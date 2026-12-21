@@ -38,7 +38,7 @@ import { PRICING_PACKAGES } from "../site/pricing";
 import { PROJECTS } from "../site/projects";
 import { ContactChannels, LeaderMessage, ProjectCard } from "../site/ui";
 import { AdminShowcase } from "../site/admin-showcase";
-import { HomePillarsSection } from "../site/pillars";
+import { HomePillarsSection } from "../site/home-pillars";
 import { DemoEnterButton } from "../site/demo-enter";
 import {
 	ProofSection,
@@ -363,10 +363,10 @@ const LandingPage = ({
 							src={heroImage.src}
 							data-fit={imageFit(heroImage.src)}
 							alt={t("mer.landing.heroPosterAlt")}
-							width={900}
-							height={1125}
+							width={1024}
+							height={576}
 							priority
-							sizes="(max-width: 900px) 86vw, 420px"
+							sizes="(max-width: 900px) 86vw, 540px"
 						/>
 					</Link>
 </figure>
@@ -435,8 +435,8 @@ const LandingPage = ({
 							src={processImage.src}
 							data-fit={imageFit(processImage.src)}
 							alt={t(processImage.altKey)}
-							width={900}
-							height={1125}
+							width={1024}
+							height={576}
 							sizes="(max-width: 900px) 86vw, 400px"
 						/>
 					</Link>

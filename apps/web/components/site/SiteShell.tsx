@@ -136,7 +136,7 @@ function Header() {
 	const MENU: MenuItem[] = [
 		{
 			id: "website", href: "/giai-phap", label: t("mer.landing.navWebsite"),
-			activePrefixes: ["/giai-phap", "/san-pham", "/bang-gia", "/vi-du", "/demo-admin", "/uoc-tinh-chi-phi"],
+			activePrefixes: ["/giai-phap", "/san-pham", "/bang-gia", "/vi-du", "/demo-admin", "/uoc-tinh-chi-phi", "/cau-hinh-giai-phap"],
 			columns: [
 				{ heading: t("mer.landing.menuStart"), links: [
 					{ href: "/giai-phap", label: t("mer.landing.navPacks"), desc: t("mer.landing.menuAllSolutions") },
@@ -145,6 +145,7 @@ function Header() {
 					{ href: "/bang-gia", label: t("mer.landing.navPricing"), desc: t("mer.landing.menuPricingDesc") },
 				] },
 				{ heading: t("mer.landing.menuByNeed"), links: [
+					{ href: "/cau-hinh-giai-phap", label: pick(PILLAR_NAV_TEXT.composer!), desc: pick(PILLAR_NAV_TEXT.composerDesc!) },
 					{ href: "/uoc-tinh-chi-phi", label: t("mer.landing.menuEstimator"), desc: t("mer.landing.menuEstimatorDesc") },
 					{ href: "/dat-lich-tu-van", label: t("mer.landing.menuBooking"), desc: t("mer.landing.menuBookingDesc") },
 					{ href: DEMO_PAGE_URL, label: t("mer.landing.navDemo"), desc: t("mer.landing.menuDemoDesc") },
@@ -163,6 +164,10 @@ function Header() {
 				{ heading: pick(PILLAR_NAV_TEXT.techServices!), links: [
 					{ href: "/mer-tech#dat-hang", label: pick(PILLAR_NAV_TEXT.techOrder!), desc: pick(PILLAR_NAV_TEXT.techOrderDesc!) },
 					{ href: "/mer-tech#danh-sach", label: pick(PILLAR_NAV_TEXT.techBrowse!) },
+					{ href: "/mer-tech/gio-hang", label: pick(PILLAR_NAV_TEXT.techCart!) },
+					{ href: "/mer-tech/yeu-thich", label: pick(PILLAR_NAV_TEXT.techWishlist!) },
+					{ href: "/mer-tech/so-sanh", label: pick(PILLAR_NAV_TEXT.techCompare!) },
+					{ href: "/mer-tech/tra-cuu-don", label: pick(PILLAR_NAV_TEXT.techTrack!) },
 					{ href: "/giai-phap/dien-thoai-dien-may", label: pick(PILLAR_NAV_TEXT.techWebsites!) },
 					{ href: "/mer-market", label: "MER Market" },
 				] },
@@ -178,6 +183,7 @@ function Header() {
 						href: `/mer-market/an-vat?danh-muc=${category.slug}`, label: pick(category.label),
 					})),
 					{ href: "/mer-market/an-vat#dat-mon", label: pick(PILLAR_NAV_TEXT.foodOrder!) },
+					{ href: "/mer-market/an-vat/tra-cuu-don", label: pick(PILLAR_NAV_TEXT.foodTrack!), desc: pick(PILLAR_NAV_TEXT.foodTrackDesc!) },
 				] },
 				{ heading: pick(PILLAR_NAV_TEXT.classifiedBrand!), links: [
 					{ href: "/mer-market/rao-vat", label: pick(PILLAR_NAV_TEXT.classifiedAll!) },
@@ -218,7 +224,7 @@ function Header() {
 			<div className={styles.headerInner}>
 				<Link href="/" className={styles.brand} aria-label={t("mer.landing.brandTagline")}>
 					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} className={site.brandLogo} />
+					<img src="/images/mer-logo-gold.svg" alt={t("mer.landing.brandTagline")} width={110} height={48} decoding="async" className={site.brandLogo} />
 				</Link>
 				<nav
 					ref={navRef}
@@ -298,7 +304,7 @@ function Header() {
 											{item.featured ? (
 												<Link href={item.featured.href} className={site.megaFeatured} onClick={() => { closeMenus(); setIsNavOpen(false); }}>
 													{/* eslint-disable-next-line @next/next/no-img-element */}
-													<img src={item.featured.image} data-fit={imageFit(item.featured.image)} alt={item.featured.title} width={320} height={180} loading="lazy" />
+													<img src={item.featured.image} data-fit={imageFit(item.featured.image)} alt={item.featured.title} width={320} height={180} loading="lazy" decoding="async" />
 													<strong>{item.featured.title}</strong>
 													<span>{item.featured.desc}</span>
 													<em>{item.featured.cta} →</em>
@@ -385,6 +391,7 @@ function Footer() {
 						))}
 						<li><Link href="/san-pham">{t("mer.landing.menuAllModules")}</Link></li>
 						<li><Link href="/bang-gia">{t("mer.landing.navPricing")}</Link></li>
+						<li><Link href="/cau-hinh-giai-phap">{pick(PILLAR_NAV_TEXT.composer!)}</Link></li>
 						<li><Link href="/uoc-tinh-chi-phi">{t("mer.landing.navEstimator")}</Link></li>
 					</ul>
 				</nav>
@@ -399,6 +406,8 @@ function Footer() {
 						<li><Link href="/mer-market/an-vat">{pick(PILLAR_NAV_TEXT.foodBrand!)}</Link></li>
 						<li><Link href="/mer-market/an-vat?danh-muc=hai-san">{pick(PILLAR_NAV_TEXT.seafood!)}</Link></li>
 						<li><Link href="/mer-market/rao-vat">{pick(PILLAR_NAV_TEXT.classifiedBrand!)}</Link></li>
+						<li><Link href="/mer-market/an-vat/tra-cuu-don">{pick(PILLAR_NAV_TEXT.foodTrack!)}</Link></li>
+						<li><Link href="/mer-tech/tra-cuu-don">{pick(PILLAR_NAV_TEXT.techTrack!)}</Link></li>
 						<li><Link href="/mer-market/rao-vat#dang-tin">{pick(PILLAR_NAV_TEXT.classifiedPostFooter!)}</Link></li>
 					</ul>
 				</nav>
@@ -470,7 +479,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 			<div className={styles.page} id="top">
 				<SkipLink />
 				<Header />
-				<main id="noi-dung-chinh">{children}</main>
+				<main id="noi-dung-chinh" tabIndex={-1}>{children}</main>
 				<Footer />
 				<CommandPalette />
 				<BackToTop />

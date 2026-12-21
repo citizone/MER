@@ -25,13 +25,11 @@ export const metadata: Metadata = pageMetadata({
 	imageAlt: "MER Rao Vặt — đăng tin mua bán quanh bạn",
 });
 
-export default async function MerRaoVatPage({
-	searchParams,
-}: {
-	searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-	const params = await searchParams;
-	const category = params["danh-muc"];
+// ISR: ?danh-muc is read client-side (useCategoryFilter), so the
+// page stays cacheable instead of dynamic no-store per request.
+export const revalidate = 60;
+
+export default async function MerRaoVatPage() {
 	const [content, backend] = await Promise.all([
 		fetchMerPlatformContent(),
 		fetchClassifiedListings(),
@@ -57,9 +55,6 @@ export default async function MerRaoVatPage({
 			/>
 			<ClassifiedView
 				listings={listings}
-				initialCategory={
-					typeof category === "string" ? category : undefined
-				}
 			/>
 		</>
 	);

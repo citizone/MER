@@ -21,13 +21,11 @@ export const metadata: Metadata = pageMetadata({
 	imageAlt: "MER Ăn Vặt — đồ ăn vặt, hải sản và đặc sản",
 });
 
-export default async function MerAnVatPage({
-	searchParams,
-}: {
-	searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-	const params = await searchParams;
-	const category = params["danh-muc"];
+// ISR: ?danh-muc is read client-side (useCategoryFilter), so the
+// page stays cacheable instead of dynamic no-store per request.
+export const revalidate = 60;
+
+export default async function MerAnVatPage() {
 	const content = await fetchMerPlatformContent();
 	return (
 		<>
@@ -44,9 +42,6 @@ export default async function MerAnVatPage({
 			/>
 			<FoodView
 				items={foodItems(content)}
-				initialCategory={
-					typeof category === "string" ? category : undefined
-				}
 			/>
 		</>
 	);

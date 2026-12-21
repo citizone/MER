@@ -18,13 +18,11 @@ export const metadata: Metadata = pageMetadata({
 	imageAlt: "MER Tech — linh kiện, laptop, PC và thiết bị số",
 });
 
-export default async function MerTechPage({
-	searchParams,
-}: {
-	searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-	const params = await searchParams;
-	const category = params["danh-muc"];
+// ISR: ?danh-muc is read client-side (useCategoryFilter), so the
+// page stays cacheable instead of dynamic no-store per request.
+export const revalidate = 60;
+
+export default async function MerTechPage() {
 	// CATALOG-FIX-2012: catalog only — legacy CMS tech-products are
 	// migrated into the catalog server-side; an empty catalog shows
 	// the honest empty state, never stale CMS rows.
@@ -44,9 +42,6 @@ export default async function MerTechPage({
 			/>
 			<TechView
 				products={products}
-				initialCategory={
-					typeof category === "string" ? category : undefined
-				}
 			/>
 		</>
 	);

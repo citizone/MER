@@ -8,12 +8,28 @@ import {
 	itemCover,
 	selectPillarItems,
 } from "../../../components/site/pillars-data";
-import { SITE_URL, pageMetadata } from "../../../components/site/seo";
+import {
+	SITE_URL,
+	pageMetadata,
+	schemaImageUrl,
+} from "../../../components/site/seo";
 import {
 	fetchCatalogProduct,
 	fetchCatalogProducts,
 } from "../../../components/site/storefront-api";
 import { JsonLd } from "../../../components/site/jsonld";
+
+// ISR 60s: public detail/list data already revalidates at 60s in
+// the storefront fetch layer; keep the HTML cacheable too.
+export const revalidate = 60;
+
+// No slugs are known at build time (real listings/products arrive
+// from the admin); generate each detail page on first request and
+// serve it from the ISR cache for 60s instead of rendering every
+// hit against the API.
+export function generateStaticParams() {
+	return [];
+}
 
 const FALLBACK_IMAGE = "/images/mer-wide-img-electronics.svg";
 const AVAILABILITY: Record<string, string> = {
@@ -103,7 +119,7 @@ export default async function MerTechProductPage({
 		),
 	].slice(0, 6);
 	const productUrl = `${SITE_URL}/mer-tech/${product.slug}`;
-	const imageUrl = cover.startsWith("http") ? cover : `${SITE_URL}${cover}`;
+	const imageUrl = schemaImageUrl(product.title, cover, "MER Tech");
 	return (
 		<>
 			{/* Product structured data from published admin fields only:

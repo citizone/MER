@@ -41,6 +41,32 @@ export function stripBrandSuffix(title: string): string {
 	return title.replace(/\s*[—|]\s*MER Platform\s*$/, "").trim();
 }
 
+const RASTER_IMAGE = /\.(jpe?g|png|webp)(\?|$)/i;
+
+const RASTER_MIME: Record<string, string> = {
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	png: "image/png",
+	webp: "image/webp",
+};
+
+/**
+ * Image URL for structured data (Product/Article): a real raster
+ * cover is used as-is, SVG artwork falls back to the generated
+ * 1200x630 PNG card — Google rich results ignore SVG images, the
+ * same policy pageMetadata applies to og:image.
+ */
+export function schemaImageUrl(
+	title: string,
+	image?: string,
+	kicker?: string,
+): string {
+	if (image && RASTER_IMAGE.test(image)) {
+		return image.startsWith("http") ? image : `${SITE_URL}${image}`;
+	}
+	return ogImageUrl(title, kicker);
+}
+
 export function ogImageUrl(title: string, kicker?: string): string {
 	const params = new URLSearchParams({ title: stripBrandSuffix(title) });
 	if (kicker) params.set("kicker", kicker);
@@ -137,12 +163,15 @@ export function pageMetadata({
 				? cut.slice(0, sentence + 1)
 				: `${cut.slice(0, cut.lastIndexOf(" "))}…`;
 	}
-	const isRaster = image ? /\.(jpe?g|png|webp)(\?|$)/i.test(image) : false;
-	const imageUrl = isRaster
-		? image!.startsWith("http")
-			? image!
-			: `${SITE_URL}${image}`
-		: ogImageUrl(title, section);
+	const isRaster = image ? RASTER_IMAGE.test(image) : false;
+	const imageUrl = schemaImageUrl(title, image, section);
+	// Only the generated card has known 1200x630 dimensions and a PNG
+	// type; a caller-supplied raster keeps its real MIME type and no
+	// invented dimensions (a wrong og:image:width/height/type makes
+	// Facebook/X discard or mis-crop the share image).
+	const rasterExt = isRaster
+		? image!.split("?")[0]!.split(".").pop()!.toLowerCase()
+		: undefined;
 	const alt = imageAlt ?? stripBrandSuffix(title);
 	return {
 		title: fittedTitle,
@@ -175,10 +204,10 @@ export function pageMetadata({
 			images: [
 				{
 					url: imageUrl,
-					width: 1200,
-					height: 630,
+					...(isRaster
+						? { type: RASTER_MIME[rasterExt!] }
+						: { width: 1200, height: 630, type: "image/png" }),
 					alt,
-					type: "image/png",
 				},
 			],
 			...(type === "article"

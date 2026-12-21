@@ -678,4 +678,18 @@ export const PILLAR_NAV_TEXT: Record<string, Localized> = {
 	seafood: { vi: "Hải sản", en: "Seafood" },
 	classifiedAll: { vi: "Tất cả tin đăng", en: "All listings" },
 	classifiedPostFooter: { vi: "Đăng tin rao vặt", en: "Post a listing" },
+	composer: { vi: "Cấu hình giải pháp", en: "Solution configurator" },
+	composerDesc: {
+		vi: "Ghép module theo ngành & quy mô, nhận gói đề xuất",
+		en: "Compose modules by industry & scale, get a package recommendation",
+	},
+	foodTrack: { vi: "Tra cứu đơn món", en: "Track a food order" },
+	foodTrackDesc: {
+		vi: "Xem trạng thái bếp bằng mã đơn + số điện thoại",
+		en: "Kitchen status by order code + phone",
+	},
+	techCart: { vi: "Giỏ hàng", en: "Cart" },
+	techWishlist: { vi: "Sản phẩm đã lưu", en: "Saved products" },
+	techCompare: { vi: "So sánh sản phẩm", en: "Compare products" },
+	techTrack: { vi: "Tra cứu đơn hàng", en: "Track your order" },
 };

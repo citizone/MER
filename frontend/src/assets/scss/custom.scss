@@ -872,7 +872,10 @@ html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
 body.mer-entity-page-open .page-content > .container-fluid > *:not(.mer-entity-page-root) {
   display: none !important;
 }
-body.mer-entity-page-open .mer-entity-page-root:not(:last-of-type) {
+/* :last-of-type is per element type, not per class — a later sibling
+   <div> (toast host, etc.) would hide EVERY entity page. Hide a root
+   only when another entity root follows it. */
+body.mer-entity-page-open .mer-entity-page-root:has(~ .mer-entity-page-root) {
   display: none !important;
 }
 .mer-entity-page-root .breadcrumb-item.active {

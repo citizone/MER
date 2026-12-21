@@ -187,7 +187,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm G — Nền tảng hệ thống & tăng trưởng",
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
-		routes: 8,
+		routes: 9,
 		categories: ["ban-le-erp", "nen-tang-tuy-bien", "nha-thuoc"],
 	},
 	{
@@ -331,7 +331,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm E — Sản phẩm, kho & chuỗi cung ứng",
 		groupEn: "Group E — Products, inventory & supply chain",
 		tier: "core",
-		routes: 36,
+		routes: 38,
 		categories: ["ban-le-erp", "thuong-mai-dien-tu", "my-pham-lam-dep", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "noi-that-gia-dung", "salon-spa", "me-va-be", "sach-van-phong-pham"],
 	},
 	{
@@ -571,7 +571,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 72,
+		routes: 74,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien"],
 	},
 	{
@@ -1051,7 +1051,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm G — Nền tảng hệ thống & tăng trưởng",
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
-		routes: 11,
+		routes: 12,
 		categories: ["ban-le-erp", "nen-tang-tuy-bien", "tin-tuc-noi-dung", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{

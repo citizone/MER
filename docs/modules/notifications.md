@@ -21,7 +21,7 @@ Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng:
 
 ## API
 
-**11 route**, base `/api/v1/orgs/:orgId/notifications` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**12 route**, base `/api/v1/orgs/:orgId/notifications` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -29,11 +29,12 @@ Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng:
 | `(gốc)` | 2 | `GET /api/v1/orgs/:orgId/notifications` |
 | `bulk` | 1 | `POST /api/v1/orgs/:orgId/notifications/bulk` |
 | `changes` | 1 | `GET /api/v1/orgs/:orgId/notifications/changes` |
+| `export.csv` | 1 | `GET /api/v1/orgs/:orgId/notifications/export.csv` |
 | `mark-all-read` | 1 | `POST /api/v1/orgs/:orgId/notifications/mark-all-read` |
 | `preferences` | 2 | `GET /api/v1/orgs/:orgId/notifications/preferences` |
 | `summary` | 1 | `GET /api/v1/orgs/:orgId/notifications/summary` |
 
-<details><summary>Toàn bộ 11 route</summary>
+<details><summary>Toàn bộ 12 route</summary>
 
 - `GET /api/v1/orgs/:orgId/notifications`
 - `GET /api/v1/orgs/:orgId/notifications/summary`
@@ -46,6 +47,7 @@ Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng:
 - `GET /api/v1/orgs/:orgId/notifications/:id`
 - `PATCH /api/v1/orgs/:orgId/notifications/:id`
 - `DELETE /api/v1/orgs/:orgId/notifications/:id`
+- `GET /api/v1/orgs/:orgId/notifications/export.csv`
 
 </details>
 

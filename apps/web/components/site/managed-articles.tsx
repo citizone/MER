@@ -95,7 +95,10 @@ export function ManagedArticlesSection() {
 									<img
 										src={article.coverImageUrl}
 										alt={article.title}
+										width={800}
+										height={500}
 										loading="lazy"
+										decoding="async"
 									/>
 								</Link>
 							) : null}
@@ -242,7 +245,7 @@ export function ManagedArticleDetail({
 				) : null}
 				{article.coverImageUrl ? (
 					<figure className={managed.cover}>
-						<img src={article.coverImageUrl} alt={article.title} />
+						<img src={article.coverImageUrl} alt={article.title} width={1200} height={750} fetchPriority="high" decoding="async" />
 					</figure>
 				) : null}
 				<div className={managed.prose}>{renderBody(article.body)}</div>

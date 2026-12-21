@@ -13,7 +13,7 @@ import {
 	PUBLIC_ROUTE,
 	checkModuleEntitlement,
 	createDatabase,
-	entitlementEnforcementEnabled,
+	entitlementEnforcementMode,
 	moduleSlugFromApiPath,
 	sharedTenantStatusRegistry,
 } from "@mer/backend-platform";
@@ -266,13 +266,19 @@ export class SessionGuard implements CanActivate {
 		// platform registry, all of its org-scoped traffic is refused.
 		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
-		// Package entitlements (Platform P0): when the operator turns
-		// MER_ENTITLEMENT_ENFORCEMENT=on, a module outside the tenant's
-		// package (and not granted by override) is refused here, before
-		// the handler — the same fail-closed shape as suspension. The
+		// Package entitlements (Platform P0, CONT-BE-2112 migration
+		// path): MER_ENTITLEMENT_ENFORCEMENT=report is the dry-run —
+		// the decision is stamped on response headers and the request
+		// proceeds, so ops can assign tiers and observe would-be
+		// refusals before enforcing. =on refuses a module outside the
+		// tenant's package here, before the handler — the same
+		// fail-closed shape as suspension — and also refuses an
+		// org-scoped base no catalog module claims (unknown-module):
+		// a forgotten alias must not silently reopen a module. The
 		// platform-core surface itself is a CORE module, so a tenant
 		// can always read why it was refused.
-		if (entitlementEnforcementEnabled()) {
+		const entitlementMode = entitlementEnforcementMode();
+		if (entitlementMode !== "off") {
 			const moduleSlug = moduleSlugFromApiPath(
 				req.originalUrl ?? req.url ?? "",
 			);
@@ -281,10 +287,23 @@ export class SessionGuard implements CanActivate {
 					session.tenant_id,
 					moduleSlug,
 				);
-				if (!decision.allowed)
+				const refused =
+					!decision.allowed || decision.reason === "unknown-module";
+				if (entitlementMode === "report") {
+					const res = ctx.switchToHttp().getResponse<{
+						setHeader?: (name: string, value: string) => void;
+					}>();
+					res.setHeader?.("x-mer-entitlement-mode", "report");
+					res.setHeader?.("x-mer-entitlement-module", moduleSlug);
+					res.setHeader?.(
+						"x-mer-entitlement-decision",
+						refused ? `would-refuse:${decision.reason}` : "allowed",
+					);
+				} else if (refused) {
 					throw new ForbiddenException(
 						`Module ${moduleSlug} is not included in this organisation's package (${decision.reason}). / Module ${moduleSlug} không thuộc gói của tổ chức (${decision.reason}).`,
 					);
+				}
 			}
 		}
 		return true;

@@ -16,6 +16,7 @@ import {
 	merPlatformSiteKey,
 	type MerPlatformLocale,
 } from "./mer-platform";
+import { idempotencyKeyFor } from "./idempotency";
 
 /**
  * "order" = MER Tech / MER An Vat order or stock enquiry;
@@ -173,6 +174,7 @@ export async function submitMerSubmission(
 		channel: normalizeChannel(input.channel),
 		payload: capPayload(input.payload ?? {}),
 	};
+	body.idempotencyKey = idempotencyKeyFor(`submission:${input.kind}`, body);
 	// Omit empty optionals: an empty email/phone must not trip
 	// backend format validation for a field the visitor skipped.
 	const optional: [string, string][] = [

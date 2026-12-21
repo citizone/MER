@@ -9,6 +9,14 @@ export default {
     compress: true,
     images: {
         formats: ["image/avif", "image/webp"],
+        // Optimized raster variants (CMS covers) are content-stable
+        // per URL; the 60s default made browsers/CDN revalidate them
+        // on nearly every visit.
+        minimumCacheTTL: 86400,
+        // No layout on the site renders wider than the 1240px
+        // container, so 2048/3840 variants only waste optimizer CPU
+        // and bandwidth on high-DPR phones.
+        deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     },
     async redirects() {
         // Removed portfolio entries land on the projects index instead
@@ -29,6 +37,24 @@ export default {
     },
     async headers() {
         return [
+            {
+                // Baseline hardening for every public page. No CSP
+                // here: Next inline bootstrap + JSON-LD need a nonce
+                // pipeline first, and a wrong CSP would blank the
+                // storefront. HSTS stays with the aaPanel gateway.
+                source: "/:path*",
+                headers: [
+                    { key: "X-Content-Type-Options", value: "nosniff" },
+                    {
+                        key: "Referrer-Policy",
+                        value: "strict-origin-when-cross-origin",
+                    },
+                    {
+                        key: "Permissions-Policy",
+                        value: "camera=(), microphone=(), geolocation=()",
+                    },
+                ],
+            },
             {
                 // Crawler entry points are static; let CDNs/AI
                 // crawlers reuse them instead of re-hitting origin.

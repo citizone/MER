@@ -188,7 +188,7 @@ function ListItemCard({
 					<img
 						src={item.imageUrl || FALLBACK_COVER}
 						alt=""
-						loading="lazy"
+						width={640} height={400} loading="lazy" decoding="async"
 					/>
 				</Link>
 			) : (
@@ -197,7 +197,7 @@ function ListItemCard({
 					<img
 						src={item.imageUrl || FALLBACK_COVER}
 						alt=""
-						loading="lazy"
+						width={640} height={400} loading="lazy" decoding="async"
 					/>
 				</span>
 			)}
@@ -381,12 +381,17 @@ export function TechWishlistView() {
 							})}
 						</p>
 					) : failed ? (
-						<p role="alert">
-							{pick({
-								vi: "Chưa tải được danh sách đã lưu. Kiểm tra kết nối rồi tải lại trang, hoặc nhắn Zalo cho MER.",
-								en: "Could not load your saved list. Check your connection and reload, or message MER on Zalo.",
-							})}
-						</p>
+						<div role="alert">
+							<p>
+								{pick({
+									vi: "Chưa tải được danh sách đã lưu. Kiểm tra kết nối rồi thử lại, hoặc nhắn Zalo cho MER.",
+									en: "Could not load your saved list. Check your connection and retry, or message MER on Zalo.",
+								})}
+							</p>
+							<button type="button" className={styles.btnGold} onClick={() => void load()}>
+								{pick({ vi: "Thử tải lại", en: "Retry" })}
+							</button>
+						</div>
 					) : items && items.length === 0 ? (
 						<EmptyList
 							title={{
@@ -458,13 +463,18 @@ export function TechCompareView() {
 	const [items, setItems] = useState<TechListItem[] | null>(null);
 	const [failed, setFailed] = useState(false);
 
-	useEffect(() => {
-		void (async () => {
-			const result = await fetchTechCompare();
-			if (result.ok) setItems(result.data.items);
-			else setFailed(true);
-		})();
+	const load = useCallback(async () => {
+		const result = await fetchTechCompare();
+		if (result.ok) {
+			setItems(result.data.items);
+			setFailed(false);
+		} else {
+			setFailed(true);
+		}
 	}, []);
+	useEffect(() => {
+		void load();
+	}, [load]);
 
 	const remove = async (slug: string) => {
 		const result = await removeTechCompare(slug);
@@ -510,12 +520,17 @@ export function TechCompareView() {
 							})}
 						</p>
 					) : failed ? (
-						<p role="alert">
-							{pick({
-								vi: "Chưa tải được bảng so sánh. Kiểm tra kết nối rồi tải lại trang.",
-								en: "Could not load the comparison. Check your connection and reload.",
-							})}
-						</p>
+						<div role="alert">
+							<p>
+								{pick({
+									vi: "Chưa tải được bảng so sánh. Kiểm tra kết nối rồi thử lại.",
+									en: "Could not load the comparison. Check your connection and retry.",
+								})}
+							</p>
+							<button type="button" className={styles.btnGold} onClick={() => void load()}>
+								{pick({ vi: "Thử tải lại", en: "Retry" })}
+							</button>
+						</div>
 					) : items && items.length === 0 ? (
 						<EmptyList
 							title={{
@@ -548,7 +563,7 @@ export function TechCompareView() {
 															FALLBACK_COVER
 														}
 														alt=""
-														loading="lazy"
+														width={320} height={200} loading="lazy" decoding="async"
 													/>
 													<span>
 														{item.available &&
@@ -923,7 +938,10 @@ export function TechReviewsSection({ slug }: { slug: string }) {
 					{pick({
 						vi: "Chưa tải được đánh giá lúc này.",
 						en: "Reviews could not be loaded right now.",
-					})}
+					})}{" "}
+					<button type="button" onClick={() => void load()}>
+						{pick({ vi: "Thử tải lại", en: "Retry" })}
+					</button>
 				</p>
 			) : null}
 			{data && data.items.length > 0 ? (
