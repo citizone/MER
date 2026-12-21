@@ -824,6 +824,8 @@ export const landingText = {
 		"mer.landing.bookNamePlaceholder": "Ví dụ: Anh/Chị + tên hoặc tên doanh nghiệp",
 		"mer.landing.errBookName": "Vui lòng nhập tên để MER xưng hô đúng khi liên hệ.",
 		"mer.landing.errBookDate": "Vui lòng chọn ngày tư vấn từ hôm nay trở đi.",
+		"mer.landing.errBookTimePast":
+			"Khung giờ này đã qua, vui lòng chọn giờ hoặc ngày khác.",
 		"mer.landing.moduleIllustrationAlt": "Hình minh họa chức năng {{v0}}: {{v1}}",
 		"mer.landing.bookSubmitSave": "Gửi yêu cầu đặt lịch",
 		"mer.landing.bookChatBackup": "Nhắn qua kênh đã chọn ngay",
@@ -1708,6 +1710,8 @@ export const landingText = {
 		"mer.landing.bookNamePlaceholder": "e.g. your name or company",
 		"mer.landing.errBookName": "Please enter your name so MER can address you correctly.",
 		"mer.landing.errBookDate": "Please pick a consultation date from today onwards.",
+		"mer.landing.errBookTimePast":
+			"That time slot has already passed; please pick another time or date.",
 		"mer.landing.moduleIllustrationAlt": "Illustration of {{v0}}: {{v1}}",
 		"mer.landing.bookSubmitSave": "Send booking request",
 		"mer.landing.bookChatBackup": "Message via the chosen channel now",

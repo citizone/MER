@@ -21,15 +21,15 @@ Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: 
 
 ## API
 
-**22 route**, base `/api/v1/orgs/:orgId/branding` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**23 route**, base `/api/v1/orgs/:orgId/branding` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `:sessionId` | 3 | `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/consent` |
 | `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/branding` |
-| `tenants` | 18 | `POST /api/v1/platform/tenants` |
+| `tenants` | 19 | `POST /api/v1/platform/tenants` |
 
-<details><summary>Toàn bộ 22 route</summary>
+<details><summary>Toàn bộ 23 route</summary>
 
 - `POST /api/v1/platform/tenants`
 - `GET /api/v1/platform/tenants`
@@ -53,6 +53,7 @@ Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: 
 - `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/consent`
 - `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/decline`
 - `POST /api/v1/orgs/:orgId/support-sessions/:sessionId/revoke`
+- `PATCH /api/v1/platform/tenants/:tenantId/package-tier`
 
 </details>
 

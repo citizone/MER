@@ -22,6 +22,52 @@ import type {
 
 export type Localized = { vi: string; en: string };
 
+/**
+ * Seed/demo markers shared by every public pillar (live audit
+ * 2026-12-21: approved seed classifieds with invented prices were
+ * rendering on /mer-market/rao-vat and in sitemap.xml even though
+ * the Tech catalog gate was already closed). A slug/category with a
+ * whole "seed"/"demo" segment, or a title that is plainly a seed
+ * fixture, is never a real listing/product/dish/article — parsers
+ * refuse it regardless of source, so the honest empty state
+ * renders instead. Whole-segment matching keeps real words
+ * containing those letters (e.g. "seedless") publishable.
+ */
+export function isSeedSlug(slug: string): boolean {
+	return /(^|-)(seed|demo)(-|$)/.test(slug.trim().toLowerCase());
+}
+
+/** Local YYYY-MM-DD (toISOString is UTC: early-morning VN visitors
+ * would otherwise be offered yesterday as a bookable date). */
+export function localToday(now: Date = new Date()): string {
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** True when a chosen date/time slot is already in the past. */
+export function isPastSlot(
+	date: string,
+	time: string,
+	now: Date = new Date(),
+): boolean {
+	if (!date) return false;
+	const today = localToday(now);
+	if (date < today) return true;
+	if (date > today || !time) return false;
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+export function isSeedTitle(title: string): boolean {
+	const value = title.trim().toLowerCase();
+	return (
+		/^\[(demo|seed)\]/.test(value) ||
+		/\((demo|seed)\)\s*$/.test(value) ||
+		/\bseed\s+(approved|hidden|pending|rejected|draft|demo)\b/.test(value) ||
+		/^(tin đăng|món|sản phẩm|bài viết)\s+seed\b/.test(value)
+	);
+}
+
 export interface PillarCategory {
 	slug: string;
 	label: Localized;
@@ -258,6 +304,8 @@ export interface TechProduct extends PillarItemBase {
 	stockStatus: string;
 	condition: string;
 	warranty: string;
+	/** Catalog warranty length; display label is localized in views. */
+	warrantyMonths?: number | null;
 	/** "catalog" = live catalog API, "cms" = MER Platform CMS item. */
 	source?: "catalog" | "cms";
 	sku?: string;
@@ -318,6 +366,14 @@ function base(item: MerPlatformItem): PillarItemBase | null {
 	const title = text(item.title);
 	if (!slug || !title) return null;
 	const data = item.data ?? {};
+	// CMS seed/demo fixtures never render as real goods/listings.
+	if (
+		isSeedSlug(slug) ||
+		isSeedSlug(text(data.category)) ||
+		isSeedTitle(title)
+	) {
+		return null;
+	}
 	return {
 		slug,
 		locale: text(item.locale).toLowerCase(),

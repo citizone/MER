@@ -173,6 +173,9 @@ const MODULE_ORDER = [
 // Resource segment -> Vietnamese label (fallback: the raw segment).
 const RESOURCE_LABELS = {
   root: "Tổng quan",
+  bootstrap: "Khởi tạo dữ liệu nền",
+  options: "Tuỳ chọn sản phẩm",
+  openapi: "Tài liệu API (OpenAPI)",
   "ceo-dashboard": "Bảng điều hành CEO",
   products: "Sản phẩm",
   warehouses: "Kho hàng",
@@ -556,7 +559,7 @@ const RESOURCE_LABELS = {
 const RESOURCE_KIND = {
   "commerce-shipping-tax": { zones: "settings", methods: "settings", "tax-classes": "settings", quote: "logs", tax: "logs" },
   "commerce-promotions": { coupons: "settings", promotions: "settings", "flash-sales": "settings" },
-  "mer-platform": { settings: "settings", history: "logs" },
+  "mer-platform": { settings: "settings", history: "logs", "delivery-zones": "settings" },
   "catalog-inventory": {
     thresholds: "settings",
     movements: "logs",
@@ -690,8 +693,8 @@ const MENU_ALLOWLIST = {
   // Bán hàng
   "pos-sales": ["orders", "shifts", "buy-backs"],
   "commerce-orders": ["dashboard", "orders"],
-  "commerce-cart": ["dashboard", "carts", "abandoned"],
-  "commerce-checkout": ["dashboard", "sessions"],
+  "commerce-cart": ["carts", "abandoned"],
+  "commerce-checkout": ["sessions"],
   "commerce-transactions": ["dashboard", "transactions"],
   "commerce-promotions": ["dashboard", "coupons", "promotions", "flash-sales"],
   "commerce-shipping-tax": ["dashboard", "zones", "methods", "tax-classes"],
@@ -740,7 +743,7 @@ const MENU_ALLOWLIST = {
   // Website & Platform — MER Platform first: it is the site owner's
   // daily screen (customer inbox, articles, images), so it must not
   // be buried under the platform-engineering modules.
-  "mer-platform": ["dashboard", "inbox", "articles", "tech-products", "food-items", "classified-listings", "media", "items", "settings", "history"],
+  "mer-platform": ["dashboard", "inbox", "articles", "tech-products", "food-items", "food-orders", "delivery-zones", "classified-listings", "media", "settings"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
   "website-packs": ["blueprints"],
@@ -754,7 +757,7 @@ const MENU_ALLOWLIST = {
   "headless-api": ["keys"],
   "extension-sdk": ["plugins"],
   "site-operations": ["operations", "upgrade-waves"],
-  "platform-core": ["modules", "site-modules", "flags"],
+  "platform-core": ["modules", "site-modules", "entitlements", "flags"], // solution-composer lives as a tab inside entitlements (menu stays compact)
   // Hệ thống
   "user-accounts": ["user-accounts", "roles"],
   "platform-admin": ["root", "branding", "support-sessions"],
@@ -959,6 +962,8 @@ const MENU_LABEL_OVERRIDES = {
   "customization-engine:rules": "Quy tắc tuỳ biến",
   "headless-api:keys": "Khoá API website",
   "platform-core:modules": "Module nền tảng",
+  "platform-core:entitlements": "Gói & quyền module",
+  "platform-core:solution-composer": "Thiết kế giải pháp",
   "industry-packs:industry-packs": "Danh mục gói ngành",
   "site-operations:operations": "Website đang vận hành",
   "automation-api:executions": "Lịch sử tự động hoá",
@@ -984,6 +989,8 @@ const MENU_LABEL_OVERRIDES = {
   "catalog:collections": "Bộ sưu tập",
   "catalog:labels": "Nhãn",
   "mer-platform:food-items": "MER Ăn Vặt — Món ăn",
+  "mer-platform:food-orders": "Đơn món Ăn Vặt (bếp)",
+  "mer-platform:delivery-zones": "Khu vực & phí giao món",
   "mer-platform:classified-listings": "MER Rao Vặt — Tin đăng",
   "mer-platform:media": "Hình ảnh",
   "mer-platform:settings": "Cài đặt giao diện & nội dung",
@@ -1276,6 +1283,8 @@ const LABEL_EN = {
   "Metadata hàng loạt": "Bulk metadata",
   "Module của website": "Site modules",
   "Module nền tảng": "Platform modules",
+  "Gói & quyền module": "Package & module entitlements",
+  "Thiết kế giải pháp": "Solution composer",
   "Mua hàng": "Purchasing",
   "Mua lại / đổi trả tại quầy": "In-store buy-backs / returns",
   "Máy tính tiền (kết nối thuế)": "POS terminals (tax connection)",
@@ -1293,6 +1302,8 @@ const LABEL_EN = {
   "Ngân sách vs thực tế": "Budget vs actual",
   "Người dùng & phân quyền": "Users & Permissions",
   "Người đăng tin": "Posters",
+  "Đơn món Ăn Vặt (bếp)": "Food orders (kitchen)",
+  "Khu vực & phí giao món": "Delivery zones & fees",
   "Ngưỡng cảnh báo hạn dùng": "Expiry alert thresholds",
   "Ngưỡng tồn kho": "Stock thresholds",
   "Nhà cung cấp": "Suppliers",
@@ -1430,6 +1441,9 @@ const LABEL_EN = {
   "Tổng hợp (rollup)": "Rollups",
   "Tổng hợp chu kỳ": "Cycle summaries",
   "Tổng quan": "Overview",
+  "Khởi tạo dữ liệu nền": "Bootstrap base data",
+  "Tuỳ chọn sản phẩm": "Product options",
+  "Tài liệu API (OpenAPI)": "API reference (OpenAPI)",
   "Tổng quan SEO sản phẩm": "Product SEO overview",
   "Tổng quan chủ shop": "Shop owner overview",
   "Tổng quan cổng khách hàng": "Customer portal overview",

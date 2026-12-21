@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
+import CatalogPicker, {
+  type CatalogPickerMode,
+} from "@/components/mer/shared/CatalogPicker";
 import type { CrudFormValues } from "@/components/mer/shared/CrudFormModal";
 import {
   listCoupons,
@@ -917,6 +920,37 @@ export function PromotionsScreen() {
               min: 0,
               col: 6,
             },
+            {
+              name: "scopeType",
+              label: t("mer.commerce.promo.scopeType"),
+              type: "select",
+              col: 6,
+              options: ["all", "product", "category", "brand", "variant"].map(
+                scopeType => ({
+                  value: scopeType,
+                  label: t(`mer.commerce.promo.scope.${scopeType}`),
+                })
+              ),
+            },
+            {
+              name: "scopeRefs",
+              label: t("mer.commerce.promo.scopeRefs"),
+              type: "custom",
+              col: 12,
+              visibleWhen: values => values.scopeType !== "all",
+              render: ({ value, onChange, values, disabled }) => (
+                <CatalogPicker
+                  mode={
+                    (values.scopeType === "all"
+                      ? "product"
+                      : values.scopeType) as CatalogPickerMode
+                  }
+                  value={value ? value.split(",").filter(Boolean) : []}
+                  disabled={disabled}
+                  onChange={refs => onChange(refs.join(","))}
+                />
+              ),
+            },
             ...windowFields(t),
             activeField(t),
             sortField(t),
@@ -924,6 +958,8 @@ export function PromotionsScreen() {
           initialValues: row => ({
             name: row?.name ?? "",
             kind: row?.kind ?? "percent",
+            scopeType: row?.scope?.type ?? "all",
+            scopeRefs: (row?.scope?.refs ?? []).join(","),
             value: String(row?.value ?? 0),
             minSubtotalVnd: String(row?.minSubtotalVnd ?? 0),
             maxDiscountVnd:
@@ -938,6 +974,15 @@ export function PromotionsScreen() {
           toBody: (values: CrudFormValues) => ({
             name: values.name,
             kind: values.kind,
+            scope:
+              values.scopeType && values.scopeType !== "all"
+                ? {
+                    type: values.scopeType,
+                    refs: String(values.scopeRefs ?? "")
+                      .split(",")
+                      .filter(Boolean),
+                  }
+                : { type: "all", refs: [] },
             value: values.kind === "free-shipping" ? 0 : numOrZero(values.value),
             minSubtotalVnd: numOrZero(values.minSubtotalVnd),
             maxDiscountVnd: numOrNull(values.maxDiscountVnd),
@@ -1009,14 +1054,34 @@ export function FlashSalesScreen() {
           fields: [
             {
               name: "productId",
-              label: t("mer.commerce.promo.productId"),
+              label: t("mer.commerce.promo.productName"),
+              type: "custom",
               required: true,
-              col: 6,
+              col: 12,
+              render: ({ value, onChange, disabled }) => (
+                <CatalogPicker
+                  mode="product"
+                  multiple={false}
+                  value={value ? [value] : []}
+                  disabled={disabled}
+                  onChange={refs => onChange(refs[0] ?? "")}
+                />
+              ),
             },
             {
-              name: "productName",
-              label: t("mer.commerce.promo.productName"),
-              col: 6,
+              name: "variantSku",
+              label: t("mer.commerce.promo.scope.variant"),
+              type: "custom",
+              col: 12,
+              render: ({ value, onChange, disabled }) => (
+                <CatalogPicker
+                  mode="variant"
+                  multiple={false}
+                  value={value ? [value] : []}
+                  disabled={disabled}
+                  onChange={refs => onChange(refs[0] ?? "")}
+                />
+              ),
             },
             {
               name: "salePriceVnd",
@@ -1055,7 +1120,7 @@ export function FlashSalesScreen() {
           ],
           initialValues: row => ({
             productId: row?.productId ?? "",
-            productName: row?.productName ?? "",
+            variantSku: row?.variantSku ?? "",
             salePriceVnd: String(row?.salePriceVnd ?? ""),
             originalPriceVnd:
               row?.originalPriceVnd === null ||
@@ -1069,7 +1134,7 @@ export function FlashSalesScreen() {
           }),
           toBody: (values: CrudFormValues) => ({
             productId: values.productId,
-            productName: textOrNull(values.productName),
+            variantSku: textOrNull(values.variantSku),
             salePriceVnd: Number(values.salePriceVnd),
             originalPriceVnd: numOrNull(values.originalPriceVnd),
             quantityLimit: Number(values.quantityLimit),

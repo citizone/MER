@@ -9,8 +9,8 @@ public route lacks a bespoke test, or when a non-public route declares
 no permission.
 
 - Modules: 67
-- Routes: 1554 (covered 1553, uncovered 1)
-- Public routes: 59 (bespoke-tested 59)
+- Routes: 1605 (covered 1604, uncovered 1)
+- Public routes: 88 (bespoke-tested 87)
 - Routes without permission: 0
 
 Coverage kinds: `matrix` = `runRouteMatrix` probes every route of the
@@ -20,7 +20,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 
 | Group | Module | Routes | Public | Matrix | Bespoke routes | Uncovered | Status |
 |---|---|---:|---:|---|---:|---:|---|
-| ecommerce | catalog | 35 | 0 | yes | 3 | 0 | covered |
+| ecommerce | catalog | 36 | 0 | yes | 7 | 0 | covered |
 | ecommerce | commerce-cart | 15 | 10 | yes | 15 | 0 | covered |
 | ecommerce | commerce-checkout | 7 | 5 | yes | 7 | 0 | covered |
 | ecommerce | commerce-orders | 11 | 1 | yes | 11 | 0 | covered |
@@ -30,7 +30,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | ecommerce | commerce-transactions | 9 | 0 | yes | 9 | 0 | covered |
 | ecommerce | omnichannel | 25 | 0 | yes | 25 | 0 | covered |
 | ecommerce | product-pim | 41 | 0 | yes | 17 | 0 | covered |
-| ecommerce | product-seo | 36 | 9 | yes | 26 | 0 | covered |
+| ecommerce | product-seo | 36 | 9 | yes | 23 | 0 | covered |
 | finance | accounting | 11 | 0 | yes | 4 | 0 | covered |
 | finance | bank-qr-payments | 15 | 1 | yes | 15 | 0 | covered |
 | finance | finance-receivables | 34 | 0 | yes | 19 | 0 | covered |
@@ -68,7 +68,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | architecture-operations | 13 | 0 | yes | 7 | 0 | covered |
 | system | audit-activity | 8 | 0 | yes | 7 | 0 | covered |
 | system | automation-api | 24 | 0 | yes | 12 | 0 | covered |
-| system | classifieds | 18 | 0 | yes | 14 | 0 | covered |
+| system | classifieds | 20 | 0 | yes | 18 | 0 | covered |
 | system | content-cms | 16 | 0 | yes | 13 | 0 | covered |
 | system | customization-engine | 23 | 0 | yes | 23 | 0 | covered |
 | system | extension-sdk | 10 | 0 | yes | 10 | 0 | covered |
@@ -76,11 +76,11 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | headless-api | 6 | 3 | yes | 6 | 0 | covered |
 | system | industry-packs | 13 | 0 | yes | 3 | 0 | covered |
 | system | media-publishing | 19 | 0 | yes | 9 | 0 | covered |
-| system | mer-platform | 35 | 14 | yes | 32 | 0 | covered |
+| system | mer-platform | 72 | 43 | yes | 66 | 0 | covered |
 | system | multi-company | 15 | 0 | yes | 14 | 0 | covered |
 | system | notifications | 11 | 0 | yes | 0 | 0 | covered |
-| system | platform-admin | 22 | 0 | yes | 22 | 0 | covered |
-| system | platform-core | 19 | 0 | yes | 19 | 0 | covered |
+| system | platform-admin | 23 | 0 | yes | 22 | 0 | covered |
+| system | platform-core | 29 | 0 | yes | 19 | 0 | covered |
 | system | platform-seo | 77 | 0 | yes | 77 | 0 | covered |
 | system | real-estate | 23 | 0 | yes | 13 | 0 | covered |
 | system | site-builder | 10 | 1 | yes | 10 | 0 | covered |
@@ -91,6 +91,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 
 ## Gaps
 
+- `GET /public/:storefront/sitemaps/:fileName` (product-seo): public without bespoke test
 - `GET /health` (api-core): uncovered
 
 ## Mutating routes declared with a read permission
@@ -124,6 +125,8 @@ read-only/demo sessions. Listed for audit, not a gate failure.
 - `POST /orgs/:orgId/industry-packs/upgrade-suggestions` (industry-packs, industry-packs.read)
 - `POST /orgs/:orgId/companies/consolidated-realtime` (multi-company, multi-company.read)
 - `POST /orgs/:orgId/companies/consolidation` (multi-company, multi-company.read)
+- `POST /orgs/:orgId/platform-core/entitlements/check` (platform-core, platform-core.read)
+- `POST /orgs/:orgId/platform-core/solution-composer/compose` (platform-core, platform-core.read)
 - `POST /orgs/:orgId/platform-core/resolve` (platform-core, platform-core.read)
 - `POST /orgs/:orgId/seo/searchbox/validate` (platform-seo, platform-seo.read)
 - `POST /orgs/:orgId/seo/metadata/resolve` (platform-seo, platform-seo.read)

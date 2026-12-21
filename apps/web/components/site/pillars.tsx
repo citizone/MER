@@ -28,6 +28,8 @@ import {
 	ReportListingForm,
 } from "./pillar-forms";
 import { addToTechCart, TechCartButton } from "./tech-cart";
+import { TechListButtons, TechReviewsSection } from "./tech-lists";
+import { FoodAddButton, FoodCartPanel } from "./food-cart";
 import {
 	fetchMerPlatformContent,
 	publishedArticles,
@@ -359,6 +361,18 @@ function techDiscountPercent(product: TechProduct): number | null {
 	return null;
 }
 
+/** Localized warranty label: catalog months or free-text warranty. */
+function warrantyLabel(
+	product: TechProduct,
+	pick: (text: Localized) => string,
+): string {
+	if (product.warrantyMonths)
+		return `${product.warrantyMonths} ${pick({ vi: "tháng", en: "months" })}`;
+	return /^\d+$/.test(product.warranty.trim())
+		? `${product.warranty.trim()} ${pick({ vi: "tháng", en: "months" })}`
+		: product.warranty;
+}
+
 export function TechCard({ product }: { product: TechProduct }) {
 	const { pick } = useLanguage();
 	const [added, setAdded] = useState(false);
@@ -396,12 +410,13 @@ export function TechCard({ product }: { product: TechProduct }) {
 					...(product.brand ? [product.brand] : []),
 					...(product.warranty
 						? [
-								`${pick({ vi: "Bảo hành", en: "Warranty" })}: ${product.warranty}`,
+								`${pick({ vi: "Bảo hành", en: "Warranty" })}: ${warrantyLabel(product, pick)}`,
 							]
 						: []),
 				]}
 			/>
 			<div className={pillar.techCardActions}>
+				<TechListButtons product={product} compact />
 				{canAdd ? (
 					<button
 						type="button"
@@ -410,7 +425,10 @@ export function TechCard({ product }: { product: TechProduct }) {
 						aria-live="polite"
 					>
 						{added
-							? pick({ vi: "Đã thêm vào giỏ ✓", en: "Added to cart ✓" })
+							? pick({
+									vi: "Đã thêm vào giỏ ✓",
+									en: "Added to cart ✓",
+								})
 							: pick({ vi: "Thêm vào giỏ", en: "Add to cart" })}
 					</button>
 				) : (
@@ -439,6 +457,7 @@ export function TechCard({ product }: { product: TechProduct }) {
 export function FoodCard({ item }: { item: FoodItem }) {
 	const { pick } = useLanguage();
 	return (
+		<div>
 		<ItemCard
 			href={`/mer-market/an-vat/${item.slug}`}
 			item={item}
@@ -468,6 +487,10 @@ export function FoodCard({ item }: { item: FoodItem }) {
 					: []
 			}
 		/>
+		<div className={pillar.techCardActions}>
+			<FoodAddButton item={item} />
+		</div>
+		</div>
 	);
 }
 
@@ -605,6 +628,59 @@ function ToolbarSelect({
 	);
 }
 
+/** MARK3 price-range filter (VND); empty bound = open-ended. */
+function priceInRange(
+	priceVnd: number | null,
+	minRaw: string,
+	maxRaw: string,
+): boolean {
+	const min = Number(minRaw.replace(/[^\d]/g, ""));
+	const max = Number(maxRaw.replace(/[^\d]/g, ""));
+	if (!min && !max) return true;
+	if (priceVnd === null) return false;
+	if (min && priceVnd < min) return false;
+	if (max && priceVnd > max) return false;
+	return true;
+}
+
+function PriceRangeFilter({
+	min,
+	max,
+	onMin,
+	onMax,
+}: {
+	min: string;
+	max: string;
+	onMin: (value: string) => void;
+	onMax: (value: string) => void;
+}) {
+	const { pick } = useLanguage();
+	return (
+		<>
+			<label>
+				<span>{pick({ vi: "Giá từ (đ)", en: "Price from (VND)" })}</span>
+				<input
+					type="text"
+					inputMode="numeric"
+					placeholder="0"
+					value={min}
+					onChange={(event) => onMin(event.target.value.replace(/[^\d]/g, ""))}
+				/>
+			</label>
+			<label>
+				<span>{pick({ vi: "Giá đến (đ)", en: "Price to (VND)" })}</span>
+				<input
+					type="text"
+					inputMode="numeric"
+					placeholder={pick({ vi: "Không giới hạn", en: "No limit" })}
+					value={max}
+					onChange={(event) => onMax(event.target.value.replace(/[^\d]/g, ""))}
+				/>
+			</label>
+		</>
+	);
+}
+
 function sortOptions(pick: (value: Localized) => string) {
 	return [
 		{
@@ -653,7 +729,9 @@ function categoryCounts<T extends PillarItemBase>(
 		// CATALOG-FIX-2012: catalog products carry ancestor slugs, so a
 		// child-category product also counts toward its parent section.
 		const slugs =
-			"categorySlugs" in item && Array.isArray(item.categorySlugs) && item.categorySlugs.length
+			"categorySlugs" in item &&
+			Array.isArray(item.categorySlugs) &&
+			item.categorySlugs.length
 				? item.categorySlugs
 				: [item.category];
 		for (const slug of slugs) {
@@ -808,12 +886,7 @@ const TECH_FAQ = [
 ];
 
 type TechSortKey =
-	| "featured"
-	| "newest"
-	| "price-asc"
-	| "price-desc"
-	| "discount"
-	| "title";
+	"featured" | "newest" | "price-asc" | "price-desc" | "discount" | "title";
 
 const TECH_PRICE_RANGES: {
 	value: string;
@@ -861,42 +934,60 @@ const TECH_PRICE_RANGES: {
 
 const TECH_GUIDE = [
 	{
-		title: { vi: "Build PC: cân đối trước, mạnh sau", en: "Building a PC: balance first" },
+		title: {
+			vi: "Build PC: cân đối trước, mạnh sau",
+			en: "Building a PC: balance first",
+		},
 		text: {
 			vi: "Một bộ PC tốt không phải bộ dồn hết tiền vào VGA. Hãy chốt trước bạn chơi game gì, độ phân giải màn hình bao nhiêu, có stream hay render không — rồi chia ngân sách cho CPU, VGA, RAM tối thiểu 16GB, SSD NVMe và một bộ nguồn tử tế đủ công suất thật. Nguồn rẻ là thứ giết linh kiện nhanh nhất; MER luôn báo rõ từng món để bạn tự cân đối lại trước khi lắp.",
 			en: "A good PC is not one that spends everything on the GPU. Decide your games, monitor resolution and whether you stream or render, then split the budget across CPU, GPU, at least 16GB RAM, an NVMe SSD and a quality PSU with real wattage. A cheap PSU kills components fastest; MER quotes every part so you can rebalance before assembly.",
 		},
 	},
 	{
-		title: { vi: "Chọn laptop theo việc thật, không theo thông số đẹp", en: "Pick a laptop for real work" },
+		title: {
+			vi: "Chọn laptop theo việc thật, không theo thông số đẹp",
+			en: "Pick a laptop for real work",
+		},
 		text: {
 			vi: "Văn phòng và học tập cần máy nhẹ, pin lâu, màn hình sáng và bàn phím gõ sướng hơn là CPU đời mới nhất. Làm đồ họa, dựng video thì ưu tiên RAM 16GB trở lên, SSD lớn và màn hình đúng màu. Chơi game thì nhìn VGA rời và hệ thống tản nhiệt trước. Gửi MER phần mềm bạn chạy hằng ngày, MER gợi ý đúng tầm thay vì bán máy đắt nhất.",
 			en: "Office and study need light weight, long battery, a bright screen and a good keyboard more than the newest CPU. Design and video work want 16GB+ RAM, a big SSD and accurate colour. Gaming means a discrete GPU and cooling first. Tell MER the software you run daily and we will match the tier, not push the priciest machine.",
 		},
 	},
 	{
-		title: { vi: "Linh kiện nâng cấp: kiểm tra tương thích trước khi mua", en: "Upgrades: check compatibility first" },
+		title: {
+			vi: "Linh kiện nâng cấp: kiểm tra tương thích trước khi mua",
+			en: "Upgrades: check compatibility first",
+		},
 		text: {
 			vi: "Nâng RAM phải đúng chuẩn DDR và bus mainboard hỗ trợ; thay SSD phải biết máy còn khe M.2 hay chỉ SATA; lên VGA phải xem nguồn đủ watt và case có vừa chiều dài card không. Chụp tem cấu hình hoặc gửi model máy qua Zalo, MER kiểm tra tương thích giúp trước khi bạn xuống tiền — tránh mua về lắp không được.",
 			en: "RAM must match the DDR generation and bus your board supports; an SSD swap depends on a free M.2 slot versus SATA only; a GPU upgrade needs enough PSU wattage and case clearance. Send a photo of your spec label or the model name on Zalo and MER checks compatibility before you spend.",
 		},
 	},
 	{
-		title: { vi: "Điện thoại, máy tính bảng cũ: xem kỹ 4 điểm", en: "Used phones & tablets: check 4 things" },
+		title: {
+			vi: "Điện thoại, máy tính bảng cũ: xem kỹ 4 điểm",
+			en: "Used phones & tablets: check 4 things",
+		},
 		text: {
 			vi: "Máy đã qua sử dụng hãy kiểm tra: tình trạng pin, màn hình có ám/điểm chết không, Face ID/vân tay và camera còn hoạt động không, máy có dính tài khoản hay khóa mạng không. Tại MER Tech, tình trạng từng máy được ghi rõ trên trang và bạn kiểm tra lại khi nhận. Đừng ham rẻ bất thường — giá rẻ hơn mặt bằng quá nhiều thường có lý do của nó.",
 			en: "For pre-owned devices check battery health, screen burn-in or dead pixels, Face ID/fingerprint and cameras, and any account or carrier lock. At MER Tech each unit's condition is stated on the page and you re-check on receipt. Be wary of prices far below market — there is usually a reason.",
 		},
 	},
 	{
-		title: { vi: "Bảo hành: hỏi rõ trước, đỡ phiền sau", en: "Warranty: ask clearly up front" },
+		title: {
+			vi: "Bảo hành: hỏi rõ trước, đỡ phiền sau",
+			en: "Warranty: ask clearly up front",
+		},
 		text: {
 			vi: "Mỗi sản phẩm tại MER Tech ghi rõ bảo hành trên thẻ và trang chi tiết: bảo hành chính hãng, bảo hành tại MER hay bao test. Trước khi chốt, hãy hỏi: lỗi thì mang đi đâu, mất bao lâu, có máy dùng tạm không, phụ kiện đi kèm gồm những gì. MER nhắc lại đầy đủ khi xác nhận đơn để hai bên cùng rõ ràng.",
 			en: "Every MER Tech product states its warranty on the card and detail page: manufacturer, MER in-house, or test-only. Before finalising ask where to bring it, how long it takes, whether a loaner exists and which accessories are included. MER repeats it all at order confirmation.",
 		},
 	},
 	{
-		title: { vi: "Ngân sách ít: ưu tiên thứ tạo khác biệt rõ nhất", en: "Small budget: fund what you feel most" },
+		title: {
+			vi: "Ngân sách ít: ưu tiên thứ tạo khác biệt rõ nhất",
+			en: "Small budget: fund what you feel most",
+		},
 		text: {
 			vi: "Máy chậm vì ổ cứng cũ thì thay SSD cho cảm giác khác hẳn với chi phí thấp nhất. Thiếu RAM khi mở nhiều tab, nhiều file thì thêm RAM. Chỉ khi CPU/VGA thật sự không gánh nổi nhu cầu mới cần lên đời cả bộ. Nói rõ ngân sách tối đa của bạn, MER đề xuất thứ tự nâng cấp theo hiệu quả trên từng đồng.",
 			en: "A slow old hard drive? An SSD swap is the cheapest transformation. Many tabs and files? Add RAM. Only replace the whole machine when CPU/GPU truly cannot keep up. State your ceiling and MER ranks upgrades by effect per đồng spent.",
@@ -906,7 +997,10 @@ const TECH_GUIDE = [
 
 const TECH_COMMITMENTS = [
 	{
-		title: { vi: "Tư vấn đúng cấu hình", en: "Honest configuration advice" },
+		title: {
+			vi: "Tư vấn đúng cấu hình",
+			en: "Honest configuration advice",
+		},
 		text: {
 			vi: "Nói rõ nhu cầu và ngân sách, MER gợi ý cấu hình vừa đủ dùng — không đẩy máy đắt hơn nhu cầu thật của bạn.",
 			en: "Share your need and budget; MER recommends a right-sized setup, never overselling beyond it.",
@@ -948,7 +1042,10 @@ function TechCarousel({
 	const scrollRail = (direction: 1 | -1) => {
 		const rail = railRef.current;
 		if (!rail) return;
-		rail.scrollBy({ left: direction * rail.clientWidth * 0.85, behavior: "smooth" });
+		rail.scrollBy({
+			left: direction * rail.clientWidth * 0.85,
+			behavior: "smooth",
+		});
 	};
 	return (
 		<div className={pillar.techRailWrap}>
@@ -957,7 +1054,10 @@ function TechCarousel({
 					type="button"
 					className={pillar.techRailBtn}
 					onClick={() => scrollRail(-1)}
-					aria-label={pick({ vi: "Xem sản phẩm trước", en: "Previous products" })}
+					aria-label={pick({
+						vi: "Xem sản phẩm trước",
+						en: "Previous products",
+					})}
 				>
 					‹
 				</button>
@@ -965,12 +1065,19 @@ function TechCarousel({
 					type="button"
 					className={pillar.techRailBtn}
 					onClick={() => scrollRail(1)}
-					aria-label={pick({ vi: "Xem sản phẩm tiếp theo", en: "Next products" })}
+					aria-label={pick({
+						vi: "Xem sản phẩm tiếp theo",
+						en: "Next products",
+					})}
 				>
 					›
 				</button>
 			</div>
-			<ul ref={railRef} className={pillar.techRail} aria-label={ariaLabel}>
+			<ul
+				ref={railRef}
+				className={pillar.techRail}
+				aria-label={ariaLabel}
+			>
 				{products.map((product) => (
 					<li key={product.slug} className={pillar.techRailItem}>
 						<TechCard product={product} />
@@ -994,13 +1101,17 @@ function TechCategorySection({
 	const { pick } = useLanguage();
 	const [tab, setTab] = useState("all");
 	const brands = useMemo(
-		() => [...new Set(products.map((item) => item.brand).filter(Boolean))].sort(),
+		() =>
+			[
+				...new Set(products.map((item) => item.brand).filter(Boolean)),
+			].sort(),
 		[products],
 	);
 	const tags = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const item of products)
-			for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+			for (const tag of item.tags)
+				counts.set(tag, (counts.get(tag) ?? 0) + 1);
 		return [...counts.entries()]
 			.sort((a, b) => b[1] - a[1])
 			.slice(0, 6)
@@ -1016,18 +1127,26 @@ function TechCategorySection({
 		return item.tags.includes(tab.slice(4));
 	});
 	return (
-		<section className={pillar.techCatSection} aria-label={pick(category.label)}>
+		<section
+			className={pillar.techCatSection}
+			aria-label={pick(category.label)}
+		>
 			<div className={pillar.techSectionHead}>
 				<div>
-					<h2 className={pillar.techSectionTitle}>{pick(category.label)}</h2>
-					<p className={pillar.techSectionLead}>{pick(category.desc)}</p>
+					<h2 className={pillar.techSectionTitle}>
+						{pick(category.label)}
+					</h2>
+					<p className={pillar.techSectionLead}>
+						{pick(category.desc)}
+					</p>
 				</div>
 				<button
 					type="button"
 					className={pillar.techViewAll}
 					onClick={() => onViewAll(category.slug)}
 				>
-					{pick({ vi: "Xem tất cả", en: "View all" })} ({products.length}) →
+					{pick({ vi: "Xem tất cả", en: "View all" })} (
+					{products.length}) →
 				</button>
 			</div>
 			{tabs.length > 0 ? (
@@ -1068,7 +1187,8 @@ function TechArticles() {
 	useEffect(() => {
 		let cancelled = false;
 		void fetchMerPlatformContent().then((content) => {
-			if (!cancelled) setArticles(publishedArticles(content, language).slice(0, 3));
+			if (!cancelled)
+				setArticles(publishedArticles(content, language).slice(0, 3));
 		});
 		return () => {
 			cancelled = true;
@@ -1077,7 +1197,10 @@ function TechArticles() {
 	return (
 		<>
 			<SectionHead
-				kicker={pick({ vi: "Tin tức & hướng dẫn", en: "News & guides" })}
+				kicker={pick({
+					vi: "Tin tức & hướng dẫn",
+					en: "News & guides",
+				})}
 				title={pick({
 					vi: "Đọc thêm trước khi mua",
 					en: "Read before you buy",
@@ -1092,11 +1215,19 @@ function TechArticles() {
 					{articles.map((article) => (
 						<li key={article.slug}>
 							<article className={pillar.card}>
-								<Link href={`/bai-viet/${article.slug}`} aria-label={article.title}>
-									<span className={`${pillar.cardMedia} ${pillar.articleMedia}`}>
+								<Link
+									href={`/bai-viet/${article.slug}`}
+									aria-label={article.title}
+								>
+									<span
+										className={`${pillar.cardMedia} ${pillar.articleMedia}`}
+									>
 										{/* eslint-disable-next-line @next/next/no-img-element */}
 										<img
-											src={article.coverImageUrl || TECH_IMAGE}
+											src={
+												article.coverImageUrl ||
+												TECH_IMAGE
+											}
 											alt={article.title}
 											width={800}
 											height={500}
@@ -1104,11 +1235,19 @@ function TechArticles() {
 										/>
 									</span>
 									<span className={pillar.cardBody}>
-										<span className={pillar.cardTitle}>{article.title}</span>
+										<span className={pillar.cardTitle}>
+											{article.title}
+										</span>
 										{article.summary ? (
-											<span className={pillar.cardSummary}>{article.summary}</span>
+											<span
+												className={pillar.cardSummary}
+											>
+												{article.summary}
+											</span>
 										) : null}
-										<span className={pillar.techArticleMeta}>
+										<span
+											className={pillar.techArticleMeta}
+										>
 											{article.date}
 											{article.readingMinutes
 												? ` · ${article.readingMinutes} ${pick({ vi: "phút đọc", en: "min read" })}`
@@ -1123,7 +1262,11 @@ function TechArticles() {
 			) : null}
 			<div className={pillar.techCtaRow}>
 				<Link href="/bai-viet" className={styles.btnGold}>
-					{pick({ vi: "Xem tất cả bài viết", en: "Browse all articles" })} →
+					{pick({
+						vi: "Xem tất cả bài viết",
+						en: "Browse all articles",
+					})}{" "}
+					→
 				</Link>
 				<Link href="/huong-dan" className={styles.btnBrown}>
 					{pick({ vi: "Hướng dẫn của MER", en: "MER guides" })}
@@ -1163,15 +1306,22 @@ export function TechView({
 	const brands = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const item of selected)
-			if (item.brand) counts.set(item.brand, (counts.get(item.brand) ?? 0) + 1);
+			if (item.brand)
+				counts.set(item.brand, (counts.get(item.brand) ?? 0) + 1);
 		return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 	}, [selected]);
 	const conditions = useMemo(
-		() => [...new Set(selected.map((item) => item.condition).filter(Boolean))],
+		() => [
+			...new Set(selected.map((item) => item.condition).filter(Boolean)),
+		],
 		[selected],
 	);
 	const stocks = useMemo(
-		() => [...new Set(selected.map((item) => item.stockStatus).filter(Boolean))],
+		() => [
+			...new Set(
+				selected.map((item) => item.stockStatus).filter(Boolean),
+			),
+		],
 		[selected],
 	);
 	const counts = useMemo(() => categoryCounts(selected), [selected]);
@@ -1195,14 +1345,18 @@ export function TechView({
 				.filter((item) => techDiscountPercent(item) !== null)
 				.sort(
 					(a, b) =>
-						(techDiscountPercent(b) ?? 0) - (techDiscountPercent(a) ?? 0),
+						(techDiscountPercent(b) ?? 0) -
+						(techDiscountPercent(a) ?? 0),
 				),
 		[selected],
 	);
 	const featured = useMemo(() => {
 		const flagged = selected.filter((item) => item.featured);
 		// No featured flag yet: newest published first (admin order reversed).
-		return (flagged.length > 0 ? flagged : [...selected].reverse()).slice(0, 12);
+		return (flagged.length > 0 ? flagged : [...selected].reverse()).slice(
+			0,
+			12,
+		);
 	}, [selected]);
 	const heroDeal = deals[0];
 	const heroFeatured = featured.find((item) => item.slug !== heroDeal?.slug);
@@ -1218,7 +1372,9 @@ export function TechView({
 		onlyFeatured;
 
 	const filtered = useMemo(() => {
-		const range = TECH_PRICE_RANGES.find((item) => item.value === priceRange);
+		const range = TECH_PRICE_RANGES.find(
+			(item) => item.value === priceRange,
+		);
 		const matched = selected.filter(
 			(item) =>
 				(category === "all" ||
@@ -1234,21 +1390,47 @@ export function TechView({
 				(!onlyDeal || techDiscountPercent(item) !== null) &&
 				(!onlyFeatured || item.featured) &&
 				matchesPillarSearch(
-					searchHaystack(item, TECH_CATEGORIES, [item.brand, item.warranty]),
+					searchHaystack(item, TECH_CATEGORIES, [
+						item.brand,
+						item.warranty,
+					]),
 					query,
 				),
 		);
 		if (sort === "newest") return [...matched].reverse();
 		if (sort === "discount")
 			return [...matched].sort(
-				(a, b) => (techDiscountPercent(b) ?? -1) - (techDiscountPercent(a) ?? -1),
+				(a, b) =>
+					(techDiscountPercent(b) ?? -1) -
+					(techDiscountPercent(a) ?? -1),
 			);
 		return sortItems(matched, sort);
-	}, [selected, category, brand, condition, stock, priceRange, onlyDeal, onlyFeatured, query, sort]);
+	}, [
+		selected,
+		category,
+		brand,
+		condition,
+		stock,
+		priceRange,
+		onlyDeal,
+		onlyFeatured,
+		query,
+		sort,
+	]);
 
 	useEffect(() => {
 		setVisibleCount(12);
-	}, [category, query, brand, condition, stock, priceRange, onlyDeal, onlyFeatured, sort]);
+	}, [
+		category,
+		query,
+		brand,
+		condition,
+		stock,
+		priceRange,
+		onlyDeal,
+		onlyFeatured,
+		sort,
+	]);
 
 	const clearFilters = () => {
 		setCategory("all");
@@ -1286,7 +1468,9 @@ export function TechView({
 					/>
 					<span>{option.label}</span>
 					{option.count !== undefined ? (
-						<span className={pillar.techFilterCount}>{option.count}</span>
+						<span className={pillar.techFilterCount}>
+							{option.count}
+						</span>
 					) : null}
 				</label>
 			))}
@@ -1297,10 +1481,15 @@ export function TechView({
 		<>
 			{/* Sticky MER Tech sub-header: quick categories, search, cart. */}
 			<div className={pillar.techSubHeader}>
-				<div className={`${styles.container} ${pillar.techSubHeaderInner}`}>
+				<div
+					className={`${styles.container} ${pillar.techSubHeaderInner}`}
+				>
 					<nav
 						className={pillar.techQuickCats}
-						aria-label={pick({ vi: "Danh mục MER Tech", en: "MER Tech categories" })}
+						aria-label={pick({
+							vi: "Danh mục MER Tech",
+							en: "MER Tech categories",
+						})}
 					>
 						<button
 							type="button"
@@ -1329,8 +1518,14 @@ export function TechView({
 							goToList();
 						}}
 					>
-						<label className={pillar.techSrOnly} htmlFor="tech-search">
-							{pick({ vi: "Tìm sản phẩm", en: "Search products" })}
+						<label
+							className={pillar.techSrOnly}
+							htmlFor="tech-search"
+						>
+							{pick({
+								vi: "Tìm sản phẩm",
+								en: "Search products",
+							})}
 						</label>
 						<input
 							id="tech-search"
@@ -1342,12 +1537,41 @@ export function TechView({
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 						/>
-						<button type="submit" aria-label={pick({ vi: "Tìm kiếm", en: "Search" })}>
+						<button
+							type="submit"
+							aria-label={pick({ vi: "Tìm kiếm", en: "Search" })}
+						>
 							⌕
 						</button>
 					</form>
 					<TechCartButton />
 				</div>
+				<nav
+					className={pillar.techQuickLinks}
+					aria-label={pick({
+						vi: "Tiện ích MER Tech",
+						en: "MER Tech shortcuts",
+					})}
+				>
+					<Link href="/mer-tech/yeu-thich">
+						{pick({
+							vi: "♡ Sản phẩm đã lưu",
+							en: "♡ Saved products",
+						})}
+					</Link>
+					<Link href="/mer-tech/so-sanh">
+						{pick({
+							vi: "So sánh sản phẩm",
+							en: "Compare products",
+						})}
+					</Link>
+					<Link href="/mer-tech/tra-cuu-don">
+						{pick({
+							vi: "Tra cứu đơn hàng",
+							en: "Track your order",
+						})}
+					</Link>
+				</nav>
 			</div>
 
 			{/* Hero: split copy/media (no text over image) + side banners + trust strip. */}
@@ -1356,7 +1580,9 @@ export function TechView({
 					<div className={pillar.techHeroGrid}>
 						<div className={pillar.techHeroMain}>
 							<div className={pillar.techHeroCopy}>
-								<p className={pillar.techHeroKicker}>MER Tech</p>
+								<p className={pillar.techHeroKicker}>
+									MER Tech
+								</p>
 								<h1 className={pillar.techHeroTitle}>
 									{pick({
 										vi: "Linh kiện, laptop, PC & thiết bị số",
@@ -1370,8 +1596,15 @@ export function TechView({
 									})}
 								</p>
 								<div className={pillar.heroActions}>
-									<button type="button" className={styles.btnGold} onClick={goToList}>
-										{pick({ vi: "Xem sản phẩm đang đăng", en: "Browse listed products" })}
+									<button
+										type="button"
+										className={styles.btnGold}
+										onClick={goToList}
+									>
+										{pick({
+											vi: "Xem sản phẩm đang đăng",
+											en: "Browse listed products",
+										})}
 									</button>
 									<a
 										className={styles.btnBrown}
@@ -1399,20 +1632,36 @@ export function TechView({
 						</div>
 						<div className={pillar.techHeroSide}>
 							{heroDeal ? (
-								<Link href={`/mer-tech/${heroDeal.slug}`} className={pillar.techSideBanner}>
+								<Link
+									href={`/mer-tech/${heroDeal.slug}`}
+									className={pillar.techSideBanner}
+								>
 									<span className={pillar.techSideKicker}>
-										{pick({ vi: "Khuyến mãi đang có", en: "Current deal" })} · -
-										{techDiscountPercent(heroDeal)}%
+										{pick({
+											vi: "Khuyến mãi đang có",
+											en: "Current deal",
+										})}{" "}
+										· -{techDiscountPercent(heroDeal)}%
 									</span>
 									<strong>{heroDeal.title}</strong>
 									<span className={pillar.techSidePrice}>
-										{heroDeal.priceVnd ? formatVnd(heroDeal.priceVnd) : ""}
+										{heroDeal.priceVnd
+											? formatVnd(heroDeal.priceVnd)
+											: ""}
 										{heroDeal.compareAtPriceVnd ? (
-											<s>{formatVnd(heroDeal.compareAtPriceVnd)}</s>
+											<s>
+												{formatVnd(
+													heroDeal.compareAtPriceVnd,
+												)}
+											</s>
 										) : null}
 									</span>
 									<span className={pillar.techSideCta}>
-										{pick({ vi: "Xem sản phẩm", en: "View product" })} →
+										{pick({
+											vi: "Xem sản phẩm",
+											en: "View product",
+										})}{" "}
+										→
 									</span>
 								</Link>
 							) : (
@@ -1422,7 +1671,10 @@ export function TechView({
 									onClick={() => scrollToId("dat-hang")}
 								>
 									<span className={pillar.techSideKicker}>
-										{pick({ vi: "Build PC theo ngân sách", en: "PC builds to your budget" })}
+										{pick({
+											vi: "Build PC theo ngân sách",
+											en: "PC builds to your budget",
+										})}
 									</span>
 									<strong>
 										{pick({
@@ -1431,7 +1683,11 @@ export function TechView({
 										})}
 									</strong>
 									<span className={pillar.techSideCta}>
-										{pick({ vi: "Gửi nhu cầu", en: "Send your need" })} →
+										{pick({
+											vi: "Gửi nhu cầu",
+											en: "Send your need",
+										})}{" "}
+										→
 									</span>
 								</button>
 							)}
@@ -1441,16 +1697,26 @@ export function TechView({
 									className={`${pillar.techSideBanner} ${pillar.techSideBannerAlt}`}
 								>
 									<span className={pillar.techSideKicker}>
-										{pick({ vi: "Sản phẩm nổi bật", en: "Featured product" })}
+										{pick({
+											vi: "Sản phẩm nổi bật",
+											en: "Featured product",
+										})}
 									</span>
 									<strong>{heroFeatured.title}</strong>
 									<span className={pillar.techSidePrice}>
 										{heroFeatured.priceVnd
 											? formatVnd(heroFeatured.priceVnd)
-											: pick({ vi: "Liên hệ để biết giá", en: "Contact for price" })}
+											: pick({
+													vi: "Liên hệ để biết giá",
+													en: "Contact for price",
+												})}
 									</span>
 									<span className={pillar.techSideCta}>
-										{pick({ vi: "Xem chi tiết", en: "View details" })} →
+										{pick({
+											vi: "Xem chi tiết",
+											en: "View details",
+										})}{" "}
+										→
 									</span>
 								</Link>
 							) : (
@@ -1459,7 +1725,10 @@ export function TechView({
 									className={`${pillar.techSideBanner} ${pillar.techSideBannerAlt}`}
 								>
 									<span className={pillar.techSideKicker}>
-										{pick({ vi: "Chưa biết chọn máy nào?", en: "Not sure what to pick?" })}
+										{pick({
+											vi: "Chưa biết chọn máy nào?",
+											en: "Not sure what to pick?",
+										})}
 									</span>
 									<strong>
 										{pick({
@@ -1468,7 +1737,11 @@ export function TechView({
 										})}
 									</strong>
 									<span className={pillar.techSideCta}>
-										{pick({ vi: "Đặt lịch tư vấn", en: "Book a consultation" })} →
+										{pick({
+											vi: "Đặt lịch tư vấn",
+											en: "Book a consultation",
+										})}{" "}
+										→
 									</span>
 								</Link>
 							)}
@@ -1490,8 +1763,14 @@ export function TechView({
 					{/* Category tiles with artwork and real counts. */}
 					<Section>
 						<SectionHead
-							kicker={pick({ vi: "Danh mục sản phẩm", en: "Product categories" })}
-							title={pick({ vi: "Bạn đang cần thiết bị nào?", en: "What device do you need?" })}
+							kicker={pick({
+								vi: "Danh mục sản phẩm",
+								en: "Product categories",
+							})}
+							title={pick({
+								vi: "Bạn đang cần thiết bị nào?",
+								en: "What device do you need?",
+							})}
 							lead={pick({
 								vi: "Bấm vào một danh mục để xem sản phẩm đang đăng trong nhóm đó.",
 								en: "Tap a category to see the products listed in it.",
@@ -1505,17 +1784,32 @@ export function TechView({
 										<button
 											type="button"
 											className={pillar.techCatTile}
-											onClick={() => pickCategory(item.slug)}
+											onClick={() =>
+												pickCategory(item.slug)
+											}
 										>
-											<span className={pillar.techCatTileMedia}>
+											<span
+												className={
+													pillar.techCatTileMedia
+												}
+											>
 												{/* eslint-disable-next-line @next/next/no-img-element */}
-												<img src={item.image} alt="" width={800} height={450} loading="lazy" />
+												<img
+													src={item.image}
+													alt=""
+													width={800}
+													height={450}
+													loading="lazy"
+												/>
 											</span>
 											<strong>{pick(item.label)}</strong>
 											<span>
 												{count > 0
 													? `${count} ${pick({ vi: "sản phẩm đang đăng", en: "listed products" })}`
-													: pick({ vi: "Hỏi hàng qua Zalo", en: "Ask on Zalo" })}
+													: pick({
+															vi: "Hỏi hàng qua Zalo",
+															en: "Ask on Zalo",
+														})}
 											</span>
 										</button>
 									</li>
@@ -1526,15 +1820,24 @@ export function TechView({
 
 					{/* Real deals only — hidden entirely without one. */}
 					{deals.length > 0 ? (
-						<section className={pillar.techDealSection} id="khuyen-mai">
+						<section
+							className={pillar.techDealSection}
+							id="khuyen-mai"
+						>
 							<div className={styles.container}>
 								<div className={pillar.techSectionHead}>
 									<div>
 										<p className={pillar.techDealKicker}>
-											{pick({ vi: "Khuyến mãi", en: "Promotions" })}
+											{pick({
+												vi: "Khuyến mãi",
+												en: "Promotions",
+											})}
 										</p>
 										<h2 className={pillar.techDealTitle}>
-											{pick({ vi: "Deal đang giảm giá thật", en: "Real deals, real discounts" })}
+											{pick({
+												vi: "Deal đang giảm giá thật",
+												en: "Real deals, real discounts",
+											})}
 										</h2>
 										<p className={pillar.techDealLead}>
 											{pick({
@@ -1551,12 +1854,19 @@ export function TechView({
 											goToList();
 										}}
 									>
-										{pick({ vi: "Xem tất cả deal", en: "View all deals" })} ({deals.length}) →
+										{pick({
+											vi: "Xem tất cả deal",
+											en: "View all deals",
+										})}{" "}
+										({deals.length}) →
 									</button>
 								</div>
 								<TechCarousel
 									products={deals}
-									ariaLabel={pick({ vi: "Sản phẩm khuyến mãi", en: "Promotional products" })}
+									ariaLabel={pick({
+										vi: "Sản phẩm khuyến mãi",
+										en: "Promotional products",
+									})}
 								/>
 							</div>
 						</section>
@@ -1567,10 +1877,16 @@ export function TechView({
 							<div className={pillar.techSectionHead}>
 								<div>
 									<p className={styles.kickerDark}>
-										{pick({ vi: "Nổi bật", en: "Featured" })}
+										{pick({
+											vi: "Nổi bật",
+											en: "Featured",
+										})}
 									</p>
 									<h2 className={styles.h2}>
-										{pick({ vi: "Sản phẩm nổi bật tại MER Tech", en: "Featured at MER Tech" })}
+										{pick({
+											vi: "Sản phẩm nổi bật tại MER Tech",
+											en: "Featured at MER Tech",
+										})}
 									</h2>
 								</div>
 								<button
@@ -1581,17 +1897,23 @@ export function TechView({
 										goToList();
 									}}
 								>
-									{pick({ vi: "Xem tất cả", en: "View all" })} →
+									{pick({ vi: "Xem tất cả", en: "View all" })}{" "}
+									→
 								</button>
 							</div>
 							<TechCarousel
 								products={featured}
-								ariaLabel={pick({ vi: "Sản phẩm nổi bật", en: "Featured products" })}
+								ariaLabel={pick({
+									vi: "Sản phẩm nổi bật",
+									en: "Featured products",
+								})}
 							/>
 						</Section>
 					) : null}
 
-					{TECH_CATEGORIES.filter((item) => (counts.get(item.slug) ?? 0) > 0).length > 0 ? (
+					{TECH_CATEGORIES.filter(
+						(item) => (counts.get(item.slug) ?? 0) > 0,
+					).length > 0 ? (
 						<Section>
 							<div className={pillar.techCatSections}>
 								{TECH_CATEGORIES.filter(
@@ -1601,10 +1923,12 @@ export function TechView({
 										key={item.slug}
 										category={item}
 										products={selected.filter(
-										(p) =>
-											p.category === item.slug ||
-											(p.categorySlugs ?? []).includes(item.slug),
-									)}
+											(p) =>
+												p.category === item.slug ||
+												(
+													p.categorySlugs ?? []
+												).includes(item.slug),
+										)}
 										onViewAll={pickCategory}
 									/>
 								))}
@@ -1615,8 +1939,14 @@ export function TechView({
 					{brands.length > 0 ? (
 						<Section tint>
 							<SectionHead
-								kicker={pick({ vi: "Thương hiệu", en: "Brands" })}
-								title={pick({ vi: "Thương hiệu đang có tại MER Tech", en: "Brands at MER Tech" })}
+								kicker={pick({
+									vi: "Thương hiệu",
+									en: "Brands",
+								})}
+								title={pick({
+									vi: "Thương hiệu đang có tại MER Tech",
+									en: "Brands at MER Tech",
+								})}
 							/>
 							<ul className={pillar.techBrandStrip}>
 								{brands.map(([name, count]) => (
@@ -1631,7 +1961,11 @@ export function TechView({
 										>
 											<strong>{name}</strong>
 											<span>
-												{count} {pick({ vi: "sản phẩm", en: "products" })}
+												{count}{" "}
+												{pick({
+													vi: "sản phẩm",
+													en: "products",
+												})}
 											</span>
 										</button>
 									</li>
@@ -1650,8 +1984,14 @@ export function TechView({
 						isFiltering && activeCategory
 							? pick(activeCategory.label)
 							: isFiltering
-								? pick({ vi: "Kết quả lọc sản phẩm", en: "Filtered products" })
-								: pick({ vi: "Tất cả sản phẩm MER Tech đang đăng", en: "All products listed at MER Tech" })
+								? pick({
+										vi: "Kết quả lọc sản phẩm",
+										en: "Filtered products",
+									})
+								: pick({
+										vi: "Tất cả sản phẩm MER Tech đang đăng",
+										en: "All products listed at MER Tech",
+									})
 					}
 					lead={pick({
 						vi: "Giá, tình trạng và bảo hành do MER đăng trực tiếp từ hệ thống quản trị. Chưa thấy món cần tìm, cứ gửi nhu cầu — kho còn nhiều hàng chưa đăng.",
@@ -1666,18 +2006,27 @@ export function TechView({
 						onClick={() => setFiltersOpen((open) => !open)}
 					>
 						{pick({ vi: "Bộ lọc", en: "Filters" })}
-						{isFiltering ? ` • ${pick({ vi: "đang lọc", en: "active" })}` : ""} {filtersOpen ? "▲" : "▼"}
+						{isFiltering
+							? ` • ${pick({ vi: "đang lọc", en: "active" })}`
+							: ""}{" "}
+						{filtersOpen ? "▲" : "▼"}
 					</button>
 					<aside
 						className={`${pillar.techSidebar} ${filtersOpen ? pillar.techSidebarOpen : ""}`}
-						aria-label={pick({ vi: "Lọc sản phẩm", en: "Filter products" })}
+						aria-label={pick({
+							vi: "Lọc sản phẩm",
+							en: "Filter products",
+						})}
 					>
 						{filterGroup(
 							{ vi: "Danh mục", en: "Category" },
 							[
 								{
 									value: "all",
-									label: pick({ vi: "Tất cả danh mục", en: "All categories" }),
+									label: pick({
+										vi: "Tất cả danh mục",
+										en: "All categories",
+									}),
 									count: selected.length,
 								},
 								...TECH_CATEGORIES.map((item) => ({
@@ -1693,8 +2042,18 @@ export function TechView({
 							? filterGroup(
 									{ vi: "Thương hiệu", en: "Brand" },
 									[
-										{ value: "all", label: pick({ vi: "Mọi thương hiệu", en: "All brands" }) },
-										...brands.map(([name, count]) => ({ value: name, label: name, count })),
+										{
+											value: "all",
+											label: pick({
+												vi: "Mọi thương hiệu",
+												en: "All brands",
+											}),
+										},
+										...brands.map(([name, count]) => ({
+											value: name,
+											label: name,
+											count,
+										})),
 									],
 									brand,
 									setBrand,
@@ -1704,7 +2063,13 @@ export function TechView({
 							? filterGroup(
 									{ vi: "Khoảng giá", en: "Price range" },
 									[
-										{ value: "all", label: pick({ vi: "Mọi mức giá", en: "Any price" }) },
+										{
+											value: "all",
+											label: pick({
+												vi: "Mọi mức giá",
+												en: "Any price",
+											}),
+										},
 										...priceRanges.map((range) => ({
 											value: range.value,
 											label: pick(range.label),
@@ -1717,12 +2082,23 @@ export function TechView({
 							: null}
 						{stocks.length > 0
 							? filterGroup(
-									{ vi: "Tình trạng hàng", en: "Stock status" },
+									{
+										vi: "Tình trạng hàng",
+										en: "Stock status",
+									},
 									[
-										{ value: "all", label: pick({ vi: "Mọi tình trạng hàng", en: "Any stock status" }) },
+										{
+											value: "all",
+											label: pick({
+												vi: "Mọi tình trạng hàng",
+												en: "Any stock status",
+											}),
+										},
 										...stocks.map((item) => ({
 											value: item,
-											label: STOCK_LABELS[item] ? pick(STOCK_LABELS[item]) : item,
+											label: STOCK_LABELS[item]
+												? pick(STOCK_LABELS[item])
+												: item,
 										})),
 									],
 									stock,
@@ -1733,10 +2109,18 @@ export function TechView({
 							? filterGroup(
 									{ vi: "Tình trạng máy", en: "Condition" },
 									[
-										{ value: "all", label: pick({ vi: "Mọi tình trạng", en: "Any condition" }) },
+										{
+											value: "all",
+											label: pick({
+												vi: "Mọi tình trạng",
+												en: "Any condition",
+											}),
+										},
 										...conditions.map((item) => ({
 											value: item,
-											label: CONDITION_LABELS[item] ? pick(CONDITION_LABELS[item]) : item,
+											label: CONDITION_LABELS[item]
+												? pick(CONDITION_LABELS[item])
+												: item,
 										})),
 									],
 									condition,
@@ -1744,28 +2128,56 @@ export function TechView({
 								)
 							: null}
 						<fieldset className={pillar.techFilterGroup}>
-							<legend>{pick({ vi: "Ưu đãi & nổi bật", en: "Deals & featured" })}</legend>
+							<legend>
+								{pick({
+									vi: "Ưu đãi & nổi bật",
+									en: "Deals & featured",
+								})}
+							</legend>
 							<label className={pillar.techFilterOption}>
 								<input
 									type="checkbox"
 									checked={onlyDeal}
-									onChange={(event) => setOnlyDeal(event.target.checked)}
+									onChange={(event) =>
+										setOnlyDeal(event.target.checked)
+									}
 								/>
-								<span>{pick({ vi: "Chỉ sản phẩm giảm giá", en: "On sale only" })}</span>
-								<span className={pillar.techFilterCount}>{deals.length}</span>
+								<span>
+									{pick({
+										vi: "Chỉ sản phẩm giảm giá",
+										en: "On sale only",
+									})}
+								</span>
+								<span className={pillar.techFilterCount}>
+									{deals.length}
+								</span>
 							</label>
 							<label className={pillar.techFilterOption}>
 								<input
 									type="checkbox"
 									checked={onlyFeatured}
-									onChange={(event) => setOnlyFeatured(event.target.checked)}
+									onChange={(event) =>
+										setOnlyFeatured(event.target.checked)
+									}
 								/>
-								<span>{pick({ vi: "Chỉ sản phẩm nổi bật", en: "Featured only" })}</span>
+								<span>
+									{pick({
+										vi: "Chỉ sản phẩm nổi bật",
+										en: "Featured only",
+									})}
+								</span>
 							</label>
 						</fieldset>
 						{isFiltering ? (
-							<button type="button" className={pillar.techClearBtn} onClick={clearFilters}>
-								{pick({ vi: "Xóa toàn bộ bộ lọc", en: "Clear all filters" })}
+							<button
+								type="button"
+								className={pillar.techClearBtn}
+								onClick={clearFilters}
+							>
+								{pick({
+									vi: "Xóa toàn bộ bộ lọc",
+									en: "Clear all filters",
+								})}
 							</button>
 						) : null}
 					</aside>
@@ -1777,38 +2189,83 @@ export function TechView({
 											vi: `Đang hiển thị ${Math.min(visibleCount, filtered.length)} / ${filtered.length} sản phẩm`,
 											en: `Showing ${Math.min(visibleCount, filtered.length)} / ${filtered.length} products`,
 										})
-									: pick({ vi: "Chưa có sản phẩm đang đăng", en: "No products listed yet" })}
+									: pick({
+											vi: "Chưa có sản phẩm đang đăng",
+											en: "No products listed yet",
+										})}
 							</p>
 							<label className={pillar.techSortLabel}>
-								<span>{pick({ vi: "Sắp xếp", en: "Sort" })}</span>
+								<span>
+									{pick({ vi: "Sắp xếp", en: "Sort" })}
+								</span>
 								<select
 									value={sort}
-									onChange={(event) => setSort(event.target.value as TechSortKey)}
+									onChange={(event) =>
+										setSort(
+											event.target.value as TechSortKey,
+										)
+									}
 								>
-									<option value="featured">{pick({ vi: "Nổi bật trước", en: "Featured first" })}</option>
-									<option value="newest">{pick({ vi: "Mới đăng trước", en: "Newest first" })}</option>
-									<option value="price-asc">{pick({ vi: "Giá thấp đến cao", en: "Price: low to high" })}</option>
-									<option value="price-desc">{pick({ vi: "Giá cao đến thấp", en: "Price: high to low" })}</option>
-									<option value="discount">{pick({ vi: "Giảm giá nhiều nhất", en: "Biggest discount" })}</option>
-									<option value="title">{pick({ vi: "Tên A–Z", en: "Name A–Z" })}</option>
+									<option value="featured">
+										{pick({
+											vi: "Nổi bật trước",
+											en: "Featured first",
+										})}
+									</option>
+									<option value="newest">
+										{pick({
+											vi: "Mới đăng trước",
+											en: "Newest first",
+										})}
+									</option>
+									<option value="price-asc">
+										{pick({
+											vi: "Giá thấp đến cao",
+											en: "Price: low to high",
+										})}
+									</option>
+									<option value="price-desc">
+										{pick({
+											vi: "Giá cao đến thấp",
+											en: "Price: high to low",
+										})}
+									</option>
+									<option value="discount">
+										{pick({
+											vi: "Giảm giá nhiều nhất",
+											en: "Biggest discount",
+										})}
+									</option>
+									<option value="title">
+										{pick({
+											vi: "Tên A–Z",
+											en: "Name A–Z",
+										})}
+									</option>
 								</select>
 							</label>
 						</div>
 						{filtered.length > 0 ? (
 							<>
 								<ul className={pillar.techCardGrid}>
-									{filtered.slice(0, visibleCount).map((product) => (
-										<li key={product.slug}>
-											<TechCard product={product} />
-										</li>
-									))}
+									{filtered
+										.slice(0, visibleCount)
+										.map((product) => (
+											<li key={product.slug}>
+												<TechCard product={product} />
+											</li>
+										))}
 								</ul>
 								{visibleCount < filtered.length ? (
 									<div className={pillar.techLoadMore}>
 										<button
 											type="button"
 											className={styles.btnGold}
-											onClick={() => setVisibleCount((count) => count + 12)}
+											onClick={() =>
+												setVisibleCount(
+													(count) => count + 12,
+												)
+											}
 										>
 											{pick({
 												vi: `Xem thêm sản phẩm (còn ${filtered.length - visibleCount})`,
@@ -1821,27 +2278,47 @@ export function TechView({
 						) : selected.length === 0 ? (
 							<EmptyState
 								image={TECH_IMAGE}
-								title={{ vi: "MER đang cập nhật sản phẩm", en: "MER is updating its product list" }}
+								title={{
+									vi: "MER đang cập nhật sản phẩm",
+									en: "MER is updating its product list",
+								}}
 								text={{
 									vi: "Danh sách sản phẩm đang được MER đăng dần lên hệ thống. Nhắn Zalo để hỏi hàng và giá hôm nay, hoặc gửi form bên dưới mô tả nhu cầu — MER kiểm tra kho và báo lại cho bạn.",
 									en: "Products are being published gradually. Message MER on Zalo for today's stock and prices, or send the form below describing your need.",
 								}}
 							>
-								<button type="button" className={styles.btnBrown} onClick={() => scrollToId("dat-hang")}>
-									{pick({ vi: "Gửi nhu cầu của bạn", en: "Send your need" })}
+								<button
+									type="button"
+									className={styles.btnBrown}
+									onClick={() => scrollToId("dat-hang")}
+								>
+									{pick({
+										vi: "Gửi nhu cầu của bạn",
+										en: "Send your need",
+									})}
 								</button>
 							</EmptyState>
 						) : (
 							<EmptyState
 								image={TECH_IMAGE}
-								title={{ vi: "Chưa thấy sản phẩm khớp bộ lọc", en: "No product matches your filters" }}
+								title={{
+									vi: "Chưa thấy sản phẩm khớp bộ lọc",
+									en: "No product matches your filters",
+								}}
 								text={{
 									vi: "Thử bỏ bớt điều kiện lọc, hoặc nhắn Zalo cho MER — món bạn cần có thể đang có trong kho nhưng chưa đăng lên trang.",
 									en: "Try fewer filters, or message MER on Zalo — your item may be in stock but not listed yet.",
 								}}
 							>
-								<button type="button" className={styles.btnBrown} onClick={clearFilters}>
-									{pick({ vi: "Xóa bộ lọc", en: "Clear filters" })}
+								<button
+									type="button"
+									className={styles.btnBrown}
+									onClick={clearFilters}
+								>
+									{pick({
+										vi: "Xóa bộ lọc",
+										en: "Clear filters",
+									})}
 								</button>
 							</EmptyState>
 						)}
@@ -1856,14 +2333,20 @@ export function TechView({
 			<Section tint>
 				<SectionHead
 					kicker={pick({ vi: "Dịch vụ", en: "Services" })}
-					title={pick({ vi: "MER Tech làm gì cho bạn?", en: "What MER Tech does for you" })}
+					title={pick({
+						vi: "MER Tech làm gì cho bạn?",
+						en: "What MER Tech does for you",
+					})}
 				/>
 				<InfoGrid items={TECH_SERVICES} />
 			</Section>
 
 			<Section>
 				<SectionHead
-					kicker={pick({ vi: "Hướng dẫn chọn mua", en: "Buying guide" })}
+					kicker={pick({
+						vi: "Hướng dẫn chọn mua",
+						en: "Buying guide",
+					})}
 					title={pick({
 						vi: "Chọn đúng máy, đúng linh kiện, không tốn tiền oan",
 						en: "Choose the right device without wasting money",
@@ -1879,7 +2362,10 @@ export function TechView({
 			<Section tint>
 				<SectionHead
 					kicker={pick({ vi: "Cách mua hàng", en: "How to buy" })}
-					title={pick({ vi: "Mua tại MER Tech theo 4 bước", en: "Buying from MER Tech in 4 steps" })}
+					title={pick({
+						vi: "Mua tại MER Tech theo 4 bước",
+						en: "Buying from MER Tech in 4 steps",
+					})}
 				/>
 				<InfoGrid items={TECH_STEPS} numbered />
 			</Section>
@@ -1888,7 +2374,12 @@ export function TechView({
 				<div className={pillar.orderLayout}>
 					<OrderForm pillarKind="tech" items={selected} />
 					<div className={pillar.infoCard}>
-						<h3>{pick({ vi: "Trước khi bạn thanh toán", en: "Before you pay" })}</h3>
+						<h3>
+							{pick({
+								vi: "Trước khi bạn thanh toán",
+								en: "Before you pay",
+							})}
+						</h3>
 						<p>
 							{pick({
 								vi: "MER luôn xác nhận tồn kho, giá cuối, tình trạng máy và bảo hành với bạn trước khi chốt đơn. Chỉ giao dịch qua Zalo và số điện thoại công khai của MER trên trang này; cảnh giác với tài khoản mạo danh yêu cầu chuyển tiền trước.",
@@ -1896,16 +2387,36 @@ export function TechView({
 							})}
 						</p>
 						<div className={pillar.techCtaRow}>
-							<a className={styles.btnGold} href={ZALO_URL} target="_blank" rel="noopener noreferrer">
-								{pick({ vi: "Nhắn Zalo 093.878.8091", en: "Message Zalo 093.878.8091" })}
+							<a
+								className={styles.btnGold}
+								href={ZALO_URL}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{pick({
+									vi: "Nhắn Zalo 093.878.8091",
+									en: "Message Zalo 093.878.8091",
+								})}
 							</a>
-							<Link href="/dat-lich-tu-van" className={styles.btnBrown}>
-								{pick({ vi: "Đặt lịch tư vấn", en: "Book a consultation" })}
+							<Link
+								href="/dat-lich-tu-van"
+								className={styles.btnBrown}
+							>
+								{pick({
+									vi: "Đặt lịch tư vấn",
+									en: "Book a consultation",
+								})}
 							</Link>
 						</div>
 						<RelatedLinks
 							links={[
-								{ href: "/mer-market", label: { vi: "MER Market", en: "MER Market" } },
+								{
+									href: "/mer-market",
+									label: {
+										vi: "MER Market",
+										en: "MER Market",
+									},
+								},
 								{
 									href: "/giai-phap/dien-thoai-dien-may",
 									label: {
@@ -1915,7 +2426,10 @@ export function TechView({
 								},
 								{
 									href: "/san-pham",
-									label: { vi: "Hệ thống quản trị của MER", en: "MER management system" },
+									label: {
+										vi: "Hệ thống quản trị của MER",
+										en: "MER management system",
+									},
 								},
 							]}
 						/>
@@ -1929,7 +2443,10 @@ export function TechView({
 
 			<Section tint>
 				<FaqSection
-					title={{ vi: "Câu hỏi thường gặp về MER Tech", en: "MER Tech FAQ" }}
+					title={{
+						vi: "Câu hỏi thường gặp về MER Tech",
+						en: "MER Tech FAQ",
+					}}
 					items={TECH_FAQ}
 				/>
 			</Section>
@@ -2387,6 +2904,8 @@ export function FoodView({
 	);
 	const [query, setQuery] = useState("");
 	const [availability, setAvailability] = useState("all");
+	const [priceMin, setPriceMin] = useState("");
+	const [priceMax, setPriceMax] = useState("");
 	const [sort, setSort] = useState<SortKey>("featured");
 	const counts = useMemo(() => categoryCounts(selected), [selected]);
 
@@ -2408,13 +2927,15 @@ export function FoodView({
 				),
 				sort,
 			),
-		[selected, category, availability, query, sort],
+		[selected, category, availability, priceMin, priceMax, query, sort],
 	);
 
 	const clearFilters = () => {
 		setCategory("all");
 		setQuery("");
 		setAvailability("all");
+		setPriceMin("");
+		setPriceMax("");
 		setSort("featured");
 	};
 
@@ -2562,6 +3083,12 @@ export function FoodView({
 							},
 						]}
 					/>
+					<PriceRangeFilter
+						min={priceMin}
+						max={priceMax}
+						onMin={setPriceMin}
+						onMax={setPriceMax}
+					/>
 					<ToolbarSelect
 						label={{ vi: "Sắp xếp", en: "Sort" }}
 						value={sort}
@@ -2646,6 +3173,7 @@ export function FoodView({
 			</Section>
 
 			<Section id="dat-mon" tint>
+				<FoodCartPanel items={selected} />
 				<div className={pillar.orderLayout}>
 					<OrderForm pillarKind="food" items={selected} />
 					<div className={pillar.infoCard}>
@@ -2763,6 +3291,8 @@ export function ClassifiedView({
 	const [query, setQuery] = useState("");
 	const [area, setArea] = useState("all");
 	const [condition, setCondition] = useState("all");
+	const [priceMin, setPriceMin] = useState("");
+	const [priceMax, setPriceMax] = useState("");
 	const [sort, setSort] = useState<SortKey>("featured");
 	const counts = useMemo(() => categoryCounts(selected), [selected]);
 	const areas = useMemo(
@@ -2797,7 +3327,7 @@ export function ClassifiedView({
 				),
 				sort,
 			),
-		[selected, category, area, condition, query, sort],
+		[selected, category, area, condition, priceMin, priceMax, query, sort],
 	);
 
 	const clearFilters = () => {
@@ -2805,6 +3335,8 @@ export function ClassifiedView({
 		setQuery("");
 		setArea("all");
 		setCondition("all");
+		setPriceMin("");
+		setPriceMax("");
 		setSort("featured");
 	};
 
@@ -2959,6 +3491,12 @@ export function ClassifiedView({
 									: item,
 							})),
 						]}
+					/>
+					<PriceRangeFilter
+						min={priceMin}
+						max={priceMax}
+						onMin={setPriceMin}
+						onMax={setPriceMax}
 					/>
 					<ToolbarSelect
 						label={{ vi: "Sắp xếp", en: "Sort" }}
@@ -3231,6 +3769,7 @@ export function TechDetailView({
 
 	const [qty, setQty] = useState(1);
 	const [added, setAdded] = useState(false);
+	const [variantSku, setVariantSku] = useState("");
 	const [tab, setTab] = useState<"description" | "specs" | "support">(
 		"description",
 	);
@@ -3240,6 +3779,7 @@ export function TechDetailView({
 	useEffect(() => {
 		setQty(1);
 		setAdded(false);
+		setVariantSku("");
 		setTab("description");
 	}, [product.slug]);
 
@@ -3277,18 +3817,35 @@ export function TechDetailView({
 		.filter((item): item is TechProduct => Boolean(item))
 		.slice(0, 8);
 
-	const outOfStock = product.stockStatus === "out-of-stock";
-	const purchasable = product.priceVnd !== null && !outOfStock;
+	const variants = product.variants ?? [];
+	const selectedVariant =
+		variants.find((variant) => variant.sku === variantSku) ??
+		variants.find((variant) => variant.isDefault) ??
+		variants[0] ??
+		null;
+	const effectivePriceVnd = selectedVariant
+		? selectedVariant.priceVnd
+		: product.priceVnd;
+	const variantLabel = selectedVariant
+		? Object.entries(selectedVariant.attributes)
+				.map(([key, value]) => `${key}: ${value}`)
+				.join(" · ") || selectedVariant.sku
+		: "";
+	const outOfStock =
+		product.stockStatus === "out-of-stock" ||
+		(selectedVariant !== null &&
+			selectedVariant.availableQuantity !== null &&
+			selectedVariant.availableQuantity <= 0);
+	const purchasable = effectivePriceVnd !== null && !outOfStock;
+	const compareAtVnd =
+		selectedVariant?.compareAtPriceVnd ?? product.compareAtPriceVnd;
 	const discount =
-		product.priceVnd &&
-		product.compareAtPriceVnd &&
-		product.compareAtPriceVnd > product.priceVnd
+		effectivePriceVnd && compareAtVnd && compareAtVnd > effectivePriceVnd
 			? {
 					percent: Math.round(
-						(1 - product.priceVnd / product.compareAtPriceVnd) *
-							100,
+						(1 - effectivePriceVnd / compareAtVnd) * 100,
 					),
-					saved: product.compareAtPriceVnd - product.priceVnd,
+					saved: compareAtVnd - effectivePriceVnd,
 				}
 			: null;
 
@@ -3322,7 +3879,7 @@ export function TechDetailView({
 		},
 		{
 			label: { vi: "Bảo hành", en: "Warranty" },
-			value: product.warranty,
+			value: warrantyLabel(product, pick),
 		},
 		{
 			label: { vi: "Đặc điểm / từ khóa", en: "Features / keywords" },
@@ -3334,24 +3891,31 @@ export function TechDetailView({
 		setQty(Math.min(999, Math.max(1, next)));
 		setAdded(false);
 	};
+	const variantArg = selectedVariant
+		? {
+				sku: selectedVariant.sku,
+				label: variantLabel,
+				priceVnd: selectedVariant.priceVnd,
+			}
+		: undefined;
 	const handleAddToCart = () => {
-		addToTechCart(product, qty);
+		addToTechCart(product, qty, variantArg);
 		setAdded(true);
 	};
 	const handleBuyNow = () => {
-		addToTechCart(product, qty);
+		addToTechCart(product, qty, variantArg);
 		router.push("/mer-tech/thanh-toan");
 	};
 
-	const priceBlock = product.priceVnd ? (
+	const priceBlock = effectivePriceVnd ? (
 		<div className={pillar.techDetailPriceBox}>
 			<p className={pillar.techDetailPrice}>
-				{formatVnd(product.priceVnd)}
+				{formatVnd(effectivePriceVnd)}
 			</p>
-			{discount && product.compareAtPriceVnd ? (
+			{discount && compareAtVnd ? (
 				<p className={pillar.techDetailPriceMeta}>
 					<span className={pillar.comparePrice}>
-						{formatVnd(product.compareAtPriceVnd)}
+						{formatVnd(compareAtVnd)}
 					</span>
 					<span className={pillar.techDetailDiscount}>
 						-{discount.percent}%
@@ -3365,8 +3929,8 @@ export function TechDetailView({
 			{purchasable && qty > 1 ? (
 				<p className={pillar.techDetailSubtotal}>
 					{pick({ vi: "Tạm tính", en: "Subtotal" })} {qty} ×{" "}
-					{formatVnd(product.priceVnd)} ={" "}
-					<strong>{formatVnd(product.priceVnd * qty)}</strong>
+					{formatVnd(effectivePriceVnd)} ={" "}
+					<strong>{formatVnd(effectivePriceVnd * qty)}</strong>
 				</p>
 			) : null}
 		</div>
@@ -3633,14 +4197,116 @@ export function TechDetailView({
 											vi: "Bảo hành",
 											en: "Warranty",
 										})}
-										: {product.warranty}
+										: {warrantyLabel(product, pick)}
 									</span>
 								) : null}
 								{featuredBadge(product.featured, pick)}
 							</div>
 
+							{product.rating && product.rating.count > 0 ? (
+								<p className={pillar.techDetailRating}>
+									<span aria-hidden="true">★★★★★</span>{" "}
+									<strong>
+										{product.rating.average?.toFixed(1)}/5
+									</strong>{" "}
+									· {product.rating.count}{" "}
+									{pick({
+										vi: "đánh giá đã duyệt",
+										en: "approved reviews",
+									})}{" "}
+									·{" "}
+									<a href="#danh-gia">
+										{pick({
+											vi: "Xem đánh giá",
+											en: "Read reviews",
+										})}
+									</a>
+								</p>
+							) : null}
 							{priceBlock}
+							{variants.length > 1 ? (
+								<div
+									className={pillar.techVariantPicker}
+									role="radiogroup"
+									aria-label={pick({
+										vi: "Chọn phiên bản",
+										en: "Choose a variant",
+									})}
+								>
+									<p>
+										{pick({
+											vi: "Phiên bản",
+											en: "Variant",
+										})}
+										: <strong>{variantLabel}</strong>
+									</p>
+									<div className={pillar.techVariantOptions}>
+										{variants.map((variant) => {
+											const label =
+												Object.values(
+													variant.attributes,
+												).join(" · ") || variant.sku;
+											const variantOut =
+												variant.availableQuantity !==
+													null &&
+												variant.availableQuantity <= 0;
+											return (
+												<button
+													key={variant.sku}
+													type="button"
+													role="radio"
+													aria-checked={
+														selectedVariant?.sku ===
+														variant.sku
+													}
+													disabled={variantOut}
+													className={`${pillar.techVariantOption} ${
+														selectedVariant?.sku ===
+														variant.sku
+															? pillar.techVariantOptionActive
+															: ""
+													}`}
+													onClick={() => {
+														setVariantSku(
+															variant.sku,
+														);
+														setAdded(false);
+													}}
+												>
+													<span>{label}</span>
+													<strong>
+														{formatVnd(
+															variant.priceVnd,
+														)}
+													</strong>
+													{variantOut ? (
+														<em>
+															{pick({
+																vi: "Hết hàng",
+																en: "Out of stock",
+															})}
+														</em>
+													) : variant.availableQuantity !==
+													  null ? (
+														<em>
+															{pick({
+																vi: "Còn",
+																en: "Available",
+															})}
+															:{" "}
+															{
+																variant.availableQuantity
+															}
+														</em>
+													) : null}
+												</button>
+											);
+										})}
+									</div>
+								</div>
+							) : null}
 							{buyActions}
+							<TechListButtons product={product} />
 
 							<a
 								className={pillar.techDetailZaloBtn}
@@ -3660,7 +4326,7 @@ export function TechDetailView({
 									<TechDetailIcon name="shield" />
 									<span>
 										{product.warranty
-											? `${pick({ vi: "Bảo hành", en: "Warranty" })}: ${product.warranty}. `
+											? `${pick({ vi: "Bảo hành", en: "Warranty" })}: ${warrantyLabel(product, pick)}. `
 											: pick({
 													vi: "Bảo hành xác nhận cụ thể theo sản phẩm khi chốt đơn. ",
 													en: "Warranty is confirmed for this exact product when you order. ",
@@ -3800,7 +4466,7 @@ export function TechDetailView({
 							</h3>
 							<p>
 								{product.warranty
-									? `${pick({ vi: "Sản phẩm này ghi bảo hành", en: "This product lists warranty" })}: ${product.warranty}. ${pick({ vi: "Phạm vi và cách tiếp nhận bảo hành cụ thể được MER xác nhận với bạn khi chốt đơn.", en: "The exact coverage and how to claim are confirmed with you when you order." })}`
+									? `${pick({ vi: "Sản phẩm này ghi bảo hành", en: "This product lists warranty" })}: ${warrantyLabel(product, pick)}. ${pick({ vi: "Phạm vi và cách tiếp nhận bảo hành cụ thể được MER xác nhận với bạn khi chốt đơn.", en: "The exact coverage and how to claim are confirmed with you when you order." })}`
 									: pick({
 											vi: "Thời hạn bảo hành chưa được ghi trên trang sản phẩm này. MER sẽ xác nhận rõ bảo hành của đúng sản phẩm trước khi bạn thanh toán.",
 											en: "The warranty period is not stated on this product page. MER will confirm the exact warranty for this product before you pay.",
@@ -3850,7 +4516,10 @@ export function TechDetailView({
 			{product.variants && product.variants.length > 0 ? (
 				<Section>
 					<SectionHead
-						kicker={pick({ vi: "Phiên bản & tồn kho", en: "Variants & stock" })}
+						kicker={pick({
+							vi: "Phiên bản & tồn kho",
+							en: "Variants & stock",
+						})}
 						title={pick({
 							vi: "Các phiên bản đang bán",
 							en: "Available variants",
@@ -3866,7 +4535,10 @@ export function TechDetailView({
 								<strong>{variant.sku}</strong>
 								{Object.entries(variant.attributes).length > 0
 									? ` — ${Object.entries(variant.attributes)
-											.map(([key, value]) => `${key}: ${value}`)
+											.map(
+												([key, value]) =>
+													`${key}: ${value}`,
+											)
 											.join(", ")}`
 									: ""}
 								{` — ${formatVnd(variant.priceVnd)}`}
@@ -3879,12 +4551,33 @@ export function TechDetailView({
 					{product.availableQuantity !== null &&
 					product.availableQuantity !== undefined ? (
 						<p>
-							{pick({ vi: "Tổng tồn khả dụng", en: "Total available" })}:{" "}
-							<strong>{product.availableQuantity}</strong>
+							{pick({
+								vi: "Tổng tồn khả dụng",
+								en: "Total available",
+							})}
+							: <strong>{product.availableQuantity}</strong>
 						</p>
 					) : null}
 				</Section>
 			) : null}
+
+			<Section id="danh-gia">
+				<SectionHead
+					kicker={pick({
+						vi: "Đánh giá thật từ khách hàng",
+						en: "Real customer reviews",
+					})}
+					title={pick({
+						vi: "Đánh giá sản phẩm",
+						en: "Product reviews",
+					})}
+					lead={pick({
+						vi: "Chỉ đánh giá đã được MER kiểm duyệt mới hiển thị. Nhãn “Đã mua hàng” chỉ cấp cho đánh giá khớp một đơn đã giao thật.",
+						en: "Only reviews moderated by MER are shown. The “Verified purchase” label is granted only to reviews matching a truly delivered order.",
+					})}
+				/>
+				<TechReviewsSection slug={product.slug} />
+			</Section>
 
 			<Section id="dat-hang" tint>
 				<SectionHead
@@ -4170,6 +4863,9 @@ export function FoodDetailView({
 								},
 							]}
 						/>
+						<div className={pillar.techCardActions}>
+							<FoodAddButton item={item} />
+						</div>
 						<div className={pillar.safetyBox}>
 							<h3>
 								{pick({
@@ -4197,6 +4893,7 @@ export function FoodDetailView({
 			</Section>
 
 			<Section id="dat-mon" tint>
+				<FoodCartPanel items={selected ?? [item]} />
 				<OrderForm
 					pillarKind="food"
 					items={[item]}

@@ -1,0 +1,572 @@
+/**
+ * MER Tech public commerce client (TECH-P0-2112).
+ *
+ * Talks to the site-key scoped facade only:
+ *   /public/mer-platform/:siteKey/tech/cart|checkout|products/:slug/reviews|wishlist|compare
+ * The browser never sends an org id, a customer id or a price — slug,
+ * variant SKU, quantity and shopper details only; the server resolves
+ * identity/price/shipping/tax/discount from the catalog and commerce
+ * authorities. Guest ownership tokens (cart / checkout / guest list)
+ * live in localStorage and travel in headers, never in URLs.
+ */
+import { merPlatformApiBase, merPlatformSiteKey } from "./mer-platform";
+
+export const TECH_CART_ID_KEY = "mer-tech-server-cart-id-v1";
+export const TECH_CART_TOKEN_KEY = "mer-tech-server-cart-token-v1";
+export const TECH_GUEST_TOKEN_KEY = "mer-tech-guest-token-v1";
+export const TECH_CHECKOUT_ID_KEY = "mer-tech-checkout-id-v1";
+export const TECH_CHECKOUT_TOKEN_KEY = "mer-tech-checkout-token-v1";
+export const TECH_IDEMPOTENCY_KEY = "mer-tech-checkout-idempotency-v1";
+
+export interface TechCartItemView {
+	id: string;
+	productId: string;
+	variantId: string | null;
+	sku: string;
+	slug: string | null;
+	name: string;
+	unitPriceVnd: number;
+	quantity: number;
+	imageUrl: string | null;
+	lineTotalVnd: number;
+}
+
+export interface TechCartView {
+	id: string;
+	accessToken?: string;
+	status: string;
+	items: TechCartItemView[];
+	couponCode: string | null;
+	totals: {
+		subtotalVnd: number;
+		discountVnd: number;
+		totalVnd: number;
+		itemCount: number;
+		lineCount: number;
+	};
+}
+
+export interface TechQuote {
+	subtotalVnd: number;
+	discountVnd: number;
+	shippingConfigured: boolean;
+	shippingOptions: {
+		name: string;
+		feeVnd: number;
+		freeApplied: boolean;
+		estimatedDaysMin: number | null;
+		estimatedDaysMax: number | null;
+	}[];
+	shippingMethod: string | null;
+	shippingFeeVnd: number;
+	taxConfigured: boolean;
+	taxClassId: string | null;
+	taxClassName: string | null;
+	taxVnd: number;
+	grandTotalVnd: number;
+}
+
+export interface TechCheckoutView {
+	id: string;
+	accessToken?: string;
+	status: string;
+	cartId: string | null;
+	items: Omit<TechCartItemView, "id">[];
+	couponCode: string | null;
+	shippingMethod: string | null;
+	paymentMethod: string | null;
+	totals: {
+		subtotalVnd: number;
+		discountVnd: number;
+		shippingFeeVnd: number;
+		taxVnd: number;
+		grandTotalVnd: number;
+		itemCount: number;
+	};
+	orderCode: string | null;
+	quote?: TechQuote;
+}
+
+export interface TechPlacedOrder {
+	order: {
+		code: string;
+		status: string;
+		paymentStatus: string;
+		paymentMethod: string;
+		shippingMethod: string | null;
+		items: {
+			sku: string;
+			slug: string | null;
+			name: string;
+			quantity: number;
+			unitPriceVnd: number;
+			lineTotalVnd: number;
+		}[];
+		totals: {
+			subtotalVnd: number;
+			discountVnd: number;
+			shippingFeeVnd: number;
+			taxVnd: number;
+			grandTotalVnd: number;
+		};
+	};
+	session: TechCheckoutView;
+	replayed: boolean;
+}
+
+export interface TechReview {
+	id: string;
+	authorName: string;
+	rating: number;
+	title?: string;
+	content: string;
+	verifiedPurchase: boolean;
+	reply?: string;
+	createdAt: number;
+}
+
+export interface TechReviewsResult {
+	slug: string;
+	items: TechReview[];
+	total: number;
+	page: number;
+	totalPages: number;
+	summary: {
+		average: number | null;
+		count: number;
+		verifiedCount: number;
+		distribution: Record<string, number>;
+	};
+}
+
+export interface TechListItem {
+	id: string;
+	productId: string;
+	slug: string | null;
+	imageUrl: string | null;
+	productName: string | null;
+	priceVnd: number | null;
+	available: boolean;
+	stockStatus?: string | null;
+	brand?: string | null;
+	categorySlug?: string | null;
+	attributes?: Record<string, string>;
+	rating?: { average: number | null; count: number } | null;
+	variants?: {
+		sku: string;
+		priceVnd: number;
+		attributes: Record<string, string>;
+	}[];
+}
+
+export type TechCommerceResult<T> =
+	| { ok: true; data: T }
+	| {
+			ok: false;
+			status: number;
+			code: string;
+			fields: { field: string; code: string; message: string }[];
+	  };
+
+function siteBase(): string {
+	return `${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/tech`;
+}
+
+function storageGet(key: string): string {
+	if (typeof window === "undefined") return "";
+	try {
+		return window.localStorage.getItem(key) ?? "";
+	} catch {
+		return "";
+	}
+}
+function storageSet(key: string, value: string): void {
+	if (typeof window === "undefined") return;
+	try {
+		if (value) window.localStorage.setItem(key, value);
+		else window.localStorage.removeItem(key);
+	} catch {
+		// Storage blocked: the in-memory flow still works for the session.
+	}
+}
+
+export function techGuestToken(): string {
+	let token = storageGet(TECH_GUEST_TOKEN_KEY);
+	if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) {
+		token =
+			typeof crypto !== "undefined" && "randomUUID" in crypto
+				? crypto.randomUUID()
+				: `guest-${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+		storageSet(TECH_GUEST_TOKEN_KEY, token);
+	}
+	return token;
+}
+
+export function storedTechCart(): { id: string; token: string } {
+	return {
+		id: storageGet(TECH_CART_ID_KEY),
+		token: storageGet(TECH_CART_TOKEN_KEY),
+	};
+}
+export function rememberTechCart(id: string, token: string): void {
+	storageSet(TECH_CART_ID_KEY, id);
+	storageSet(TECH_CART_TOKEN_KEY, token);
+}
+export function forgetTechCart(): void {
+	rememberTechCart("", "");
+	storageSet(TECH_CHECKOUT_ID_KEY, "");
+	storageSet(TECH_CHECKOUT_TOKEN_KEY, "");
+	storageSet(TECH_IDEMPOTENCY_KEY, "");
+}
+
+/** One idempotency key per checkout attempt, kept across retries. */
+export function techIdempotencyKey(): string {
+	let key = storageGet(TECH_IDEMPOTENCY_KEY);
+	if (!key) {
+		key =
+			typeof crypto !== "undefined" && "randomUUID" in crypto
+				? `tech-${crypto.randomUUID()}`
+				: `tech-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+		storageSet(TECH_IDEMPOTENCY_KEY, key);
+	}
+	return key;
+}
+export function clearTechIdempotencyKey(): void {
+	storageSet(TECH_IDEMPOTENCY_KEY, "");
+}
+
+async function request<T>(
+	path: string,
+	options: {
+		method?: string;
+		body?: Record<string, unknown>;
+		headers?: Record<string, string>;
+		timeoutMs?: number;
+	} = {},
+	fetchImpl: typeof fetch = fetch,
+): Promise<TechCommerceResult<T>> {
+	const controller = new AbortController();
+	const timer = setTimeout(
+		() => controller.abort(),
+		options.timeoutMs ?? 12000,
+	);
+	try {
+		const response = await fetchImpl(`${siteBase()}${path}`, {
+			method: options.method ?? "GET",
+			signal: controller.signal,
+			headers: {
+				accept: "application/json",
+				...(options.body ? { "content-type": "application/json" } : {}),
+				...(options.headers ?? {}),
+			},
+			body: options.body ? JSON.stringify(options.body) : undefined,
+		});
+		let parsed: unknown = null;
+		try {
+			parsed = await response.json();
+		} catch {
+			parsed = null;
+		}
+		const record =
+			parsed && typeof parsed === "object"
+				? (parsed as Record<string, unknown>)
+				: {};
+		if (response.ok && record.data && typeof record.data === "object") {
+			return { ok: true, data: record.data as T };
+		}
+		const error =
+			record.error && typeof record.error === "object"
+				? (record.error as Record<string, unknown>)
+				: {};
+		const details =
+			error.details && typeof error.details === "object"
+				? (error.details as Record<string, unknown>)
+				: {};
+		const fields = Array.isArray(details.fields)
+			? (details.fields as {
+					field: string;
+					code: string;
+					message: string;
+				}[])
+			: Array.isArray(error.fields)
+				? (error.fields as {
+						field: string;
+						code: string;
+						message: string;
+					}[])
+				: [];
+		return {
+			ok: false,
+			status: response.status,
+			code:
+				typeof error.code === "string" ? error.code : "REQUEST_FAILED",
+			fields,
+		};
+	} catch {
+		return { ok: false, status: 0, code: "NETWORK", fields: [] };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+const cartHeaders = (token: string) => ({ "x-cart-token": token });
+const checkoutHeaders = (token: string) => ({ "x-checkout-token": token });
+const guestHeaders = () => ({ "x-guest-token": techGuestToken() });
+
+export interface TechLineRequest {
+	slug: string;
+	variantSku?: string;
+	quantity: number;
+}
+
+export function createTechServerCart(
+	items: TechLineRequest[],
+	locale: "vi" | "en",
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>("/cart", {
+		method: "POST",
+		body: { items, locale },
+	});
+}
+
+export function fetchTechServerCart(
+	id: string,
+	token: string,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(`/cart/${encodeURIComponent(id)}`, {
+		headers: cartHeaders(token),
+	});
+}
+
+export function addTechServerCartItem(
+	id: string,
+	token: string,
+	line: TechLineRequest,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(`/cart/${encodeURIComponent(id)}/items`, {
+		method: "POST",
+		body: { ...line },
+		headers: cartHeaders(token),
+	});
+}
+
+export function updateTechServerCartItem(
+	id: string,
+	token: string,
+	itemId: string,
+	quantity: number,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(
+		`/cart/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+		{ method: "PATCH", body: { quantity }, headers: cartHeaders(token) },
+	);
+}
+
+export function removeTechServerCartItem(
+	id: string,
+	token: string,
+	itemId: string,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(
+		`/cart/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`,
+		{ method: "DELETE", headers: cartHeaders(token) },
+	);
+}
+
+export function clearTechServerCart(
+	id: string,
+	token: string,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(`/cart/${encodeURIComponent(id)}/clear`, {
+		method: "POST",
+		body: {},
+		headers: cartHeaders(token),
+	});
+}
+
+export function applyTechCoupon(
+	id: string,
+	token: string,
+	couponCode: string,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(`/cart/${encodeURIComponent(id)}/coupon`, {
+		method: "POST",
+		body: { couponCode },
+		headers: cartHeaders(token),
+	});
+}
+
+export function removeTechCoupon(
+	id: string,
+	token: string,
+): Promise<TechCommerceResult<TechCartView>> {
+	return request<TechCartView>(`/cart/${encodeURIComponent(id)}/coupon`, {
+		method: "DELETE",
+		headers: cartHeaders(token),
+	});
+}
+
+export function quoteTechCheckout(
+	token: string,
+	body: { cartId: string; province?: string; shippingMethod?: string },
+): Promise<TechCommerceResult<TechQuote>> {
+	return request<TechQuote>("/checkout/quote", {
+		method: "POST",
+		body: { ...body },
+		headers: cartHeaders(token),
+	});
+}
+
+export interface TechCheckoutDetailsRequest {
+	cartId: string;
+	customer: { name: string; phone: string; email?: string };
+	address: {
+		province: string;
+		district: string;
+		ward: string;
+		detail: string;
+		note?: string;
+	};
+	paymentMethod: string;
+	shippingMethod?: string;
+	couponCode?: string;
+	customerNote?: string;
+	locale: "vi" | "en";
+}
+
+export function createTechCheckout(
+	token: string,
+	body: TechCheckoutDetailsRequest,
+): Promise<TechCommerceResult<TechCheckoutView>> {
+	return request<TechCheckoutView>("/checkout", {
+		method: "POST",
+		body: { ...body },
+		headers: cartHeaders(token),
+	});
+}
+
+export function placeTechOrder(
+	sessionId: string,
+	token: string,
+	idempotencyKey: string,
+): Promise<TechCommerceResult<TechPlacedOrder>> {
+	return request<TechPlacedOrder>(
+		`/checkout/${encodeURIComponent(sessionId)}/place-order`,
+		{
+			method: "POST",
+			body: { idempotencyKey },
+			headers: checkoutHeaders(token),
+			timeoutMs: 20000,
+		},
+	);
+}
+
+export function fetchTechReviews(
+	slug: string,
+	page = 1,
+): Promise<TechCommerceResult<TechReviewsResult>> {
+	return request<TechReviewsResult>(
+		`/products/${encodeURIComponent(slug)}/reviews?page=${page}&pageSize=10`,
+	);
+}
+
+export function submitTechReview(
+	slug: string,
+	body: {
+		authorName: string;
+		authorEmail?: string;
+		rating: number;
+		title?: string;
+		content: string;
+		orderCode?: string;
+		phone?: string;
+		locale: "vi" | "en";
+		website?: string;
+	},
+): Promise<
+	TechCommerceResult<{
+		id: string;
+		status: string;
+		verifiedPurchase: boolean;
+	}>
+> {
+	return request(`/products/${encodeURIComponent(slug)}/reviews`, {
+		method: "POST",
+		body: { ...body },
+	});
+}
+
+export function fetchTechWishlist(): Promise<
+	TechCommerceResult<{ items: TechListItem[] }>
+> {
+	return request("/wishlist", { headers: guestHeaders() });
+}
+export function addTechWishlist(
+	slug: string,
+	locale: "vi" | "en",
+): Promise<TechCommerceResult<{ items: TechListItem[] }>> {
+	return request("/wishlist", {
+		method: "POST",
+		body: { slug, locale },
+		headers: guestHeaders(),
+	});
+}
+export function removeTechWishlist(
+	slug: string,
+): Promise<TechCommerceResult<{ items: TechListItem[] }>> {
+	return request("/wishlist/remove", {
+		method: "POST",
+		body: { slug },
+		headers: guestHeaders(),
+	});
+}
+export function moveTechWishlistToCart(
+	cartId: string,
+	cartToken: string,
+): Promise<
+	TechCommerceResult<{
+		cart: TechCartView;
+		moved: string[];
+		skipped: string[];
+	}>
+> {
+	return request("/wishlist/move-to-cart", {
+		method: "POST",
+		body: { cartId },
+		headers: { ...guestHeaders(), ...cartHeaders(cartToken) },
+	});
+}
+
+export function fetchTechCompare(): Promise<
+	TechCommerceResult<{ items: TechListItem[] }>
+> {
+	return request("/compare", { headers: guestHeaders() });
+}
+export function addTechCompare(
+	slug: string,
+	locale: "vi" | "en",
+): Promise<TechCommerceResult<{ items: TechListItem[] }>> {
+	return request("/compare", {
+		method: "POST",
+		body: { slug, locale },
+		headers: guestHeaders(),
+	});
+}
+export function removeTechCompare(
+	slug: string,
+): Promise<TechCommerceResult<{ items: TechListItem[] }>> {
+	return request("/compare/remove", {
+		method: "POST",
+		body: { slug },
+		headers: guestHeaders(),
+	});
+}
+export function clearTechCompare(): Promise<
+	TechCommerceResult<{ items: TechListItem[] }>
+> {
+	return request("/compare/clear", {
+		method: "POST",
+		body: {},
+		headers: guestHeaders(),
+	});
+}

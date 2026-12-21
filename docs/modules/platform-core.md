@@ -21,21 +21,24 @@ Kernel của MER Platform: quản lý registry module và trạng thái bật/t�
 
 ## API
 
-**19 route**, base `/api/v1/orgs/:orgId/platform-core` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**29 route**, base `/api/v1/orgs/:orgId/platform-core` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `config` | 2 | `GET /api/v1/orgs/:orgId/platform-core/config/:slug` |
 | `enable` | 1 | `POST /api/v1/orgs/:orgId/platform-core/enable` |
+| `entitlements` | 3 | `GET /api/v1/orgs/:orgId/platform-core/entitlements` |
 | `feature-flags` | 2 | `POST /api/v1/platform/feature-flags` |
 | `flags` | 3 | `GET /api/v1/orgs/:orgId/platform-core/flags` |
 | `history` | 1 | `GET /api/v1/orgs/:orgId/platform-core/history` |
 | `lifecycle` | 5 | `GET /api/v1/orgs/:orgId/platform-core/lifecycle` |
 | `modules` | 3 | `GET /api/v1/orgs/:orgId/platform-core/modules` |
+| `openapi` | 1 | `GET /api/v1/orgs/:orgId/platform-core/openapi` |
 | `resolve` | 1 | `POST /api/v1/orgs/:orgId/platform-core/resolve` |
 | `site-modules` | 1 | `GET /api/v1/orgs/:orgId/platform-core/site-modules` |
+| `solution-composer` | 6 | `GET /api/v1/orgs/:orgId/platform-core/solution-composer/options` |
 
-<details><summary>Toàn bộ 19 route</summary>
+<details><summary>Toàn bộ 29 route</summary>
 
 - `GET /api/v1/orgs/:orgId/platform-core/modules`
 - `GET /api/v1/orgs/:orgId/platform-core/modules/:slug`
@@ -56,6 +59,16 @@ Kernel của MER Platform: quản lý registry module và trạng thái bật/t�
 - `PUT /api/v1/platform/feature-flags/:key`
 - `PUT /api/v1/orgs/:orgId/platform-core/flags/:key`
 - `GET /api/v1/orgs/:orgId/platform-core/flags/:key/evaluate`
+- `GET /api/v1/orgs/:orgId/platform-core/entitlements`
+- `PUT /api/v1/orgs/:orgId/platform-core/entitlements`
+- `POST /api/v1/orgs/:orgId/platform-core/entitlements/check`
+- `GET /api/v1/orgs/:orgId/platform-core/solution-composer/options`
+- `POST /api/v1/orgs/:orgId/platform-core/solution-composer/compose`
+- `POST /api/v1/orgs/:orgId/platform-core/solution-composer/solutions`
+- `GET /api/v1/orgs/:orgId/platform-core/solution-composer/solutions`
+- `GET /api/v1/orgs/:orgId/platform-core/solution-composer/solutions/:solutionId`
+- `DELETE /api/v1/orgs/:orgId/platform-core/solution-composer/solutions/:solutionId`
+- `GET /api/v1/orgs/:orgId/platform-core/openapi`
 
 </details>
 

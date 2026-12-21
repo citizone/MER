@@ -70,6 +70,8 @@ export interface CartItemInput {
 	productId: string;
 	variantId?: string;
 	sku: string;
+	/** Public permalink slug snapshot (display link only). */
+	slug?: string;
 	name: string;
 	unitPriceVnd: number;
 	quantity: number;
@@ -131,6 +133,7 @@ function parseItemInput(
 	let productId: string | undefined;
 	let variantId: string | undefined;
 	let sku: string | undefined;
+	let slug: string | undefined;
 	let name: string | undefined;
 	let unitPriceVnd: number | undefined;
 	let quantity: number | undefined;
@@ -158,6 +161,13 @@ function parseItemInput(
 	v.check(() => {
 		sku = assertString(raw.sku, `${fieldPrefix}.sku`, { maxLength: 128 });
 	});
+	if (raw.slug !== undefined && raw.slug !== null && raw.slug !== "") {
+		v.check(() => {
+			slug = assertString(raw.slug, `${fieldPrefix}.slug`, {
+				maxLength: 220,
+			});
+		});
+	}
 	v.check(() => {
 		name = assertString(raw.name, `${fieldPrefix}.name`, {
 			maxLength: 500,
@@ -203,6 +213,7 @@ function parseItemInput(
 		productId,
 		variantId,
 		sku,
+		slug,
 		name,
 		unitPriceVnd,
 		quantity,
@@ -463,6 +474,7 @@ export class CommerceCartService {
 			);
 			// Refresh the snapshot to what the shopper last saw.
 			existing.sku = parsed.sku;
+			existing.slug = parsed.slug ?? existing.slug;
 			existing.name = parsed.name;
 			existing.unitPriceVnd = parsed.unitPriceVnd;
 			existing.priceSource = parsed.priceSource;
@@ -502,7 +514,11 @@ export class CommerceCartService {
 		const v = new FieldValidator();
 		const parsed = parseItemInput(input, "item", v);
 		v.throwIfInvalid();
-		await this.resolvePrices(cart.tenantId, [parsed!], options.channel ?? "public");
+		await this.resolvePrices(
+			cart.tenantId,
+			[parsed!],
+			options.channel ?? "public",
+		);
 		this.mergeLine(cart, parsed!);
 		if (cart.status === "abandoned") this.reactivate(cart);
 		this.touch(cart);
@@ -698,6 +714,7 @@ export class CommerceCartService {
 			productId: item.productId,
 			variantId: item.variantId,
 			sku: item.sku,
+			slug: item.slug,
 			name: item.name,
 			unitPriceVnd: item.unitPriceVnd,
 			quantity: item.quantity,
@@ -705,7 +722,11 @@ export class CommerceCartService {
 			priceSource: item.priceSource,
 			flashSaleId: item.flashSaleId,
 		}));
-		await this.resolvePrices(guest.tenantId, guestLines, options.channel ?? "public");
+		await this.resolvePrices(
+			guest.tenantId,
+			guestLines,
+			options.channel ?? "public",
+		);
 		for (const line of guestLines) {
 			this.mergeLine(target, line);
 		}

@@ -17,6 +17,8 @@ import { ZALO_URL } from "./ui";
 import {
 	CLASSIFIED_CATEGORIES,
 	formatVnd,
+	isPastSlot,
+	localToday,
 	type Localized,
 } from "./pillars-data";
 import {
@@ -192,6 +194,11 @@ export function OrderForm({
 			vi: "Số lượng từ 1 đến 999.",
 			en: "Quantity must be between 1 and 999.",
 		});
+	if (pillarKind === "food" && isPastSlot(form.slotDate, form.slotTime))
+		errors.slotDate = pick({
+			vi: "Giờ giao mong muốn đã qua, vui lòng chọn ngày/giờ khác.",
+			en: "That delivery slot has already passed; please pick another date/time.",
+		});
 
 	const update =
 		(field: keyof typeof form) =>
@@ -220,8 +227,14 @@ export function OrderForm({
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (savingRef.current) return;
-		setTouched({ name: true, phone: true, need: true, quantity: true });
-		const firstError = ["name", "phone", "need", "quantity"].find(
+		setTouched({
+			name: true,
+			phone: true,
+			need: true,
+			quantity: true,
+			slotDate: true,
+		});
+		const firstError = ["name", "phone", "need", "quantity", "slotDate"].find(
 			(field) => errors[field],
 		);
 		if (firstError) {
@@ -390,10 +403,14 @@ export function OrderForm({
 								{pick({ vi: "Ngày giao mong muốn", en: "Preferred delivery date" })}
 							</span>
 							<input
+								id={`mer-order-${uid}-slotDate`}
 								type="date"
+								min={localToday()}
 								value={form.slotDate}
 								onChange={update("slotDate")}
+								aria-invalid={Boolean(touched.slotDate && errors.slotDate)}
 							/>
+							{fieldError("slotDate")}
 						</label>
 						<label>
 							<span>

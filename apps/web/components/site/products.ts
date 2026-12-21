@@ -355,7 +355,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "industry",
-		routes: 18,
+		routes: 20,
 		categories: ["dang-tin-rao-vat", "nen-tang-tuy-bien"],
 	},
 	{
@@ -571,7 +571,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 37,
+		routes: 72,
 		categories: ["tin-tuc-noi-dung", "nen-tang-tuy-bien"],
 	},
 	{
@@ -1147,7 +1147,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm G — Nền tảng hệ thống & tăng trưởng",
 		groupEn: "Group G — System platform & growth",
 		tier: "core",
-		routes: 22,
+		routes: 23,
 		categories: ["nen-tang-tuy-bien", "ban-le-erp"],
 	},
 	{
@@ -1171,7 +1171,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 19,
+		routes: 29,
 		categories: ["nen-tang-tuy-bien", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{

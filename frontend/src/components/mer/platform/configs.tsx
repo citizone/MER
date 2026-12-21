@@ -1367,9 +1367,52 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
       { key: "categoryCode", header: t("mer.platform.category") },
       { key: "province", header: t("mer.platform.provinceCity") },
       { key: "priceVnd", header: t("mer.platform.price"), kind: "money" },
+      { key: "posterName", header: t("mer.platform.posterName") },
+      { key: "posterPhone", header: t("mer.platform.posterPhoneNumber") },
       { key: "status", header: t("mer.platform.status"), kind: "status" },
       { key: "createdAt", header: t("mer.platform.postedDate"), kind: "time" },
     ],
+    emptyHint: t("mer.platform.emptyListings"),
+    // MARK3: admin edit — a public listing returns to pending for
+    // re-moderation (backend-enforced), never edited live in place.
+    edit: {
+      path: row => `/listings/${row.id}`,
+      fields: [
+        slugField("categoryCode", t("mer.platform.categoryCode9ae9")),
+        text("title", t("mer.platform.listingTitle"), { required: true }),
+        text("description", t("mer.platform.description"), { type: "textarea", col: 12 }),
+        { name: "priceVnd", label: t("mer.platform.priceVnd"), type: "number", min: 0, col: 6 },
+        text("province", t("mer.platform.provinceCity")),
+        text("posterName", t("mer.platform.posterName")),
+        {
+          name: "posterPhone",
+          label: t("mer.platform.posterPhoneNumber"),
+          type: "tel",
+          col: 6,
+          pattern: /^[0-9+\s]{9,15}$/,
+          patternMessage: t("mer.platform.phoneNumberMayOnlyContainDigits"),
+        },
+        { name: "images", label: t("mer.platform.imagesPathsCommaSeparated"), kind: "csv" },
+      ],
+      body: values => ({
+        categoryCode: values.categoryCode,
+        title: values.title,
+        description: values.description,
+        // Empty price clears to "contact for price", not "keep old".
+        priceVnd:
+          values.priceVnd === "" || values.priceVnd === undefined
+            ? null
+            : Number(values.priceVnd),
+        province: values.province,
+        posterName: values.posterName,
+        posterPhone: values.posterPhone,
+        images:
+          typeof values.images === "string"
+            ? values.images.split(",").map(v => v.trim()).filter(Boolean)
+            : values.images,
+      }),
+      success: t("mer.platform.listingUpdated"),
+    },
     create: {
       label: t("mer.platform.postListing"),
       path: "/listings",
@@ -1416,6 +1459,10 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
         color: "danger",
         when: row => row.status === "pending",
         path: row => `/listings/${row.id}/reject`,
+        fields: [
+          text("reason", t("mer.platform.rejectReason"), { required: true, type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({ reason: values.reason }),
         success: t("mer.platform.listingRejected"),
       },
       {
@@ -1482,11 +1529,13 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
     title: t("mer.platform.violationReports"),
     listPath: "/reports",
     columns: [
-      { key: "listingId", header: t("mer.platform.listing"), kind: "strong" },
+      { key: "listingTitle", header: t("mer.platform.listing"), kind: "strong" },
       { key: "reason", header: t("mer.platform.reason") },
+      { key: "reporterId", header: t("mer.platform.reporterCode") },
       { key: "status", header: t("mer.platform.status"), kind: "status" },
       { key: "createdAt", header: t("mer.platform.reportDate"), kind: "time" },
     ],
+    emptyHint: t("mer.platform.emptyReports"),
     create: {
       label: t("mer.platform.recordReport"),
       path: "/reports",
@@ -1503,7 +1552,23 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
         icon: "ri-check-line",
         when: row => row.status === "open",
         path: row => `/reports/${row.id}/resolve`,
+        fields: [
+          text("note", t("mer.platform.resolutionNote"), { type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({ status: "resolved", note: values.note }),
         success: t("mer.platform.violationReportHandled"),
+      },
+      {
+        label: t("mer.platform.dismissReport"),
+        icon: "ri-close-line",
+        color: "warning",
+        when: row => row.status === "open",
+        path: row => `/reports/${row.id}/resolve`,
+        fields: [
+          text("note", t("mer.platform.resolutionNote"), { type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({ status: "dismissed", note: values.note }),
+        success: t("mer.platform.reportDismissed"),
       },
     ],
   },
@@ -1511,21 +1576,42 @@ export const classifiedsSections = (): Record<string, PlatformSectionConfig> => 
     moduleSlug: "classifieds",
     moduleTitle: t("mer.platform.postAClassifiedAd"),
     title: t("mer.platform.posters"),
-    columns: [],
-    standalone: {
-      intro:
-        t("mer.platform.lockAViolatingPosterSoTheyCannot"),
-      fields: [text("posterId", t("mer.platform.posterCode"), { required: true, col: 12 })],
-      submitLabel: t("mer.platform.lockPoster"),
-      path: values => `/posters/${values.posterId}/block`,
-      body: () => ({}),
-      success: t("mer.platform.posterLocked"),
-      secondary: {
-        submitLabel: t("mer.platform.unlockPoster"),
-        path: values => `/posters/${values.posterId}/unblock`,
+    // MARK3: seller list derived from real listings + block state.
+    listPath: "/posters?pageSize=200",
+    rowKey: row => String(row.posterId),
+    groupBy: "blocked",
+    columns: [
+      { key: "posterName", header: t("mer.platform.posterName"), kind: "strong" },
+      { key: "posterPhone", header: t("mer.platform.posterPhoneNumber") },
+      { key: "totalListings", header: t("mer.platform.sellerListings") },
+      { key: "pendingListings", header: t("mer.platform.pendingListings") },
+      { key: "approvedListings", header: t("mer.platform.approvedListings") },
+      { key: "openReports", header: t("mer.platform.openReports") },
+      { key: "blocked", header: t("mer.platform.blocked"), kind: "bool" },
+      { key: "lastPostedAt", header: t("mer.platform.lastPosted"), kind: "time" },
+    ],
+    emptyHint: t("mer.platform.emptyPosters"),
+    actions: [
+      {
+        label: t("mer.platform.lockPosterAction"),
+        icon: "ri-lock-line",
+        color: "danger",
+        when: row => row.blocked !== true,
+        path: row => `/posters/${encodeURIComponent(String(row.posterId))}/block`,
+        fields: [
+          text("reason", t("mer.platform.blockReason"), { type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({ reason: values.reason }),
+        success: t("mer.platform.posterLocked"),
+      },
+      {
+        label: t("mer.platform.unlockPosterAction"),
+        icon: "ri-lock-unlock-line",
+        when: row => row.blocked === true,
+        path: row => `/posters/${encodeURIComponent(String(row.posterId))}/unblock`,
         success: t("mer.platform.posterUnlocked"),
       },
-    },
+    ],
   },
 });
 
@@ -2621,6 +2707,164 @@ export const merPlatformSections = (): Record<string, PlatformSectionConfig> => 
       { key: "data.condition", header: t("mer.merPlatform.condition") },
     ]
   ),
+  // MARK3 kitchen board: pending -> confirmed -> preparing ->
+  // delivering -> done (cancel with a customer-visible reason).
+  // Confirming may carry the real fee MER agreed when the order's
+  // area had no configured zone.
+  "food-orders": {
+    moduleSlug: "mer-platform",
+    moduleTitle: t("mer.merPlatform.title"),
+    title: t("mer.merPlatform.foodOrders"),
+    listPath: "/food-orders?pageSize=200",
+    columns: [
+      { key: "code", header: t("mer.merPlatform.foodOrderCode"), kind: "strong" },
+      { key: "customerName", header: t("mer.merPlatform.customer") },
+      { key: "customerPhone", header: t("mer.merPlatform.customerPhone") },
+      { key: "deliveryArea", header: t("mer.merPlatform.deliveryArea") },
+      { key: "subtotalVnd", header: t("mer.merPlatform.subtotal"), kind: "money" },
+      { key: "deliveryFeeVnd", header: t("mer.merPlatform.deliveryFee"), kind: "money" },
+      { key: "feeStatus", header: t("mer.merPlatform.feeStatus"), kind: "status" },
+      { key: "totalVnd", header: t("mer.merPlatform.total"), kind: "money" },
+      { key: "status", header: t("mer.platform.status"), kind: "status" },
+      { key: "createdAt", header: t("mer.merPlatform.orderedAt"), kind: "time" },
+    ],
+    emptyHint: t("mer.merPlatform.emptyFoodOrders"),
+    actions: [
+      {
+        label: t("mer.merPlatform.confirmOrder"),
+        icon: "ri-check-line",
+        when: row => row.status === "pending",
+        path: row => `/food-orders/${row.id}/transition`,
+        fields: [
+          { name: "deliveryFeeVnd", label: t("mer.merPlatform.agreedDeliveryFee"), type: "number", min: 0, col: 12 },
+          text("note", t("mer.merPlatform.orderNote"), { type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({
+          to: "confirmed",
+          ...(values.deliveryFeeVnd === "" || values.deliveryFeeVnd === undefined
+            ? {}
+            : { deliveryFeeVnd: Number(values.deliveryFeeVnd) }),
+          note: values.note,
+        }),
+        success: t("mer.merPlatform.orderConfirmed"),
+      },
+      {
+        label: t("mer.merPlatform.startPreparing"),
+        icon: "ri-restaurant-line",
+        when: row => row.status === "confirmed",
+        path: row => `/food-orders/${row.id}/transition`,
+        body: () => ({ to: "preparing" }),
+        success: t("mer.merPlatform.orderPreparing"),
+      },
+      {
+        label: t("mer.merPlatform.startDelivering"),
+        icon: "ri-e-bike-line",
+        when: row => row.status === "preparing",
+        path: row => `/food-orders/${row.id}/transition`,
+        body: () => ({ to: "delivering" }),
+        success: t("mer.merPlatform.orderDelivering"),
+      },
+      {
+        label: t("mer.merPlatform.markDone"),
+        icon: "ri-checkbox-circle-line",
+        when: row => row.status === "delivering",
+        path: row => `/food-orders/${row.id}/transition`,
+        body: () => ({ to: "done" }),
+        success: t("mer.merPlatform.orderDone"),
+      },
+      {
+        label: t("mer.merPlatform.cancelOrder"),
+        icon: "ri-close-line",
+        color: "danger",
+        when: row =>
+          row.status === "pending" ||
+          row.status === "confirmed" ||
+          row.status === "preparing",
+        path: row => `/food-orders/${row.id}/transition`,
+        fields: [
+          text("reason", t("mer.merPlatform.cancelReason"), { required: true, type: "textarea", col: 12 }),
+        ],
+        body: (_row, values) => ({ to: "cancelled", reason: values.reason }),
+        success: t("mer.merPlatform.orderCancelled"),
+      },
+    ],
+  },
+  // MARK3 delivery zones: the ONLY source of delivery fees. No zone
+  // configured = the cart honestly says the fee is not configured.
+  "delivery-zones": {
+    moduleSlug: "mer-platform",
+    moduleTitle: t("mer.merPlatform.title"),
+    title: t("mer.merPlatform.deliveryZones"),
+    listPath: "/delivery-zones",
+    groupBy: "active",
+    columns: [
+      { key: "name", header: t("mer.merPlatform.zoneName"), kind: "strong" },
+      { key: "code", header: t("mer.merPlatform.zoneCode") },
+      { key: "areas", header: t("mer.merPlatform.deliveryArea"), kind: "count" },
+      { key: "feeVnd", header: t("mer.merPlatform.zoneFee"), kind: "money" },
+      { key: "minOrderVnd", header: t("mer.merPlatform.zoneMinOrder"), kind: "money" },
+      { key: "freeAboveVnd", header: t("mer.merPlatform.zoneFreeAbove"), kind: "money" },
+      { key: "active", header: t("mer.merPlatform.zoneActive"), kind: "bool" },
+    ],
+    emptyHint: t("mer.merPlatform.emptyDeliveryZones"),
+    create: {
+      label: t("mer.merPlatform.addDeliveryZone"),
+      path: "/delivery-zones",
+      fields: [
+        slugField("code", t("mer.merPlatform.zoneCode")),
+        text("name", t("mer.merPlatform.zoneName"), { required: true }),
+        { name: "areas", label: t("mer.merPlatform.zoneAreas"), kind: "csv", required: true, col: 12 },
+        { name: "feeVnd", label: t("mer.merPlatform.zoneFee"), type: "number", min: 0, required: true, col: 6 },
+        { name: "minOrderVnd", label: t("mer.merPlatform.zoneMinOrder"), type: "number", min: 0, col: 6 },
+        { name: "freeAboveVnd", label: t("mer.merPlatform.zoneFreeAbove"), type: "number", min: 0, col: 6 },
+        { name: "sortOrder", label: t("mer.merPlatform.sortOrder"), type: "number", col: 6 },
+        { name: "active", label: t("mer.merPlatform.zoneActive"), type: "checkbox", col: 6 },
+      ],
+      success: t("mer.merPlatform.zoneCreated"),
+    },
+    edit: {
+      path: row => `/delivery-zones/${row.id}`,
+      fields: [
+        slugField("code", t("mer.merPlatform.zoneCode")),
+        text("name", t("mer.merPlatform.zoneName"), { required: true }),
+        { name: "areas", label: t("mer.merPlatform.zoneAreas"), kind: "csv", required: true, col: 12 },
+        { name: "feeVnd", label: t("mer.merPlatform.zoneFee"), type: "number", min: 0, required: true, col: 6 },
+        { name: "minOrderVnd", label: t("mer.merPlatform.zoneMinOrder"), type: "number", min: 0, col: 6 },
+        { name: "freeAboveVnd", label: t("mer.merPlatform.zoneFreeAbove"), type: "number", min: 0, col: 6 },
+        { name: "sortOrder", label: t("mer.merPlatform.sortOrder"), type: "number", col: 6 },
+        { name: "active", label: t("mer.merPlatform.zoneActive"), type: "checkbox", col: 6 },
+      ],
+      body: values => ({
+        code: values.code,
+        name: values.name,
+        areas:
+          typeof values.areas === "string"
+            ? values.areas.split(",").map(v => v.trim()).filter(Boolean)
+            : values.areas,
+        feeVnd: Number(values.feeVnd),
+        minOrderVnd:
+          values.minOrderVnd === "" || values.minOrderVnd === undefined
+            ? 0
+            : Number(values.minOrderVnd),
+        // Empty clears the free-delivery threshold (explicit null).
+        freeAboveVnd:
+          values.freeAboveVnd === "" || values.freeAboveVnd === undefined
+            ? null
+            : Number(values.freeAboveVnd),
+        sortOrder:
+          values.sortOrder === "" || values.sortOrder === undefined
+            ? 0
+            : Number(values.sortOrder),
+        active: values.active === true,
+      }),
+      success: t("mer.merPlatform.zoneUpdated"),
+    },
+    remove: {
+      path: row => `/delivery-zones/${row.id}`,
+      label: row => String(row.name ?? row.code ?? ""),
+      success: t("mer.merPlatform.zoneDeleted"),
+    },
+  },
   history: {
     moduleSlug: "mer-platform",
     moduleTitle: t("mer.merPlatform.title"),

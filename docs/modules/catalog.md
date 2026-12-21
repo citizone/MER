@@ -21,17 +21,21 @@ Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng
 
 ## API
 
-**17 route**, base `/api/v1/orgs/:orgId/products` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**36 route**, base `/api/v1/orgs/:orgId/products` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
-| `:productId` | 11 | `GET /api/v1/orgs/:orgId/products/:productId` |
+| `:productId` | 18 | `GET /api/v1/orgs/:orgId/products/:productId` |
 | `(gốc)` | 2 | `GET /api/v1/orgs/:orgId/products` |
+| `bootstrap` | 1 | `POST /api/v1/orgs/:orgId/products/bootstrap` |
 | `facets` | 1 | `GET /api/v1/orgs/:orgId/products/facets` |
+| `options` | 4 | `GET /api/v1/orgs/:orgId/products/options` |
+| `reviews` | 3 | `GET /api/v1/orgs/:orgId/products/reviews` |
 | `search` | 1 | `GET /api/v1/orgs/:orgId/products/search` |
 | `sku-rules` | 2 | `POST /api/v1/orgs/:orgId/products/sku-rules` |
+| `taxonomies` | 4 | `GET /api/v1/orgs/:orgId/products/taxonomies/:kind` |
 
-<details><summary>Toàn bộ 17 route</summary>
+<details><summary>Toàn bộ 36 route</summary>
 
 - `GET /api/v1/orgs/:orgId/products`
 - `GET /api/v1/orgs/:orgId/products/:productId`
@@ -43,6 +47,25 @@ Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng
 - `GET /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
 - `PATCH /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
 - `DELETE /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
+- `POST /api/v1/orgs/:orgId/products/bootstrap`
+- `GET /api/v1/orgs/:orgId/products/options`
+- `POST /api/v1/orgs/:orgId/products/options`
+- `PATCH /api/v1/orgs/:orgId/products/options/:optionId`
+- `DELETE /api/v1/orgs/:orgId/products/options/:optionId`
+- `GET /api/v1/orgs/:orgId/products/taxonomies/:kind`
+- `POST /api/v1/orgs/:orgId/products/taxonomies/:kind`
+- `PATCH /api/v1/orgs/:orgId/products/taxonomies/:kind/:itemId`
+- `DELETE /api/v1/orgs/:orgId/products/taxonomies/:kind/:itemId`
+- `GET /api/v1/orgs/:orgId/products/reviews`
+- `PATCH /api/v1/orgs/:orgId/products/reviews/:reviewId`
+- `DELETE /api/v1/orgs/:orgId/products/reviews/:reviewId`
+- `PUT /api/v1/orgs/:orgId/products/:productId/build-spec`
+- `PUT /api/v1/orgs/:orgId/products/:productId/combo-spec`
+- `POST /api/v1/orgs/:orgId/products/:productId/duplicate`
+- `POST /api/v1/orgs/:orgId/products/:productId/variants/generate`
+- `GET /api/v1/orgs/:orgId/products/:productId/reviews`
+- `POST /api/v1/orgs/:orgId/products/:productId/reviews`
+- `GET /api/v1/orgs/:orgId/products/:productId/rating-summary`
 - `GET /api/v1/orgs/:orgId/products/search`
 - `GET /api/v1/orgs/:orgId/products/facets`
 - `POST /api/v1/orgs/:orgId/products/:productId/build-quote`

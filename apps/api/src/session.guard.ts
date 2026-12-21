@@ -11,7 +11,10 @@ import {
 	DATABASE,
 	PLATFORM_TENANT_ID,
 	PUBLIC_ROUTE,
+	checkModuleEntitlement,
 	createDatabase,
+	entitlementEnforcementEnabled,
+	moduleSlugFromApiPath,
 	sharedTenantStatusRegistry,
 } from "@mer/backend-platform";
 import { HealthController } from "./health.controller";
@@ -77,9 +80,7 @@ export function isSuperAdminPermissions(
 	return permissions.includes(SUPER_ADMIN_PERMISSION);
 }
 
-export function isReadOnlyPermissions(
-	permissions: readonly string[],
-): boolean {
+export function isReadOnlyPermissions(permissions: readonly string[]): boolean {
 	if (isSuperAdminPermissions(permissions)) return false;
 	return permissions.every(
 		(permission) =>
@@ -101,7 +102,9 @@ function isOwnSessionLogout(
 	if (method !== "DELETE" || !accountId) return false;
 	const path = url.split("?")[0] ?? "";
 	const match =
-		/\/user-accounts\/([0-9a-f-]{36})\/sessions\/[0-9a-f-]{36}$/i.exec(path);
+		/\/user-accounts\/([0-9a-f-]{36})\/sessions\/[0-9a-f-]{36}$/i.exec(
+			path,
+		);
 	return match?.[1]?.toLowerCase() === accountId.toLowerCase();
 }
 
@@ -208,7 +211,8 @@ export class SessionGuard implements CanActivate {
 			) &&
 			session.tenant_id === req.params.orgId?.toLowerCase()
 		) {
-			if (session.account_id) req.headers["x-actor-id"] = session.account_id;
+			if (session.account_id)
+				req.headers["x-actor-id"] = session.account_id;
 			return true;
 		}
 		// Fail-closed permission gate: a route that declares no
@@ -220,8 +224,14 @@ export class SessionGuard implements CanActivate {
 		// Non-string metadata (a module typo) is likewise a clean
 		// 403, never a TypeError 500.
 		const permission =
-			this.reflector.get<unknown>(PRODUCT_LIST_PERMISSION, ctx.getHandler()) ??
-			this.reflector.get<unknown>(PRODUCT_LIST_PERMISSION, ctx.getClass());
+			this.reflector.get<unknown>(
+				PRODUCT_LIST_PERMISSION,
+				ctx.getHandler(),
+			) ??
+			this.reflector.get<unknown>(
+				PRODUCT_LIST_PERMISSION,
+				ctx.getClass(),
+			);
 		if (typeof permission !== "string" || permission.length === 0)
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
 		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
@@ -256,6 +266,27 @@ export class SessionGuard implements CanActivate {
 		// platform registry, all of its org-scoped traffic is refused.
 		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		// Package entitlements (Platform P0): when the operator turns
+		// MER_ENTITLEMENT_ENFORCEMENT=on, a module outside the tenant's
+		// package (and not granted by override) is refused here, before
+		// the handler — the same fail-closed shape as suspension. The
+		// platform-core surface itself is a CORE module, so a tenant
+		// can always read why it was refused.
+		if (entitlementEnforcementEnabled()) {
+			const moduleSlug = moduleSlugFromApiPath(
+				req.originalUrl ?? req.url ?? "",
+			);
+			if (moduleSlug) {
+				const decision = checkModuleEntitlement(
+					session.tenant_id,
+					moduleSlug,
+				);
+				if (!decision.allowed)
+					throw new ForbiddenException(
+						`Module ${moduleSlug} is not included in this organisation's package (${decision.reason}). / Module ${moduleSlug} không thuộc gói của tổ chức (${decision.reason}).`,
+					);
+			}
+		}
 		return true;
 	}
 }

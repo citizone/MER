@@ -38,7 +38,9 @@
 	font-weight: 700;
 	color: var(--wood);
 	cursor: pointer;
-	transition: background 0.18s ease, transform 0.18s ease;
+	transition:
+		background 0.18s ease,
+		transform 0.18s ease;
 }
 
 .chip:hover {
@@ -94,7 +96,6 @@
 	}
 }
 
-
 .categoryCard {
 	display: flex;
 	flex-direction: column;
@@ -110,7 +111,10 @@
 	font: inherit;
 	cursor: pointer;
 	box-shadow: 0 14px 34px rgba(90, 52, 24, 0.14);
-	transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+	transition:
+		transform 0.22s ease,
+		box-shadow 0.22s ease,
+		border-color 0.22s ease;
 }
 
 .categoryCard:hover {
@@ -120,7 +124,9 @@
 
 .categoryCardActive {
 	border-color: #7a4a21;
-	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.75), 0 22px 44px rgba(90, 52, 24, 0.22);
+	box-shadow:
+		0 0 0 3px rgba(214, 169, 79, 0.75),
+		0 22px 44px rgba(90, 52, 24, 0.22);
 }
 
 .categoryMedia {
@@ -258,7 +264,9 @@
 	overflow: hidden;
 	background: #fffdf6;
 	box-shadow: 0 14px 34px rgba(90, 52, 24, 0.14);
-	transition: transform 0.22s ease, box-shadow 0.22s ease;
+	transition:
+		transform 0.22s ease,
+		box-shadow 0.22s ease;
 }
 
 .card:hover {
@@ -760,7 +768,9 @@
 	background: #fffdf6;
 	border: 1px solid var(--line);
 	box-shadow: 0 18px 42px rgba(90, 52, 24, 0.16);
-	transition: transform 0.22s ease, box-shadow 0.22s ease;
+	transition:
+		transform 0.22s ease,
+		box-shadow 0.22s ease;
 }
 
 .splitCard:hover {
@@ -825,7 +835,9 @@
 	background: #fffdf6;
 	font-weight: 700;
 	color: var(--wood);
-	transition: background 0.18s ease, transform 0.18s ease;
+	transition:
+		background 0.18s ease,
+		transform 0.18s ease;
 }
 
 .relatedLink:hover {
@@ -1124,7 +1136,11 @@
 	border: 1px solid rgba(214, 169, 79, 0.5);
 	border-radius: 26px;
 	background:
-		radial-gradient(420px 220px at 90% -10%, rgba(214, 169, 79, 0.35), transparent 65%),
+		radial-gradient(
+			420px 220px at 90% -10%,
+			rgba(214, 169, 79, 0.35),
+			transparent 65%
+		),
 		linear-gradient(150deg, #3a2410, #201309);
 	color: #f7ead2;
 	text-align: left;
@@ -1136,7 +1152,11 @@
 
 .techSideBannerAlt {
 	background:
-		radial-gradient(420px 220px at 10% 110%, rgba(214, 169, 79, 0.3), transparent 65%),
+		radial-gradient(
+			420px 220px at 10% 110%,
+			rgba(214, 169, 79, 0.3),
+			transparent 65%
+		),
 		linear-gradient(150deg, #241708, #140b04);
 }
 
@@ -1230,7 +1250,9 @@
 	text-align: center;
 	cursor: pointer;
 	box-shadow: 0 14px 32px rgba(0, 0, 0, 0.3);
-	transition: transform 0.2s ease, box-shadow 0.2s ease;
+	transition:
+		transform 0.2s ease,
+		box-shadow 0.2s ease;
 }
 
 .techCatTile:hover {
@@ -1376,7 +1398,11 @@
 .techDealSection {
 	padding: clamp(48px, 6vw, 80px) 0;
 	background:
-		radial-gradient(900px 420px at 85% -10%, rgba(214, 169, 79, 0.28), transparent 62%),
+		radial-gradient(
+			900px 420px at 85% -10%,
+			rgba(214, 169, 79, 0.28),
+			transparent 62%
+		),
 		linear-gradient(180deg, #2b1a0a, #170d05);
 	border-block: 1px solid rgba(214, 169, 79, 0.4);
 	scroll-margin-top: 140px;
@@ -2594,4 +2620,178 @@
 	.techDetailZaloBtn:hover {
 		transform: none;
 	}
+}
+
+/* Variant picker + rating (TECH-P0-2112) */
+.techDetailRating {
+	margin: 10px 0 0;
+	color: #57422c;
+}
+.techDetailRating span {
+	color: #d6a94f;
+	letter-spacing: 2px;
+}
+.techDetailRating a {
+	font-weight: 700;
+	color: #7a4a21;
+}
+.techVariantPicker {
+	margin: 16px 0;
+}
+.techVariantPicker > p {
+	margin: 0 0 10px;
+	color: #57422c;
+}
+.techVariantOptions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.techVariantOption {
+	display: grid;
+	gap: 2px;
+	min-width: 140px;
+	padding: 12px 16px;
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
+	border-radius: 14px;
+	background: #fffdf6;
+	color: #241408;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.techVariantOption strong {
+	color: #7a4a21;
+}
+.techVariantOption em {
+	font-style: normal;
+	font-size: 0.86rem;
+	color: #57422c;
+}
+.techVariantOptionActive {
+	border-color: #7a4a21;
+	box-shadow: 0 0 0 2px rgba(214, 169, 79, 0.9);
+	background: #fff6dd;
+}
+.techVariantOption:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.techQuickLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 14px;
+}
+.techQuickLinks a {
+	padding: 9px 16px;
+	border: 1.5px solid rgba(122, 74, 33, 0.5);
+	border-radius: 999px;
+	background: #fffdf6;
+	color: #57422c;
+	font-weight: 700;
+	text-decoration: none;
+}
+.techQuickLinks a:hover {
+	border-color: #7a4a21;
+	color: #7a4a21;
+}
+
+/* MARK3 food cart (MER Ăn Vặt): multi-dish lines, totals, tracking. */
+.foodCartList {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.foodCartLine {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: #fffdf6;
+}
+.foodCartLineMain {
+	display: grid;
+	gap: 2px;
+	flex: 1 1 180px;
+	min-width: 0;
+	color: var(--espresso-2);
+}
+.foodCartLineMain span {
+	font-size: 0.9rem;
+	color: #57422c;
+}
+.foodQty {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-weight: 800;
+	color: var(--espresso-2);
+}
+.foodQty button {
+	width: 38px;
+	height: 38px;
+	border: 1.5px solid rgba(122, 74, 33, 0.45);
+	border-radius: 12px;
+	background: #fffdf6;
+	color: #241408;
+	font: inherit;
+	font-weight: 800;
+	cursor: pointer;
+}
+.foodQty button:focus-visible,
+.foodRemoveBtn:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px rgba(214, 169, 79, 0.85);
+}
+.foodCartLineTotal {
+	min-width: 96px;
+	text-align: right;
+	color: var(--espresso-2);
+}
+.foodRemoveBtn {
+	border: 0;
+	background: transparent;
+	color: #b3261e;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+.foodTotals {
+	display: grid;
+	gap: 4px;
+	padding: 16px 18px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: #fff8ea;
+	color: #57422c;
+}
+.foodTotals p {
+	margin: 0;
+}
+.foodOrderSummary p {
+	margin: 6px 0;
+}
+.foodOrderSummary ul {
+	margin: 6px 0;
+	padding-left: 20px;
+}
+.foodTimeline {
+	margin: 8px 0 0;
+	padding-left: 20px;
+}
+.foodTrackForm {
+	margin-top: 28px;
+	padding-top: 24px;
+	border-top: 1px solid var(--line);
+}
+.foodTrackForm h4 {
+	margin: 0;
+	font-size: 1.1rem;
+	color: var(--espresso-2);
 }

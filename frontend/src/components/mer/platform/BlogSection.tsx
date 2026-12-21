@@ -26,6 +26,7 @@ import {
 } from "@/components/mer/shared";
 import RichTextEditor from "@/components/mer/shared/RichTextEditor";
 import MediaPicker from "@/components/mer/shared/MediaPicker";
+import CatalogPicker from "@/components/mer/shared/CatalogPicker";
 import SeoBox, { type SeoValue } from "@/components/mer/shared/SeoBox";
 import {
   CheckList,
@@ -372,6 +373,7 @@ function PostEditor({
   const [fields, setFields] = useState<Record<string, unknown>>({});
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const [relatedProductIds, setRelatedProductIds] = useState<string[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
   const [featuredImage, setFeaturedImage] = useState("");
   const [seo, setSeo] = useState<SeoValue>({});
@@ -387,6 +389,7 @@ function PostEditor({
     setFields(record.fields ?? {});
     setCategoryIds(record.categoryIds ?? []);
     setTagIds(record.tagIds ?? []);
+    setRelatedProductIds(record.relatedProductIds ?? []);
     setIsFeatured(record.isFeatured === true);
     setFeaturedImage(record.featuredImage ?? "");
     setSeo(record.seo ?? {});
@@ -457,6 +460,7 @@ function PostEditor({
         fields: cleanFields,
         categoryIds,
         tagIds,
+        relatedProductIds,
         isFeatured,
         featuredImage: featuredImage || undefined,
         excerpt: excerpt.trim() || undefined,
@@ -752,6 +756,18 @@ function PostEditor({
               )}
             </EditorCard>
           ))}
+
+          <EditorCard title={t("mer.blog.relatedProducts")}>
+            <p className="text-muted small">
+              {t("mer.blog.relatedProductsHint")}
+            </p>
+            <CatalogPicker
+              mode="product"
+              value={relatedProductIds}
+              disabled={!editable}
+              onChange={refs => setRelatedProductIds(refs)}
+            />
+          </EditorCard>
 
           <EditorCard title={t("mer.productEditor.seo")}>
             <SeoBox

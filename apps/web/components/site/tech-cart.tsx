@@ -1,22 +1,22 @@
 "use client";
 
 /**
- * MER Tech cart + checkout (frontend only).
+ * MER Tech cart + checkout (TECH-P0-2112: server cart).
  *
- * The cart lives in localStorage (key "mer-tech-cart-v1") as price
- * snapshots of real published products: a line is only ever added
- * from a TechProduct that carries a real priceVnd, and the snapshot
- * keeps slug/title/prices/cover/category so the cart and checkout
- * pages render without refetching the catalogue. Nothing here
- * invents a shipping fee, a promotion or a live payment gateway:
- * checkout sends the order through the existing MER submission
- * inbox (kind "order", same endpoint/helper as pillar-forms) and
- * MER confirms stock, delivery fee and payment details with the
- * customer before any money moves.
+ * The cart of record lives on the server (site-key scoped facade,
+ * guest ownership token in localStorage); prices, coupon, shipping
+ * and tax are always recomputed server-side from the catalog. The
+ * legacy localStorage snapshot ("mer-tech-cart-v1") is only a render
+ * cache + one-time migration source: its slug/variant/quantity move
+ * to a server cart, its prices never do. Checkout creates a real
+ * commerce order (idempotency key kept across retries); nothing here
+ * invents a shipping fee, a promotion or a live payment gateway —
+ * when shipping/tax are not configured in admin the quote says so
+ * and MER confirms the delivery fee before any money moves.
  *
  * Contract for the catalogue/detail flows:
- *   addToTechCart(product, qty?) — merge into the cart, notify UI
- *   <TechCartButton />           — header/hero button with live badge
+ *   addToTechCart(product, qty?, variant?) — merge, sync, notify UI
+ *   <TechCartButton />                     — header/hero badge
  */
 import React, {
 	useCallback,
@@ -37,14 +37,31 @@ import {
 	TECH_CATEGORIES,
 	categoryOf,
 	formatVnd,
+	isSeedSlug,
+	isSeedTitle,
 	type Localized,
 	type TechProduct,
 } from "./pillars-data";
 import {
-	submissionErrorMessage,
-	submitMerSubmission,
-	type SubmissionFailure,
-} from "./submissions";
+	addTechServerCartItem,
+	applyTechCoupon,
+	clearTechIdempotencyKey,
+	clearTechServerCart,
+	createTechCheckout,
+	createTechServerCart,
+	fetchTechServerCart,
+	forgetTechCart,
+	placeTechOrder,
+	quoteTechCheckout,
+	rememberTechCart,
+	removeTechCoupon,
+	removeTechServerCartItem,
+	storedTechCart,
+	techIdempotencyKey,
+	updateTechServerCartItem,
+	type TechCartView,
+	type TechQuote,
+} from "./tech-commerce-api";
 
 export const TECH_CART_STORAGE_KEY = "mer-tech-cart-v1";
 export const TECH_CART_EVENT = "mer-tech-cart-changed";
@@ -54,6 +71,11 @@ const FALLBACK_COVER = "/images/mer-wide-img-electronics.svg";
 export interface TechCartLine {
 	slug: string;
 	title: string;
+	/** Server cart item id once synced; absent for local-only lines. */
+	itemId?: string;
+	/** Chosen variant SKU ("" / absent = product without variant choice). */
+	variantSku?: string;
+	variantLabel?: string;
 	/** Real published selling price snapshot, VND. */
 	priceVnd: number;
 	/** Real struck-through price snapshot; null when none published. */
@@ -69,6 +91,12 @@ export interface TechCartTotals {
 	/** Saved versus the real struck-through prices (informational:
 	 * the subtotal already uses the selling price). */
 	savingsVnd: number;
+	/** Server-computed coupon discount (0 until a coupon applies). */
+	discountVnd: number;
+	couponCode: string | null;
+	/** True once lines/totals mirror the server cart. */
+	synced: boolean;
+	syncError: string | null;
 }
 
 function clampQty(value: number): number {
@@ -96,17 +124,31 @@ function parseCart(raw: string | null): TechCartLine[] {
 		if (!entry || typeof entry !== "object") continue;
 		const row = entry as Record<string, unknown>;
 		const slug = typeof row.slug === "string" ? row.slug.trim() : "";
+		const variantSku =
+			typeof row.variantSku === "string" ? row.variantSku.trim() : "";
+		const variantLabel =
+			typeof row.variantLabel === "string" ? row.variantLabel.trim() : "";
+		const itemId = typeof row.itemId === "string" ? row.itemId.trim() : "";
 		const title = typeof row.title === "string" ? row.title.trim() : "";
 		const priceVnd = positivePrice(row.priceVnd);
 		if (!slug || !title || priceVnd === null) continue;
+		// A cart snapshot taken before the seed gate closed must not
+		// keep selling demo goods at checkout.
+		if (isSeedSlug(slug) || isSeedTitle(title)) continue;
 		const compareAt = positivePrice(row.compareAtPriceVnd);
-		const existing = lines.find((line) => line.slug === slug);
+		const existing = lines.find(
+			(line) =>
+				line.slug === slug && (line.variantSku ?? "") === variantSku,
+		);
 		if (existing) {
 			existing.qty = clampQty(existing.qty + clampQty(Number(row.qty)));
 			continue;
 		}
 		lines.push({
 			slug,
+			...(itemId ? { itemId } : {}),
+			...(variantSku ? { variantSku } : {}),
+			...(variantLabel ? { variantLabel } : {}),
 			title,
 			priceVnd,
 			compareAtPriceVnd:
@@ -150,6 +192,9 @@ function writeTechCart(lines: TechCartLine[]): void {
 	);
 }
 
+let serverCartState: TechCartView | null = null;
+let serverSyncError: string | null = null;
+
 export function cartTotals(lines: readonly TechCartLine[]): TechCartTotals {
 	let count = 0;
 	let subtotalVnd = 0;
@@ -160,23 +205,179 @@ export function cartTotals(lines: readonly TechCartLine[]): TechCartTotals {
 		if (line.compareAtPriceVnd && line.compareAtPriceVnd > line.priceVnd)
 			savingsVnd += (line.compareAtPriceVnd - line.priceVnd) * line.qty;
 	}
-	return { count, subtotalVnd, savingsVnd };
+	return {
+		count,
+		subtotalVnd,
+		savingsVnd,
+		discountVnd: serverCartState?.totals.discountVnd ?? 0,
+		couponCode: serverCartState?.couponCode ?? null,
+		synced: Boolean(serverCartState),
+		syncError: serverSyncError,
+	};
+}
+
+/* ------------------------------------------------------------------ */
+/* Server cart sync (TECH-P0-2112)                                     */
+/* ------------------------------------------------------------------ */
+
+let syncInFlight: Promise<TechCartView | null> | null = null;
+
+export function techLineKey(line: {
+	slug: string;
+	variantSku?: string;
+}): string {
+	return `${line.slug}|${line.variantSku ?? ""}`;
+}
+
+function linesFromServer(cart: TechCartView): TechCartLine[] {
+	const previous = readTechCart();
+	return cart.items
+		.filter((item) => item.slug)
+		.map((item) => {
+			const before =
+				previous.find(
+					(line) =>
+						line.slug === item.slug &&
+						(line.variantSku ?? "") === item.sku,
+				) ?? previous.find((line) => line.slug === item.slug);
+			return {
+				slug: item.slug as string,
+				itemId: item.id,
+				variantSku: item.sku,
+				...(before?.variantLabel
+					? { variantLabel: before.variantLabel }
+					: {}),
+				title: item.name,
+				priceVnd: item.unitPriceVnd,
+				compareAtPriceVnd: before?.compareAtPriceVnd ?? null,
+				coverImageUrl: item.imageUrl || before?.coverImageUrl || "",
+				category: before?.category ?? "",
+				qty: item.quantity,
+			};
+		});
+}
+
+function applyServerCart(cart: TechCartView): void {
+	serverCartState = cart;
+	serverSyncError = null;
+	rememberTechCart(cart.id, cart.accessToken ?? storedTechCart().token);
+	writeTechCart(linesFromServer(cart));
+}
+
+function markSyncError(code: string): void {
+	serverSyncError = code;
+	// Re-emit so mounted views re-read totals/sync state.
+	writeTechCart(readTechCart());
+}
+
+/**
+ * Resolve the server cart: stored id+token first, otherwise migrate
+ * the legacy local lines (slug/variant/quantity only — prices are
+ * re-read from the catalog). Lines that are no longer published are
+ * dropped with a visible sync error, never silently repriced from
+ * the old snapshot. Network failure keeps the local cache and
+ * reports syncError; checkout re-runs this and refuses to place an
+ * order without a server cart.
+ */
+export function ensureTechServerCart(
+	locale: "vi" | "en" = "vi",
+): Promise<TechCartView | null> {
+	if (serverCartState) return Promise.resolve(serverCartState);
+	if (syncInFlight) return syncInFlight;
+	syncInFlight = (async () => {
+		try {
+			const stored = storedTechCart();
+			if (stored.id && stored.token) {
+				const fetched = await fetchTechServerCart(
+					stored.id,
+					stored.token,
+				);
+				if (fetched.ok) {
+					applyServerCart(fetched.data);
+					return fetched.data;
+				}
+				if (fetched.status === 404 || fetched.status === 403) {
+					forgetTechCart();
+				} else {
+					markSyncError(fetched.code);
+					return null;
+				}
+			}
+			const local = readTechCart();
+			const created = await createTechServerCart(
+				local.map((line) => ({
+					slug: line.slug,
+					...(line.variantSku ? { variantSku: line.variantSku } : {}),
+					quantity: line.qty,
+				})),
+				locale,
+			);
+			if (created.ok) {
+				applyServerCart(created.data);
+				return created.data;
+			}
+			if (created.code === "VALIDATION_FAILED" && local.length > 0) {
+				// Some legacy lines are no longer buyable: migrate the
+				// rest one by one and surface the drop honestly.
+				const empty = await createTechServerCart([], locale);
+				if (!empty.ok) {
+					markSyncError(empty.code);
+					return null;
+				}
+				let cart = empty.data;
+				let dropped = 0;
+				for (const line of local) {
+					const added = await addTechServerCartItem(
+						cart.id,
+						cart.accessToken ?? "",
+						{
+							slug: line.slug,
+							...(line.variantSku
+								? { variantSku: line.variantSku }
+								: {}),
+							quantity: line.qty,
+						},
+					);
+					if (added.ok) cart = added.data;
+					else dropped += 1;
+				}
+				applyServerCart(cart);
+				if (dropped > 0) markSyncError("SOME_LINES_UNAVAILABLE");
+				return cart;
+			}
+			markSyncError(created.code);
+			return null;
+		} finally {
+			syncInFlight = null;
+		}
+	})();
+	return syncInFlight;
 }
 
 /**
  * Add a published product to the cart. Products without a real
  * price (priceVnd null = "ask MER") are never added — those go
- * through the order/enquiry form or Zalo instead. Re-adding the
- * same slug merges quantities and refreshes the price snapshot.
+ * through the order/enquiry form or Zalo instead. The local line is
+ * optimistic; the server cart then re-prices from the catalog.
  */
-export function addToTechCart(product: TechProduct, qty?: number): void {
+export function addToTechCart(
+	product: TechProduct,
+	qty?: number,
+	variant?: { sku: string; label?: string; priceVnd?: number | null },
+): void {
 	if (typeof window === "undefined") return;
-	const priceVnd = positivePrice(product.priceVnd);
+	const priceVnd = positivePrice(variant?.priceVnd ?? product.priceVnd);
 	if (priceVnd === null || !product.slug || !product.title) return;
+	if (isSeedSlug(product.slug) || isSeedTitle(product.title)) return;
 	const amount = clampQty(qty ?? 1);
 	const compareAt = positivePrice(product.compareAtPriceVnd);
+	const variantSku = variant?.sku?.trim() ?? "";
 	const lines = readTechCart();
-	const existing = lines.find((line) => line.slug === product.slug);
+	const existing = lines.find(
+		(line) =>
+			line.slug === product.slug &&
+			(!variantSku || (line.variantSku ?? "") === variantSku),
+	);
 	if (existing) {
 		existing.qty = clampQty(existing.qty + amount);
 		existing.title = product.title;
@@ -186,9 +387,12 @@ export function addToTechCart(product: TechProduct, qty?: number): void {
 		existing.coverImageUrl =
 			product.coverImageUrl || existing.coverImageUrl;
 		existing.category = product.category || existing.category;
+		if (variant?.label) existing.variantLabel = variant.label;
 	} else {
 		lines.push({
 			slug: product.slug,
+			...(variantSku ? { variantSku } : {}),
+			...(variant?.label ? { variantLabel: variant.label } : {}),
 			title: product.title,
 			priceVnd,
 			compareAtPriceVnd:
@@ -198,36 +402,117 @@ export function addToTechCart(product: TechProduct, qty?: number): void {
 			qty: amount,
 		});
 	}
+	const hadServerCart = Boolean(serverCartState || storedTechCart().id);
 	writeTechCart(lines);
+	void (async () => {
+		const cart = await ensureTechServerCart();
+		if (!cart || !hadServerCart) return;
+		const added = await addTechServerCartItem(
+			cart.id,
+			cart.accessToken ?? storedTechCart().token,
+			{
+				slug: product.slug,
+				...(variantSku ? { variantSku } : {}),
+				quantity: amount,
+			},
+		);
+		if (added.ok) applyServerCart(added.data);
+		else markSyncError(added.code);
+	})();
 }
 
-export function setTechCartQty(slug: string, qty: number): void {
+export function setTechCartQty(key: string, qty: number): void {
+	const lines = readTechCart();
+	const line = lines.find((entry) => techLineKey(entry) === key);
 	writeTechCart(
-		readTechCart().map((line) =>
-			line.slug === slug ? { ...line, qty: clampQty(qty) } : line,
+		lines.map((entry) =>
+			techLineKey(entry) === key
+				? { ...entry, qty: clampQty(qty) }
+				: entry,
 		),
 	);
+	if (!line?.itemId) return;
+	void (async () => {
+		const cart = await ensureTechServerCart();
+		if (!cart) return;
+		const updated = await updateTechServerCartItem(
+			cart.id,
+			cart.accessToken ?? storedTechCart().token,
+			line.itemId as string,
+			clampQty(qty),
+		);
+		if (updated.ok) applyServerCart(updated.data);
+		else markSyncError(updated.code);
+	})();
 }
 
-export function removeFromTechCart(slug: string): void {
-	writeTechCart(readTechCart().filter((line) => line.slug !== slug));
+export function removeFromTechCart(key: string): void {
+	const line = readTechCart().find((entry) => techLineKey(entry) === key);
+	writeTechCart(readTechCart().filter((entry) => techLineKey(entry) !== key));
+	if (!line?.itemId) return;
+	void (async () => {
+		const cart = await ensureTechServerCart();
+		if (!cart) return;
+		const removed = await removeTechServerCartItem(
+			cart.id,
+			cart.accessToken ?? storedTechCart().token,
+			line.itemId as string,
+		);
+		if (removed.ok) applyServerCart(removed.data);
+		else markSyncError(removed.code);
+	})();
 }
 
 export function clearTechCart(): void {
 	writeTechCart([]);
+	void (async () => {
+		const cart = serverCartState;
+		if (!cart) return;
+		const cleared = await clearTechServerCart(
+			cart.id,
+			cart.accessToken ?? storedTechCart().token,
+		);
+		if (cleared.ok) applyServerCart(cleared.data);
+	})();
+}
+
+/** After a placed order: forget cart/checkout/idempotency entirely. */
+export function resetTechCartAfterOrder(): void {
+	serverCartState = null;
+	serverSyncError = null;
+	forgetTechCart();
+	writeTechCart([]);
+}
+
+export async function applyTechCartCoupon(
+	couponCode: string,
+	locale: "vi" | "en",
+): Promise<{ ok: boolean; code?: string }> {
+	const cart = await ensureTechServerCart(locale);
+	if (!cart) return { ok: false, code: serverSyncError ?? "NETWORK" };
+	const token = cart.accessToken ?? storedTechCart().token;
+	const result = couponCode.trim()
+		? await applyTechCoupon(cart.id, token, couponCode.trim())
+		: await removeTechCoupon(cart.id, token);
+	if (result.ok) {
+		applyServerCart(result.data);
+		return { ok: true };
+	}
+	return { ok: false, code: result.code };
 }
 
 export interface TechCartState extends TechCartTotals {
 	lines: TechCartLine[];
 	/** False until localStorage has been read on the client. */
 	ready: boolean;
-	setQty: (slug: string, qty: number) => void;
-	remove: (slug: string) => void;
+	setQty: (key: string, qty: number) => void;
+	remove: (key: string) => void;
 	clear: () => void;
 }
 
 /** Live cart state: same-tab custom event + cross-tab storage event. */
 export function useTechCart(): TechCartState {
+	const { language } = useLanguage();
 	const [lines, setLines] = useState<TechCartLine[]>([]);
 	const [ready, setReady] = useState(false);
 	useEffect(() => {
@@ -236,6 +521,7 @@ export function useTechCart(): TechCartState {
 			setReady(true);
 		};
 		sync();
+		void ensureTechServerCart(language === "en" ? "en" : "vi");
 		const onStorage = (event: StorageEvent) => {
 			if (event.key === null || event.key === TECH_CART_STORAGE_KEY)
 				sync();
@@ -246,14 +532,16 @@ export function useTechCart(): TechCartState {
 			window.removeEventListener(TECH_CART_EVENT, sync);
 			window.removeEventListener("storage", onStorage);
 		};
+		// language only seeds the first server-cart creation locale.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 	const totals = useMemo(() => cartTotals(lines), [lines]);
 	return {
 		lines,
 		ready,
 		...totals,
-		setQty: useCallback((slug, qty) => setTechCartQty(slug, qty), []),
-		remove: useCallback((slug) => removeFromTechCart(slug), []),
+		setQty: useCallback((key, qty) => setTechCartQty(key, qty), []),
+		remove: useCallback((key) => removeFromTechCart(key), []),
 		clear: useCallback(() => clearTechCart(), []),
 	};
 }
@@ -408,7 +696,13 @@ function QtyStepper({
 	);
 }
 
-function SummaryRows({ totals }: { totals: TechCartTotals }) {
+function SummaryRows({
+	totals,
+	quote,
+}: {
+	totals: TechCartTotals;
+	quote?: TechQuote | null;
+}) {
 	const { pick } = useLanguage();
 	return (
 		<dl className={cart.sumRows}>
@@ -430,18 +724,50 @@ function SummaryRows({ totals }: { totals: TechCartTotals }) {
 					<dd>{formatVnd(totals.savingsVnd)}</dd>
 				</div>
 			) : null}
+			{totals.discountVnd > 0 ? (
+				<div className={`${cart.sumRow} ${cart.sumSavings}`}>
+					<dt>
+						{pick({ vi: "Giảm giá (mã", en: "Discount (code" })}{" "}
+						{totals.couponCode ?? ""})
+					</dt>
+					<dd>−{formatVnd(totals.discountVnd)}</dd>
+				</div>
+			) : null}
 			<div className={cart.sumRow}>
 				<dt>{pick({ vi: "Phí giao hàng", en: "Delivery fee" })}</dt>
-				<dd className={cart.sumMuted}>
-					{pick({
-						vi: "MER xác nhận khi liên hệ",
-						en: "Confirmed by MER on contact",
-					})}
+				<dd className={quote?.shippingConfigured ? "" : cart.sumMuted}>
+					{quote?.shippingConfigured
+						? quote.shippingFeeVnd > 0
+							? formatVnd(quote.shippingFeeVnd)
+							: pick({ vi: "Miễn phí", en: "Free" })
+						: pick({
+								vi: "MER xác nhận khi liên hệ",
+								en: "Confirmed by MER on contact",
+							})}
 				</dd>
 			</div>
+			{quote?.taxConfigured && quote.taxVnd > 0 ? (
+				<div className={cart.sumRow}>
+					<dt>
+						{pick({ vi: "Thuế", en: "Tax" })}
+						{quote.taxClassName ? ` (${quote.taxClassName})` : ""}
+					</dt>
+					<dd>{formatVnd(quote.taxVnd)}</dd>
+				</div>
+			) : null}
 			<div className={`${cart.sumRow} ${cart.sumTotal}`}>
-				<dt>{pick({ vi: "Tổng tạm tính", en: "Estimated total" })}</dt>
-				<dd>{formatVnd(totals.subtotalVnd)}</dd>
+				<dt>
+					{quote
+						? pick({ vi: "Tổng thanh toán", en: "Grand total" })
+						: pick({ vi: "Tổng tạm tính", en: "Estimated total" })}
+				</dt>
+				<dd>
+					{formatVnd(
+						quote
+							? quote.grandTotalVnd
+							: totals.subtotalVnd - totals.discountVnd,
+					)}
+				</dd>
 			</div>
 		</dl>
 	);
@@ -479,6 +805,104 @@ function EmptyCart({ title, lead }: { title: Localized; lead: Localized }) {
 				</div>
 			</div>
 		</div>
+	);
+}
+
+/** Coupon entry: the discount is always computed by the server. */
+export function TechCouponBox() {
+	const { pick, language } = useLanguage();
+	const { couponCode } = useTechCart();
+	const [code, setCode] = useState("");
+	const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+	const apply = async (value: string) => {
+		setState("saving");
+		const result = await applyTechCartCoupon(
+			value,
+			language === "en" ? "en" : "vi",
+		);
+		setState(result.ok ? "idle" : "failed");
+		if (result.ok) setCode("");
+	};
+	return (
+		<div className={cart.couponBox}>
+			{couponCode ? (
+				<p className={cart.couponApplied} role="status">
+					{pick({ vi: "Đã áp dụng mã", en: "Coupon applied" })}{" "}
+					<strong>{couponCode}</strong>{" "}
+					<button
+						type="button"
+						className={cart.couponRemove}
+						disabled={state === "saving"}
+						onClick={() => void apply("")}
+					>
+						{pick({ vi: "Gỡ mã", en: "Remove" })}
+					</button>
+				</p>
+			) : (
+				<div className={cart.couponRow}>
+					<input
+						type="text"
+						value={code}
+						onChange={(event) => {
+							setCode(event.target.value.toUpperCase());
+							setState("idle");
+						}}
+						placeholder={pick({
+							vi: "Mã giảm giá (nếu có)",
+							en: "Coupon code (if any)",
+						})}
+						aria-label={pick({
+							vi: "Mã giảm giá",
+							en: "Coupon code",
+						})}
+						autoComplete="off"
+					/>
+					<button
+						type="button"
+						className={styles.btnBrown}
+						disabled={state === "saving" || !code.trim()}
+						onClick={() => void apply(code)}
+					>
+						{state === "saving"
+							? pick({ vi: "Đang áp dụng…", en: "Applying…" })
+							: pick({ vi: "Áp dụng", en: "Apply" })}
+					</button>
+				</div>
+			)}
+			{state === "failed" ? (
+				<p className={cart.fieldError} role="alert">
+					{pick({
+						vi: "Mã giảm giá chưa áp dụng được — mã có thể đã hết hạn, chưa đủ điều kiện, hoặc kết nối đang lỗi. Giỏ hàng của bạn vẫn nguyên.",
+						en: "That coupon could not be applied — it may be expired, not eligible yet, or the connection failed. Your cart is unchanged.",
+					})}
+				</p>
+			) : null}
+		</div>
+	);
+}
+
+/** Honest note when the server cart could not be reached/synced. */
+export function TechCartSyncNote() {
+	const { pick } = useLanguage();
+	const { syncError, synced } = useTechCart();
+	if (!syncError) return null;
+	return (
+		<p className={cart.syncNote} role="status">
+			{syncError === "SOME_LINES_UNAVAILABLE"
+				? pick({
+						vi: "Một số sản phẩm trong giỏ cũ không còn bán nên đã được gỡ khỏi giỏ. Giá các sản phẩm còn lại đã được cập nhật theo giá hiện tại của MER Tech.",
+						en: "Some items from your old cart are no longer sold and were removed. Remaining prices were refreshed to current MER Tech prices.",
+					})
+				: synced
+					? pick({
+							vi: "Thay đổi gần nhất chưa đồng bộ được với hệ thống MER — giá cuối cùng sẽ được hệ thống tính lại khi thanh toán.",
+							en: "Your latest change has not synced with MER yet — the final price is always recomputed by the system at checkout.",
+						})
+					: pick({
+							vi: "Chưa kết nối được hệ thống giỏ hàng MER — bạn vẫn xem được giỏ đã lưu, giá sẽ được hệ thống xác nhận lại khi thanh toán.",
+							en: "Could not reach the MER cart system yet — you can still review your saved cart; prices are re-confirmed by the system at checkout.",
+						})}
+		</p>
 	);
 }
 
@@ -597,7 +1021,7 @@ export function TechCartView() {
 										);
 										return (
 											<li
-												key={line.slug}
+												key={techLineKey(line)}
 												className={cart.line}
 											>
 												<Link
@@ -666,7 +1090,9 @@ export function TechCartView() {
 															line={line}
 															onChange={(qty) =>
 																setQty(
-																	line.slug,
+																	techLineKey(
+																		line,
+																	),
 																	qty,
 																)
 															}
@@ -678,7 +1104,9 @@ export function TechCartView() {
 															}
 															onClick={() =>
 																remove(
-																	line.slug,
+																	techLineKey(
+																		line,
+																	),
 																)
 															}
 														>
@@ -727,6 +1155,8 @@ export function TechCartView() {
 									})}
 								</h2>
 								<SummaryRows totals={totals} />
+								<TechCouponBox />
+								<TechCartSyncNote />
 								<p className={cart.summaryNote}>
 									{pick({
 										vi: "Phí giao hàng và tình trạng hàng được MER xác nhận khi liên hệ với bạn — tổng cuối cùng chỉ chốt sau bước xác nhận đó.",
@@ -774,7 +1204,7 @@ export function TechCartView() {
 	);
 }
 
-type PaymentMethod = "cod" | "bank-transfer" | "zalo";
+type PaymentMethod = "cod" | "bank-transfer";
 
 const PAYMENT_METHODS: {
 	id: PaymentMethod;
@@ -830,28 +1260,6 @@ const PAYMENT_METHODS: {
 			</svg>
 		),
 	},
-	{
-		id: "zalo",
-		title: { vi: "Liên hệ Zalo chốt đơn", en: "Confirm via Zalo" },
-		desc: {
-			vi: "Gửi đơn tại đây rồi nhắn Zalo cho MER để chốt hàng, cách giao và thanh toán trực tiếp với team.",
-			en: "Send the order here, then message MER on Zalo to settle stock, delivery and payment directly with the team.",
-		},
-		icon: (
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="1.7"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z" />
-				<path d="M8.5 11h.01M12 11h.01M15.5 11h.01" />
-			</svg>
-		),
-	},
 ];
 
 const HONEYPOT_STYLE: React.CSSProperties = {
@@ -864,22 +1272,27 @@ const HONEYPOT_STYLE: React.CSSProperties = {
 };
 
 interface PlacedOrder {
+	code: string;
 	name: string;
 	phone: string;
 	email: string;
 	address: string;
-	province: string;
 	payment: Localized;
 	lines: TechCartLine[];
-	totals: TechCartTotals;
+	subtotalVnd: number;
+	discountVnd: number;
+	shippingFeeVnd: number;
+	shippingConfigured: boolean;
+	taxVnd: number;
+	grandTotalVnd: number;
 }
 
 export function TechCheckoutView() {
 	const { t, pick, language } = useLanguage();
-	const { lines, ready, clear, ...totals } = useTechCart();
+	const { lines, ready, ...totals } = useTechCart();
 	const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
 	const [status, setStatus] = useState<"idle" | "saving" | "failed">("idle");
-	const [failure, setFailure] = useState<SubmissionFailure | null>(null);
+	const [failure, setFailure] = useState<string | null>(null);
 	const [placed, setPlaced] = useState<PlacedOrder | null>(null);
 	const [honeypot, setHoneypot] = useState("");
 	const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -890,8 +1303,12 @@ export function TechCheckoutView() {
 		email: "",
 		address: "",
 		province: "",
+		district: "",
+		ward: "",
 		note: "",
 	});
+	const [quote, setQuote] = useState<TechQuote | null>(null);
+	const [shippingMethod, setShippingMethod] = useState("");
 	const savingRef = useRef(false);
 
 	const errors: Record<string, string> = {};
@@ -909,10 +1326,20 @@ export function TechCheckoutView() {
 			vi: "Email chưa đúng định dạng, ví dụ: ban@email.com.",
 			en: "That email does not look right, e.g. you@email.com.",
 		});
-	if (form.address.trim().length < 8)
+	if (form.address.trim().length < 4)
 		errors.address = pick({
-			vi: "Vui lòng nhập địa chỉ nhận hàng đầy đủ (số nhà, đường, phường/xã, quận/huyện).",
-			en: "Please enter your full delivery address (street, ward, district).",
+			vi: "Vui lòng nhập số nhà và tên đường.",
+			en: "Please enter your street address.",
+		});
+	if (form.district.trim().length < 2)
+		errors.district = pick({
+			vi: "Vui lòng nhập quận/huyện nhận hàng.",
+			en: "Please enter the delivery district.",
+		});
+	if (form.ward.trim().length < 2)
+		errors.ward = pick({
+			vi: "Vui lòng nhập phường/xã nhận hàng.",
+			en: "Please enter the delivery ward.",
 		});
 	if (form.province.trim().length < 2)
 		errors.province = pick({
@@ -941,6 +1368,43 @@ export function TechCheckoutView() {
 			</p>
 		) : null;
 
+	// Server quote (shipping options/fee + tax) refreshed as the
+	// cart, province or chosen method changes. No quote = shipping
+	// not configured/reachable; the UI says MER confirms the fee.
+	useEffect(() => {
+		if (lines.length === 0 || placed) return;
+		let cancelled = false;
+		const timer = window.setTimeout(() => {
+			void (async () => {
+				const cart = await ensureTechServerCart(
+					language === "en" ? "en" : "vi",
+				);
+				if (!cart || cancelled) return;
+				const result = await quoteTechCheckout(
+					cart.accessToken ?? storedTechCart().token,
+					{
+						cartId: cart.id,
+						province: form.province.trim() || undefined,
+						shippingMethod: shippingMethod || undefined,
+					},
+				);
+				if (!cancelled && result.ok) setQuote(result.data);
+			})();
+		}, 450);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [
+		lines.length,
+		totals.subtotalVnd,
+		totals.discountVnd,
+		form.province,
+		shippingMethod,
+		language,
+		placed,
+	]);
+
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (savingRef.current || lines.length === 0) return;
@@ -950,13 +1414,17 @@ export function TechCheckoutView() {
 			email: true,
 			address: true,
 			province: true,
+			district: true,
+			ward: true,
 		});
 		const firstError = [
 			"name",
 			"phone",
 			"email",
-			"address",
 			"province",
+			"district",
+			"ward",
+			"address",
 		].find((field) => errors[field]);
 		if (firstError) {
 			document
@@ -971,84 +1439,87 @@ export function TechCheckoutView() {
 			PAYMENT_METHODS.find((item) => item.id === payment) ??
 			PAYMENT_METHODS[0]!;
 		const snapshotLines = lines.map((line) => ({ ...line }));
-		const snapshotTotals = { ...totals };
+		const locale = language === "en" ? "en" : "vi";
 		try {
-			const result = await submitMerSubmission({
-				kind: "order",
-				name: form.name,
-				phone: form.phone,
-				email: form.email.trim() || undefined,
-				subject: `${pick({ vi: "Đặt hàng MER Tech (giỏ hàng)", en: "MER Tech cart order" })}: ${snapshotTotals.count} ${pick({ vi: "sản phẩm", en: "items" })} — ${formatVnd(snapshotTotals.subtotalVnd)}`,
-				message: [
-					pick({
-						vi: "Đơn hàng từ giỏ MER Tech:",
-						en: "Order from the MER Tech cart:",
-					}),
-					...snapshotLines.map(
-						(line) =>
-							`- ${line.title} × ${line.qty} = ${formatVnd(line.priceVnd * line.qty)} (${pick({ vi: "đơn giá", en: "unit price" })} ${formatVnd(line.priceVnd)})`,
-					),
-					`${pick({ vi: "Tạm tính", en: "Subtotal" })}: ${formatVnd(snapshotTotals.subtotalVnd)}`,
-					snapshotTotals.savingsVnd > 0
-						? `${pick({ vi: "Đã tiết kiệm so với giá gạch", en: "Saved versus struck-through prices" })}: ${formatVnd(snapshotTotals.savingsVnd)}`
-						: "",
-					`${pick({ vi: "Phí giao hàng", en: "Delivery fee" })}: ${pick({ vi: "MER xác nhận khi liên hệ", en: "to be confirmed by MER" })}`,
-					`${pick({ vi: "Tổng tạm tính", en: "Estimated total" })}: ${formatVnd(snapshotTotals.subtotalVnd)}`,
-					`${pick({ vi: "Phương thức thanh toán", en: "Payment method" })}: ${pick(method.title)}`,
-					`${pick({ vi: "Họ tên", en: "Name" })}: ${form.name.trim()}`,
-					`${pick({ vi: "Số điện thoại", en: "Phone" })}: ${form.phone.trim()}`,
-					form.email.trim() ? `Email: ${form.email.trim()}` : "",
-					`${pick({ vi: "Địa chỉ nhận hàng", en: "Delivery address" })}: ${form.address.trim()}, ${form.province.trim()}`,
-					form.note.trim()
-						? `${pick({ vi: "Ghi chú", en: "Note" })}: ${form.note.trim()}`
-						: "",
-				]
-					.filter(Boolean)
-					.join("\n"),
-				channel: "form",
-				locale: language,
-				honeypot,
-				payload: {
-					pillar: "mer-tech",
-					source: "cart-checkout",
-					items: snapshotLines.map((line) => ({
-						slug: line.slug,
-						title: line.title,
-						category: line.category,
-						priceVnd: line.priceVnd,
-						compareAtPriceVnd: line.compareAtPriceVnd,
-						quantity: line.qty,
-						lineTotalVnd: line.priceVnd * line.qty,
-					})),
-					itemCount: snapshotTotals.count,
-					subtotalVnd: snapshotTotals.subtotalVnd,
-					savingsVnd: snapshotTotals.savingsVnd,
-					totalVnd: snapshotTotals.subtotalVnd,
-					paymentMethod: method.id,
-					paymentMethodLabel: method.title.vi,
-					address: form.address.trim(),
-					province: form.province.trim(),
-					note: form.note.trim(),
-				},
-			});
-			if (result.ok) {
-				setPlaced({
+			if (honeypot.trim()) {
+				// Bot trap: behave like a soft failure, create nothing.
+				setStatus("failed");
+				setFailure("HONEYPOT");
+				return;
+			}
+			const cart = await ensureTechServerCart(locale);
+			if (!cart || cart.items.length === 0) {
+				setStatus("failed");
+				setFailure("CART_UNAVAILABLE");
+				return;
+			}
+			const cartToken = cart.accessToken ?? storedTechCart().token;
+			const session = await createTechCheckout(cartToken, {
+				cartId: cart.id,
+				customer: {
 					name: form.name.trim(),
 					phone: form.phone.trim(),
-					email: form.email.trim(),
-					address: form.address.trim(),
+					...(form.email.trim() ? { email: form.email.trim() } : {}),
+				},
+				address: {
 					province: form.province.trim(),
-					payment: method.title,
-					lines: snapshotLines,
-					totals: snapshotTotals,
-				});
-				clear();
-				setStatus("idle");
-				window.scrollTo({ top: 0, behavior: "smooth" });
-			} else {
+					district: form.district.trim(),
+					ward: form.ward.trim(),
+					detail: form.address.trim(),
+					...(form.note.trim() ? { note: form.note.trim() } : {}),
+				},
+				paymentMethod: payment,
+				...(shippingMethod ? { shippingMethod } : {}),
+				...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
+				locale,
+			});
+			if (!session.ok) {
 				setStatus("failed");
-				setFailure(result);
+				setFailure(
+					session.fields.length > 0
+						? session.fields.map((field) => field.message).join(" ")
+						: session.code,
+				);
+				return;
 			}
+			const placedResult = await placeTechOrder(
+				session.data.id,
+				session.data.accessToken ?? "",
+				techIdempotencyKey(),
+			);
+			if (!placedResult.ok) {
+				setStatus("failed");
+				setFailure(
+					placedResult.fields.length > 0
+						? placedResult.fields
+								.map((field) => field.message)
+								.join(" ")
+						: placedResult.code,
+				);
+				return;
+			}
+			const order = placedResult.data.order;
+			setPlaced({
+				code: order.code,
+				name: form.name.trim(),
+				phone: form.phone.trim(),
+				email: form.email.trim(),
+				address: `${form.address.trim()}, ${form.ward.trim()}, ${form.district.trim()}, ${form.province.trim()}`,
+				payment: method.title,
+				lines: snapshotLines,
+				subtotalVnd: order.totals.subtotalVnd,
+				discountVnd: order.totals.discountVnd,
+				shippingFeeVnd: order.totals.shippingFeeVnd,
+				shippingConfigured: Boolean(
+					session.data.quote?.shippingConfigured,
+				),
+				taxVnd: order.totals.taxVnd,
+				grandTotalVnd: order.totals.grandTotalVnd,
+			});
+			clearTechIdempotencyKey();
+			resetTechCartAfterOrder();
+			setStatus("idle");
+			window.scrollTo({ top: 0, behavior: "smooth" });
 		} finally {
 			savingRef.current = false;
 		}
@@ -1116,13 +1587,13 @@ export function TechCheckoutView() {
 							</h2>
 							<p className={cart.successLead}>
 								{pick({
-									vi: "MER Tech đã nhận đơn của bạn và đưa vào hộp thư xử lý. Bước tiếp theo: MER liên hệ qua số điện thoại bạn để lại để xác nhận tình trạng hàng, phí giao và tổng tiền cuối cùng — bạn chưa cần thanh toán gì lúc này.",
-									en: "MER Tech received your order. Next step: MER contacts you on the phone number provided to confirm stock, the delivery fee and the final total — no payment is needed now.",
+									vi: `MER Tech đã tạo đơn ${placed.code} cho bạn. Bước tiếp theo: MER liên hệ qua số điện thoại bạn để lại để xác nhận tình trạng hàng và thời gian giao — bạn chưa cần thanh toán gì lúc này. Lưu mã đơn để tra cứu trạng thái bất cứ lúc nào.`,
+									en: `MER Tech created order ${placed.code} for you. Next step: MER contacts you on the phone number provided to confirm stock and delivery time — no payment is needed now. Keep the order code to track its status anytime.`,
 								})}
 							</p>
 							<ul className={cart.successLines}>
 								{placed.lines.map((line) => (
-									<li key={line.slug}>
+									<li key={techLineKey(line)}>
 										<span>
 											{line.title} × {line.qty}
 										</span>
@@ -1163,9 +1634,7 @@ export function TechCheckoutView() {
 											en: "Delivery address",
 										})}
 									</dt>
-									<dd>
-										{placed.address}, {placed.province}
-									</dd>
+									<dd>{placed.address}</dd>
 								</div>
 								<div>
 									<dt>
@@ -1183,21 +1652,32 @@ export function TechCheckoutView() {
 											en: "Estimated total",
 										})}
 									</dt>
-									<dd>
-										{formatVnd(placed.totals.subtotalVnd)}
-									</dd>
+									<dd>{formatVnd(placed.grandTotalVnd)}</dd>
 								</div>
 							</dl>
 							<p className={cart.summaryNote}>
 								{pick({
-									vi: "Phí giao hàng được MER xác nhận trong cuộc gọi/nhắn tin xác nhận đơn. Muốn chốt nhanh hơn, nhắn Zalo cho MER kèm số điện thoại bạn vừa đặt.",
-									en: "The delivery fee is confirmed in MER's confirmation call/message. To speed things up, message MER on Zalo with the phone number you ordered with.",
+									vi: placed.shippingConfigured
+										? "Phí giao hàng và thuế (nếu có) đã được hệ thống tính trong tổng trên. Muốn chốt nhanh hơn, nhắn Zalo cho MER kèm mã đơn."
+										: "Phí giao hàng sẽ được MER xác nhận trong cuộc gọi/nhắn tin xác nhận đơn trước khi bạn thanh toán. Muốn chốt nhanh hơn, nhắn Zalo cho MER kèm mã đơn.",
+									en: placed.shippingConfigured
+										? "Delivery fee and tax (if any) are already included in the total above. To speed things up, message MER on Zalo with your order code."
+										: "The delivery fee will be confirmed in MER confirmation call/message before you pay. To speed things up, message MER on Zalo with your order code.",
 								})}
 							</p>
 							<div className={cart.emptyActions}>
 								<Link
-									href="/mer-tech"
+									href="/mer-tech/tra-cuu-don"
 									className={styles.btnGold}
+								>
+									{pick({
+										vi: "Tra cứu đơn hàng",
+										en: "Track your order",
+									})}
+								</Link>
+								<Link
+									href="/mer-tech"
+									className={styles.btnBrown}
 								>
 									{pick({
 										vi: "Tiếp tục xem MER Tech",
@@ -1340,8 +1820,8 @@ export function TechCheckoutView() {
 												type="text"
 												autoComplete="street-address"
 												placeholder={pick({
-													vi: "Số nhà, đường, phường/xã, quận/huyện",
-													en: "Street, ward, district",
+													vi: "Số nhà, tên đường",
+													en: "House number and street",
 												})}
 												value={form.address}
 												onChange={update("address")}
@@ -1380,6 +1860,55 @@ export function TechCheckoutView() {
 										<label>
 											<span>
 												{pick({
+													vi: "Quận / Huyện",
+													en: "District",
+												})}{" "}
+												*
+											</span>
+											<input
+												id={`mer-checkout-${uid}-district`}
+												type="text"
+												autoComplete="address-level2"
+												placeholder={pick({
+													vi: "Ví dụ: Quận 1",
+													en: "E.g. District 1",
+												})}
+												value={form.district}
+												onChange={update("district")}
+												aria-invalid={Boolean(
+													touched.district &&
+													errors.district,
+												)}
+											/>
+											{fieldError("district")}
+										</label>
+										<label>
+											<span>
+												{pick({
+													vi: "Phường / Xã",
+													en: "Ward",
+												})}{" "}
+												*
+											</span>
+											<input
+												id={`mer-checkout-${uid}-ward`}
+												type="text"
+												autoComplete="address-level3"
+												placeholder={pick({
+													vi: "Ví dụ: Phường Bến Nghé",
+													en: "E.g. Ben Nghe Ward",
+												})}
+												value={form.ward}
+												onChange={update("ward")}
+												aria-invalid={Boolean(
+													touched.ward && errors.ward,
+												)}
+											/>
+											{fieldError("ward")}
+										</label>
+										<label>
+											<span>
+												{pick({
 													vi: "Ghi chú thêm",
 													en: "Extra note",
 												})}
@@ -1396,6 +1925,86 @@ export function TechCheckoutView() {
 										</label>
 									</div>
 								</div>
+
+								{quote?.shippingConfigured &&
+								quote.shippingOptions.length > 0 ? (
+									<div className={cart.panel}>
+										<h2>
+											{pick({
+												vi: "Phương thức giao hàng",
+												en: "Delivery method",
+											})}
+										</h2>
+										<div
+											className={cart.payGrid}
+											role="radiogroup"
+											aria-label={pick({
+												vi: "Phương thức giao hàng",
+												en: "Delivery method",
+											})}
+										>
+											{quote.shippingOptions.map(
+												(option) => (
+													<label
+														key={option.name}
+														className={`${cart.payCard} ${
+															(shippingMethod ||
+																quote.shippingMethod) ===
+															option.name
+																? cart.payCardActive
+																: ""
+														}`}
+													>
+														<input
+															type="radio"
+															name="mer-tech-shipping"
+															value={option.name}
+															checked={
+																(shippingMethod ||
+																	quote.shippingMethod) ===
+																option.name
+															}
+															onChange={() =>
+																setShippingMethod(
+																	option.name,
+																)
+															}
+														/>
+														<span
+															className={
+																cart.payText
+															}
+														>
+															<strong>
+																{option.name}
+															</strong>
+															<span>
+																{option.feeVnd >
+																0
+																	? formatVnd(
+																			option.feeVnd,
+																		)
+																	: pick({
+																			vi: "Miễn phí giao hàng",
+																			en: "Free delivery",
+																		})}
+																{option.estimatedDaysMin
+																	? ` · ${option.estimatedDaysMin}–${option.estimatedDaysMax ?? option.estimatedDaysMin} ${pick({ vi: "ngày", en: "days" })}`
+																	: ""}
+															</span>
+														</span>
+														<span
+															className={
+																cart.payDot
+															}
+															aria-hidden="true"
+														/>
+													</label>
+												),
+											)}
+										</div>
+									</div>
+								) : null}
 
 								<div className={cart.panel}>
 									<h2>
@@ -1472,7 +2081,7 @@ export function TechCheckoutView() {
 								<ul className={cart.sumLines}>
 									{lines.map((line) => (
 										<li
-											key={line.slug}
+											key={techLineKey(line)}
 											className={cart.sumLine}
 										>
 											<span
@@ -1498,7 +2107,9 @@ export function TechCheckoutView() {
 										</li>
 									))}
 								</ul>
-								<SummaryRows totals={totals} />
+								<SummaryRows totals={totals} quote={quote} />
+								<TechCouponBox />
+								<TechCartSyncNote />
 								<div className={cart.summaryActions}>
 									<button
 										type="submit"
@@ -1507,7 +2118,7 @@ export function TechCheckoutView() {
 									>
 										{saving
 											? t("mer.landing.submitSaving")
-											: `${pick({ vi: "Đặt hàng", en: "Place order" })} · ${formatVnd(totals.subtotalVnd)}`}
+											: `${pick({ vi: "Đặt hàng", en: "Place order" })} · ${formatVnd(quote ? quote.grandTotalVnd : totals.subtotalVnd - totals.discountVnd)}`}
 									</button>
 									<Link
 										href="/mer-tech/gio-hang"
@@ -1522,14 +2133,13 @@ export function TechCheckoutView() {
 								</div>
 								{status === "failed" ? (
 									<p className={cart.formFailed} role="alert">
-										{failure
-											? submissionErrorMessage(
-													failure,
-													t,
-													t(
-														"mer.landing.submitFailed",
-													),
-												)
+										{failure && failure !== "HONEYPOT"
+											? failure === "CART_UNAVAILABLE"
+												? pick({
+														vi: "Chưa kết nối được hệ thống đặt hàng của MER nên đơn chưa được tạo.",
+														en: "Could not reach MER's ordering system, so no order was created yet.",
+													})
+												: failure
 											: t(
 													"mer.landing.submitFailed",
 												)}{" "}

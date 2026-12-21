@@ -543,11 +543,7 @@ export function slugifyProductName(name: string): string {
 // ── STOREFRONT-01: global product options ───────────────────────────
 
 export type GlobalOptionType =
-	| "dropdown"
-	| "radio"
-	| "checkbox"
-	| "text"
-	| "textarea"
+	"dropdown" | "radio" | "checkbox" | "text" | "textarea"
 
 export const GLOBAL_OPTION_TYPES: GlobalOptionType[] = [
 	"dropdown",
@@ -676,6 +672,17 @@ export interface ProductReview {
 	title?: string
 	content: string
 	status: ProductReviewStatus
+	/**
+	 * Verified-purchase badge. Server-decided only: set exclusively
+	 * when the review traces to a delivered order containing this
+	 * product (order code + checkout phone verified by the public
+	 * Tech facade). A client claim never sets it. Absent = unverified.
+	 */
+	verifiedPurchase?: boolean
+	/** Internal order id backing a verified review; never public. */
+	orderId?: string
+	/** Human order code backing a verified review; never public. */
+	orderCode?: string
 	/** Merchant reply shown under the review. */
 	reply?: string
 	repliedAt?: number

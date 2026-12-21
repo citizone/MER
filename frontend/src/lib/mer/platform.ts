@@ -367,6 +367,14 @@ export const PLATFORM_STATUS_LABELS: Record<string, string> = {
   provisioning: "mer.platform.provisioning",
   handover: "mer.platform.handover",
   ready: "mer.platform.ready",
+  // MARK3 food-order kitchen lifecycle + delivery-fee status.
+  confirmed: "mer.merPlatform.statusConfirmed",
+  preparing: "mer.merPlatform.statusPreparing",
+  delivering: "mer.merPlatform.statusDelivering",
+  done: "mer.merPlatform.statusDone",
+  configured: "mer.merPlatform.feeConfigured",
+  unconfigured: "mer.merPlatform.feeUnconfigured",
+  free: "mer.merPlatform.feeFree",
 };
 
 export function platformStatusLabel(value: unknown): string {

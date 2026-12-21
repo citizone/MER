@@ -1,6 +1,6 @@
 /**
  * P0-3MANG storefront client: MER Tech reads the live catalog API and
- * MER Rao Vặt reads approved classifieds, both scoped by the published
+ * MER Rao Vat reads approved classifieds, both scoped by the published
  * site key (never an org id from the browser):
  *
  *   GET  /public/mer-platform/:siteKey/catalog/products[/:slug]
@@ -17,11 +17,15 @@
  * of stale CMS rows with dead permalinks. Nothing is invented.
  */
 import { merPlatformApiBase, merPlatformSiteKey } from "./mer-platform";
-import type {
-	ClassifiedListing,
-	TechProduct,
-	TechVariant,
+import {
+	isSeedSlug,
+	isSeedTitle,
+	type ClassifiedListing,
+	type TechProduct,
+	type TechVariant,
 } from "./pillars-data";
+
+export { isSeedSlug, isSeedTitle };
 
 function text(value: unknown): string {
 	return typeof value === "string" ? value.trim() : "";
@@ -378,7 +382,9 @@ export function catalogProductToTech(raw: unknown): TechProduct | null {
 				? stockStatus
 				: "",
 		condition: text(row.condition).toLowerCase() || "new",
-		warranty: warrantyMonths ? `${warrantyMonths} tháng` : "",
+		// Bare month count: the view localizes the unit (vi/en).
+		warranty: warrantyMonths ? String(warrantyMonths) : "",
+		warrantyMonths,
 		source: "catalog",
 		sku: text(row.sku),
 		availableQuantity:
@@ -460,7 +466,7 @@ export function mergeTechProducts(
 }
 
 /* ------------------------------------------------------------------ */
-/* MER Rao Vặt classifieds                                             */
+/* MER Rao Vat classifieds                                             */
 /* ------------------------------------------------------------------ */
 
 export function classifiedToListing(raw: unknown): ClassifiedListing | null {
@@ -469,12 +475,26 @@ export function classifiedToListing(raw: unknown): ClassifiedListing | null {
 	const slug = text(row.slug).toLowerCase();
 	const title = text(row.title);
 	if (!slug || !title) return null;
+	// Only approved, real listings render: a pending/hidden/rejected
+	// row, or a seed fixture the backend approved by mistake, must
+	// never reach the board, its detail page or the sitemap.
+	const status = text(row.status).toLowerCase();
+	if (status && status !== "approved") return null;
+	if (
+		isSeedSlug(slug) ||
+		isSeedSlug(text(row.categoryCode)) ||
+		isSeedTitle(title) ||
+		hasSeedFlag(row.attributes)
+	) {
+		return null;
+	}
 	const description = text(row.description);
 	const attributes: Record<string, string> = {};
 	if (row.attributes && typeof row.attributes === "object") {
 		for (const [key, value] of Object.entries(
 			row.attributes as Record<string, unknown>,
 		)) {
+			if (isInternalKey(key)) continue;
 			if (value !== null && value !== undefined && String(value).trim()) {
 				attributes[key] = String(value).trim();
 			}
@@ -554,13 +574,24 @@ export function mergeClassifiedListings(
 	cms: readonly ClassifiedListing[],
 	backend: readonly ClassifiedListing[] | null | undefined,
 ): ClassifiedListing[] {
-	if (!backend || backend.length === 0) {
-		return cms.map((item) => ({ ...item, source: item.source ?? "cms" }));
+	// Seed fixtures are dropped at the merge seam too, whichever
+	// source produced them, so no caller can render one by accident.
+	const real = (item: ClassifiedListing) =>
+		!isSeedSlug(item.slug) &&
+		!isSeedSlug(item.category) &&
+		!isSeedTitle(item.title);
+	const realCms = cms.filter(real);
+	const realBackend = (backend ?? []).filter(real);
+	if (realBackend.length === 0) {
+		return realCms.map((item) => ({
+			...item,
+			source: item.source ?? "cms",
+		}));
 	}
-	const backendSlugs = new Set(backend.map((item) => item.slug));
+	const backendSlugs = new Set(realBackend.map((item) => item.slug));
 	return [
-		...backend,
-		...cms
+		...realBackend,
+		...realCms
 			.filter((item) => !backendSlugs.has(item.slug))
 			.map((item) => ({ ...item, source: item.source ?? ("cms" as const) })),
 	];
@@ -582,7 +613,7 @@ export type PostListingResult =
 	| { ok: true; id: string; slug: string; status: string }
 	| { ok: false; status: number; code: string };
 
-/** Post a Rao Vặt listing: pending moderation on the backend. */
+/** Post a Rao Vat listing: pending moderation on the backend. */
 export async function postClassifiedListing(
 	input: PostListingInput,
 	fetchImpl: typeof fetch = fetch,
@@ -754,11 +785,247 @@ export async function fetchSitemapSlugs(
 						typeof row.updatedAt === "number" ? row.updatedAt : undefined,
 				};
 			})
-			.filter((row) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug));
+			.filter(
+				(row) =>
+					/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) &&
+					!isSeedSlug(row.slug),
+			);
 	return {
 		tech: rows(data.tech),
 		food: rows(data.food),
 		classified: rows(data.classified),
 		articles: rows(data.articles),
 	};
+}
+
+/* ------------------------------------------------------------------ */
+/* MER food cart / kitchen tracking (MARK3)                      */
+/* ------------------------------------------------------------------ */
+
+export interface FoodDeliveryZone {
+	code: string;
+	name: string;
+	areas: string[];
+	feeVnd: number;
+	minOrderVnd: number;
+	freeAboveVnd: number | null;
+}
+
+export interface FoodCartLineInput {
+	slug: string;
+	quantity: number;
+	note?: string;
+}
+
+export interface FoodQuoteLine {
+	slug: string;
+	title: string;
+	unit: string;
+	unitPriceVnd: number;
+	quantity: number;
+	lineTotalVnd: number;
+	note: string;
+}
+
+export type FoodFeeStatus = "configured" | "unconfigured" | "free";
+
+export interface FoodQuote {
+	lines: FoodQuoteLine[];
+	subtotalVnd: number;
+	feeStatus: FoodFeeStatus;
+	/** Null exactly when the fee is not configured — never invented. */
+	deliveryFeeVnd: number | null;
+	totalVnd: number | null;
+	deliveryZoneCode: string | null;
+	deliveryZoneName: string | null;
+	zoneConfigured: boolean;
+}
+
+export interface FoodOrderView extends Omit<FoodQuote, "zoneConfigured" | "deliveryZoneCode"> {
+	code: string;
+	status: string;
+	preferredDate: string;
+	preferredTime: string;
+	createdAt: number;
+	timeline?: { status: string; at: number; note: string | null }[];
+	cancelReason?: string | null;
+}
+
+function moneyOrNull(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function parseFoodLines(value: unknown): FoodQuoteLine[] {
+	return (Array.isArray(value) ? value : []).map((entry) => {
+		const row =
+			entry && typeof entry === "object"
+				? (entry as Record<string, unknown>)
+				: {};
+		return {
+			slug: text(row.slug),
+			title: text(row.title),
+			unit: text(row.unit),
+			unitPriceVnd: Number(row.unitPriceVnd) || 0,
+			quantity: Number(row.quantity) || 0,
+			lineTotalVnd: Number(row.lineTotalVnd) || 0,
+			note: text(row.note),
+		};
+	});
+}
+
+function parseFeeStatus(value: unknown): FoodFeeStatus {
+	return value === "configured" || value === "free" ? value : "unconfigured";
+}
+
+/** Active delivery zones; configured=false is the honest empty state. */
+export async function fetchFoodDeliveryZones(
+	fetchImpl: typeof fetch = fetch,
+): Promise<{ zones: FoodDeliveryZone[]; configured: boolean } | null> {
+	const data = (await getJson("/food/delivery-zones", fetchImpl, 8000)) as
+		| Record<string, unknown>
+		| null;
+	if (!data || typeof data !== "object") return null;
+	const zones = (Array.isArray(data.zones) ? data.zones : []).map((entry) => {
+		const row =
+			entry && typeof entry === "object"
+				? (entry as Record<string, unknown>)
+				: {};
+		return {
+			code: text(row.code),
+			name: text(row.name),
+			areas: (Array.isArray(row.areas) ? row.areas : [])
+				.map((area) => text(area))
+				.filter(Boolean),
+			feeVnd: Number(row.feeVnd) || 0,
+			minOrderVnd: Number(row.minOrderVnd) || 0,
+			freeAboveVnd: moneyOrNull(row.freeAboveVnd),
+		};
+	});
+	return { zones, configured: data.configured === true && zones.length > 0 };
+}
+
+export type FoodQuoteResult =
+	| { ok: true; quote: FoodQuote }
+	| { ok: false; status: number; code: string };
+
+/** Price a cart server-side (menu prices + configured zone fee). */
+export async function quoteFoodOrder(
+	input: { lines: FoodCartLineInput[]; zoneCode?: string; deliveryArea?: string },
+	fetchImpl: typeof fetch = fetch,
+): Promise<FoodQuoteResult> {
+	const result = await postJson(
+		"/food/quote",
+		{
+			lines: input.lines,
+			zoneCode: input.zoneCode || undefined,
+			deliveryArea: input.deliveryArea || undefined,
+		},
+		fetchImpl,
+	);
+	if (!result.ok || !result.data) {
+		return { ok: false, status: result.status, code: result.code };
+	}
+	const row = result.data;
+	return {
+		ok: true,
+		quote: {
+			lines: parseFoodLines(row.lines),
+			subtotalVnd: Number(row.subtotalVnd) || 0,
+			feeStatus: parseFeeStatus(row.feeStatus),
+			deliveryFeeVnd: moneyOrNull(row.deliveryFeeVnd),
+			totalVnd: moneyOrNull(row.totalVnd),
+			deliveryZoneCode: text(row.deliveryZoneCode) || null,
+			deliveryZoneName: text(row.deliveryZoneName) || null,
+			zoneConfigured: row.zoneConfigured === true,
+		},
+	};
+}
+
+export interface PlaceFoodOrderInput {
+	name: string;
+	phone: string;
+	address: string;
+	deliveryArea?: string;
+	zoneCode?: string;
+	note?: string;
+	preferredDate?: string;
+	preferredTime?: string;
+	locale?: string;
+	honeypot?: string;
+	lines: FoodCartLineInput[];
+}
+
+export type PlaceFoodOrderResult =
+	| { ok: true; order: FoodOrderView }
+	| { ok: false; status: number; code: string };
+
+function parseFoodOrder(row: Record<string, unknown>): FoodOrderView {
+	return {
+		code: text(row.code),
+		status: text(row.status) || "pending",
+		lines: parseFoodLines(row.lines),
+		subtotalVnd: Number(row.subtotalVnd) || 0,
+		feeStatus: parseFeeStatus(row.feeStatus),
+		deliveryFeeVnd: moneyOrNull(row.deliveryFeeVnd),
+		totalVnd: moneyOrNull(row.totalVnd),
+		deliveryZoneName: text(row.deliveryZoneName) || null,
+		preferredDate: text(row.preferredDate),
+		preferredTime: text(row.preferredTime),
+		createdAt: Number(row.createdAt) || 0,
+		timeline: (Array.isArray(row.timeline) ? row.timeline : []).map(
+			(entry) => {
+				const item =
+					entry && typeof entry === "object"
+						? (entry as Record<string, unknown>)
+						: {};
+				return {
+					status: text(item.status),
+					at: Number(item.at) || 0,
+					note: text(item.note) || null,
+				};
+			},
+		),
+		cancelReason: text(row.cancelReason) || null,
+	};
+}
+
+/** Place a multi-dish food order; success only after the API stores it. */
+export async function placeFoodOrder(
+	input: PlaceFoodOrderInput,
+	fetchImpl: typeof fetch = fetch,
+): Promise<PlaceFoodOrderResult> {
+	const result = await postJson(
+		"/food/orders",
+		{
+			name: input.name,
+			phone: input.phone,
+			address: input.address,
+			deliveryArea: input.deliveryArea || undefined,
+			zoneCode: input.zoneCode || undefined,
+			note: input.note || undefined,
+			preferredDate: input.preferredDate || undefined,
+			preferredTime: input.preferredTime || undefined,
+			locale: input.locale ?? "vi",
+			website: input.honeypot ?? "",
+			lines: input.lines,
+		},
+		fetchImpl,
+	);
+	if (!result.ok || !result.data || !text(result.data.code)) {
+		return { ok: false, status: result.status, code: result.code };
+	}
+	return { ok: true, order: parseFoodOrder(result.data) };
+}
+
+/** Track a food order by code + phone. */
+export async function trackFoodOrder(
+	code: string,
+	phone: string,
+	fetchImpl: typeof fetch = fetch,
+): Promise<PlaceFoodOrderResult> {
+	const result = await postJson("/food/orders/track", { code, phone }, fetchImpl);
+	if (!result.ok || !result.data) {
+		return { ok: false, status: result.status, code: result.code };
+	}
+	return { ok: true, order: parseFoodOrder(result.data) };
 }

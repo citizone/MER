@@ -20,20 +20,23 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 
 ## API
 
-**35 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**72 route**, base `/api/v1/orgs/:orgId/mer-platform` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `dashboard` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/dashboard` |
+| `delivery-zones` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/delivery-zones` |
+| `food-orders` | 3 | `GET /api/v1/orgs/:orgId/mer-platform/food-orders` |
 | `history` | 1 | `GET /api/v1/orgs/:orgId/mer-platform/history` |
 | `items` | 6 | `POST /api/v1/orgs/:orgId/mer-platform/items` |
 | `media` | 4 | `POST /api/v1/orgs/:orgId/mer-platform/media` |
-| `mer-platform` | 14 | `GET /api/v1/public/mer-platform/:siteKey/content` |
+| `mer-platform` | 43 | `GET /api/v1/public/mer-platform/:siteKey/content` |
 | `seed-defaults` | 1 | `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults` |
 | `settings` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/settings` |
 | `submissions` | 4 | `GET /api/v1/orgs/:orgId/mer-platform/submissions` |
+| `tech-products` | 1 | `POST /api/v1/orgs/:orgId/mer-platform/tech-products/migrate` |
 
-<details><summary>Toàn bộ 35 route</summary>
+<details><summary>Toàn bộ 72 route</summary>
 
 - `GET /api/v1/orgs/:orgId/mer-platform/dashboard`
 - `GET /api/v1/orgs/:orgId/mer-platform/settings`
@@ -56,6 +59,14 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 - `DELETE /api/v1/orgs/:orgId/mer-platform/media/:mediaId`
 - `GET /api/v1/orgs/:orgId/mer-platform/history`
 - `POST /api/v1/orgs/:orgId/mer-platform/seed-defaults`
+- `POST /api/v1/orgs/:orgId/mer-platform/tech-products/migrate`
+- `GET /api/v1/orgs/:orgId/mer-platform/food-orders`
+- `GET /api/v1/orgs/:orgId/mer-platform/food-orders/:orderId`
+- `POST /api/v1/orgs/:orgId/mer-platform/food-orders/:orderId/transition`
+- `GET /api/v1/orgs/:orgId/mer-platform/delivery-zones`
+- `POST /api/v1/orgs/:orgId/mer-platform/delivery-zones`
+- `PATCH /api/v1/orgs/:orgId/mer-platform/delivery-zones/:zoneId`
+- `DELETE /api/v1/orgs/:orgId/mer-platform/delivery-zones/:zoneId`
 - `GET /api/v1/public/mer-platform/:siteKey/content`
 - `GET /api/v1/public/mer-platform/:siteKey/items/:kind`
 - `POST /api/v1/public/mer-platform/:siteKey/submissions`
@@ -63,6 +74,7 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 - `GET /api/v1/public/mer-platform/:siteKey/seo`
 - `GET /api/v1/public/mer-platform/:siteKey/catalog/products`
 - `GET /api/v1/public/mer-platform/:siteKey/catalog/products/:slug`
+- `GET /api/v1/public/mer-platform/:siteKey/catalog/taxonomy`
 - `GET /api/v1/public/mer-platform/:siteKey/classifieds/categories`
 - `GET /api/v1/public/mer-platform/:siteKey/classifieds/listings`
 - `GET /api/v1/public/mer-platform/:siteKey/classifieds/listings/:slug`
@@ -70,6 +82,34 @@ Quản trị toàn bộ những gì frontend công khai và admin MER đang vậ
 - `POST /api/v1/public/mer-platform/:siteKey/classifieds/listings/:slug/report`
 - `POST /api/v1/public/mer-platform/:siteKey/orders/track`
 - `GET /api/v1/public/mer-platform/:siteKey/sitemap-slugs`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/cart`
+- `GET /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/items`
+- `PATCH /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/items/:itemId`
+- `DELETE /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/items/:itemId`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/clear`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/coupon`
+- `DELETE /api/v1/public/mer-platform/:siteKey/tech/cart/:cartId/coupon`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/checkout/quote`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/checkout`
+- `GET /api/v1/public/mer-platform/:siteKey/tech/checkout/:sessionId`
+- `PATCH /api/v1/public/mer-platform/:siteKey/tech/checkout/:sessionId`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/checkout/:sessionId/place-order`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/checkout/:sessionId/cancel`
+- `GET /api/v1/public/mer-platform/:siteKey/tech/products/:slug/reviews`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/products/:slug/reviews`
+- `GET /api/v1/public/mer-platform/:siteKey/tech/wishlist`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/wishlist`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/wishlist/remove`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/wishlist/move-to-cart`
+- `GET /api/v1/public/mer-platform/:siteKey/tech/compare`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/compare`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/compare/remove`
+- `POST /api/v1/public/mer-platform/:siteKey/tech/compare/clear`
+- `GET /api/v1/public/mer-platform/:siteKey/food/delivery-zones`
+- `POST /api/v1/public/mer-platform/:siteKey/food/quote`
+- `POST /api/v1/public/mer-platform/:siteKey/food/orders`
+- `POST /api/v1/public/mer-platform/:siteKey/food/orders/track`
 
 </details>
 

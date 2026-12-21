@@ -341,9 +341,22 @@ export interface Coupon {
   updatedAt: number;
 }
 
+export type PromotionScopeType =
+  | "all"
+  | "product"
+  | "category"
+  | "brand"
+  | "variant";
+
+export interface PromotionScope {
+  type: PromotionScopeType;
+  refs: string[];
+}
+
 export interface Promotion {
   id: string;
   name: string;
+  scope?: PromotionScope;
   kind: PromotionKind;
   value: number;
   minSubtotalVnd: number;
@@ -360,6 +373,7 @@ export interface FlashSale {
   id: string;
   productId: string;
   productName: string | null;
+  variantSku?: string | null;
   salePriceVnd: number;
   originalPriceVnd: number | null;
   quantityLimit: number;

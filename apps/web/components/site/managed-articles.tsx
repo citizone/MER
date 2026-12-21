@@ -177,14 +177,29 @@ function renderBody(body: string): React.ReactNode[] {
 export function ManagedArticleDetail({
 	slug,
 	staticDetail,
+	initialArticle = null,
 }: {
 	slug: string;
 	/** Static detail for a known slug; null for API-only slugs. */
 	staticDetail: React.ReactNode;
+	/**
+	 * Article resolved on the server (vi) so API-only slugs render
+	 * real H1/body in SSR HTML for SEO instead of an empty shell;
+	 * the client fetch still swaps in the visitor's language.
+	 */
+	initialArticle?: MerPlatformArticle | null;
 }) {
 	const { t, language } = useLanguage();
 	const { phase, articles } = usePublishedArticles();
-	const article = articles.find((item) => item.slug === slug);
+	const fetched = articles.find((item) => item.slug === slug);
+	// Server article stands until the client fetch resolves; after
+	// that a static slug falls back to its static detail, while an
+	// API-only slug keeps the server copy if the client fetch fails.
+	const article =
+		fetched ??
+		(phase === "loading" || !staticDetail
+			? (initialArticle ?? undefined)
+			: undefined);
 	if (!article) {
 		if (staticDetail) return <>{staticDetail}</>;
 		if (phase === "loading") return null;

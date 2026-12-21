@@ -5,6 +5,10 @@ import {
 	classifiedListings,
 	foodItems,
 } from "../../components/site/pillars-data";
+import {
+	fetchClassifiedListings,
+	mergeClassifiedListings,
+} from "../../components/site/storefront-api";
 import { pageMetadata } from "../../components/site/seo";
 import { JsonLd, collectionJsonLd } from "../../components/site/jsonld";
 
@@ -22,7 +26,17 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function MerMarketPage() {
-	const content = await fetchMerPlatformContent();
+	// Same classifieds source as /mer-market/rao-vat (approved
+	// backend listings merged over CMS), so the Market home can
+	// never disagree with the board about what is published.
+	const [content, backend] = await Promise.all([
+		fetchMerPlatformContent(),
+		fetchClassifiedListings(),
+	]);
+	const listings = mergeClassifiedListings(
+		classifiedListings(content),
+		backend,
+	);
 	return (
 		<>
 			<JsonLd
@@ -36,10 +50,7 @@ export default async function MerMarketPage() {
 					],
 				})}
 			/>
-			<MarketView
-				food={foodItems(content)}
-				listings={classifiedListings(content)}
-			/>
+			<MarketView food={foodItems(content)} listings={listings} />
 		</>
 	);
 }

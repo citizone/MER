@@ -122,6 +122,7 @@ import { ProductsController } from "./presentation/http/products.controller";
 										seoDescription: input.seoDescription,
 										images: input.images,
 										brand: input.brand,
+									gtin: input.gtin,
 										sku: input.sku,
 										price: { amount: input.priceVnd, currency: "VND" },
 										availability: input.availability,

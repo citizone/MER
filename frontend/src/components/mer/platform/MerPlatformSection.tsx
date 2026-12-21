@@ -62,6 +62,9 @@ interface Dashboard {
     byKind: Record<string, number>;
   };
   mediaCount?: number;
+  foodOrderCounts?: { total: number; byStatus: Record<string, number> };
+  deliveryZoneCount?: number;
+  activeDeliveryZoneCount?: number;
   recentHistory: { id: string; summary: string; action: string; createdAt: number }[];
 }
 
@@ -236,6 +239,14 @@ function DashboardSettingsSection({ section }: { section: string }) {
   const kpis: [string, string | number][] = dashboard
     ? [
         [t("mer.merPlatform.newSubmissions"), submissionCounts?.byStatus.new ?? 0],
+        [
+          t("mer.merPlatform.pendingFoodOrders"),
+          dashboard.foodOrderCounts?.byStatus.pending ?? 0,
+        ],
+        [
+          t("mer.merPlatform.activeDeliveryZones"),
+          dashboard.activeDeliveryZoneCount ?? 0,
+        ],
         [t("mer.merPlatform.totalSubmissions"), totalSubmissions],
         [t("mer.merPlatform.articlesCount"), dashboard.itemCounts.article ?? 0],
         [t("mer.merPlatform.mediaCount"), dashboard.mediaCount ?? 0],
@@ -281,6 +292,8 @@ function DashboardSettingsSection({ section }: { section: string }) {
               ["articles", "mer.merPlatform.articles", "ri-article-line"],
               ["tech-products", "mer.merPlatform.techProducts", "ri-cpu-line"],
               ["food-items", "mer.merPlatform.foodItems", "ri-restaurant-line"],
+              ["food-orders", "mer.merPlatform.foodOrders", "ri-shopping-basket-line"],
+              ["delivery-zones", "mer.merPlatform.deliveryZones", "ri-truck-line"],
               ["classified-listings", "mer.merPlatform.classifiedListings", "ri-megaphone-line"],
               ["media", "mer.merPlatform.media", "ri-image-line"],
               ["items", "mer.merPlatform.items", "ri-layout-grid-line"],
@@ -1395,7 +1408,12 @@ export default function MerPlatformSection({ section }: { section: string }) {
   if (section === "tech-products") {
     return <TechProductsMovedSection />;
   }
-  if (section === "food-items" || section === "classified-listings") {
+  if (
+    section === "food-items" ||
+    section === "classified-listings" ||
+    section === "food-orders" ||
+    section === "delivery-zones"
+  ) {
     return <PlatformCrudView config={merPlatformSections()[section]} />;
   }
   return <DashboardSettingsSection section={section} />;

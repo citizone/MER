@@ -29,6 +29,7 @@ import {
 	submitMerSubmission,
 	type SubmissionFailure,
 } from "./submissions";
+import { isPastSlot, localToday } from "./pillars-data";
 import {
 	imageBackendServer,
 	imageDesignFigma,
@@ -631,7 +632,7 @@ export function Booking() {
 			setEstimatePreset(preset.slice(0, 2000));
 		}
 	}, []);
-	const today = new Date().toISOString().slice(0, 10);
+	const today = localToday();
 	const nameError = name.trim().length < 2;
 	let phoneDigits = phone.replace(/[\s.()-]/g, "");
 	if (phoneDigits.startsWith("+84")) phoneDigits = `0${phoneDigits.slice(3)}`;
@@ -639,8 +640,8 @@ export function Booking() {
 		phoneDigits = `0${phoneDigits.slice(2)}`;
 	const phoneError = !/^0[35789]\d{8}$/.test(phoneDigits);
 	const dateError = !date || date < today;
-	const valid = !nameError && !phoneError && !dateError;
-	const err = (vi: string, en: string) => (language === "vi" ? vi : en);
+	const timeError = Boolean(date) && !dateError && isPastSlot(date, time);
+	const valid = !nameError && !phoneError && !dateError && !timeError;
 	const summary = [
 		t("mer.landing.bookSummary"),
 		`${t("mer.landing.bookName")}: ${name || "—"}`,
@@ -742,6 +743,7 @@ export function Booking() {
 						</button>
 					))}
 				</div>
+				{touched && timeError ? <p className={premium.fieldError} role="alert">{t("mer.landing.errBookTimePast")}</p> : null}
 				<span className={premium.fieldLabel}>{t("mer.landing.bookChannel")}</span>
 				<div className={premium.chipRow} role="group" aria-label={t("mer.landing.bookChannel")}>
 					{channels.map((item) => (

@@ -20,6 +20,8 @@ export interface CartItem {
 	productId: string;
 	variantId?: string;
 	sku: string;
+	/** Public permalink slug snapshot (storefront link); display only. */
+	slug?: string;
 	/** Display-name snapshot at add-to-cart time. */
 	name: string;
 	/** Integer VND snapshot of the unit price (server-resolved). */

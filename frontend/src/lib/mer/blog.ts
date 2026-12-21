@@ -61,6 +61,7 @@ export interface BlogEntry {
   status: EntryStatus;
   categoryIds?: string[];
   tagIds?: string[];
+  relatedProductIds?: string[];
   isFeatured?: boolean;
   featuredImage?: string;
   excerpt?: string;
@@ -103,6 +104,7 @@ export interface BlogEntryBody {
   fields?: Record<string, unknown>;
   categoryIds?: string[];
   tagIds?: string[];
+  relatedProductIds?: string[];
   isFeatured?: boolean;
   featuredImage?: string;
   excerpt?: string;

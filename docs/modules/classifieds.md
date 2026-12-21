@@ -21,16 +21,16 @@ Nghiệp vụ chợ đăng tin/rao vặt: danh mục có thuộc tính riêng, t
 
 ## API
 
-**18 route**, base `/api/v1/orgs/:orgId/classifieds` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**20 route**, base `/api/v1/orgs/:orgId/classifieds` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `categories` | 3 | `POST /api/v1/orgs/:orgId/classifieds/categories` |
-| `listings` | 9 | `POST /api/v1/orgs/:orgId/classifieds/listings` |
-| `posters` | 3 | `POST /api/v1/orgs/:orgId/classifieds/posters/:posterId/block` |
+| `listings` | 10 | `POST /api/v1/orgs/:orgId/classifieds/listings` |
+| `posters` | 4 | `GET /api/v1/orgs/:orgId/classifieds/posters` |
 | `reports` | 3 | `POST /api/v1/orgs/:orgId/classifieds/reports` |
 
-<details><summary>Toàn bộ 18 route</summary>
+<details><summary>Toàn bộ 20 route</summary>
 
 - `POST /api/v1/orgs/:orgId/classifieds/categories`
 - `GET /api/v1/orgs/:orgId/classifieds/categories`
@@ -38,6 +38,7 @@ Nghiệp vụ chợ đăng tin/rao vặt: danh mục có thuộc tính riêng, t
 - `POST /api/v1/orgs/:orgId/classifieds/listings`
 - `GET /api/v1/orgs/:orgId/classifieds/listings`
 - `GET /api/v1/orgs/:orgId/classifieds/listings/:listingId`
+- `PATCH /api/v1/orgs/:orgId/classifieds/listings/:listingId`
 - `POST /api/v1/orgs/:orgId/classifieds/listings/:listingId/approve`
 - `POST /api/v1/orgs/:orgId/classifieds/listings/:listingId/reject`
 - `POST /api/v1/orgs/:orgId/classifieds/listings/:listingId/renew`
@@ -47,6 +48,7 @@ Nghiệp vụ chợ đăng tin/rao vặt: danh mục có thuộc tính riêng, t
 - `POST /api/v1/orgs/:orgId/classifieds/reports`
 - `GET /api/v1/orgs/:orgId/classifieds/reports`
 - `POST /api/v1/orgs/:orgId/classifieds/reports/:reportId/resolve`
+- `GET /api/v1/orgs/:orgId/classifieds/posters`
 - `POST /api/v1/orgs/:orgId/classifieds/posters/:posterId/block`
 - `POST /api/v1/orgs/:orgId/classifieds/posters/:posterId/unblock`
 - `GET /api/v1/orgs/:orgId/classifieds/posters/:posterId/block`

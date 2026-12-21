@@ -64,6 +64,24 @@ export interface CommerceCheckoutServiceDeps {
 	 * at a client-declared price.
 	 */
 	priceAuthority?: CommercePriceAuthority;
+	/**
+	 * Platform P0 admin alert port: a placed (non-replayed) order
+	 * notifies the tenant's owner/admin accounts in-app.
+	 */
+	notify?: {
+		notifyAdmins(
+			orgId: string,
+			input: {
+				category: "order";
+				severity?: "info" | "success" | "warning" | "critical";
+				title: string;
+				body: string;
+				actionUrl?: string;
+				dedupeKey: string;
+				metadata?: Record<string, unknown>;
+			},
+		): { created: number; deduped: number; total: number };
+	};
 	now?: () => number;
 }
 
@@ -82,6 +100,7 @@ export interface CheckoutItemInput {
 	productId: string;
 	variantId?: string;
 	sku: string;
+	slug?: string;
 	name: string;
 	unitPriceVnd: number;
 	quantity: number;
@@ -295,6 +314,7 @@ export class CommerceCheckoutService {
 				productId: item.productId,
 				variantId: item.variantId,
 				sku: item.sku,
+				slug: item.slug,
 				name: item.name,
 				unitPriceVnd: item.unitPriceVnd,
 				quantity: item.quantity,
@@ -629,7 +649,11 @@ export class CommerceCheckoutService {
 		// prices may have moved since the session was created, and a
 		// manual/unverifiable line is refused here even if it entered
 		// through the cart.
-		await this.resolvePrices(tenant, session.items, options.channel ?? "public");
+		await this.resolvePrices(
+			tenant,
+			session.items,
+			options.channel ?? "public",
+		);
 		// Another placement may have completed while prices resolved.
 		if (session.status !== "open") {
 			if (session.status === "placed" && session.orderId) {
@@ -659,6 +683,7 @@ export class CommerceCheckoutService {
 					productId: item.productId,
 					variantId: item.variantId,
 					sku: item.sku,
+					slug: item.slug,
 					name: item.name,
 					unitPriceVnd: item.unitPriceVnd,
 					quantity: item.quantity,
@@ -696,7 +721,8 @@ export class CommerceCheckoutService {
 					if (item.priceSource === "flash-sale" && item.flashSaleId) {
 						flashQuantities.set(
 							item.flashSaleId,
-							(flashQuantities.get(item.flashSaleId) ?? 0) + item.quantity,
+							(flashQuantities.get(item.flashSaleId) ?? 0) +
+								item.quantity,
 						);
 					}
 				}
@@ -719,7 +745,8 @@ export class CommerceCheckoutService {
 						code: session.couponCode,
 						orderId: order.id,
 						customerKey:
-							session.customer!.customerId ?? session.customer!.phone,
+							session.customer!.customerId ??
+							session.customer!.phone,
 						subtotalVnd: session.totals.subtotalVnd,
 					},
 					options,
@@ -786,6 +813,29 @@ export class CommerceCheckoutService {
 			grandTotalVnd: order.totals.grandTotalVnd,
 			paymentMethod: session.paymentMethod,
 		});
+		// Platform P0: alert tenant owner/admins (dedupe by order id;
+		// replays return earlier and never re-notify). A notification
+		// failure must never fail a placed order.
+		try {
+			this.deps.notify?.notifyAdmins(tenant, {
+				category: "order",
+				severity: "success",
+				title: "Đơn hàng mới / New order",
+				body: `${order.code} — ${session.customer?.name ?? ""} — ${order.totals.grandTotalVnd.toLocaleString("vi-VN")}₫ (${session.paymentMethod ?? ""})`.slice(
+					0,
+					500,
+				),
+				actionUrl: "/modules/commerce-orders/orders",
+				dedupeKey: `order:${order.id}`,
+				metadata: {
+					orderId: order.id,
+					orderCode: order.code,
+					grandTotalVnd: order.totals.grandTotalVnd,
+				},
+			});
+		} catch {
+			// In-app alert is best-effort; the order is already placed.
+		}
 		return { session, order, replayed: false };
 	}
 
@@ -982,6 +1032,7 @@ export class CommerceCheckoutService {
 			let productId: string | undefined;
 			let variantId: string | undefined;
 			let sku: string | undefined;
+			let slug: string | undefined;
 			let name: string | undefined;
 			let unitPriceVnd: number | undefined;
 			let quantity: number | undefined;
@@ -1007,6 +1058,13 @@ export class CommerceCheckoutService {
 					maxLength: 128,
 				});
 			});
+			if (raw.slug) {
+				v.check(() => {
+					slug = assertString(raw.slug, `${prefix}.slug`, {
+						maxLength: 220,
+					});
+				});
+			}
 			v.check(() => {
 				name = assertString(raw.name, `${prefix}.name`, {
 					maxLength: 500,
@@ -1049,6 +1107,7 @@ export class CommerceCheckoutService {
 				productId,
 				variantId,
 				sku,
+				slug,
 				name,
 				unitPriceVnd,
 				quantity,
