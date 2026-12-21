@@ -10,14 +10,11 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import { enumLabel } from "@/lib/mer/systemLabels";
@@ -620,17 +617,13 @@ const DocumentsView = ({
         }}
       />
 
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {detail &&
-            `${detail.direction === "receivable" ? t("mer.finance.receivable") : t("mer.finance.payable")} · ${nameOf(detail.counterpartyId, detail.direction === "receivable" ? "customer" : "supplier")}`}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{detail &&
+            `${detail.direction === "receivable" ? t("mer.finance.receivable") : t("mer.finance.payable")} · ${nameOf(detail.counterpartyId, detail.direction === "receivable" ? "customer" : "supplier")}`}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {t("mer.finance.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <React.Fragment>
               <Row className="g-3 mb-3">
@@ -736,13 +729,8 @@ const DocumentsView = ({
               )}
             </React.Fragment>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setDetail(null)}>
-            {t("mer.finance.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -908,17 +896,13 @@ const PaymentsView = () => {
           },
         ]}
       />
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {detail &&
-            `${detail.direction === "in" ? t("mer.finance.receipt") : t("mer.finance.payment")} · ${fmtVnd(detail.amount)}`}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{detail &&
+            `${detail.direction === "in" ? t("mer.finance.receipt") : t("mer.finance.payment")} · ${fmtVnd(detail.amount)}`}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {t("mer.finance.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <React.Fragment>
               <p className="text-muted mb-3">
@@ -971,13 +955,8 @@ const PaymentsView = () => {
               </div>
             </React.Fragment>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setDetail(null)}>
-            {t("mer.finance.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -1474,16 +1453,23 @@ const BankReconciliationView = () => {
           },
         ]}
       />
-      <Modal
-        isOpen={importOpen}
-        toggle={() => setImportOpen(false)}
-        centered
-        size="xl"
-      >
-        <ModalHeader toggle={() => setImportOpen(false)}>
-          {t("mer.finance.importBankStatementLines")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={importOpen} title={<>{t("mer.finance.importBankStatementLines")}</>} mode="new" onClose={() => setImportOpen(false)} footer={<>
+          <Button
+            color="light"
+            onClick={() => setImportOpen(false)}
+            disabled={busy}
+          >
+            {t("mer.finance.cancel")}
+          </Button>
+          <Button
+            color="primary"
+            disabled={busy || !drafts.every(draftValid)}
+            onClick={() => void importLines()}
+          >
+            {busy ? <Spinner size="sm" /> : t("mer.finance.import")}
+          </Button>
+
+      </>}>
           <p className="text-muted">
             {t("mer.finance.positiveAmountsAreMoneyInNegativeAmountsAre")}
           </p>
@@ -1601,24 +1587,8 @@ const BankReconciliationView = () => {
             <i className="ri-add-line align-bottom me-1"></i>
             {t("mer.finance.addLine")}
           </Button>
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            color="light"
-            onClick={() => setImportOpen(false)}
-            disabled={busy}
-          >
-            {t("mer.finance.cancel")}
-          </Button>
-          <Button
-            color="primary"
-            disabled={busy || !drafts.every(draftValid)}
-            onClick={() => void importLines()}
-          >
-            {busy ? <Spinner size="sm" /> : t("mer.finance.import")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -2008,17 +1978,13 @@ const InstallmentsView = () => {
           await load();
         }}
       />
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {detail &&
-            `${t("mer.finance.installmentSchedule")} · ${detail.contract.orderReference}`}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{detail &&
+            `${t("mer.finance.installmentSchedule")} · ${detail.contract.orderReference}`}</>} mode="view" entityId={detail?.contract.id} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {t("mer.finance.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <React.Fragment>
               <Row className="g-3 mb-3">
@@ -2081,13 +2047,8 @@ const InstallmentsView = () => {
               </div>
             </React.Fragment>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setDetail(null)}>
-            {t("mer.finance.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
       <DeleteConfirmModal
         isOpen={confirm !== null}
         title={

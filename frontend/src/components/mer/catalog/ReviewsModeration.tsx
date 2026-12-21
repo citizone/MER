@@ -19,6 +19,7 @@ import {
   fmtTime,
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import {
   deleteProductReview,
   listProductReviews,
@@ -61,6 +62,9 @@ export default function ReviewsModeration({
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [deletingReview, setDeletingReview] = useState<ProductReview | null>(
+    null
+  );
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -264,13 +268,7 @@ export default function ReviewsModeration({
                       color="danger"
                       outline
                       disabled={busyId === review.id}
-                      onClick={() => {
-                        if (window.confirm(t("mer.reviews.deleteConfirm"))) {
-                          void act(review, () =>
-                            deleteProductReview(orgId, review.id)
-                          );
-                        }
-                      }}
+                      onClick={() => setDeletingReview(review)}
                     >
                       <i className="ri-delete-bin-line" />
                     </Button>
@@ -282,6 +280,24 @@ export default function ReviewsModeration({
         </div>
       )}
       <Pager page={page} onChange={setPageNum} />
+      <DeleteConfirmModal
+        nested
+        entityId={deletingReview?.id}
+        isOpen={deletingReview !== null}
+        title={t("mer.reviews.deleteTitle")}
+        message={
+          deletingReview
+            ? `${t("mer.reviews.deleteConfirm")} ${deletingReview.authorName} — ${deletingReview.content}`
+            : ""
+        }
+        onClose={() => setDeletingReview(null)}
+        onConfirm={async () => {
+          if (!deletingReview) return;
+          await deleteProductReview(orgId, deletingReview.id);
+          setNotice(t("mer.reviews.updated"));
+          await load();
+        }}
+      />
     </div>
   );
 }

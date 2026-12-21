@@ -18,7 +18,7 @@ import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
 import {
-  BarChartCard, DetailModal, FieldList, KpiRow, lastDaysSeries, newestFirst, pageSlice,
+  BarChartCard, DetailPage, FieldList, KpiRow, lastDaysSeries, newestFirst, pageSlice,
 } from "@/components/mer/marketing/ModuleKit";
 import {
   approveGrowthAction, createReorderProposals, createSeasonalEvent,
@@ -148,7 +148,7 @@ function ActionQueue({ orgId, actions, loading, reload }: {
             onClick: () => setRejecting(a) },
         ]} /> },
       ]} />
-    <DetailModal isOpen={!!detail} title={detail ? localizeRecordText(t, detail, "title") : ""} onClose={() => setDetail(null)}
+    <DetailPage isOpen={!!detail} title={detail ? localizeRecordText(t, detail, "title") : ""} onClose={() => setDetail(null)}
       footer={detail && detail.status === "pending" && <React.Fragment>
         <Button color="danger" onClick={() => setRejecting(detail)}>{t("mer.growthAi.reject")}</Button>
         <Button color="success" onClick={() => void decide(detail, "approve").catch(e => notifyError(e))}>
@@ -171,7 +171,7 @@ function ActionQueue({ orgId, actions, loading, reload }: {
         {detail.decisionNote && <p className="text-muted mb-0">
           {t("mer.growthAi.decisionNote")}: {detail.decisionNote}</p>}
       </React.Fragment>}
-    </DetailModal>
+    </DetailPage>
     <CrudFormModal isOpen={!!rejecting} title={t("mer.growthAi.rejectAiAction")}
       fields={[{ name: "note", label: t("mer.growthAi.reason"), type: "textarea" }]}
       initialValues={{}} onClose={() => setRejecting(null)}

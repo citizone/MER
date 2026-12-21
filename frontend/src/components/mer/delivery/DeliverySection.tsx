@@ -13,13 +13,10 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -194,7 +191,7 @@ function StatusChart({
   );
 }
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -206,9 +203,7 @@ function DetailModal({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={!!title} title={<>{title}</>} mode="view" onClose={onClose}>
         <Row>
           {rows.map(([label, value]) => (
             <Col md={6} key={label} className="mb-2">
@@ -218,8 +213,8 @@ function DetailModal({
           ))}
         </Row>
         {children}
-      </ModalBody>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -644,7 +639,7 @@ const DeliveriesView = () => {
         }}
       />
 
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.delivery.deliveryTrip", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -746,7 +741,7 @@ const DeliveriesView = () => {
             )}
           </div>
         )}
-      </DetailModal>
+      </DetailPage>
 
       <CrudFormModal
         isOpen={assignOpen && !!selected}
@@ -1031,15 +1026,22 @@ const CodView = () => {
         </Col>
       </Row>
 
-      <Modal
-        isOpen={formOpen}
-        toggle={() => setFormOpen(false)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setFormOpen(false)}>
-          {t("mer.delivery.recordCashOnDeliveryRemittance")}{" "}</ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={formOpen} title={<>{t("mer.delivery.recordCashOnDeliveryRemittance")}{" "}</>} mode="new" onClose={() => setFormOpen(false)} footer={<>
+          <Button
+            color="light"
+            onClick={() => setFormOpen(false)}
+            disabled={busy}
+          >
+            {t("mer.delivery.cancel")}{" "}</Button>
+          <Button
+            color="primary"
+            onClick={() => void submitRemittance()}
+            disabled={busy}
+          >
+            {busy ? <Spinner size="sm" /> : t("mer.delivery.recordRemittance")}
+          </Button>
+
+      </>}>
           {amountError && (
             <Alert color="danger" className="py-2">
               {amountError}
@@ -1098,23 +1100,8 @@ const CodView = () => {
             <div className="text-muted fs-12 mt-1">
               {t("mer.delivery.theDifferenceFromTheAmountDueWill")}{" "}</div>
           </FormGroup>
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            color="light"
-            onClick={() => setFormOpen(false)}
-            disabled={busy}
-          >
-            {t("mer.delivery.cancel")}{" "}</Button>
-          <Button
-            color="primary"
-            onClick={() => void submitRemittance()}
-            disabled={busy}
-          >
-            {busy ? <Spinner size="sm" /> : t("mer.delivery.recordRemittance")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -1413,7 +1400,7 @@ const FeeTablesView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected?.name ?? null}
         onClose={() => setSelected(null)}
         rows={

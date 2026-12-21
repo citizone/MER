@@ -9,14 +9,11 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import { enumLabel } from "@/lib/mer/systemLabels";
@@ -50,7 +47,7 @@ import ConnectionsView from "./ConnectionsView";
 import TransactionsView, { SessionsView } from "./TransactionsView";
 import {
   CapabilityBadge,
-  ConfirmModal,
+  ConfirmPage,
   DetailRow,
   FETCH_SIZE,
   Field,
@@ -599,7 +596,7 @@ function RefundsView({
           },
         ]}
       />
-      <ConfirmModal
+      <ConfirmPage
         open={Boolean(confirmId)}
         title={t("mer.payments.completeRefundTitle")}
         message={t("mer.payments.completeRefundMessage")}
@@ -925,11 +922,40 @@ function ReconciliationView({
           },
         ]}
       />
-      <Modal isOpen={Boolean(targetId)} toggle={() => setTargetId(null)} centered>
-        <ModalHeader toggle={() => setTargetId(null)}>
-          {t("mer.payments.resolveReconciliation")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={Boolean(targetId)} title={<>{t("mer.payments.resolveReconciliation")}</>} mode="action" entityId={targetId ?? undefined} onClose={() => setTargetId(null)} footer={<>
+          <Button color="light" onClick={() => setTargetId(null)} disabled={busy}>
+            {t("mer.common.cancel")}
+          </Button>
+          <Button
+            color="primary"
+            disabled={busy || !targetId || (action === "match" && !matchTransactionId)}
+            onClick={() => {
+              if (!targetId) return;
+              setBusy(true);
+              resolvePaymentReconciliation(orgId, targetId, {
+                action,
+                note: note.trim() || undefined,
+                transactionId:
+                  action === "match" ? matchTransactionId : undefined,
+              })
+                .then(() => {
+                  notifySuccess(t("mer.payments.reconciliationResolved"));
+                  reload();
+                })
+                .catch((e: unknown) =>
+                  notifyError(e, t("mer.payments.actionFailed"))
+                )
+                .finally(() => {
+                  setBusy(false);
+                  setTargetId(null);
+                });
+            }}
+          >
+            {busy && <Spinner size="sm" className="me-2" />}
+            {t("mer.payments.resolveReconciliation")}
+          </Button>
+
+      </>}>
           <Field label={t("mer.payments.resolutionAction")}>
             <Input
               type="select"
@@ -982,41 +1008,8 @@ function ReconciliationView({
               onChange={e => setNote(e.target.value)}
             />
           </Field>
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setTargetId(null)} disabled={busy}>
-            {t("mer.common.cancel")}
-          </Button>
-          <Button
-            color="primary"
-            disabled={busy || !targetId || (action === "match" && !matchTransactionId)}
-            onClick={() => {
-              if (!targetId) return;
-              setBusy(true);
-              resolvePaymentReconciliation(orgId, targetId, {
-                action,
-                note: note.trim() || undefined,
-                transactionId:
-                  action === "match" ? matchTransactionId : undefined,
-              })
-                .then(() => {
-                  notifySuccess(t("mer.payments.reconciliationResolved"));
-                  reload();
-                })
-                .catch((e: unknown) =>
-                  notifyError(e, t("mer.payments.actionFailed"))
-                )
-                .finally(() => {
-                  setBusy(false);
-                  setTargetId(null);
-                });
-            }}
-          >
-            {busy && <Spinner size="sm" className="me-2" />}
-            {t("mer.payments.resolveReconciliation")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </div>
   );
 }

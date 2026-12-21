@@ -14,13 +14,10 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -202,7 +199,7 @@ function StatusChart({
   );
 }
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -214,9 +211,7 @@ function DetailModal({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={!!title} title={<>{title}</>} mode="view" onClose={onClose}>
         <Row>
           {rows.map(([label, value]) => (
             <Col md={6} key={label} className="mb-2">
@@ -226,8 +221,8 @@ function DetailModal({
           ))}
         </Row>
         {children}
-      </ModalBody>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -734,7 +729,7 @@ const ShipmentsView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.logistics.shipment", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -780,7 +775,7 @@ const ShipmentsView = () => {
             </ul>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };
@@ -1226,7 +1221,7 @@ const CarriersView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected?.name ?? null}
         onClose={() => setSelected(null)}
         rows={
@@ -2174,15 +2169,18 @@ const CodReconciliationsView = () => {
         </Col>
       </Row>
 
-      <Modal
-        isOpen={formOpen}
-        toggle={() => setFormOpen(false)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setFormOpen(false)}>
-          {t("mer.logistics.openCashReconciliationWithCarrier")}{" "}</ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={formOpen} title={<>{t("mer.logistics.openCashReconciliationWithCarrier")}{" "}</>} mode="new" onClose={() => setFormOpen(false)} footer={<>
+          <Button
+            color="light"
+            onClick={() => setFormOpen(false)}
+            disabled={busy}
+          >
+            {t("mer.logistics.cancel")}{" "}</Button>
+          <Button color="primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? <Spinner size="sm" /> : t("mer.logistics.openReconciliation")}
+          </Button>
+
+      </>}>
           {formError && (
             <Alert color="danger" className="py-2">
               {formError}
@@ -2258,19 +2256,8 @@ const CodReconciliationsView = () => {
               }}
             />
           </FormGroup>
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            color="light"
-            onClick={() => setFormOpen(false)}
-            disabled={busy}
-          >
-            {t("mer.logistics.cancel")}{" "}</Button>
-          <Button color="primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? <Spinner size="sm" /> : t("mer.logistics.openReconciliation")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
 
       <CrudFormModal
         isOpen={!!resolving}
@@ -2297,7 +2284,7 @@ const CodReconciliationsView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={
           selected
             ? t("mer.logistics.reconciliationWith", { v0: carrierName(carriers, selected.carrierId, t) })
@@ -2340,7 +2327,7 @@ const CodReconciliationsView = () => {
             </ul>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };

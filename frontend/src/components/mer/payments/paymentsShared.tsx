@@ -10,12 +10,9 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import {
   StatusBadge,
@@ -333,7 +330,7 @@ export function FilterSelect({
   );
 }
 
-export function ConfirmModal({
+export function ConfirmPage({
   open,
   title,
   message,
@@ -354,12 +351,7 @@ export function ConfirmModal({
 }) {
   const { t } = useTranslation();
   return (
-    <Modal isOpen={open} toggle={onClose} centered>
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
-        <p className="mb-0">{message}</p>
-      </ModalBody>
-      <ModalFooter>
+    <EntityPage isOpen={open} title={<>{title}</>} mode="action" onClose={onClose} footer={<>
         <Button color="light" onClick={onClose} disabled={busy}>
           {t("mer.common.cancel")}
         </Button>
@@ -367,8 +359,11 @@ export function ConfirmModal({
           {busy && <Spinner size="sm" className="me-2" />}
           {confirmLabel}
         </Button>
-      </ModalFooter>
-    </Modal>
+
+    </>}>
+        <p className="mb-0">{message}</p>
+
+    </EntityPage>
   );
 }
 

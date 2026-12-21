@@ -25,6 +25,7 @@ import {
   fmtVnd,
 } from "@/components/mer/shared";
 import { matchesSearch } from "@/lib/mer/text";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import {
   createGlobalOption,
   createTaxonomyItem,
@@ -134,6 +135,11 @@ export default function OptionsTaxonomyManager({
     required: boolean;
     values: string;
   }>({ name: "", optionType: "dropdown", required: false, values: "" });
+  const [deleting, setDeleting] = useState<
+    | { kind: "taxonomy"; taxonomyKind: ProductTaxonomyKind; item: ProductTaxonomyItem }
+    | { kind: "option"; option: GlobalProductOption }
+    | null
+  >(null);
   const [itemDrafts, setItemDrafts] = useState<
     Record<ProductTaxonomyKind, ItemDraft>
   >({
@@ -324,18 +330,13 @@ export default function OptionsTaxonomyManager({
                         size="sm"
                         color="danger"
                         outline
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t("mer.optionsTaxonomy.deleteConfirm")
-                            )
-                          ) {
-                            void act(
-                              () => deleteTaxonomyItem(orgId, kind, item.id),
-                              t("mer.optionsTaxonomy.deleted")
-                            );
-                          }
-                        }}
+                        onClick={() =>
+                          setDeleting({
+                            kind: "taxonomy",
+                            taxonomyKind: kind,
+                            item,
+                          })
+                        }
                       >
                         <i className="ri-delete-bin-line" />
                       </WriteButton>
@@ -558,18 +559,9 @@ export default function OptionsTaxonomyManager({
                         size="sm"
                         color="danger"
                         outline
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t("mer.optionsTaxonomy.deleteConfirm")
-                            )
-                          ) {
-                            void act(
-                              () => deleteGlobalOption(orgId, option.id),
-                              t("mer.optionsTaxonomy.deleted")
-                            );
-                          }
-                        }}
+                        onClick={() =>
+                          setDeleting({ kind: "option", option })
+                        }
                       >
                         <i className="ri-delete-bin-line" />
                       </Button>
@@ -671,6 +663,40 @@ export default function OptionsTaxonomyManager({
           </Col>
         ))}
       </Row>
+      <DeleteConfirmModal
+        nested
+        entityId={
+          deleting?.kind === "taxonomy"
+            ? deleting.item.id
+            : deleting?.option.id
+        }
+        isOpen={deleting !== null}
+        title={t("mer.optionsTaxonomy.deleteTitle")}
+        message={
+          deleting
+            ? `${t("mer.optionsTaxonomy.deleteConfirm")} ${
+                deleting.kind === "taxonomy"
+                  ? `${deleting.item.name} (${deleting.item.slug}) · ${deleting.item.productCount ?? 0} ${t("mer.catalog.productCount").toLowerCase()}`
+                  : deleting.option.name
+              }`
+            : ""
+        }
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          if (deleting.kind === "taxonomy") {
+            await deleteTaxonomyItem(
+              orgId,
+              deleting.taxonomyKind,
+              deleting.item.id
+            );
+          } else {
+            await deleteGlobalOption(orgId, deleting.option.id);
+          }
+          setNotice(t("mer.optionsTaxonomy.deleted"));
+          await load();
+        }}
+      />
     </div>
   );
 }

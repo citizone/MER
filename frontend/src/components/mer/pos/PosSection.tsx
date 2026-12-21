@@ -13,14 +13,11 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import ReactApexChart from "react-apexcharts";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import type { PageResult } from "@/lib/mer/api";
@@ -289,8 +286,8 @@ function SelectField(
   );
 }
 
-/** Velzon form modal shell; the caller owns fields + live validation. */
-function LiveModal({
+/** Velzon form page shell; the caller owns fields + live validation. */
+function LiveFormPage({
   t,
   isOpen,
   title,
@@ -299,7 +296,7 @@ function LiveModal({
   canSubmit,
   onClose,
   onSubmit,
-  size = "lg",
+  size: _size = "lg",
   children,
 }: {
   t: TFunction;
@@ -314,33 +311,26 @@ function LiveModal({
   children: React.ReactNode;
 }) {
   return (
-    <Modal
-      isOpen={isOpen}
-      toggle={busy ? undefined : onClose}
-      centered
-      size={size}
-    >
-      <ModalHeader toggle={busy ? undefined : onClose}>{title}</ModalHeader>
-      <Form
+    <EntityPage isOpen={isOpen} title={<>{title}</>} mode="action" onClose={onClose}>
+<Form
         noValidate
         onSubmit={e => {
           e.preventDefault();
           if (canSubmit && !busy) onSubmit();
         }}
       >
-        <ModalBody>
           <Row>{children}</Row>
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={onClose} disabled={busy}>
+
+      <div className="d-flex gap-2 justify-content-end mt-4 pt-3 border-top flex-wrap">          <Button color="light" onClick={onClose} disabled={busy}>
             {t("mer.pos.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy || !canSubmit}>
             {busy ? <Spinner size="sm" /> : submitLabel}
           </Button>
-        </ModalFooter>
-      </Form>
-    </Modal>
+
+      </div>
+    </Form>
+    </EntityPage>
   );
 }
 
@@ -1229,7 +1219,7 @@ function OrdersSection() {
         </Card>
       )}
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={checkoutOpen}
         title={t("mer.pos.newPosSale")}
@@ -1318,9 +1308,9 @@ function OrdersSection() {
           setLines={setLines}
           submitted={submitted}
         />
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={returnOpen}
         title={t("mer.pos.returnRefund")}
@@ -1339,9 +1329,9 @@ function OrdersSection() {
           error={reqError(t, reason)}
           showError={actionSubmitted}
         />
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={exchangeOpen}
         title={t("mer.pos.exchangeItems")}
@@ -1367,7 +1357,7 @@ function OrdersSection() {
           error={reqError(t, reason)}
           showError={actionSubmitted}
         />
-      </LiveModal>
+      </LiveFormPage>
     </React.Fragment>
   );
 }
@@ -1676,7 +1666,7 @@ function ShiftsSection() {
         </Card>
       )}
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={openModal}
         title={t("mer.pos.openShift3")}
@@ -1711,9 +1701,9 @@ function ShiftsSection() {
           onChange={setEmployee}
           help={t("mer.pos.whenProvidedShiftEligibilityIsChecked")}
         />
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={!!closing}
         title={t("mer.pos.closeShiftReconcileCash")}
@@ -1739,7 +1729,7 @@ function ShiftsSection() {
           showError={countedCash !== ""}
           help={t("mer.pos.optionalExpectedCashIsStillComputed")}
         />
-      </LiveModal>
+      </LiveFormPage>
     </React.Fragment>
   );
 }
@@ -1896,7 +1886,7 @@ function BuyBacksSection() {
           },
         ]}
       />
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={modal}
         title={t("mer.pos.recordBuyBack")}
@@ -1949,7 +1939,7 @@ function BuyBacksSection() {
           value={customer}
           onChange={setCustomer}
         />
-      </LiveModal>
+      </LiveFormPage>
     </React.Fragment>
   );
 }
@@ -2484,7 +2474,7 @@ function BuildOrdersSection() {
         </Card>
       )}
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={createOpen}
         title={t("mer.pos.newBuildOrder")}
@@ -2602,9 +2592,9 @@ function BuildOrdersSection() {
             </Row>
           ))}
         </Col>
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={completeOpen}
         title={t("mer.pos.completeBuildOrder")}
@@ -2648,7 +2638,7 @@ function BuildOrdersSection() {
           onChange={setSerial}
           help={t("mer.pos.leaveEmptyToAutoGenerate")}
         />
-      </LiveModal>
+      </LiveFormPage>
 
       <DeleteConfirmModal
         isOpen={!!cancelling}

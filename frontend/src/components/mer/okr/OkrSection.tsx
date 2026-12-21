@@ -7,13 +7,10 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Progress,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -174,7 +171,7 @@ const ownerOptions = (ref: ReferenceData, t: T) => [
   })),
 ];
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -185,9 +182,12 @@ function DetailModal({
 }) {
   const { t } = useTranslation();
   return (
-    <Modal isOpen={title !== null} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={title !== null} title={<>{title}</>} mode="view" onClose={onClose} footer={<>
+        <Button color="light" onClick={onClose}>
+          {t("mer.okr.close")}
+        </Button>
+
+    </>}>
         <dl className="row mb-0">
           {rows.map(([label, value]) => (
             <React.Fragment key={label}>
@@ -196,13 +196,8 @@ function DetailModal({
             </React.Fragment>
           ))}
         </dl>
-      </ModalBody>
-      <ModalFooter>
-        <Button color="light" onClick={onClose}>
-          {t("mer.okr.close")}
-        </Button>
-      </ModalFooter>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -535,7 +530,7 @@ const ObjectivesView = ({
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? detail.title : null}
         onClose={() => setDetail(null)}
         rows={
@@ -1006,7 +1001,7 @@ const KeyResultsView = ({
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? detail.title : null}
         onClose={() => setDetail(null)}
         rows={
@@ -1491,7 +1486,7 @@ const DecisionsView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? detail.title : null}
         onClose={() => setDetail(null)}
         rows={

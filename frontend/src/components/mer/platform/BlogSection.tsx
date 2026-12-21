@@ -16,6 +16,7 @@ import {
   Table,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import {
   ErrorNotice,
   Pager,
@@ -992,6 +993,7 @@ function BlogTaxonomyManager({
   const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [deleteRow, setDeleteRow] = useState<BlogTaxonomyRow | null>(null);
   const [draft, setDraft] = useState<{
     id?: string;
     name: string;
@@ -1173,19 +1175,7 @@ function BlogTaxonomyManager({
                           size="sm"
                           color="danger"
                           outline
-                          onClick={() => {
-                            if (
-                              window.confirm(t("mer.blog.deleteTaxonomyConfirm"))
-                            ) {
-                              void act(
-                                () =>
-                                  kind === "categories"
-                                    ? deleteBlogCategory(orgId, row.id)
-                                    : deleteBlogTag(orgId, row.id),
-                                t("mer.blog.deleted")
-                              );
-                            }
-                          }}
+                          onClick={() => setDeleteRow(row)}
                         >
                           <i className="ri-delete-bin-line" />
                         </Button>
@@ -1331,6 +1321,46 @@ function BlogTaxonomyManager({
           </Button>
         </EditorCard>
       </Col>
+      <EntityPage
+        isOpen={deleteRow !== null}
+        title={t("mer.blog.deleteTaxonomyConfirm")}
+        mode="delete"
+        entityId={deleteRow?.id}
+        onClose={() => setDeleteRow(null)}
+        footer={
+          <>
+            <Button color="light" onClick={() => setDeleteRow(null)}>
+              {t("mer.common.cancel")}
+            </Button>
+            <Button
+              color="danger"
+              onClick={() => {
+                const row = deleteRow;
+                if (!row) return;
+                setDeleteRow(null);
+                void act(
+                  () =>
+                    kind === "categories"
+                      ? deleteBlogCategory(orgId, row.id)
+                      : deleteBlogTag(orgId, row.id),
+                  t("mer.blog.deleted")
+                );
+              }}
+            >
+              {t("mer.common.delete")}
+            </Button>
+          </>
+        }
+      >
+        {deleteRow && (
+          <p className="mb-0">
+            <span className="fw-medium">{deleteRow.name}</span>{" "}
+            <span className="text-muted font-monospace">
+              /{kind === "categories" ? "danh-muc" : "the"}/{deleteRow.slug}/
+            </span>
+          </p>
+        )}
+      </EntityPage>
       <MediaPicker
         isOpen={mediaOpen}
         onClose={() => setMediaOpen(false)}

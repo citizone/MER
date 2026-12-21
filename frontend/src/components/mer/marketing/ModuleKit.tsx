@@ -17,12 +17,9 @@ import {
   Card,
   CardBody,
   Col,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 
 /** vi (default) / en only, following the admin language switcher. */
 export const isEn = (): boolean =>
@@ -178,7 +175,7 @@ export function lastDaysSeries<T>(
   return { labels, values };
 }
 
-export function DetailModal({
+export function DetailPage({
   isOpen,
   title,
   onClose,
@@ -193,16 +190,15 @@ export function DetailModal({
 }) {
   const { t } = useTranslation();
   return (
-    <Modal isOpen={isOpen} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>{children}</ModalBody>
-      <ModalFooter>
+    <EntityPage isOpen={isOpen} title={<>{title}</>} mode="view" onClose={onClose} footer={<>
         {footer}
         <Button color="light" onClick={onClose}>
           {t("mer.marketing.close")}
         </Button>
-      </ModalFooter>
-    </Modal>
+
+    </>}>
+{children}
+    </EntityPage>
   );
 }
 

@@ -33,6 +33,7 @@ import {
   type SavedSolution,
 } from "@/lib/mer/entitlements";
 import { errText, useOrgId, WriteButton } from "@/components/mer/shared";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 
 const QUOTA_KEYS: QuotaKey[] = [
   "activeUsers",
@@ -376,6 +377,7 @@ export function SolutionComposerSection() {
   const [moduleSearch, setModuleSearch] = useState("");
   const [result, setResult] = useState<ComposedSolution | null>(null);
   const [saved, setSaved] = useState<SavedSolution[]>([]);
+  const [deleteRecord, setDeleteRecord] = useState<SavedSolution | null>(null);
   const [savedSearch, setSavedSearch] = useState("");
   const [saveName, setSaveName] = useState("");
   const [saveNote, setSaveNote] = useState("");
@@ -762,17 +764,7 @@ export function SolutionComposerSection() {
                         permission={MANAGE}
                         size="sm"
                         color="light"
-                        onClick={() => {
-                          if (
-                            !window.confirm(
-                              t("mer.platform.composer.deleteSaved")
-                            )
-                          )
-                            return;
-                          void deleteSavedSolution(orgId, record.id)
-                            .then(() => loadSaved(savedSearch))
-                            .catch(e => setError(errText(e)));
-                        }}
+                        onClick={() => setDeleteRecord(record)}
                       >
                         <i className="ri-delete-bin-line" />
                       </WriteButton>
@@ -784,6 +776,42 @@ export function SolutionComposerSection() {
           </div>
         </CardBody>
       </Card>
+      <EntityPage
+        isOpen={deleteRecord !== null}
+        title={t("mer.platform.composer.deleteSaved")}
+        mode="delete"
+        entityId={deleteRecord?.id}
+        onClose={() => setDeleteRecord(null)}
+        footer={
+          <>
+            <Button color="light" onClick={() => setDeleteRecord(null)}>
+              {t("mer.common.cancel")}
+            </Button>
+            <Button
+              color="danger"
+              onClick={() => {
+                const record = deleteRecord;
+                if (!record) return;
+                setDeleteRecord(null);
+                void deleteSavedSolution(orgId, record.id)
+                  .then(() => loadSaved(savedSearch))
+                  .catch(e => setError(errText(e)));
+              }}
+            >
+              {t("mer.common.delete")}
+            </Button>
+          </>
+        }
+      >
+        {deleteRecord && (
+          <p className="mb-0">
+            <span className="fw-medium">{deleteRecord.name}</span>
+            {deleteRecord.note && (
+              <span className="text-muted"> · {deleteRecord.note}</span>
+            )}
+          </p>
+        )}
+      </EntityPage>
     </PageShell>
   );
 }

@@ -11,14 +11,11 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
@@ -340,11 +337,12 @@ const AccountsView = () => {
           await load();
         }}
       />
-      <Modal isOpen={detail !== null} toggle={() => setDetail(null)} centered>
-        <ModalHeader toggle={() => setDetail(null)}>
-          {detail && `${detail.code} · ${detail.name}`}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{detail && `${detail.code} · ${detail.name}`}</>} mode="view" entityId={detail?.code} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {t("mer.accounting.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <Table responsive className="mb-0" borderless size="sm">
               <tbody>
@@ -389,13 +387,8 @@ const AccountsView = () => {
               </tbody>
             </Table>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setDetail(null)}>
-            {t("mer.accounting.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -626,14 +619,12 @@ const JournalEntriesView = () => {
         ]}
       />
 
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>{detail?.memo}</ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{detail?.memo}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" onClick={() => setDetail(null)}>
+            {t("mer.accounting.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <React.Fragment>
               <p className="text-muted mb-3">
@@ -677,24 +668,26 @@ const JournalEntriesView = () => {
               </div>
             </React.Fragment>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setDetail(null)}>
-            {t("mer.accounting.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
 
-      <Modal
-        isOpen={createOpen}
-        toggle={() => setCreateOpen(false)}
-        centered
-        size="xl"
-      >
-        <ModalHeader toggle={() => setCreateOpen(false)}>
-          {t("mer.accounting.postManualJournalEntry")}
-        </ModalHeader>
-        <ModalBody>
+      </EntityPage>
+
+      <EntityPage isOpen={createOpen} title={<>{t("mer.accounting.postManualJournalEntry")}</>} mode="new" onClose={() => setCreateOpen(false)} footer={<>
+          <Button
+            color="light"
+            onClick={() => setCreateOpen(false)}
+            disabled={saving}
+          >
+            {t("mer.accounting.cancel")}
+          </Button>
+          <Button
+            color="primary"
+            onClick={() => void submit()}
+            disabled={!formValid || saving}
+          >
+            {saving ? <Spinner size="sm" /> : t("mer.accounting.postEntry2")}
+          </Button>
+
+      </>}>
           {formError && (
             <Alert color="danger" className="py-2">
               {formError}
@@ -844,24 +837,8 @@ const JournalEntriesView = () => {
                 Math.abs(totalDebit - totalCredit)
               )}`}
           </Alert>
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            color="light"
-            onClick={() => setCreateOpen(false)}
-            disabled={saving}
-          >
-            {t("mer.accounting.cancel")}
-          </Button>
-          <Button
-            color="primary"
-            onClick={() => void submit()}
-            disabled={!formValid || saving}
-          >
-            {saving ? <Spinner size="sm" /> : t("mer.accounting.postEntry2")}
-          </Button>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 };
@@ -1396,14 +1373,7 @@ const PeriodsView = () => {
           </Card>
         </Col>
       </Row>
-      <Modal isOpen={confirmOpen} toggle={() => setConfirmOpen(false)} centered>
-        <ModalHeader toggle={() => setConfirmOpen(false)}>
-          {t("mer.accounting.confirmPeriodLock")}
-        </ModalHeader>
-        <ModalBody>
-          {t("mer.accounting.lockPeriodPostingsIntoThisPeriodWillBe", { v0: period })}
-        </ModalBody>
-        <ModalFooter>
+      <EntityPage isOpen={confirmOpen} title={<>{t("mer.accounting.confirmPeriodLock")}</>} mode="action" onClose={() => setConfirmOpen(false)} footer={<>
           <Button
             color="light"
             onClick={() => setConfirmOpen(false)}
@@ -1414,8 +1384,11 @@ const PeriodsView = () => {
           <Button color="primary" onClick={() => void lock()} disabled={busy}>
             {busy ? <Spinner size="sm" /> : t("mer.accounting.lockPeriod")}
           </Button>
-        </ModalFooter>
-      </Modal>
+
+      </>}>
+          {t("mer.accounting.lockPeriodPostingsIntoThisPeriodWillBe", { v0: period })}
+
+      </EntityPage>
     </React.Fragment>
   );
 };

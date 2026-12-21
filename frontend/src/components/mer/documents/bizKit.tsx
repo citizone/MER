@@ -8,7 +8,8 @@
 // touching components/mer/shared/**; the integrator may promote it there.
 // Everything here follows docs/admin-ui-principles.md + Velzon
 // template_admin patterns: KPI widget cards (avatar-title bg-*-subtle),
-// ApexCharts bar chart (DashboardEcommerce pattern), detail/confirm modals,
+// ApexCharts bar chart (DashboardEcommerce pattern), detail/confirm pages
+// (no-popup standard: EntityPage, never a modal),
 // auto-search matching, newest-first sorting, inline validation and
 // vi/en labels driven by the shell i18next language (only vi + en exist).
 // No API paths, permissions or fake data are ever rendered.
@@ -28,15 +29,15 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
 import { StatusBadge, type CrudBadgeColor } from "@/components/mer/shared/CrudDataTable";
 import { errText, numberLocale } from "@/components/mer/shared";
+import {
+  EntityPage,
+  type EntityPageMode,
+} from "@/components/mer/shared/EntityPage";
 import { matchesSearch } from "@/lib/mer/text";
 
 export type Lang = "vi" | "en";
@@ -188,7 +189,7 @@ export function KpiDashboard({
   );
 }
 
-// ── Detail popup (row click) ────────────────────────────────────────────────
+// ── Detail page (row click; name kept for call-site compatibility) ─────────
 export function DetailModal({
   isOpen,
   title,
@@ -196,24 +197,47 @@ export function DetailModal({
   children,
   footer,
   size = "lg",
+  entityId,
+  mode = "view",
+  nested,
 }: {
   isOpen: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Page width hint (was modal size). */
   size?: "sm" | "lg" | "xl";
+  entityId?: string;
+  mode?: EntityPageMode;
+  nested?: boolean;
 }) {
   return (
-    <Modal isOpen={isOpen} toggle={onClose} centered size={size} scrollable>
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>{children}</ModalBody>
-      {footer && <ModalFooter>{footer}</ModalFooter>}
-    </Modal>
+    <EntityPage
+      isOpen={isOpen}
+      title={title}
+      mode={mode}
+      entityId={entityId}
+      nested={nested}
+      onClose={onClose}
+      footer={footer}
+    >
+      <div
+        style={{
+          maxWidth: size === "sm" ? 640 : size === "lg" ? 960 : 1200,
+          marginInline: "auto",
+        }}
+      >
+        {children}
+      </div>
+    </EntityPage>
   );
 }
 
-/** Label/value rows for detail popups. */
+/** Label/value rows for detail pages. */
+/** Page-named alias (no-popup standard); same component as DetailModal. */
+export const DetailPage = DetailModal;
+
 export function DetailRows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <div className="table-responsive">
@@ -239,6 +263,8 @@ export interface ConfirmState {
   message: React.ReactNode;
   confirmLabel: string;
   color?: string;
+  /** Entity id for the action page URL (…/<id>/action). */
+  entityId?: string;
   onConfirm: () => Promise<void>;
 }
 
@@ -268,23 +294,31 @@ export function ConfirmModal({
     }
   };
   return (
-    <Modal isOpen toggle={busy ? undefined : onClose} centered>
-      <ModalHeader toggle={busy ? undefined : onClose}>{state.title}</ModalHeader>
-      <ModalBody>
-        {error && <div className="alert alert-danger py-2">{error}</div>}
-        <p className="mb-0">{state.message}</p>
-      </ModalBody>
-      <ModalFooter>
-        <Button color="light" onClick={onClose} disabled={busy}>
-          {t("mer.documents.cancel")}
-        </Button>
-        <WriteButton color={state.color ?? "primary"} onClick={() => void run()} disabled={busy}>
-          {busy ? <Spinner size="sm" /> : state.confirmLabel}
-        </WriteButton>
-      </ModalFooter>
-    </Modal>
+    <EntityPage
+      isOpen
+      title={state.title}
+      mode="action"
+      entityId={state.entityId}
+      onClose={onClose}
+      footer={
+        <React.Fragment>
+          <Button color="light" onClick={onClose} disabled={busy}>
+            {t("mer.documents.cancel")}
+          </Button>
+          <WriteButton color={state.color ?? "primary"} onClick={() => void run()} disabled={busy}>
+            {busy ? <Spinner size="sm" /> : state.confirmLabel}
+          </WriteButton>
+        </React.Fragment>
+      }
+    >
+      {error && <div className="alert alert-danger py-2">{error}</div>}
+      <p className="mb-0">{state.message}</p>
+    </EntityPage>
   );
 }
+
+/** Page-named alias (no-popup standard); same component as ConfirmModal. */
+export const ConfirmPage = ConfirmModal;
 
 // ── Status pill with locale-file label ──────────────────────────────────────
 // Entries carry a labelKey into en.json/vi.json; legacy { vi, en } entries

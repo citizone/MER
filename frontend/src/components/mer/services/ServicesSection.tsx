@@ -11,11 +11,9 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -179,7 +177,7 @@ function StatusChart({
   );
 }
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -191,9 +189,7 @@ function DetailModal({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={!!title} title={<>{title}</>} mode="view" onClose={onClose}>
         <Row>
           {rows.map(([label, value]) => (
             <Col md={6} key={label} className="mb-2">
@@ -203,8 +199,8 @@ function DetailModal({
           ))}
         </Row>
         {children}
-      </ModalBody>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -675,7 +671,7 @@ const BookingsView = () => {
         }}
       />
 
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.services.appointment", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -756,7 +752,7 @@ const BookingsView = () => {
                 {t("mer.services.cancelAppointment")}{" "}</Button>
             </div>
           )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };
@@ -997,7 +993,7 @@ const OfferingsView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected?.name ?? null}
         onClose={() => setSelected(null)}
         rows={

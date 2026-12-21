@@ -10,10 +10,6 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
@@ -21,13 +17,21 @@ import { userFacingErrorText } from "@/lib/mer/api";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import { WriteButton } from "@/components/mer/shared";
+import { EntityPage, type EntityPageMode } from "./EntityPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// WS-D shared create/edit modal, following the Velzon template_admin form
-// modals (apps-crm-contacts / apps-ecommerce-products): labelled fields in
-// a grid, inline validation feedback under each field, and a footer with
-// Cancel / Save. Client validation runs before submit; server errors are
-// shown localized (never raw backend English) and the modal stays open.
+// WS-D shared create/edit form. No-popup standard (2026-12-21): renders as
+// a full EntityPage (…/new or …/<id>/edit), never a modal — labelled fields
+// in a grid, inline validation feedback under each field (all errors shown
+// at once), related-module data below the form, footer Cancel / Save /
+// Save & exit. Client validation runs before submit; server errors are
+// shown localized (never raw backend English) and the page stays open.
+// Save semantics: BOTH Save and Save & exit submit then return to the list.
+// Plain "save and stay" is unsafe with the existing 208 call sites —
+// onSubmit returns no new id, create forms would resubmit duplicates, and
+// many callers close/reload themselves inside onSubmit, so a stay-open page
+// would show stale initialValues. Callers needing stay-open editing can
+// reopen via mode/entityId after reload.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type CrudFieldType =
@@ -85,9 +89,19 @@ export interface CrudFormModalProps {
   fields: CrudField[];
   initialValues: CrudFormValues;
   submitLabel?: string;
+  /** Page width hint (was modal size): sm/lg/xl cap the form column. */
   size?: "sm" | "lg" | "xl";
+  /** Entity id for the page URL; inferred from initialValues.id. */
+  entityId?: string;
+  /** Page mode; inferred: initialValues.id → "edit", otherwise "new". */
+  mode?: EntityPageMode;
+  /** Opened from inside another entity page: skip URL reflection. */
+  nested?: boolean;
+  /** Related-module data (orders, stock, history…) shown in-page below
+   *  the form — loaded by the caller, never a separate popup. */
+  related?: React.ReactNode;
   onClose: () => void;
-  /** Throw to keep the modal open with a localized error message. */
+  /** Throw to keep the page open with a localized error message. */
   onSubmit: (values: CrudFormValues) => Promise<void>;
 }
 
@@ -141,16 +155,26 @@ export function CrudFormModal({
   initialValues,
   submitLabel,
   size,
+  entityId,
+  mode,
+  nested,
+  related,
   onClose,
   onSubmit,
 }: CrudFormModalProps) {
+  const inferredId =
+    entityId ??
+    (typeof initialValues.id === "string" && initialValues.id
+      ? initialValues.id
+      : undefined);
+  const pageMode: EntityPageMode = mode ?? (inferredId ? "edit" : "new");
   const { t } = useTranslation();
   const [values, setValues] = useState<CrudFormValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Reset the form every time the modal opens (create vs edit of a row).
+  // Reset the form every time the page opens (create vs edit of a row).
   useEffect(() => {
     if (isOpen) {
       setValues(initialValues);
@@ -200,15 +224,26 @@ export function CrudFormModal({
   };
 
   return (
-    <Modal
+    <EntityPage
       isOpen={isOpen}
-      toggle={busy ? undefined : onClose}
-      centered
-      size={size}
+      title={title}
+      mode={pageMode}
+      entityId={inferredId}
+      nested={nested}
+      onClose={onClose}
     >
-      <ModalHeader toggle={busy ? undefined : onClose}>{title}</ModalHeader>
-      <Form onSubmit={handleSubmit} noValidate>
-        <ModalBody>
+      <Form
+        onSubmit={handleSubmit}
+        noValidate
+        style={
+          size
+            ? {
+                maxWidth: size === "sm" ? 640 : size === "lg" ? 960 : 1200,
+                marginInline: "auto",
+              }
+            : undefined
+        }
+      >
           {serverError && (
             <Alert color="danger" className="py-2">
               {serverError}
@@ -324,8 +359,13 @@ export function CrudFormModal({
               );
             })}
           </Row>
-        </ModalBody>
-        <ModalFooter>
+        {related && (
+          <div className="mt-2 pt-3 border-top">
+            <h6 className="mb-3">{t("mer.entity.relatedInfo")}</h6>
+            {related}
+          </div>
+        )}
+        <div className="d-flex gap-2 justify-content-end mt-4 pt-3 border-top flex-wrap">
           <Button color="light" onClick={onClose} disabled={busy}>
             {t("mer.common.cancel")}
           </Button>
@@ -336,8 +376,20 @@ export function CrudFormModal({
               (submitLabel ?? t("mer.common.save"))
             )}
           </WriteButton>
-        </ModalFooter>
+          <WriteButton
+            color="success"
+            type="submit"
+            disabled={busy}
+            title={t("mer.common.saveAndExit")}
+          >
+            {busy ? <Spinner size="sm" /> : t("mer.common.saveAndExit")}
+          </WriteButton>
+        </div>
       </Form>
-    </Modal>
+    </EntityPage>
   );
 }
+
+/** Page-named alias (no-popup standard); same component as CrudFormModal. */
+export const CrudFormPage = CrudFormModal;
+export type CrudFormPageProps = CrudFormModalProps;

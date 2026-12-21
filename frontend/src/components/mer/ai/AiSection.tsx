@@ -18,7 +18,7 @@ import {
 import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
 import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
 import {
-  BarChartCard, DetailModal, FieldList, KpiRow, lastDaysSeries, newestFirst, pageSlice,
+  BarChartCard, DetailPage, FieldList, KpiRow, lastDaysSeries, newestFirst, pageSlice,
 } from "@/components/mer/marketing/ModuleKit";
 import {
   aiOrgId, approveDraft, askAi, createDraft, createProposal,
@@ -516,7 +516,7 @@ function DraftsView() {
             customerName: String(v.subject), note: String(v.note ?? "") } });
         notifySuccess(t("mer.ai.draftCreated")); await reload();
       }} />
-    <DetailModal isOpen={!!detail} title={detail?.title ?? ""} onClose={() => setDetail(null)}>
+    <DetailPage isOpen={!!detail} title={detail?.title ?? ""} onClose={() => setDetail(null)}>
       {detail && <React.Fragment>
         <FieldList fields={[
           { label: t("mer.ai.kind5f93"), value: kindLabel(detail) },
@@ -524,7 +524,7 @@ function DraftsView() {
         ]} />
         <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>{detail.body}</p>
       </React.Fragment>}
-    </DetailModal>
+    </DetailPage>
   </React.Fragment>;
 }
 
