@@ -56,7 +56,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 import {
   BarChartCard,
-  DetailModal,
+  DetailPage,
   FieldList,
   KpiRow,
   lastDaysSeries,
@@ -629,7 +629,7 @@ function CampaignsView() {
           }
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.name ?? ""}
         onClose={() => setDetail(null)}
@@ -697,7 +697,7 @@ function CampaignsView() {
             )}
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 }
@@ -863,7 +863,7 @@ function JourneysTab({
           await reload();
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.name ?? ""}
         onClose={() => setDetail(null)}
@@ -907,7 +907,7 @@ function JourneysTab({
             </Alert>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 }
@@ -1471,7 +1471,7 @@ function VouchersView() {
           }
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.code ?? ""}
         onClose={() => setDetail(null)}
@@ -1506,7 +1506,7 @@ function VouchersView() {
             ]}
           />
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 }
@@ -2329,7 +2329,7 @@ function CartsView() {
           await reload();
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={t("mer.marketing.cartDetails")}
         onClose={() => setDetail(null)}
@@ -2377,7 +2377,7 @@ function CartsView() {
             </Table>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 }

@@ -12,11 +12,9 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -177,7 +175,7 @@ function StatusChart({
   );
 }
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -189,9 +187,7 @@ function DetailModal({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={!!title} title={<>{title}</>} mode="view" onClose={onClose}>
         <Row>
           {rows.map(([label, value]) => (
             <Col md={6} key={label} className="mb-2">
@@ -201,8 +197,8 @@ function DetailModal({
           ))}
         </Row>
         {children}
-      </ModalBody>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -578,7 +574,7 @@ const OrdersView = () => {
         }}
       />
 
-      <DetailModal
+      <DetailPage
         title={selected ? `${selected.number} · ${selected.productSku}` : null}
         onClose={() => setSelected(null)}
         rows={
@@ -722,7 +718,7 @@ const OrdersView = () => {
             </div>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
 
       <CrudFormModal
         isOpen={qcOpen && !!selected}
@@ -989,7 +985,7 @@ const BomsView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.manufacturing.billOfMaterials2", { v0: selected.productSku }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -1011,7 +1007,7 @@ const BomsView = () => {
             ))}
           </ul>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };

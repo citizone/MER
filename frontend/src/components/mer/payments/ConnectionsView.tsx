@@ -7,13 +7,10 @@ import {
   Button,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import {
   CrudDataTable,
@@ -38,7 +35,7 @@ import {
   type PaymentsModule,
 } from "@/lib/mer/payments";
 import {
-  ConfirmModal,
+  ConfirmPage,
   DetailRow,
   FETCH_SIZE,
   Field,
@@ -534,13 +531,18 @@ export default function ConnectionsView({
         ]}
       />
 
-      <Modal isOpen={formOpen} toggle={() => setFormOpen(false)} size="lg" centered>
-        <ModalHeader toggle={() => setFormOpen(false)}>
-          {editing
+      <EntityPage isOpen={formOpen} title={<>{editing
             ? t("mer.payments.editConnection")
-            : t("mer.payments.addConnection")}
-        </ModalHeader>
-        <ModalBody>
+            : t("mer.payments.addConnection")}</>} mode={editing ? "edit" : "new"} entityId={editing?.id} onClose={() => setFormOpen(false)} footer={<>
+          <Button color="light" onClick={() => setFormOpen(false)} disabled={saving}>
+            {t("mer.common.cancel")}
+          </Button>
+          <Button color="primary" onClick={() => void save()} disabled={!formValid || saving}>
+            {saving && <Spinner size="sm" className="me-2" />}
+            {t("mer.common.save")}
+          </Button>
+
+      </>}>
           {editing?.webhookUrl && (
             <div className="mb-3">
               <DetailRow label={t("mer.payments.webhookUrl")}>
@@ -787,19 +789,10 @@ export default function ConnectionsView({
               </Col>
             </Row>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setFormOpen(false)} disabled={saving}>
-            {t("mer.common.cancel")}
-          </Button>
-          <Button color="primary" onClick={() => void save()} disabled={!formValid || saving}>
-            {saving && <Spinner size="sm" className="me-2" />}
-            {t("mer.common.save")}
-          </Button>
-        </ModalFooter>
-      </Modal>
 
-      <ConfirmModal
+      </EntityPage>
+
+      <ConfirmPage
         open={Boolean(confirm)}
         title={confirm?.title ?? ""}
         message={confirm?.message ?? ""}

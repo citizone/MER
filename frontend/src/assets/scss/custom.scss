@@ -863,3 +863,21 @@ html:not([data-layout="horizontal"]) .navbar-menu .menu-title span {
   .mer-kpi-label, .mer-kpi-hint { white-space: normal; }
   .mer-kpi-label { min-height: 2.7em; }
 }
+
+/* ── No-popup admin: entity pages replace the list while open ─────────────
+   Add/view/edit/delete/business actions render as full pages (EntityPage
+   portal). While one is open the underlying list is hidden; nested entity
+   pages (e.g. media picker inside a form page) stack — only the last
+   opened page is visible, closing it returns to the previous page. */
+body.mer-entity-page-open .page-content > .container-fluid > *:not(.mer-entity-page-root) {
+  display: none !important;
+}
+body.mer-entity-page-open .mer-entity-page-root:not(:last-of-type) {
+  display: none !important;
+}
+.mer-entity-page-root .breadcrumb-item.active {
+  max-width: 70vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

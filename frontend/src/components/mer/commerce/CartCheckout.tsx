@@ -6,12 +6,10 @@ import {
   Card,
   CardBody,
   Col,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import { ErrorNotice, SuccessNotice, errText } from "@/components/mer/shared";
 import {
@@ -346,16 +344,7 @@ function CartListScreen({ abandonedOnly }: { abandonedOnly: boolean }) {
         )}
         onRowClick={row => void openDetail(row)}
       />
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.commerce.cart.detailTitle")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{t("mer.commerce.cart.detailTitle")}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)}>
           {detail && (
             <React.Fragment>
               <Row className="mb-3">
@@ -403,8 +392,8 @@ function CartListScreen({ abandonedOnly }: { abandonedOnly: boolean }) {
               </div>
             </React.Fragment>
           )}
-        </ModalBody>
-      </Modal>
+
+      </EntityPage>
       <CrudFormModal
         isOpen={sweepOpen}
         title={t("mer.commerce.cart.sweep")}
@@ -643,16 +632,7 @@ export function CheckoutSessionsScreen() {
         emptyTitle={t("mer.commerce.checkout.empty")}
         onRowClick={row => setDetail(row)}
       />
-      <Modal
-        isOpen={detail !== null}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.commerce.checkout.detailTitle")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null} title={<>{t("mer.commerce.checkout.detailTitle")}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)}>
           {detail && (
             <React.Fragment>
               <Row className="mb-3">
@@ -718,8 +698,8 @@ export function CheckoutSessionsScreen() {
               </Card>
             </React.Fragment>
           )}
-        </ModalBody>
-      </Modal>
+
+      </EntityPage>
     </CommercePage>
   );
 }

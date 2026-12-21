@@ -11,11 +11,9 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   CrudDataTable,
@@ -183,7 +181,7 @@ function StatusChart({
   );
 }
 
-function DetailModal({
+function DetailPage({
   title,
   rows,
   onClose,
@@ -195,9 +193,7 @@ function DetailModal({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal isOpen={!!title} toggle={onClose} centered size="lg">
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={!!title} title={<>{title}</>} mode="view" onClose={onClose}>
         <Row>
           {rows.map(([label, value]) => (
             <Col md={6} key={label} className="mb-2">
@@ -207,8 +203,8 @@ function DetailModal({
           ))}
         </Row>
         {children}
-      </ModalBody>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -617,7 +613,7 @@ const OrdersView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.fnb.tableOrder", { v0: tableCode(selected.tableId) }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -869,7 +865,7 @@ const TicketsView = () => {
           />
         </Col>
       </Row>
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.fnb.kitchenTicket", { v0: selected.number }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -943,7 +939,7 @@ const TicketsView = () => {
             </div>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };
@@ -1129,7 +1125,7 @@ const RecipesView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.fnb.recipe", { v0: selected.dishSku }) : null}
         onClose={() => setSelected(null)}
         rows={
@@ -1149,7 +1145,7 @@ const RecipesView = () => {
             ))}
           </ul>
         )}
-      </DetailModal>
+      </DetailPage>
     </React.Fragment>
   );
 };
@@ -1412,7 +1408,7 @@ const TablesView = () => {
           await load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={selected ? t("mer.fnb.table2", { v0: selected.code }) : null}
         onClose={() => setSelected(null)}
         rows={

@@ -9,13 +9,10 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import {
   CrudDataTable,
@@ -41,7 +38,7 @@ import {
   type PaymentsModule,
 } from "@/lib/mer/payments";
 import {
-  ConfirmModal,
+  ConfirmPage,
   DetailRow,
   FETCH_SIZE,
   Field,
@@ -824,25 +821,75 @@ export default function TransactionsView({
         ]}
       />
 
-      <Modal isOpen={createOpen} toggle={() => setCreateOpen(false)} size="lg" centered>
-        <ModalHeader toggle={() => setCreateOpen(false)}>
-          {t("mer.payments.createPayment")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={createOpen} title={<>{t("mer.payments.createPayment")}</>} mode="new" onClose={() => setCreateOpen(false)}>
           <CreatePaymentForm
             orgId={orgId}
             module={module}
             connections={data?.connections ?? []}
             onCreated={() => reload()}
           />
-        </ModalBody>
-      </Modal>
 
-      <Modal isOpen={Boolean(detail)} toggle={() => setDetail(null)} size="lg" centered>
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.payments.transactionDetail")}
-        </ModalHeader>
-        <ModalBody>
+      </EntityPage>
+
+      <EntityPage isOpen={Boolean(detail)} title={<>{t("mer.payments.transactionDetail")}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)} footer={<>
+          {detail && isPending(detail) && (
+            <Button
+              color="warning"
+              disabled={busy}
+              onClick={() =>
+                setConfirm({
+                  title: t("mer.payments.cancelPaymentTitle"),
+                  message: t("mer.payments.cancelPaymentMessage", {
+                    reference: detail.reference,
+                  }),
+                  confirmLabel: t("mer.payments.cancelPayment"),
+                  run: async () => {
+                    if (
+                      await runOne(
+                        () => cancelPaymentTransaction(orgId, module, detail.id),
+                        t("mer.payments.paymentCancelled")
+                      )
+                    ) {
+                      setDetail(null);
+                    }
+                  },
+                })
+              }
+            >
+              {t("mer.payments.cancelPayment")}
+            </Button>
+          )}
+          {detail && detail.refundableAmount > 0 && (
+            <Button
+              color="info"
+              disabled={busy}
+              onClick={() => {
+                setRefundTarget(detail);
+                setRefundAmount(String(detail.refundableAmount));
+                setRefundReason("");
+              }}
+            >
+              {t("mer.payments.refund")}
+            </Button>
+          )}
+          <Button
+            color="light"
+            disabled={busy || !detail}
+            onClick={() =>
+              detail &&
+              void runOne(async () => {
+                setDetail(await queryPaymentTransaction(orgId, module, detail.id));
+              }, t("mer.payments.statusQueried"))
+            }
+          >
+            <i className="ri-refresh-line align-bottom me-1"></i>
+            {t("mer.payments.queryStatus")}
+          </Button>
+          <Button color="primary" onClick={() => setDetail(null)}>
+            {t("mer.payments.close")}
+          </Button>
+
+      </>}>
           {detail && (
             <div>
               <PaymentResultPanel transaction={detail} />
@@ -909,76 +956,38 @@ export default function TransactionsView({
               </ul>
             </div>
           )}
-        </ModalBody>
-        <ModalFooter>
-          {detail && isPending(detail) && (
-            <Button
-              color="warning"
-              disabled={busy}
-              onClick={() =>
-                setConfirm({
-                  title: t("mer.payments.cancelPaymentTitle"),
-                  message: t("mer.payments.cancelPaymentMessage", {
-                    reference: detail.reference,
-                  }),
-                  confirmLabel: t("mer.payments.cancelPayment"),
-                  run: async () => {
-                    if (
-                      await runOne(
-                        () => cancelPaymentTransaction(orgId, module, detail.id),
-                        t("mer.payments.paymentCancelled")
-                      )
-                    ) {
-                      setDetail(null);
-                    }
-                  },
-                })
-              }
-            >
-              {t("mer.payments.cancelPayment")}
-            </Button>
-          )}
-          {detail && detail.refundableAmount > 0 && (
-            <Button
-              color="info"
-              disabled={busy}
-              onClick={() => {
-                setRefundTarget(detail);
-                setRefundAmount(String(detail.refundableAmount));
-                setRefundReason("");
-              }}
-            >
-              {t("mer.payments.refund")}
-            </Button>
-          )}
-          <Button
-            color="light"
-            disabled={busy || !detail}
-            onClick={() =>
-              detail &&
-              void runOne(async () => {
-                setDetail(await queryPaymentTransaction(orgId, module, detail.id));
-              }, t("mer.payments.statusQueried"))
-            }
-          >
-            <i className="ri-refresh-line align-bottom me-1"></i>
-            {t("mer.payments.queryStatus")}
-          </Button>
-          <Button color="primary" onClick={() => setDetail(null)}>
-            {t("mer.payments.close")}
-          </Button>
-        </ModalFooter>
-      </Modal>
 
-      <Modal
-        isOpen={Boolean(refundTarget)}
-        toggle={() => setRefundTarget(null)}
-        centered
-      >
-        <ModalHeader toggle={() => setRefundTarget(null)}>
-          {t("mer.payments.refundTitle")}
-        </ModalHeader>
-        <ModalBody>
+      </EntityPage>
+
+      <EntityPage isOpen={Boolean(refundTarget)} title={<>{t("mer.payments.refundTitle")}</>} mode="action" entityId={refundTarget?.id} onClose={() => setRefundTarget(null)} footer={<>
+          <Button color="light" onClick={() => setRefundTarget(null)} disabled={busy}>
+            {t("mer.common.cancel")}
+          </Button>
+          <Button
+            color="primary"
+            disabled={busy || Boolean(refundError) || !refundTarget}
+            onClick={() => {
+              if (!refundTarget) return;
+              void runOne(
+                () =>
+                  refundPaymentTransaction(orgId, module, refundTarget.id, {
+                    amount: Number(refundAmount),
+                    reason: refundReason.trim() || undefined,
+                  }),
+                t("mer.payments.refundCreated")
+              ).then(ok => {
+                if (ok) {
+                  setRefundTarget(null);
+                  setDetail(null);
+                }
+              });
+            }}
+          >
+            {busy && <Spinner size="sm" className="me-2" />}
+            {t("mer.payments.refund")}
+          </Button>
+
+      </>}>
           {refundTarget && (
             <p className="text-muted">
               {t("mer.payments.refundHint", {
@@ -1011,38 +1020,10 @@ export default function TransactionsView({
               onChange={e => setRefundReason(e.target.value)}
             />
           </Field>
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={() => setRefundTarget(null)} disabled={busy}>
-            {t("mer.common.cancel")}
-          </Button>
-          <Button
-            color="primary"
-            disabled={busy || Boolean(refundError) || !refundTarget}
-            onClick={() => {
-              if (!refundTarget) return;
-              void runOne(
-                () =>
-                  refundPaymentTransaction(orgId, module, refundTarget.id, {
-                    amount: Number(refundAmount),
-                    reason: refundReason.trim() || undefined,
-                  }),
-                t("mer.payments.refundCreated")
-              ).then(ok => {
-                if (ok) {
-                  setRefundTarget(null);
-                  setDetail(null);
-                }
-              });
-            }}
-          >
-            {busy && <Spinner size="sm" className="me-2" />}
-            {t("mer.payments.refund")}
-          </Button>
-        </ModalFooter>
-      </Modal>
 
-      <ConfirmModal
+      </EntityPage>
+
+      <ConfirmPage
         open={Boolean(confirm)}
         title={confirm?.title ?? ""}
         message={confirm?.message ?? ""}

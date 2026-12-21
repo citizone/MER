@@ -12,13 +12,10 @@ import {
   FormFeedback,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { ErrorNotice, OrgSiteHeader, RelatedActions, SuccessNotice, WriteButton, errText, fmtTime, useOrgId } from "@/components/mer/shared";
@@ -959,12 +956,17 @@ function InboxSection() {
         </CardBody>
       </Card>
 
-      <Modal isOpen={!!detail} toggle={() => setDetail(null)} size="lg" centered>
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.merPlatform.submissionDetail")}
-          {detail && submissionName(detail) ? ` — ${submissionName(detail)}` : ""}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={!!detail} title={<>{t("mer.merPlatform.submissionDetail")}
+          {detail && submissionName(detail) ? ` — ${submissionName(detail)}` : ""}</>} mode="view" entityId={detail?.id ? String(detail.id) : undefined} onClose={() => setDetail(null)} footer={<>
+          <Button color="light" disabled={busy} onClick={() => setDetail(null)}>
+            {t("mer.merPlatform.close")}
+          </Button>
+          <WriteButton permission="mer-platform.manage" color="primary" disabled={busy} onClick={() => void saveDetail()}>
+            <i className="ri-save-line align-bottom me-1"></i>
+            {t("mer.merPlatform.saveSubmission")}
+          </WriteButton>
+
+      </>}>
           <ErrorNotice error={detailError} />
           {detail && (
             <React.Fragment>
@@ -1082,17 +1084,8 @@ function InboxSection() {
               </Row>
             </React.Fragment>
           )}
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" disabled={busy} onClick={() => setDetail(null)}>
-            {t("mer.merPlatform.close")}
-          </Button>
-          <WriteButton permission="mer-platform.manage" color="primary" disabled={busy} onClick={() => void saveDetail()}>
-            <i className="ri-save-line align-bottom me-1"></i>
-            {t("mer.merPlatform.saveSubmission")}
-          </WriteButton>
-        </ModalFooter>
-      </Modal>
+
+      </EntityPage>
     </React.Fragment>
   );
 }
@@ -1130,6 +1123,7 @@ function MediaSection() {
   const [altVi, setAltVi] = useState("");
   const [altEn, setAltEn] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteRow, setDeleteRow] = useState<PlatformRow | null>(null);
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -1234,9 +1228,6 @@ function MediaSection() {
   };
 
   const remove = async (row: PlatformRow) => {
-    if (!window.confirm(t("mer.merPlatform.deleteMediaConfirm", { v0: mediaName(row) }))) {
-      return;
-    }
     setBusy(true);
     setNotice(null);
     try {
@@ -1253,6 +1244,53 @@ function MediaSection() {
 
   return (
     <React.Fragment>
+      <EntityPage
+        isOpen={deleteRow !== null}
+        title={
+          deleteRow
+            ? t("mer.merPlatform.deleteMediaConfirm", {
+                v0: mediaName(deleteRow),
+              })
+            : ""
+        }
+        mode="delete"
+        entityId={deleteRow?.id ? String(deleteRow.id) : undefined}
+        onClose={() => setDeleteRow(null)}
+        footer={
+          <>
+            <Button
+              color="light"
+              disabled={busy}
+              onClick={() => setDeleteRow(null)}
+            >
+              {t("mer.common.cancel")}
+            </Button>
+            <Button
+              color="danger"
+              disabled={busy}
+              onClick={() => {
+                const row = deleteRow;
+                if (!row) return;
+                setDeleteRow(null);
+                void remove(row);
+              }}
+            >
+              {t("mer.common.delete")}
+            </Button>
+          </>
+        }
+      >
+        {deleteRow && (
+          <p className="mb-0">
+            <span className="fw-medium">{mediaName(deleteRow) || "—"}</span>
+            {mediaUrl(deleteRow) && (
+              <span className="text-muted d-block text-break">
+                {mediaUrl(deleteRow)}
+              </span>
+            )}
+          </p>
+        )}
+      </EntityPage>
       <BreadCrumb title={t("mer.merPlatform.media")} pageTitle={t("mer.merPlatform.title")} />
       <ErrorNotice error={error} />
       {notice && <Alert color="success" className="py-2">{notice}</Alert>}
@@ -1374,7 +1412,7 @@ function MediaSection() {
                           color="danger"
                           size="sm"
                           disabled={busy}
-                          onClick={() => void remove(row)}
+                          onClick={() => setDeleteRow(row)}
                         >
                           <i className="ri-delete-bin-line align-bottom me-1"></i>
                           {t("mer.platform.delete")}

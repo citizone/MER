@@ -40,6 +40,7 @@ import RichTextEditor from "@/components/mer/shared/RichTextEditor";
 import MediaPicker from "@/components/mer/shared/MediaPicker";
 import SeoBox, { type SeoValue } from "@/components/mer/shared/SeoBox";
 import ReviewsModeration, { Stars } from "./ReviewsModeration";
+import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { matchesSearch } from "@/lib/mer/text";
 import {
   createGlobalOption,
@@ -433,9 +434,16 @@ export interface ProductEditorProps {
   orgId: string;
   /** null = create a new product. */
   productId: string | null;
+  /** Duplicate route: prefill a new product from this source id.
+   *  Nothing is created until the user saves. */
+  duplicateFromId?: string;
   onExit: () => void;
   /** Open another product in the editor (after Duplicate). */
   onOpenProduct: (productId: string) => void;
+  /** Navigate to the duplicate page; falls back to the duplicate API. */
+  onDuplicate?: (productId: string) => void;
+  /** Navigate to the delete page; falls back to a confirm page. */
+  onDelete?: (productId: string) => void;
 }
 
 type MediaTarget =
@@ -449,8 +457,11 @@ type MediaTarget =
 export default function ProductEditor({
   orgId,
   productId,
+  duplicateFromId,
   onExit,
   onOpenProduct,
+  onDuplicate,
+  onDelete,
 }: ProductEditorProps) {
   const { t } = useTranslation();
   const [form, setForm] = useState<EditorForm>(emptyForm);
@@ -474,6 +485,9 @@ export default function ProductEditor({
   const [taxes, setTaxes] = useState<ProductTaxonomyItem[]>([]);
   const [rating, setRating] = useState<ProductRatingSummary | null>(null);
   const [taxRate, setTaxRate] = useState("10");
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const initialFormRef = useRef<string>(JSON.stringify(emptyForm()));
 
   const patch = useCallback((partial: Partial<EditorForm>) => {
     setForm(prev => ({ ...prev, ...partial }));
@@ -499,7 +513,7 @@ export default function ProductEditor({
         variantRows.find(variant => variant.status === "active");
       setProduct(record);
       setVariants(variantRows);
-      setForm({
+      const nextForm: EditorForm = {
         name: record.name,
         slug: record.slug ?? slugifyName(record.name),
         slugTouched: Boolean(record.slug),
@@ -544,7 +558,10 @@ export default function ProductEditor({
         faqs: profile.faqs ?? [],
         seo: profile.seo ?? {},
         variationAttributes: profile.variationAttributes ?? [],
-      });
+      };
+      initialFormRef.current = JSON.stringify(nextForm);
+      setForm(nextForm);
+      return nextForm;
     },
     []
   );
@@ -611,9 +628,51 @@ export default function ProductEditor({
           if (!cancelled) {
             setRating(await getRatingSummary(orgId, productId).catch(() => null));
           }
+        } else if (duplicateFromId) {
+          // Duplicate page: copy fields into a new, unsaved product.
+          // Clear identity fields (SKU/barcode) and suffix slug/name so
+          // saving never collides with the source; variants are not
+          // copied (only the default price is carried over).
+          const [record, variantPage] = await Promise.all([
+            getProduct(orgId, duplicateFromId),
+            listVariants(orgId, duplicateFromId, 1, 200),
+          ]);
+          if (cancelled) return;
+          const base = applyProduct(record, variantPage.items);
+          const defaultVariant =
+            variantPage.items.find(variant => variant.isDefault) ??
+            variantPage.items.find(variant => variant.status === "active");
+          const nextForm: EditorForm = {
+            ...base,
+            name: `${base.name} ${t("mer.catalog.copySuffix")}`,
+            slug: `${base.slug || slugifyName(base.name)}-copy`,
+            slugTouched: true,
+            sku: "",
+            barcode: "",
+            price: defaultVariant ? String(defaultVariant.price) : base.price,
+            compareAtPrice:
+              defaultVariant?.compareAtPrice !== undefined
+                ? String(defaultVariant.compareAtPrice)
+                : base.compareAtPrice,
+            publishStatus: "draft",
+            relatedProductIds: base.relatedProductIds.filter(
+              id => id !== record.id
+            ),
+            upSellProductIds: base.upSellProductIds.filter(
+              id => id !== record.id
+            ),
+            crossSellProductIds: base.crossSellProductIds.filter(
+              id => id !== record.id
+            ),
+          };
+          setProduct(null);
+          setVariants([]);
+          initialFormRef.current = JSON.stringify(nextForm);
+          setForm(nextForm);
         } else {
           setProduct(null);
           setVariants([]);
+          initialFormRef.current = JSON.stringify(emptyForm());
           setForm(emptyForm());
         }
         if (!cancelled) setError(null);
@@ -630,7 +689,7 @@ export default function ProductEditor({
     return () => {
       cancelled = true;
     };
-  }, [orgId, productId, reloadProduct, reloadTick]);
+  }, [orgId, productId, duplicateFromId, reloadProduct, reloadTick, applyProduct, t]);
 
   const permalinkSlug = form.slugTouched
     ? slugifyName(form.slug)
@@ -786,6 +845,10 @@ export default function ProductEditor({
 
   const duplicate = async () => {
     if (!product) return;
+    if (onDuplicate) {
+      onDuplicate(product.id);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -800,7 +863,15 @@ export default function ProductEditor({
 
   const closeProduct = async () => {
     if (!product) return;
-    if (!window.confirm(t("mer.productEditor.closeConfirm"))) return;
+    if (onDelete) {
+      onDelete(product.id);
+      return;
+    }
+    setConfirmClose(true);
+  };
+
+  const confirmCloseProduct = async () => {
+    if (!product) return;
     setBusy(true);
     try {
       await deleteProduct(orgId, product.id);
@@ -854,18 +925,29 @@ export default function ProductEditor({
 
   const isNewProduct = !product;
   const simplePrice = variants.length <= 1;
+  const isDirty = JSON.stringify(form) !== initialFormRef.current;
+  const requestExit = () => {
+    if (isDirty) {
+      setConfirmLeave(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      onExit();
+    }
+  };
 
   return (
     <div>
       <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
-        <Button color="light" size="sm" onClick={onExit}>
+        <Button color="light" size="sm" onClick={requestExit}>
           <i className="ri-arrow-left-line me-1" />
           {t("mer.productEditor.backToList")}
         </Button>
         <h4 className="mb-0 flex-grow-1">
-          {isNewProduct
-            ? t("mer.productEditor.createTitle")
-            : t("mer.productEditor.editTitle", { v1: form.name })}
+          {duplicateFromId && isNewProduct
+            ? t("mer.catalog.duplicateTitle", { v1: form.name })
+            : isNewProduct
+              ? t("mer.productEditor.createTitle")
+              : t("mer.productEditor.editTitle", { v1: form.name })}
         </h4>
         {product && (
           <Badge color={product.status === "active" ? "success" : "dark"}>
@@ -893,6 +975,24 @@ export default function ProductEditor({
         </WriteButton>
       </div>
       <OrgSiteHeader orgId={orgId} />
+      {duplicateFromId && isNewProduct && (
+        <Alert color="info" className="py-2 fs-13">
+          {t("mer.catalog.duplicateNotice")}
+        </Alert>
+      )}
+      {confirmLeave && (
+        <Alert color="warning" className="py-2">
+          <p className="mb-2 fs-13">{t("mer.catalog.unsavedLeaveConfirm")}</p>
+          <div className="d-flex gap-2">
+            <Button size="sm" color="light" onClick={() => setConfirmLeave(false)}>
+              {t("mer.catalog.stayOnPage")}
+            </Button>
+            <Button size="sm" color="warning" onClick={onExit}>
+              {t("mer.catalog.leaveWithoutSaving")}
+            </Button>
+          </div>
+        </Alert>
+      )}
       {product && (
         <RelatedActions
           actions={[
@@ -913,7 +1013,7 @@ export default function ProductEditor({
             },
             {
               label: t("mer.catalog.reviews"),
-              href: `/modules/catalog/products?tab=reviews&product=${product.id}`,
+              href: `/modules/catalog/products/${product.id}`,
               icon: "ri-star-line",
             },
             ...(form.publishStatus === "published" && permalinkSlug
@@ -1734,6 +1834,16 @@ export default function ProductEditor({
         </Col>
       </Row>
 
+      <DeleteConfirmModal
+        nested
+        entityId={product?.id}
+        isOpen={confirmClose}
+        title={t("mer.productEditor.closeProduct")}
+        message={t("mer.productEditor.closeConfirm")}
+        confirmLabel={t("mer.productEditor.closeProduct")}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={confirmCloseProduct}
+      />
       <MediaPicker
         isOpen={mediaTarget !== null}
         onClose={() => setMediaTarget(null)}
@@ -1777,6 +1887,8 @@ function VariationsPanel({
     >
   >({});
   const [mediaVariantId, setMediaVariantId] = useState<string | null>(null);
+  const [deletingVariant, setDeletingVariant] =
+    useState<ProductVariant | null>(null);
   const [newVariant, setNewVariant] = useState({
     sku: "",
     price: "",
@@ -2091,22 +2203,7 @@ function VariationsPanel({
                         color="danger"
                         outline
                         disabled={busy || variant.status !== "active"}
-                        onClick={async () => {
-                          if (!product) return;
-                          if (
-                            !window.confirm(
-                              t("mer.productEditor.closeVariationConfirm")
-                            )
-                          ) {
-                            return;
-                          }
-                          try {
-                            await deleteVariant(orgId, product.id, variant.id);
-                            await onChanged();
-                          } catch (e) {
-                            onError(errText(e));
-                          }
-                        }}
+                        onClick={() => setDeletingVariant(variant)}
                       >
                         <i className="ri-delete-bin-line" />
                       </Button>
@@ -2197,6 +2294,26 @@ function VariationsPanel({
         </Col>
       </Row>
 
+      <DeleteConfirmModal
+        nested
+        entityId={deletingVariant?.id}
+        isOpen={deletingVariant !== null}
+        title={t("mer.catalog.closeVariant")}
+        message={
+          deletingVariant
+            ? t("mer.catalog.closeVariantMessage", {
+                v1: deletingVariant.sku,
+              })
+            : t("mer.productEditor.closeVariationConfirm")
+        }
+        confirmLabel={t("mer.catalog.closeVariant2")}
+        onClose={() => setDeletingVariant(null)}
+        onConfirm={async () => {
+          if (!product || !deletingVariant) return;
+          await deleteVariant(orgId, product.id, deletingVariant.id);
+          await onChanged();
+        }}
+      />
       <MediaPicker
         isOpen={mediaVariantId !== null}
         onClose={() => setMediaVariantId(null)}

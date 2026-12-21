@@ -14,14 +14,11 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import ReactApexChart from "react-apexcharts";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import type { PageResult } from "@/lib/mer/api";
@@ -290,8 +287,8 @@ function SelectField(
   );
 }
 
-/** Velzon form modal shell; the caller owns fields + live validation. */
-function LiveModal({
+/** Velzon form page shell; the caller owns fields + live validation. */
+function LiveFormPage({
   t,
   isOpen,
   title,
@@ -300,7 +297,7 @@ function LiveModal({
   canSubmit,
   onClose,
   onSubmit,
-  size = "lg",
+  size: _size = "lg",
   children,
 }: {
   t: TFunction;
@@ -315,33 +312,26 @@ function LiveModal({
   children: React.ReactNode;
 }) {
   return (
-    <Modal
-      isOpen={isOpen}
-      toggle={busy ? undefined : onClose}
-      centered
-      size={size}
-    >
-      <ModalHeader toggle={busy ? undefined : onClose}>{title}</ModalHeader>
-      <Form
+    <EntityPage isOpen={isOpen} title={<>{title}</>} mode="action" onClose={onClose}>
+<Form
         noValidate
         onSubmit={e => {
           e.preventDefault();
           if (canSubmit && !busy) onSubmit();
         }}
       >
-        <ModalBody>
           <Row>{children}</Row>
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={onClose} disabled={busy}>
+
+      <div className="d-flex gap-2 justify-content-end mt-4 pt-3 border-top flex-wrap">          <Button color="light" onClick={onClose} disabled={busy}>
             {t("mer.omnichannel.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy || !canSubmit}>
             {busy ? <Spinner size="sm" /> : submitLabel}
           </Button>
-        </ModalFooter>
-      </Form>
-    </Modal>
+
+      </div>
+    </Form>
+    </EntityPage>
   );
 }
 
@@ -1148,7 +1138,7 @@ function OrdersSection() {
         ]}
       />
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={importOpen}
         title={t("mer.omnichannel.importChannelOrder2")}
@@ -1332,9 +1322,9 @@ function OrdersSection() {
             );
           })}
         </Col>
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={feeOpen}
         title={t("mer.omnichannel.importMarketplaceFeeStatement")}
@@ -1454,7 +1444,7 @@ function OrdersSection() {
             );
           })}
         </Col>
-      </LiveModal>
+      </LiveFormPage>
     </React.Fragment>
   );
 }
@@ -1807,7 +1797,7 @@ function PreOrdersSection() {
         </Card>
       )}
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={createOpen}
         title={t("mer.omnichannel.newPreOrder")}
@@ -1903,9 +1893,9 @@ function PreOrdersSection() {
           value={warehouse}
           onChange={setWarehouse}
         />
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={!!pickupFor}
         title={t("mer.omnichannel.confirmPickup")}
@@ -1934,7 +1924,7 @@ function PreOrdersSection() {
           showError={pickupCode !== ""}
           help={t("mer.omnichannel.enterTheCodeTheCustomerReceivedWhen")}
         />
-      </LiveModal>
+      </LiveFormPage>
 
       <DeleteConfirmModal
         isOpen={!!cancelling}
@@ -2448,7 +2438,7 @@ function ChannelsSection() {
         </React.Fragment>
       )}
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={formOpen}
         title={
@@ -2536,9 +2526,9 @@ function ChannelsSection() {
             </FormGroup>
           </Col>
         )}
-      </LiveModal>
+      </LiveFormPage>
 
-      <LiveModal
+      <LiveFormPage
         t={t}
         isOpen={priceOpen}
         title={t("mer.omnichannel.setChannelPrice")}
@@ -2566,7 +2556,7 @@ function ChannelsSection() {
           showError={priceSubmitted}
           help={priceValue ? fmtVnd(Number(priceValue)) : undefined}
         />
-      </LiveModal>
+      </LiveFormPage>
     </React.Fragment>
   );
 }

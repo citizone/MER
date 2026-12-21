@@ -51,6 +51,9 @@ export interface CrudDataTableProps<T> {
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   onAdd?: () => void;
+  /** Entity-page URL for add (…/new); renders the add button as a link
+   *  so it is a real navigation (middle-click / copy link work). */
+  addHref?: string;
   addLabel?: string;
   /** Extra toolbar controls (filters) rendered before the add button. */
   toolbar?: React.ReactNode;
@@ -81,6 +84,7 @@ export function CrudDataTable<T>({
   onSearchChange,
   searchPlaceholder,
   onAdd,
+  addHref,
   addLabel,
   toolbar,
   emptyTitle,
@@ -117,8 +121,13 @@ export function CrudDataTable<T>({
             </div>
           )}
           {toolbar}
-          {onAdd && (
-            <WriteButton color="primary" onClick={onAdd} className="text-nowrap flex-shrink-0">
+          {(onAdd || addHref) && (
+            <WriteButton
+              color="primary"
+              onClick={onAdd}
+              {...(addHref ? { tag: "a", href: addHref } : {})}
+              className="text-nowrap flex-shrink-0"
+            >
               <i className="ri-add-line align-bottom me-1"></i>
               {addLabel ?? t("mer.common.addNew")}
             </WriteButton>
@@ -160,12 +169,13 @@ export function CrudDataTable<T>({
                     {emptyHint && (
                       <div className="text-muted fs-13 mt-1">{emptyHint}</div>
                     )}
-                    {onAdd && (
+                    {(onAdd || addHref) && (
                       <WriteButton
                         color="primary"
                         size="sm"
                         className="mt-3"
                         onClick={onAdd}
+                        {...(addHref ? { tag: "a", href: addHref } : {})}
                       >
                         <i className="ri-add-line align-bottom me-1"></i>
                         {addLabel ?? t("mer.common.addNew")}
@@ -250,7 +260,9 @@ export function CrudDataTable<T>({
 }
 
 // ── Row actions dropdown (Velzon btn-soft-secondary + ri-more-2-fill) ──────
-// One shared popup standard for every admin table (user report
+// Navigation menu only (no-popup standard 2026-12-21): each item opens an
+// entity page — pass `href` (…/<id>/edit etc.) for a real link, or onClick
+// for in-place page state. One shared menu standard (user report
 // 2026-12-13: the menu was clipped inside the table, "Xem c...").
 // The menu is portalled to <body> with fixed positioning, so the
 // .table-responsive overflow and the sticky actions column can never
@@ -269,7 +281,9 @@ export interface CrudRowAction {
   hidden?: boolean;
   /** Force a divider above this item (danger items get one anyway). */
   divider?: boolean;
-  onClick: () => void;
+  /** Entity-page URL; renders the item as a real link. */
+  href?: string;
+  onClick?: () => void;
 }
 
 export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
@@ -315,6 +329,9 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
                 className={
                   action.color ? `text-${action.color}` : undefined
                 }
+                {...(action.href && !action.disabled
+                  ? { tag: "a", href: action.href }
+                  : {})}
                 onClick={action.onClick}
               >
                 {action.icon && (

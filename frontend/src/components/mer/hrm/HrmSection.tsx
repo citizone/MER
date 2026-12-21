@@ -12,13 +12,10 @@ import {
   FormGroup,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import BreadCrumb from "@/components/Common/BreadCrumb";
@@ -216,8 +213,8 @@ const positionOptions = (ref: ReferenceData, t: T) => [
   ...ref.positions.map(p => ({ value: p.id, label: p.title })),
 ];
 
-// ── Generic detail popup ───────────────────────────────────────────────────
-function DetailModal({
+// ── Generic detail page ───────────────────────────────────────────────────
+function DetailPage({
   title,
   rows,
   onClose,
@@ -228,9 +225,12 @@ function DetailModal({
 }) {
   const { t } = useTranslation();
   return (
-    <Modal isOpen={title !== null} toggle={onClose} centered>
-      <ModalHeader toggle={onClose}>{title}</ModalHeader>
-      <ModalBody>
+    <EntityPage isOpen={title !== null} title={<>{title}</>} mode="view" onClose={onClose} footer={<>
+        <Button color="light" onClick={onClose}>
+          {t("mer.hrm.close")}
+        </Button>
+
+    </>}>
         <dl className="row mb-0">
           {rows.map(([label, value]) => (
             <React.Fragment key={label}>
@@ -239,13 +239,8 @@ function DetailModal({
             </React.Fragment>
           ))}
         </dl>
-      </ModalBody>
-      <ModalFooter>
-        <Button color="light" onClick={onClose}>
-          {t("mer.hrm.close")}
-        </Button>
-      </ModalFooter>
-    </Modal>
+
+    </EntityPage>
   );
 }
 
@@ -254,11 +249,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^(0|\+84)[0-9]{9}$/;
 
 /**
- * Employee create/edit popup with validate-as-you-type: letters are
+ * Employee create/edit page with validate-as-you-type: letters are
  * stripped from the phone field the moment they are typed, and
  * email/phone errors appear inline before saving.
  */
-function EmployeeFormModal({
+function EmployeeFormPage({
   isOpen,
   editing,
   refData,
@@ -366,19 +361,10 @@ function EmployeeFormModal({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      toggle={busy ? undefined : onClose}
-      centered
-      size="lg"
-    >
-      <ModalHeader toggle={busy ? undefined : onClose}>
-        {editing
+    <EntityPage isOpen={isOpen} title={<>{editing
           ? t("mer.hrm.editEmployee")
-          : t("mer.hrm.addEmployee")}
-      </ModalHeader>
-      <Form onSubmit={handleSubmit} noValidate>
-        <ModalBody>
+          : t("mer.hrm.addEmployee")}</>} mode={editing ? "edit" : "new"} entityId={editing?.id} onClose={onClose}>
+<Form onSubmit={handleSubmit} noValidate>
           {serverError && (
             <Alert color="danger" className="py-2">
               {serverError}
@@ -518,17 +504,17 @@ function EmployeeFormModal({
               </Col>
             )}
           </Row>
-        </ModalBody>
-        <ModalFooter>
-          <Button color="light" onClick={onClose} disabled={busy}>
+
+      <div className="d-flex gap-2 justify-content-end mt-4 pt-3 border-top flex-wrap">          <Button color="light" onClick={onClose} disabled={busy}>
             {t("mer.hrm.cancel")}
           </Button>
           <Button color="primary" type="submit" disabled={busy}>
             {busy ? <Spinner size="sm" /> : t("mer.hrm.save")}
           </Button>
-        </ModalFooter>
-      </Form>
-    </Modal>
+
+      </div>
+    </Form>
+    </EntityPage>
   );
 }
 
@@ -736,7 +722,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           },
         ]}
       />
-      <EmployeeFormModal
+      <EmployeeFormPage
         isOpen={formOpen}
         editing={editing}
         refData={refData}
@@ -753,7 +739,7 @@ const EmployeesView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? detail.fullName : null}
         onClose={() => setDetail(null)}
         rows={
@@ -1026,7 +1012,7 @@ const ContractsView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? refData.employeeName(detail.employeeId) : null}
         onClose={() => setDetail(null)}
         rows={
@@ -1532,7 +1518,7 @@ const LeaveView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? refData.employeeName(detail.employeeId) : null}
         onClose={() => setDetail(null)}
         rows={
@@ -1836,7 +1822,7 @@ const PayrollView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={
           payslipDetail ? refData.employeeName(payslipDetail.employeeId) : null
         }
@@ -2669,7 +2655,7 @@ const CandidatesView = ({ refData }: { refData: ReferenceData }) => {
           void load();
         }}
       />
-      <DetailModal
+      <DetailPage
         title={detail ? detail.fullName : null}
         onClose={() => setDetail(null)}
         rows={

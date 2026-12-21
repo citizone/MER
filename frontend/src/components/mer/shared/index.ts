@@ -1,5 +1,8 @@
 // WS-D shared CRUD components (Velzon template_admin patterns).
 // Import from "@/components/mer/shared/<File>" or this barrel.
+// No-popup standard (2026-12-21): add/view/edit/delete/action are
+// EntityPages; CrudFormModal/DeleteConfirmModal/MediaPicker/
+// CatalogPicker keep their names/props but render pages, not modals.
 export {
   CrudDataTable,
   CrudRowActions,
@@ -11,16 +14,35 @@ export {
 } from "./CrudDataTable";
 export {
   CrudFormModal,
+  CrudFormPage,
   type CrudField,
   type CrudFieldType,
   type CrudFormModalProps,
+  type CrudFormPageProps,
   type CrudFormValues,
 } from "./CrudFormModal";
 export {
   DeleteConfirmModal,
+  DeleteConfirmPage,
   type DeleteConfirmModalProps,
+  type DeleteConfirmPageProps,
 } from "./DeleteConfirmModal";
 export { CrudToastContainer, notifyError, notifySuccess } from "./CrudToast";
+export {
+  EntityPage,
+  entityPathFor,
+  parseEntitySegments,
+  readEntityIntent,
+  type EntityPageIntent,
+  type EntityPageMode,
+  type EntityPageProps,
+} from "./EntityPage";
+export { default as MediaPicker, type MediaPickerProps } from "./MediaPicker";
+export {
+  default as CatalogPicker,
+  type CatalogPickerMode,
+  type CatalogPickerProps,
+} from "./CatalogPicker";
 export {
   KeyValueFieldsEditor,
   ReadableValue,

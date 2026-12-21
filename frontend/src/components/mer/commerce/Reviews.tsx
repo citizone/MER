@@ -8,13 +8,11 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
-import { ErrorNotice, SuccessNotice, errText } from "@/components/mer/shared";
+import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
 import {
   CrudDataTable,
   type CrudColumn,
@@ -358,18 +356,16 @@ export function ReviewsListScreen() {
         }}
       />
 
-      <Modal
-        isOpen={detail !== null && !replyOpen}
-        toggle={() => setDetail(null)}
-        centered
-        size="lg"
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.commerce.reviews.detailTitle")}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null && !replyOpen} title={<>{t("mer.commerce.reviews.detailTitle")}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)}>
           {detail && (
             <React.Fragment>
+              <RelatedActions
+                actions={[
+                  { label: t("mer.platform.openCatalog"), href: "/modules/catalog/products", icon: "ri-archive-line" },
+                  { label: t("mer.shared.crmCustomers"), href: "/modules/customer-crm/customers", icon: "ri-user-line" },
+                  { label: t("mer.shared.orders"), href: "/modules/commerce-orders/orders", icon: "ri-shopping-bag-line" },
+                ]}
+              />
               <Row className="g-3 mb-3">
                 <Col md={4}>
                   <div className="text-muted fs-13">
@@ -462,8 +458,8 @@ export function ReviewsListScreen() {
               </div>
             </React.Fragment>
           )}
-        </ModalBody>
-      </Modal>
+
+      </EntityPage>
 
       <CrudFormModal
         isOpen={replyOpen}

@@ -7,10 +7,6 @@ import {
   Col,
   Input,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Spinner,
 } from "reactstrap";
@@ -24,9 +20,11 @@ import {
 } from "@/lib/mer/platform";
 import { matchesSearch } from "@/lib/mer/text";
 import { errText, useOrgId } from "@/components/mer/shared";
+import { EntityPage } from "./EntityPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Media picker ("Add media") for the product/blog editors: browse the
+// Media picker ("Add media") for the product/blog editors, as a nested
+// EntityPage (no popup): browse the
 // real MER Platform image library (accent-insensitive search), upload
 // a new image into it, or paste an image URL. Selection returns
 // absolute URLs the storefront can serve.
@@ -174,9 +172,27 @@ export default function MediaPicker({
   };
 
   return (
-    <Modal isOpen={isOpen} toggle={onClose} size="lg" scrollable>
-      <ModalHeader toggle={onClose}>{t("mer.mediaPicker.title")}</ModalHeader>
-      <ModalBody>
+    <EntityPage
+      isOpen={isOpen}
+      title={t("mer.mediaPicker.title")}
+      mode="action"
+      nested
+      onClose={onClose}
+      footer={
+        <React.Fragment>
+          <Button color="light" onClick={onClose}>
+            {t("mer.mediaPicker.cancel")}
+          </Button>
+          <Button
+            color="primary"
+            disabled={picked.length === 0 && urlInput.trim() === ""}
+            onClick={confirm}
+          >
+            {t("mer.mediaPicker.useSelected", { v1: picked.length })}
+          </Button>
+        </React.Fragment>
+      }
+    >
         {error && (
           <Alert color="danger" className="py-2">
             {error}
@@ -263,19 +279,6 @@ export default function MediaPicker({
             })}
           </Row>
         )}
-      </ModalBody>
-      <ModalFooter>
-        <Button color="light" onClick={onClose}>
-          {t("mer.mediaPicker.cancel")}
-        </Button>
-        <Button
-          color="primary"
-          disabled={picked.length === 0 && urlInput.trim() === ""}
-          onClick={confirm}
-        >
-          {t("mer.mediaPicker.useSelected", { v1: picked.length })}
-        </Button>
-      </ModalFooter>
-    </Modal>
+    </EntityPage>
   );
 }

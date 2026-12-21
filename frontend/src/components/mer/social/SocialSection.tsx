@@ -47,7 +47,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 import {
   BarChartCard,
-  DetailModal,
+  DetailPage,
   FieldList,
   KpiRow,
   lastDaysSeries,
@@ -386,7 +386,7 @@ function ConversationsSection() {
           },
         ]}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={
           detail?.conversation.customerName ||
@@ -505,7 +505,7 @@ function ConversationsSection() {
             )}
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
       <CrudFormModal
         isOpen={assignOpen}
         title={t("mer.social.assignConversation")}
@@ -1200,7 +1200,7 @@ function LiveSessionsSection() {
           }
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.title ?? ""}
         onClose={() => setDetail(null)}
@@ -1254,7 +1254,7 @@ function LiveSessionsSection() {
             )}
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
       <CrudFormModal
         isOpen={ruleOpen}
         title={t("mer.social.addCommentRule")}
@@ -1717,7 +1717,7 @@ function ChatbotFlowsSection() {
           }
         }}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.name ?? ""}
         onClose={() => setDetail(null)}
@@ -1781,7 +1781,7 @@ function ChatbotFlowsSection() {
             )}
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </Shell>
   );
 }
@@ -2050,7 +2050,7 @@ function DraftOrdersSection() {
           },
         ]}
       />
-      <DetailModal
+      <DetailPage
         isOpen={!!detail}
         title={detail?.number ?? ""}
         onClose={() => setDetail(null)}
@@ -2091,7 +2091,7 @@ function DraftOrdersSection() {
             </Table>
           </React.Fragment>
         )}
-      </DetailModal>
+      </DetailPage>
     </Shell>
   );
 }

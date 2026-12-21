@@ -11,6 +11,7 @@ import {
   listVariants,
 } from "@/lib/mer/catalog";
 import { matchesSearch } from "@/lib/mer/text";
+import { EntityPage } from "./EntityPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Catalog picker (Platform P0): pick real catalog records in admin —
@@ -19,7 +20,9 @@ import { matchesSearch } from "@/lib/mer/text";
 // ids. Search goes to the catalog API (accent-insensitive server
 // side); taxonomy lists are filtered locally with matchesSearch.
 // Selected refs render as removable chips; the server re-validates
-// every ref against the tenant catalog on save.
+// every ref against the tenant catalog on save. No-popup standard
+// (2026-12-21): picking happens on a nested EntityPage with the search
+// box + full result list, not an inline dropdown overlay.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type CatalogPickerMode = "product" | "category" | "brand" | "variant";
@@ -183,113 +186,143 @@ export default function CatalogPicker({
     }
   };
 
+  const placeholderText =
+    placeholder ??
+    (mode === "product"
+      ? t("mer.shared.catalogPicker.searchProduct")
+      : mode === "variant"
+        ? t("mer.shared.catalogPicker.searchVariant")
+        : mode === "category"
+          ? t("mer.shared.catalogPicker.searchCategory")
+          : t("mer.shared.catalogPicker.searchBrand"));
+
+  const chips = value.length > 0 && (
+    <div className="d-flex flex-wrap gap-1 mb-2">
+      {value.map(ref => (
+        <Badge
+          key={ref}
+          color="primary"
+          pill
+          className="d-inline-flex align-items-center gap-1"
+        >
+          {labels[ref] ?? ref}
+          {!disabled && (
+            <Button
+              close
+              className="btn-close-white ms-1"
+              style={{ fontSize: "0.55rem" }}
+              aria-label={t("mer.shared.catalogPicker.remove")}
+              onClick={() =>
+                onChange(
+                  value.filter(entry => entry !== ref),
+                  labels
+                )
+              }
+            />
+          )}
+        </Badge>
+      ))}
+    </div>
+  );
+
+  const openPicker = () => {
+    setOpen(true);
+    if (options.length === 0) void search(query.trim());
+  };
+
   return (
     <div>
-      {value.length > 0 && (
-        <div className="d-flex flex-wrap gap-1 mb-2">
-          {value.map(ref => (
-            <Badge
-              key={ref}
-              color="primary"
-              pill
-              className="d-inline-flex align-items-center gap-1"
-            >
-              {labels[ref] ?? ref}
-              {!disabled && (
-                <Button
-                  close
-                  className="btn-close-white ms-1"
-                  style={{ fontSize: "0.55rem" }}
-                  aria-label={t("mer.shared.catalogPicker.remove")}
-                  onClick={() =>
-                    onChange(
-                      value.filter(entry => entry !== ref),
-                      labels
-                    )
-                  }
-                />
-              )}
-            </Badge>
-          ))}
-        </div>
-      )}
-      <div className="position-relative">
-        <Input
-          value={query}
-          disabled={disabled}
-          placeholder={
-            placeholder ??
-            (mode === "product"
-              ? t("mer.shared.catalogPicker.searchProduct")
-              : mode === "variant"
-                ? t("mer.shared.catalogPicker.searchVariant")
-                : mode === "category"
-                  ? t("mer.shared.catalogPicker.searchCategory")
-                  : t("mer.shared.catalogPicker.searchBrand"))
-          }
-          onChange={e => onQuery(e.target.value)}
-          onFocus={() => {
-            setOpen(true);
-            if (options.length === 0) void search(query.trim());
-          }}
-          onBlur={() => setTimeout(() => setOpen(false), 200)}
-        />
-        {open && (
-          <div
-            className="position-absolute w-100 bg-white border rounded shadow-sm mt-1"
-            style={{ zIndex: 1050, maxHeight: 260, overflowY: "auto" }}
-          >
-            {loading ? (
-              <div className="p-3 text-center">
-                <Spinner size="sm" />
-              </div>
-            ) : error ? (
-              <div className="p-3 text-danger small">{error}</div>
-            ) : options.length === 0 ? (
-              <div className="p-3 text-muted small">
-                {t("mer.shared.catalogPicker.empty")}
-              </div>
-            ) : (
-              options.map(opt => {
-                const selected = value.includes(opt.ref);
-                return (
-                  <button
-                    key={opt.ref}
-                    type="button"
-                    className={`d-flex w-100 align-items-center gap-2 border-0 px-3 py-2 text-start ${
-                      selected ? "bg-light" : "bg-white"
-                    }`}
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => toggle(opt)}
-                  >
-                    <i
-                      className={
-                        selected
-                          ? "ri-checkbox-circle-fill text-success"
-                          : "ri-checkbox-blank-circle-line text-muted"
-                      }
-                    />
-                    <span className="flex-grow-1">
-                      <span className="d-block">{opt.label}</span>
-                      {opt.hint && (
-                        <span className="d-block text-muted small">
-                          {opt.hint}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        )}
-      </div>
+      {chips}
+      <Button
+        type="button"
+        color="light"
+        className="w-100 text-start d-flex align-items-center gap-2"
+        disabled={disabled}
+        onClick={openPicker}
+      >
+        <i className="ri-search-line text-muted"></i>
+        <span className="text-muted text-truncate">{placeholderText}</span>
+      </Button>
       <div className="form-text">
         {t("mer.shared.catalogPicker.selectedCount", {
           count: value.length,
           max: multiple ? max : 1,
         })}
       </div>
+      <EntityPage
+        isOpen={open}
+        title={placeholderText}
+        mode="action"
+        nested
+        onClose={() => setOpen(false)}
+        footer={
+          <Button color="primary" onClick={() => setOpen(false)}>
+            {t("mer.common.back")}
+          </Button>
+        }
+      >
+        {chips}
+        <Input
+          value={query}
+          disabled={disabled}
+          autoFocus
+          placeholder={placeholderText}
+          onChange={e => onQuery(e.target.value)}
+        />
+        <div className="form-text mb-3">
+          {t("mer.shared.catalogPicker.selectedCount", {
+            count: value.length,
+            max: multiple ? max : 1,
+          })}
+        </div>
+        {loading ? (
+          <div className="p-3 text-center">
+            <Spinner size="sm" />
+          </div>
+        ) : error ? (
+          <div className="p-3 text-danger small">{error}</div>
+        ) : options.length === 0 ? (
+          <div className="p-3 text-muted small">
+            {t("mer.shared.catalogPicker.empty")}
+          </div>
+        ) : (
+          <div className="list-group">
+            {options.map(opt => {
+              const selected = value.includes(opt.ref);
+              return (
+                <button
+                  key={opt.ref}
+                  type="button"
+                  className={`list-group-item list-group-item-action d-flex align-items-center gap-2 ${
+                    selected ? "active" : ""
+                  }`}
+                  onClick={() => toggle(opt)}
+                >
+                  <i
+                    className={
+                      selected
+                        ? "ri-checkbox-circle-fill"
+                        : "ri-checkbox-blank-circle-line text-muted"
+                    }
+                  />
+                  <span className="flex-grow-1">
+                    <span className="d-block">{opt.label}</span>
+                    {opt.hint && (
+                      <span
+                        className={`d-block small ${
+                          selected ? "" : "text-muted"
+                        }`}
+                      >
+                        {opt.hint}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </EntityPage>
     </div>
   );
 }

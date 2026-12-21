@@ -15,6 +15,7 @@ import {
   Table,
 } from "reactstrap";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
 import {
   PUBLISHABLE_FIELDS,
   approveProfile,
@@ -543,6 +544,7 @@ const ProfilesView = () => {
   const [cpTitle, setCpTitle] = useState("");
   const [cpShort, setCpShort] = useState("");
   const [versions, setVersions] = useState<ProfileVersion[]>([]);
+  const [rejecting, setRejecting] = useState<ProductProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -757,10 +759,7 @@ const ProfilesView = () => {
                             size="sm"
                             color="danger"
                             className="me-1"
-                            onClick={() => {
-                              const reason = window.prompt(t("mer.pim.rejectionReason")) ?? "";
-                              if (reason) void act(() => rejectProfile(orgId, p.id, reason), t("mer.pim.profileRejected"));
-                            }}
+                            onClick={() => setRejecting(p)}
                           >
                             
                             {t("mer.pim.reject")}
@@ -788,6 +787,20 @@ const ProfilesView = () => {
             </Table>
           )}
           <Pager page={page} onChange={setPageNo} />
+      <CrudFormModal
+        isOpen={rejecting !== null}
+        title={t("mer.pim.reject")}
+        mode="action"
+        entityId={rejecting?.id}
+        fields={[{ name: "reason", label: t("mer.pim.rejectionReason"), type: "textarea", required: true }]}
+        initialValues={{ reason: "" }}
+        submitLabel={t("mer.pim.reject")}
+        onClose={() => setRejecting(null)}
+        onSubmit={async values => {
+          if (!rejecting) return;
+          await act(() => rejectProfile(orgId, rejecting.id, String(values.reason)), t("mer.pim.profileRejected"));
+        }}
+      />
         </CardBody>
       </Card>
 

@@ -6,13 +6,11 @@ import {
   CardBody,
   Col,
   Input,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Row,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
-import { ErrorNotice, SuccessNotice, errText } from "@/components/mer/shared";
+import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -547,17 +545,20 @@ export function TransactionsListScreen() {
         onRowClick={row => setDetail(row)}
       />
 
-      <Modal
-        isOpen={detail !== null && action === null}
-        toggle={() => setDetail(null)}
-        centered
-      >
-        <ModalHeader toggle={() => setDetail(null)}>
-          {t("mer.commerce.txn.detailTitle")}
-          {detail ? ` — ${detail.orderCode}` : ""}
-        </ModalHeader>
-        <ModalBody>
+      <EntityPage isOpen={detail !== null && action === null} title={<>{t("mer.commerce.txn.detailTitle")}
+          {detail ? ` — ${detail.orderCode}` : ""}</>} mode="view" entityId={detail?.id} onClose={() => setDetail(null)}>
           {detail && (
+            <React.Fragment>
+              <RelatedActions
+                actions={[
+                  {
+                    label: t("mer.shared.orders"),
+                    href: `/modules/commerce-orders/orders?q=${encodeURIComponent(detail.orderCode)}`,
+                    icon: "ri-shopping-bag-line",
+                  },
+                  { label: t("mer.shared.finance"), href: "/modules/finance-receivables/receivables", icon: "ri-money-dollar-circle-line" },
+                ]}
+              />
             <Row className="g-3">
               <Col md={6}>
                 <div className="text-muted fs-13">
@@ -635,9 +636,9 @@ export function TransactionsListScreen() {
                 </Col>
               )}
             </Row>
+            </React.Fragment>
           )}
-        </ModalBody>
-      </Modal>
+      </EntityPage>
 
       <CrudFormModal
         isOpen={action !== null}

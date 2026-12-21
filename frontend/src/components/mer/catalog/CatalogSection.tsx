@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { fieldLabel } from "@/lib/mer/systemLabels";
 import type { TFunction } from "i18next";
@@ -52,9 +53,7 @@ import {
   buildQuote,
   catalogOrgId,
   convertQuantity,
-  deleteProduct,
   deleteVariant,
-  duplicateProduct,
   createSkuRule,
   createVariant,
   getComboAvailability,
@@ -76,6 +75,8 @@ import {
   type SkuGenerationRule,
 } from "@/lib/mer/catalog";
 import ProductEditor from "./ProductEditor";
+import ProductDetailPage, { PRODUCT_LIST_PATH } from "./ProductDetailPage";
+import { parseEntitySegments } from "@/components/mer/shared/EntityPage";
 import ReviewsModeration from "./ReviewsModeration";
 import OptionsTaxonomyManager from "./OptionsTaxonomyManager";
 
@@ -134,7 +135,21 @@ const ProductsView = ({
   initialTaxonomyKind?: CatalogTaxonomySection;
 }) => {
   const { t } = useTranslation();
+  const router = useRouter();
+  const pathname = usePathname() ?? PRODUCT_LIST_PATH;
   const orgId = useOrgId(catalogOrgId);
+  // No-popup product routes: the [...entity] route renders this same
+  // section; the entity action lives in the pathname, not ?product=.
+  const entity =
+    !initialTaxonomyKind && pathname.startsWith(`${PRODUCT_LIST_PATH}/`)
+      ? parseEntitySegments(
+          pathname.slice(PRODUCT_LIST_PATH.length + 1).split("/").filter(Boolean)
+        )
+      : null;
+  const goProduct = useCallback(
+    (path: string) => router.push(path),
+    [router]
+  );
   // CATALOG-FIX-2012 deep-link: filters/editor/tab live in searchParams
   // so taxonomy rows, orders, inbox and SEO can link straight here.
   const [q, setQ] = useState(() => urlParam("q"));
@@ -163,9 +178,7 @@ const ProductsView = ({
   );
   // STOREFRONT-01: full-page editor (product id, "new", or closed)
   // and the products / reviews / options-taxonomy tabs.
-  const [editorProductId, setEditorProductId] = useState<string | null>(
-    () => urlParam("product") || null
-  );
+  const [legacyProductId] = useState<string>(() => urlParam("product"));
   const [tab, setTab] = useState<"products" | "reviews" | "options">(() =>
     initialTaxonomyKind
       ? "options"
@@ -175,7 +188,6 @@ const ProductsView = ({
           ? "options"
           : "products"
   );
-  const [deleting, setDeleting] = useState<ProductRecord | null>(null);
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(
     null
   );
@@ -260,23 +272,34 @@ const ProductsView = ({
     void loadTaxonomyOptions();
   }, [loadTaxonomyOptions]);
 
-  // Keep the URL shareable/back-button friendly without a navigation.
+  // Legacy ?product=<id|new> deep links move to the entity route.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!legacyProductId || entity) return;
+    router.replace(
+      legacyProductId === "new"
+        ? `${PRODUCT_LIST_PATH}/new`
+        : `${PRODUCT_LIST_PATH}/${encodeURIComponent(legacyProductId)}/edit`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacyProductId]);
+
+  // Keep the URL shareable/back-button friendly without a navigation.
+  // Only on the list route — entity pages own their pathname.
+  useEffect(() => {
+    if (typeof window === "undefined" || entity) return;
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     for (const [key, value] of Object.entries(filters)) {
       if (value) params.set(key, value);
     }
     if (tab !== "products") params.set("tab", tab);
-    if (editorProductId) params.set("product", editorProductId);
     const query = params.toString();
     window.history.replaceState(
       null,
       "",
       `${window.location.pathname}${query ? `?${query}` : ""}`
     );
-  }, [q, filters, tab, editorProductId]);
+  }, [q, filters, tab, entity]);
 
   const setFilter = (key: keyof typeof filters, value: string) => {
     setFilters(current => ({ ...current, [key]: value }));
@@ -317,16 +340,45 @@ const ProductsView = ({
     }
   };
 
-  if (editorProductId !== null) {
+  if (entity) {
+    const backToList = () => goProduct(PRODUCT_LIST_PATH);
+    if (entity.mode === "view" || entity.mode === "delete") {
+      if (!entity.entityId) {
+        return (
+          <Alert color="warning">{t("mer.catalog.productNotFound")}</Alert>
+        );
+      }
+      return (
+        <ProductDetailPage
+          orgId={orgId}
+          productId={entity.entityId}
+          mode={entity.mode}
+          onBack={backToList}
+          onNavigate={goProduct}
+          onDeleted={backToList}
+        />
+      );
+    }
+    if (
+      entity.mode === "action" ||
+      ((entity.mode === "edit" || entity.mode === "duplicate") &&
+        !entity.entityId)
+    ) {
+      return <Alert color="warning">{t("mer.catalog.productNotFound")}</Alert>;
+    }
+    // new / edit / duplicate all open the full-page editor; duplicate
+    // is prefilled as a new product (nothing is created until Save).
     return (
       <ProductEditor
         orgId={orgId}
-        productId={editorProductId === "new" ? null : editorProductId}
-        onExit={() => {
-          setEditorProductId(null);
-          void load();
-        }}
-        onOpenProduct={id => setEditorProductId(id)}
+        productId={entity.mode === "edit" ? (entity.entityId ?? null) : null}
+        duplicateFromId={
+          entity.mode === "duplicate" ? entity.entityId : undefined
+        }
+        onExit={backToList}
+        onOpenProduct={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/edit`)}
+        onDuplicate={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/duplicate`)}
+        onDelete={id => goProduct(`${PRODUCT_LIST_PATH}/${id}/delete`)}
       />
     );
   }
@@ -516,12 +568,12 @@ const ProductsView = ({
           setPageNum(1);
         }}
         searchPlaceholder={t("mer.catalog.searchByNameSku")}
-        onAdd={() => setEditorProductId("new")}
+        onAdd={() => goProduct(`${PRODUCT_LIST_PATH}/new`)}
         addLabel={t("mer.catalog.addProduct")}
         emptyTitle={t("mer.catalog.noProductsYet")}
         emptyHint={t("mer.catalog.addTheFirstProductToTheCatalog")}
         selectedKey={selected?.id ?? null}
-        onRowClick={p => void openProduct(p)}
+        onRowClick={p => goProduct(`${PRODUCT_LIST_PATH}/${p.id}`)}
         columns={[
           {
             key: "sku",
@@ -700,32 +752,36 @@ const ProductsView = ({
               <CrudRowActions
                 actions={[
                   {
-                    label: t("mer.catalog.variantsTools"),
+                    label: t("mer.catalog.viewProduct"),
                     icon: "ri-eye-line",
+                    onClick: () => goProduct(`${PRODUCT_LIST_PATH}/${p.id}`),
+                  },
+                  {
+                    label: t("mer.catalog.variantsTools"),
+                    icon: "ri-tools-line",
                     onClick: () => void openProduct(p),
                   },
                   {
                     label: t("mer.catalog.edit"),
                     icon: "ri-pencil-fill",
                     disabled: p.status !== "active",
-                    onClick: () => setEditorProductId(p.id),
+                    onClick: () =>
+                      goProduct(`${PRODUCT_LIST_PATH}/${p.id}/edit`),
                   },
                   {
                     label: t("mer.productEditor.duplicate"),
                     icon: "ri-file-copy-line",
                     disabled: p.status !== "active" || busy,
                     onClick: () =>
-                      void act(async () => {
-                        const copy = await duplicateProduct(orgId, p.id);
-                        setEditorProductId(copy.id);
-                      }, t("mer.productEditor.duplicated")),
+                      goProduct(`${PRODUCT_LIST_PATH}/${p.id}/duplicate`),
                   },
                   {
                     label: t("mer.catalog.deleteCloseProduct"),
                     icon: "ri-delete-bin-line",
                     color: "danger",
                     disabled: p.status !== "active",
-                    onClick: () => setDeleting(p),
+                    onClick: () =>
+                      goProduct(`${PRODUCT_LIST_PATH}/${p.id}/delete`),
                   },
                 ]}
               />
@@ -1088,28 +1144,10 @@ const ProductsView = ({
           </Col>
         </Row>
       )}
-      <DeleteConfirmModal
-        isOpen={deleting !== null}
-        title={t("mer.catalog.closeProduct")}
-        message={
-          deleting
-            ? t("mer.catalog.closeProductMessage", {
-                v1: deleting.sku,
-                v2: deleting.name,
-              })
-            : ""
-        }
-        confirmLabel={t("mer.catalog.closeProduct2")}
-        onClose={() => setDeleting(null)}
-        onConfirm={async () => {
-          if (!deleting) return;
-          await deleteProduct(orgId, deleting.id);
-          notifySuccess(t("mer.catalog.productClosed"));
-          if (selected?.id === deleting.id) setSelected(null);
-          await load();
-        }}
-      />
       <CrudFormModal
+        nested
+        entityId={editingVariant?.id}
+        mode={editingVariant ? "edit" : "new"}
         isOpen={variantFormOpen}
         title={
           editingVariant
@@ -1172,6 +1210,8 @@ const ProductsView = ({
         }}
       />
       <DeleteConfirmModal
+        nested
+        entityId={deletingVariant?.id}
         isOpen={deletingVariant !== null}
         title={t("mer.catalog.closeVariant")}
         message={

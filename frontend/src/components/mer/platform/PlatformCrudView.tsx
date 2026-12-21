@@ -8,13 +8,10 @@ import {
   Card,
   CardBody,
   Col,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Row,
   Table,
 } from "reactstrap";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { ErrorNotice, errText, fmtTime, numberLocale, useOrgId } from "@/components/mer/shared";
 import {
@@ -108,7 +105,7 @@ export interface PlatformAction {
   /** Path under the module base, e.g. `/sites/${row.id}/publish`. */
   path?: (row: PlatformRow) => string;
   body?: (row: PlatformRow, values: CrudFormValues) => Record<string, unknown>;
-  /** Prompt for these fields before running (modal). */
+  /** Prompt for these fields before running (action page). */
   fields?: PlatformField[];
   confirm?: string;
   success: string;
@@ -469,6 +466,10 @@ export default function PlatformCrudView({
     | null
   >(null);
   const [deleteRow, setDeleteRow] = useState<PlatformRow | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    action: PlatformAction;
+    row: PlatformRow;
+  } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const pageSize = 20;
   const [dynamicOptions, setDynamicOptions] = useState<
@@ -644,10 +645,9 @@ export default function PlatformCrudView({
                 onClick: () => {
                   if (action.fields?.length) {
                     setFormMode({ kind: "action", action, row });
-                  } else if (
-                    !action.confirm ||
-                    window.confirm(action.confirm)
-                  ) {
+                  } else if (action.confirm) {
+                    setConfirmAction({ action, row });
+                  } else {
                     void runAction(action, row).catch(e =>
                       notifyError(e, t("mer.platform.couldNotPerformThisAction"))
                     );
@@ -911,7 +911,7 @@ export default function PlatformCrudView({
                 ))}
                 <Button color="light" disabled={loading} onClick={() => void load()}>
                   <i className="ri-refresh-line align-bottom me-1"></i>
-                  
+
                   {t("mer.platform.reload")}
                 </Button>
               </>
@@ -958,12 +958,43 @@ export default function PlatformCrudView({
           />
         )}
 
-        <Modal isOpen={!!detail} toggle={() => setDetail(null)} size="lg" centered>
-          <ModalHeader toggle={() => setDetail(null)}>
-            
-            {t("mer.platform.details")} {config.title.toLowerCase()}
-          </ModalHeader>
-          <ModalBody>
+        <EntityPage
+          isOpen={confirmAction !== null}
+          title={confirmAction?.action.label ?? ""}
+          mode="action"
+          entityId={confirmAction?.row.id ? String(confirmAction.row.id) : undefined}
+          onClose={() => setConfirmAction(null)}
+          footer={
+            <>
+              <Button color="light" onClick={() => setConfirmAction(null)}>
+                {t("mer.common.cancel")}
+              </Button>
+              <Button
+                color={confirmAction?.action.color ?? "primary"}
+                onClick={() => {
+                  const pending = confirmAction;
+                  if (!pending) return;
+                  setConfirmAction(null);
+                  void runAction(pending.action, pending.row).catch(e =>
+                    notifyError(e, t("mer.platform.couldNotPerformThisAction"))
+                  );
+                }}
+              >
+                {confirmAction?.action.label}
+              </Button>
+            </>
+          }
+        >
+          <p className="mb-0">{confirmAction?.action.confirm}</p>
+        </EntityPage>
+
+        <EntityPage isOpen={!!detail} title={<>{t("mer.platform.details")} {config.title.toLowerCase()}</>} mode="view" entityId={detail?.id ? String(detail.id) : undefined} onClose={() => setDetail(null)} footer={<>
+            <Button color="light" onClick={() => setDetail(null)}>
+
+              {t("mer.platform.close")}
+            </Button>
+
+        </>}>
             {detail && (
               <Table className="align-middle mb-0" responsive>
                 <tbody>
@@ -1016,23 +1047,18 @@ export default function PlatformCrudView({
                 </tbody>
               </Table>
             )}
-          </ModalBody>
-          <ModalFooter>
-            <Button color="light" onClick={() => setDetail(null)}>
-              
-              {t("mer.platform.close")}
-            </Button>
-          </ModalFooter>
-        </Modal>
 
-        <Modal isOpen={!!secret} toggle={() => setSecret(null)} centered>
-          <ModalHeader toggle={() => setSecret(null)}>
-            
-            {t("mer.platform.newAccessKey")}
-          </ModalHeader>
-          <ModalBody>
+        </EntityPage>
+
+        <EntityPage isOpen={!!secret} title={<>{t("mer.platform.newAccessKey")}</>} mode="action" onClose={() => setSecret(null)} footer={<>
+            <Button color="light" onClick={() => setSecret(null)}>
+
+              {t("mer.platform.savedClose")}
+            </Button>
+
+        </>}>
             <Alert color="warning" className="py-2">
-              
+
               {t("mer.platform.thisKeyIsShownOnlyOnceCopy")}
             </Alert>
             <div className="d-flex gap-2">
@@ -1046,18 +1072,12 @@ export default function PlatformCrudView({
                   notifySuccess(t("mer.platform.accessKeyCopied"));
                 }}
               >
-                
+
                 {t("mer.platform.copy")}
               </Button>
             </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button color="light" onClick={() => setSecret(null)}>
-              
-              {t("mer.platform.savedClose")}
-            </Button>
-          </ModalFooter>
-        </Modal>
+
+        </EntityPage>
       </div>
     </div>
   );
