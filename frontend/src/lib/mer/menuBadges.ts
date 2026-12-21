@@ -47,7 +47,7 @@ async function countLowStock(orgId: string): Promise<number> {
 
 async function countInboxNew(orgId: string): Promise<number> {
   const page = await merPage<{ status?: string }>(
-    `/orgs/${orgId}/mer-platform/submissions`,
+    `/orgs/${encodeURIComponent(orgId)}/mer-platform/submissions`,
     { page: 1, pageSize: 200 }
   );
   return page.items.filter(row => row.status === "new").length;

@@ -592,7 +592,7 @@ export async function verifySeoDomain(
   _presentedToken?: string
 ): Promise<SeoDomainConfig> {
     return merPost<SeoDomainConfig>(
-    `${base(orgId)}/settings/domains/${domain}/verify`,
+    `${base(orgId)}/settings/domains/${encodeURIComponent(domain)}/verify`,
     {}
   );
 }
@@ -602,7 +602,7 @@ export async function reissueSeoDomainVerificationToken(
   domain: string
 ): Promise<SeoDomainConfig> {
     return merPost<SeoDomainConfig>(
-    `${base(orgId)}/settings/domains/${domain}/verification-token`,
+    `${base(orgId)}/settings/domains/${encodeURIComponent(domain)}/verification-token`,
     {}
   );
 }
@@ -617,7 +617,7 @@ export async function upsertMetadataTemplate(
   pageType: SeoPageType,
   body: Omit<MetadataTemplate, "pageType">
 ): Promise<MetadataTemplate> {
-    return merPut<MetadataTemplate>(`${base(orgId)}/metadata/templates/${pageType}`, body);
+    return merPut<MetadataTemplate>(`${base(orgId)}/metadata/templates/${encodeURIComponent(pageType)}`, body);
 }
 
 export async function resolveMetadata(
@@ -716,7 +716,7 @@ export async function deleteRedirect(
   orgId: string,
   redirectId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/redirects/${redirectId}`, {
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/redirects/${encodeURIComponent(redirectId)}`, {
     data: {},
   });
 }
@@ -807,7 +807,7 @@ export async function updateCwvBudget(
   pageType: SeoPageType,
   body: Omit<CwvBudget, "pageType">
 ): Promise<CwvBudget> {
-    return merPut<CwvBudget>(`${base(orgId)}/cwv/budgets/${pageType}`, body);
+    return merPut<CwvBudget>(`${base(orgId)}/cwv/budgets/${encodeURIComponent(pageType)}`, body);
 }
 
 export async function recordCwvMeasurement(
@@ -923,7 +923,7 @@ export async function listSeoAudits(
 }
 
 export async function getSeoAudit(orgId: string, auditId: string): Promise<SeoAuditRun> {
-    return merGet<SeoAuditRun>(`${base(orgId)}/audits/${auditId}`);
+    return merGet<SeoAuditRun>(`${base(orgId)}/audits/${encodeURIComponent(auditId)}`);
 }
 
 export async function getSeoGate(orgId: string, releaseId?: string): Promise<SeoGateResult> {
@@ -967,7 +967,7 @@ export async function listBranches(
 }
 
 export async function getBranch(orgId: string, branchId: string): Promise<BranchProfile> {
-    return merGet<BranchProfile>(`${base(orgId)}/branches/${branchId}`);
+    return merGet<BranchProfile>(`${base(orgId)}/branches/${encodeURIComponent(branchId)}`);
 }
 
 export async function createBranch(
@@ -981,14 +981,14 @@ export async function getBranchSchema(
   orgId: string,
   branchId: string
 ): Promise<Record<string, unknown>> {
-    return merGet<Record<string, unknown>>(`${base(orgId)}/branches/${branchId}/schema`);
+    return merGet<Record<string, unknown>>(`${base(orgId)}/branches/${encodeURIComponent(branchId)}/schema`);
 }
 
 export async function syncBranchGbp(
   orgId: string,
   branchId: string
 ): Promise<GbpSyncRecord> {
-    return merPost<GbpSyncRecord>(`${base(orgId)}/branches/${branchId}/gbp/sync`, {});
+    return merPost<GbpSyncRecord>(`${base(orgId)}/branches/${encodeURIComponent(branchId)}/gbp/sync`, {});
 }
 
 export interface BranchGbpStatus {
@@ -1002,11 +1002,11 @@ export async function getBranchGbpStatus(
   orgId: string,
   branchId: string
 ): Promise<BranchGbpStatus> {
-    return merGet<BranchGbpStatus>(`${base(orgId)}/branches/${branchId}/gbp`);
+    return merGet<BranchGbpStatus>(`${base(orgId)}/branches/${encodeURIComponent(branchId)}/gbp`);
 }
 
 export async function getBranchGbp(orgId: string, branchId: string): Promise<GbpSyncRecord> {
-  const data: any = await merGet<any>(`${base(orgId)}/branches/${branchId}/gbp`);
+  const data: any = await merGet<any>(`${base(orgId)}/branches/${encodeURIComponent(branchId)}/gbp`);
   return data?.record ?? data;
 }
 
@@ -1015,7 +1015,7 @@ export async function markGbpReviewHandled(
   branchId: string
 ): Promise<GbpSyncRecord> {
     return merPost<GbpSyncRecord>(
-    `${base(orgId)}/branches/${branchId}/gbp/review-response`,
+    `${base(orgId)}/branches/${encodeURIComponent(branchId)}/gbp/review-response`,
     {}
   );
 }
@@ -1049,7 +1049,7 @@ export async function listRegions(orgId: string): Promise<RegionPage[]> {
 }
 
 export async function getRegion(orgId: string, regionCode: string): Promise<RegionPage> {
-  const data: any = await merGet<any>(`${base(orgId)}/regions/${regionCode}`);
+  const data: any = await merGet<any>(`${base(orgId)}/regions/${encodeURIComponent(regionCode)}`);
   return data?.page ?? data;
 }
 
@@ -1078,7 +1078,7 @@ export async function getRegionSelection(
   orgId: string,
   visitorId: string
 ): Promise<RegionSelection> {
-    return merGet<RegionSelection>(`${base(orgId)}/regions/selection/${visitorId}`);
+    return merGet<RegionSelection>(`${base(orgId)}/regions/selection/${encodeURIComponent(visitorId)}`);
 }
 
 // ── Batch 14: clusters & SERP ──────────────────────────────────────────────
@@ -1103,7 +1103,7 @@ export async function evaluateCluster(
   orgId: string,
   clusterId: string
 ): Promise<ClusterEvaluation> {
-    return merGet<ClusterEvaluation>(`${base(orgId)}/clusters/${clusterId}/evaluate`);
+    return merGet<ClusterEvaluation>(`${base(orgId)}/clusters/${encodeURIComponent(clusterId)}/evaluate`);
 }
 
 export async function syncSerp(
@@ -1223,7 +1223,7 @@ export async function acknowledgeSearchHealthAlert(
   alertId: string
 ): Promise<Record<string, unknown>> {
     return merPost<Record<string, unknown>>(
-    `${base(orgId)}/health/alerts/${alertId}/acknowledge`,
+    `${base(orgId)}/health/alerts/${encodeURIComponent(alertId)}/acknowledge`,
     {}
   );
 }

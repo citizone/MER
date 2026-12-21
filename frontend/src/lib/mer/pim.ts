@@ -296,7 +296,7 @@ export async function getAttributeSet(
   orgId: string,
   setId: string
 ): Promise<AttributeSet> {
-    return merGet<AttributeSet>(`${base(orgId)}/attribute-sets/${setId}`);
+    return merGet<AttributeSet>(`${base(orgId)}/attribute-sets/${encodeURIComponent(setId)}`);
 }
 
 export async function createAttributeSet(
@@ -311,7 +311,7 @@ export async function updateAttributeSet(
   setId: string,
   body: Partial<AttributeSetBody>
 ): Promise<AttributeSet> {
-    return merPatch<AttributeSet>(`${base(orgId)}/attribute-sets/${setId}`, body);
+    return merPatch<AttributeSet>(`${base(orgId)}/attribute-sets/${encodeURIComponent(setId)}`, body);
 }
 
 // ── Profiles + approval workflow (configuration) ───────────────────────────
@@ -344,14 +344,14 @@ export async function getProfile(
   orgId: string,
   profileId: string
 ): Promise<ProductProfile> {
-    return merGet<ProductProfile>(`${base(orgId)}/profiles/${profileId}`);
+    return merGet<ProductProfile>(`${base(orgId)}/profiles/${encodeURIComponent(profileId)}`);
 }
 
 export async function getProfileByProduct(
   orgId: string,
   productId: string
 ): Promise<ProductProfile> {
-    return merGet<ProductProfile>(`${base(orgId)}/profiles/by-product/${productId}`);
+    return merGet<ProductProfile>(`${base(orgId)}/profiles/by-product/${encodeURIComponent(productId)}`);
 }
 
 export async function upsertProfile(
@@ -366,7 +366,7 @@ export async function updateProfile(
   profileId: string,
   body: ProfileBody
 ): Promise<ProductProfile> {
-    return merPatch<ProductProfile>(`${base(orgId)}/profiles/${profileId}`, body);
+    return merPatch<ProductProfile>(`${base(orgId)}/profiles/${encodeURIComponent(profileId)}`, body);
 }
 
 async function profileAction(
@@ -376,7 +376,7 @@ async function profileAction(
   body: Record<string, unknown> = {}
 ): Promise<ProductProfile> {
     return merPost<ProductProfile>(
-    `${base(orgId)}/profiles/${profileId}/${action}`,
+    `${base(orgId)}/profiles/${encodeURIComponent(profileId)}/${encodeURIComponent(action)}`,
     body
   );
 }
@@ -409,7 +409,7 @@ export async function upsertChannelProfile(
   body: ChannelProfileBody
 ): Promise<ChannelProfile> {
     return merPut<ChannelProfile>(
-    `${base(orgId)}/profiles/${profileId}/channels/${channel}`,
+    `${base(orgId)}/profiles/${encodeURIComponent(profileId)}/channels/${encodeURIComponent(channel)}`,
     body
   );
 }
@@ -420,7 +420,7 @@ export async function getChannelProfile(
   channel: string
 ): Promise<EffectiveChannelProfile> {
     return merGet<EffectiveChannelProfile>(
-    `${base(orgId)}/profiles/${profileId}/channels/${channel}`
+    `${base(orgId)}/profiles/${encodeURIComponent(profileId)}/channels/${encodeURIComponent(channel)}`
   );
 }
 
@@ -429,7 +429,7 @@ export async function listProfileVersions(
   profileId: string
 ): Promise<ProfileVersion[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/profiles/${profileId}/versions`
+    `${base(orgId)}/profiles/${encodeURIComponent(profileId)}/versions`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -488,7 +488,7 @@ export async function getPriceList(
   orgId: string,
   listId: string
 ): Promise<PriceList> {
-    return merGet<PriceList>(`${base(orgId)}/price-lists/${listId}`);
+    return merGet<PriceList>(`${base(orgId)}/price-lists/${encodeURIComponent(listId)}`);
 }
 
 export async function createPriceList(
@@ -503,14 +503,14 @@ export async function updatePriceList(
   listId: string,
   body: Partial<PriceListBody>
 ): Promise<PriceList> {
-    return merPatch<PriceList>(`${base(orgId)}/price-lists/${listId}`, body);
+    return merPatch<PriceList>(`${base(orgId)}/price-lists/${encodeURIComponent(listId)}`, body);
 }
 
 export async function deletePriceList(
   orgId: string,
   listId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/price-lists/${listId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/price-lists/${encodeURIComponent(listId)}`);
 }
 
 export async function resolvePrice(
@@ -546,7 +546,7 @@ export async function getChannelRuleSet(
   orgId: string,
   channel: string
 ): Promise<ChannelRuleSet> {
-    return merGet<ChannelRuleSet>(`${base(orgId)}/channel-rule-sets/${channel}`);
+    return merGet<ChannelRuleSet>(`${base(orgId)}/channel-rule-sets/${encodeURIComponent(channel)}`);
 }
 
 export async function upsertChannelRuleSet(
@@ -555,7 +555,7 @@ export async function upsertChannelRuleSet(
   body: ChannelRuleSetBody
 ): Promise<ChannelRuleSet> {
     return merPut<ChannelRuleSet>(
-    `${base(orgId)}/channel-rule-sets/${channel}`,
+    `${base(orgId)}/channel-rule-sets/${encodeURIComponent(channel)}`,
     body
   );
 }
@@ -599,14 +599,14 @@ export async function getPublishBatch(
   orgId: string,
   batchId: string
 ): Promise<PublishBatch> {
-    return merGet<PublishBatch>(`${base(orgId)}/publish-batches/${batchId}`);
+    return merGet<PublishBatch>(`${base(orgId)}/publish-batches/${encodeURIComponent(batchId)}`);
 }
 
 export async function publishBatch(
   orgId: string,
   batchId: string
 ): Promise<PublishBatch> {
-  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${batchId}/publish`, {});
+  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${encodeURIComponent(batchId)}/publish`, {});
   return (data?.batch ?? data) as PublishBatch;
 }
 
@@ -615,7 +615,7 @@ export async function resendPublishBatch(
   batchId: string,
   productIds?: string[]
 ): Promise<PublishBatch> {
-  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${batchId}/resend`, {
+  const data: any = await merPost<any>(`${base(orgId)}/publish-batches/${encodeURIComponent(batchId)}/resend`, {
     productIds,
   });
   return (data?.batch ?? data) as PublishBatch;

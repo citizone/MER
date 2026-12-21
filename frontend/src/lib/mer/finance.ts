@@ -315,7 +315,7 @@ export async function getDocument(
   orgId: string,
   documentId: string
 ): Promise<FinanceDocument> {
-  return merGet<FinanceDocument>(`${base(orgId)}/documents/${documentId}`);
+  return merGet<FinanceDocument>(`${base(orgId)}/documents/${encodeURIComponent(documentId)}`);
 }
 
 // ── Payments with allocation (functions) ───────────────────────────────────
@@ -356,7 +356,7 @@ export async function getPayment(
   orgId: string,
   paymentId: string
 ): Promise<FinancePayment> {
-  return merGet<FinancePayment>(`${base(orgId)}/payments/${paymentId}`);
+  return merGet<FinancePayment>(`${base(orgId)}/payments/${encodeURIComponent(paymentId)}`);
 }
 
 // ── Aging (functions) ──────────────────────────────────────────────────────
@@ -441,7 +441,7 @@ export async function getStatementLine(
   lineId: string
 ): Promise<BankStatementLine> {
   return merGet<BankStatementLine>(
-    `${base(orgId)}/bank-reconciliation/lines/${lineId}`
+    `${base(orgId)}/bank-reconciliation/lines/${encodeURIComponent(lineId)}`
   );
 }
 
@@ -460,7 +460,7 @@ export async function matchStatementLine(
   paymentId: string
 ): Promise<BankStatementLine> {
   return merPost<BankStatementLine>(
-    `${base(orgId)}/bank-reconciliation/lines/${lineId}/match`,
+    `${base(orgId)}/bank-reconciliation/lines/${encodeURIComponent(lineId)}/match`,
     { paymentId }
   );
 }
@@ -506,7 +506,7 @@ export async function getInstallmentContract(
   orgId: string,
   contractId: string
 ): Promise<InstallmentDetail> {
-  return merGet<InstallmentDetail>(`${base(orgId)}/installments/${contractId}`);
+  return merGet<InstallmentDetail>(`${base(orgId)}/installments/${encodeURIComponent(contractId)}`);
 }
 
 async function decideInstallment(
@@ -515,7 +515,7 @@ async function decideInstallment(
   action: "approve" | "reject" | "cancel"
 ): Promise<InstallmentDetail> {
   return merPost<InstallmentDetail>(
-    `${base(orgId)}/installments/${contractId}/${action}`,
+    `${base(orgId)}/installments/${encodeURIComponent(contractId)}/${encodeURIComponent(action)}`,
     {}
   );
 }
@@ -604,7 +604,7 @@ export async function getAgencyPartner(
   orgId: string,
   partnerId: string
 ): Promise<AgencyPartner> {
-  return merGet<AgencyPartner>(`${base(orgId)}/agency-partners/${partnerId}`);
+  return merGet<AgencyPartner>(`${base(orgId)}/agency-partners/${encodeURIComponent(partnerId)}`);
 }
 
 export async function updateAgencyPartner(
@@ -617,7 +617,7 @@ export async function updateAgencyPartner(
   }
 ): Promise<AgencyPartner> {
   return merPatch<AgencyPartner>(
-    `${base(orgId)}/agency-partners/${partnerId}`,
+    `${base(orgId)}/agency-partners/${encodeURIComponent(partnerId)}`,
     body
   );
 }

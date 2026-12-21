@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (67 modules,
-// 1583 routes, 502 declared sections). Each
+// 1585 routes, 502 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -8851,7 +8851,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-grid-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/mer-platform",
-    "routeCount": 72,
+    "routeCount": 74,
     "submenus": [
       {
         "id": "dashboard",
@@ -9259,6 +9259,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/public/mer-platform/:siteKey/seo",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/public/mer-platform/:siteKey/composer/options",
+            "permission": "public"
+          },
+          {
+            "method": "POST",
+            "path": "/public/mer-platform/:siteKey/composer/compose",
             "permission": "public"
           },
           {

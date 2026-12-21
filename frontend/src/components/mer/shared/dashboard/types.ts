@@ -406,3 +406,42 @@ export function actionQueue(
   }
   return items.sort((a, b) => b.count - a.count).slice(0, 6);
 }
+
+/**
+ * Rows from a dashboard source response. List endpoints answer a bare
+ * array or { items }; a few curated sources wrap their rows under a
+ * domain key ({ alerts }, { history }, { operations }) — those used to
+ * be reported as "no list data" on the module landing (2026-12-21).
+ * Aggregate objects without a row array return null.
+ */
+export function dashboardRows(data: unknown): {
+  rows: DashboardRow[];
+  total: number | null;
+} | null {
+  const asRows = (value: unknown[]): DashboardRow[] =>
+    value.filter(
+      (row): row is DashboardRow =>
+        !!row && typeof row === "object" && !Array.isArray(row)
+    );
+  if (Array.isArray(data)) return { rows: asRows(data), total: null };
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    for (const key of [
+      "items",
+      "rows",
+      "alerts",
+      "history",
+      "operations",
+      "results",
+      "data",
+    ]) {
+      if (Array.isArray(record[key])) {
+        return {
+          rows: asRows(record[key] as unknown[]),
+          total: typeof record.total === "number" ? record.total : null,
+        };
+      }
+    }
+  }
+  return null;
+}

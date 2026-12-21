@@ -2,10 +2,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parse } from "cookie";
 
-// Public (non-protected) paths. The real auth routes are /login and
-// /register (route group "(auth)"); "/auth" is kept for the
-// template's legacy auth pages.
-const publicPaths = ["/login", "/register", "/auth"];
+// Public (non-protected) paths: the real auth routes (route group
+// "(auth)"). Matched EXACTLY — the old startsWith("/login") /
+// startsWith("/auth") also treated /login-anything and the
+// nonexistent legacy /auth* template pages as public, and
+// /forgot-password + /reset-password were missing entirely.
+const publicPaths = ["/login", "/register", "/forgot-password", "/reset-password"];
+
+/**
+ * A post-login destination is honoured only when it is a local
+ * path: never protocol-relative ("//evil.example"), never back
+ * to an auth screen (loop), never an absolute URL.
+ */
+function safeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
+  const path = raw.split(/[?#]/)[0] ?? "";
+  if (publicPaths.includes(path)) return "/dashboard";
+  return raw;
+}
 
 /**
  * A session cookie only counts when it parses into the shape the
@@ -48,7 +62,7 @@ export function middleware(req: NextRequest) {
   const authorized = hasUsableSession(rawAuthUser);
   const malformed = Boolean(rawAuthUser) && !authorized;
 
-  if (publicPaths.some(path => pathname.startsWith(path))) {
+  if (publicPaths.includes(pathname)) {
     // Explicit demo intent (?demo=1 one-touch entry, ?demo=expired
     // re-entry) always reaches the login screen, even with a live
     // owner/staff session: the visitor just tapped "Vào demo admin"
@@ -58,8 +72,15 @@ export function middleware(req: NextRequest) {
     const demoIntent =
       pathname === "/login" &&
       ["1", "expired"].includes(searchParams.get("demo") ?? "");
-    if (authorized && !demoIntent) {
-      return NextResponse.redirect(new URL("/dashboard", req.url));
+    // Only the sign-in screens bounce a signed-in visitor:
+    // forgot/reset-password links must work with a live session
+    // too (the reset token in the URL is the credential). Honour
+    // ?next= instead of always dumping them on the dashboard,
+    // and keep basePath so the bounce stays in the console prefix.
+    const signInScreen = pathname === "/login" || pathname === "/register";
+    if (authorized && signInScreen && !demoIntent) {
+      const next = safeNextPath(searchParams.get("next"));
+      return NextResponse.redirect(new URL(`${req.nextUrl.basePath}${next}`, req.url));
     }
     const response = NextResponse.next();
     return malformed ? clearSessionCookie(response) : response;
@@ -69,7 +90,7 @@ export function middleware(req: NextRequest) {
     // Preserve the destination so sign-in (or the one-touch demo)
     // returns the visitor to the module they originally opened
     // instead of dumping them on the dashboard.
-    const loginUrl = new URL("/login", req.url);
+    const loginUrl = new URL(`${req.nextUrl.basePath}/login`, req.url);
     loginUrl.searchParams.set(
       "next",
       `${pathname}${req.nextUrl.search ?? ""}`
@@ -87,29 +108,18 @@ export function middleware(req: NextRequest) {
 // screen — was missing here, so unauthenticated module URLs rendered
 // the shell and only failed later on API 401s.
 export const config = {
+  // Exactly the routes that exist under src/app: the auth screens
+  // plus every protected area. The old matcher listed template
+  // routes with no page here (/dashboard-blog, /gallery, /pricing,
+  // ...) and omitted /forgot-password + /reset-password.
   matcher: [
     "/login",
     "/register",
+    "/forgot-password",
+    "/reset-password",
     "/dashboard/:path*",
-    "/dashboard-analytics/:path*",
-    "/dashboard-blog/:path*",
-    "/dashboard-crm/:path*",
-    "/dashboard-job/:path*",
-    "/dashboard-nft/:path*",
-    "/dashboard-projects/:path*",
-    // MER business areas (FE-02/FE-04)
     "/mer/:path*",
     "/modules/:path*",
     "/profile/:path*",
-    "/profile-settings/:path*",
-    "/starter/:path*",
-    "/terms-condition/:path*",
-    "/privacy-policy/:path*",
-    "/search-results/:path*",
-    "/gallery/:path*",
-    "/pricing/:path*",
-    "/faqs/:path*",
-    "/timeline/:path*",
-    "/team/:path*",
   ],
 };

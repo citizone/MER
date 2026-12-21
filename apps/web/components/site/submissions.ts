@@ -24,11 +24,7 @@ import { idempotencyKeyFor } from "./idempotency";
  * inbox for review before anything is published.
  */
 export type SubmissionKind =
-	| "booking"
-	| "contact"
-	| "estimate"
-	| "order"
-	| "listing";
+	"booking" | "contact" | "estimate" | "order" | "listing";
 /** Backend channel enum; "form"/"in-person" normalize to web/other. */
 export type SubmissionChannel =
 	| "web"
@@ -134,7 +130,9 @@ function truncate(value: string, max: number): string {
 function capPayload(value: unknown, depth = 0): unknown {
 	if (typeof value === "string") return truncate(value, 1000);
 	if (Array.isArray(value)) {
-		return depth > 2 ? [] : value.slice(0, 50).map((v) => capPayload(v, depth + 1));
+		return depth > 2
+			? []
+			: value.slice(0, 50).map((v) => capPayload(v, depth + 1));
 	}
 	if (value && typeof value === "object") {
 		if (depth > 2) return {};
@@ -151,7 +149,15 @@ function normalizeChannel(channel: string | undefined): string {
 	const value = clean(channel);
 	if (!value || value === "form") return "web";
 	if (value === "in-person") return "other";
-	return ["web", "zalo", "messenger", "facebook", "phone", "email", "other"].includes(value)
+	return [
+		"web",
+		"zalo",
+		"messenger",
+		"facebook",
+		"phone",
+		"email",
+		"other",
+	].includes(value)
 		? value
 		: "other";
 }
@@ -174,7 +180,6 @@ export async function submitMerSubmission(
 		channel: normalizeChannel(input.channel),
 		payload: capPayload(input.payload ?? {}),
 	};
-	body.idempotencyKey = idempotencyKeyFor(`submission:${input.kind}`, body);
 	// Omit empty optionals: an empty email/phone must not trip
 	// backend format validation for a field the visitor skipped.
 	const optional: [string, string][] = [
@@ -194,6 +199,12 @@ export async function submitMerSubmission(
 	for (const [key, value] of optional) {
 		if (value) body[key] = value;
 	}
+	// Fingerprint the COMPLETE body: computing the key before the
+	// optionals above were attached made two different submissions
+	// (same kind/name, edited phone/message/date) reuse one key, and
+	// the backend rightly answered 409 IDEMPOTENCY_KEY_REUSED — the
+	// visitor's corrected form could never be sent for two minutes.
+	body.idempotencyKey = idempotencyKeyFor(`submission:${input.kind}`, body);
 
 	const controller = new AbortController();
 	const timer = setTimeout(
@@ -227,8 +238,7 @@ export async function submitMerSubmission(
 			const envelope =
 				parsed && typeof parsed === "object"
 					? ((parsed as { error?: unknown }).error as
-							| Record<string, unknown>
-							| undefined)
+							Record<string, unknown> | undefined)
 					: undefined;
 			const details =
 				envelope?.details && typeof envelope.details === "object"
@@ -240,8 +250,7 @@ export async function submitMerSubmission(
 				(parsed && typeof parsed === "object"
 					? clean(
 							(parsed as { message?: unknown }).message as
-								| string
-								| undefined,
+								string | undefined,
 						)
 					: "");
 			const retryFromDetails =
@@ -271,10 +280,10 @@ export async function submitMerSubmission(
 		// envelope the content API uses.
 		const record =
 			parsed && typeof parsed === "object"
-				? ((parsed as { data?: unknown }).data &&
+				? (parsed as { data?: unknown }).data &&
 					typeof (parsed as { data?: unknown }).data === "object"
-						? (parsed as { data: Record<string, unknown> }).data
-						: (parsed as Record<string, unknown>))
+					? (parsed as { data: Record<string, unknown> }).data
+					: (parsed as Record<string, unknown>)
 				: {};
 		const id = clean(record.id as string | undefined);
 		if (!id) {

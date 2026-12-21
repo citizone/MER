@@ -172,7 +172,7 @@ export async function getDelivery(
   orgId: string,
   deliveryId: string
 ): Promise<Delivery> {
-    return merGet<Delivery>(`${base(orgId)}/deliveries/${deliveryId}`);
+    return merGet<Delivery>(`${base(orgId)}/deliveries/${encodeURIComponent(deliveryId)}`);
 }
 
 export async function createDelivery(
@@ -189,7 +189,7 @@ async function deliveryAction(
   body: Record<string, unknown> = {}
 ): Promise<Delivery> {
     return merPost<Delivery>(
-    `${base(orgId)}/deliveries/${deliveryId}/${action}`,
+    `${base(orgId)}/deliveries/${encodeURIComponent(deliveryId)}/${encodeURIComponent(action)}`,
     body
   );
 }
@@ -280,7 +280,7 @@ export async function getFeeTable(
   orgId: string,
   feeTableId: string
 ): Promise<DeliveryFeeTable> {
-    return merGet<DeliveryFeeTable>(`${base(orgId)}/fee-tables/${feeTableId}`);
+    return merGet<DeliveryFeeTable>(`${base(orgId)}/fee-tables/${encodeURIComponent(feeTableId)}`);
 }
 
 export async function createFeeTable(
@@ -302,7 +302,7 @@ export async function updateFeeTable(
   }
 ): Promise<DeliveryFeeTable> {
     return merPatch<DeliveryFeeTable>(
-    `${base(orgId)}/fee-tables/${feeTableId}`,
+    `${base(orgId)}/fee-tables/${encodeURIComponent(feeTableId)}`,
     body
   );
 }
@@ -311,7 +311,7 @@ export async function deleteFeeTable(
   orgId: string,
   feeTableId: string
 ): Promise<unknown> {
-    return merDelete(`${base(orgId)}/fee-tables/${feeTableId}`);
+    return merDelete(`${base(orgId)}/fee-tables/${encodeURIComponent(feeTableId)}`);
 }
 
 // ── SLA windows (settings, GAP-10) ─────────────────────────────────────────
@@ -336,7 +336,7 @@ export async function getSlaWindow(
   orgId: string,
   slaWindowId: string
 ): Promise<DeliverySlaWindow> {
-    return merGet<DeliverySlaWindow>(`${base(orgId)}/sla-windows/${slaWindowId}`);
+    return merGet<DeliverySlaWindow>(`${base(orgId)}/sla-windows/${encodeURIComponent(slaWindowId)}`);
 }
 
 export async function createSlaWindow(
@@ -352,7 +352,7 @@ export async function updateSlaWindow(
   body: { name?: string; promisedHours?: number; active?: boolean }
 ): Promise<DeliverySlaWindow> {
     return merPatch<DeliverySlaWindow>(
-    `${base(orgId)}/sla-windows/${slaWindowId}`,
+    `${base(orgId)}/sla-windows/${encodeURIComponent(slaWindowId)}`,
     body
   );
 }
@@ -361,5 +361,5 @@ export async function deleteSlaWindow(
   orgId: string,
   slaWindowId: string
 ): Promise<unknown> {
-    return merDelete(`${base(orgId)}/sla-windows/${slaWindowId}`);
+    return merDelete(`${base(orgId)}/sla-windows/${encodeURIComponent(slaWindowId)}`);
 }

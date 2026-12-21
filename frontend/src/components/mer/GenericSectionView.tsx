@@ -17,6 +17,7 @@ import { kindLabelKey } from "@/components/mer/ModulePlaceholder";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ModuleMenu, ModuleSubmenu } from "@/config/module-menus";
+import { readableGenericEndpoint } from "@/config/section-coverage";
 import { merGet } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
@@ -38,15 +39,13 @@ import {
 // are never shown in the admin UI (Swagger is the dev surface).
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** First GET endpoint callable with only the org id substituted. */
+/**
+ * GET endpoint callable with only the org id substituted, selected by
+ * the shared registry (section-coverage): query-required, portal and
+ * public endpoints are never called from the admin generic view.
+ */
 function readableEndpoint(submenu: ModuleSubmenu) {
-  return submenu.endpoints.find(
-    ep =>
-      ep.method === "GET" &&
-      ep.path
-        .split("/")
-        .every(segment => !segment.startsWith(":") || segment === ":orgId")
-  );
+  return readableGenericEndpoint(submenu.id, submenu.endpoints);
 }
 
 /** Columns that are technical identifiers, never business data. */
@@ -162,7 +161,17 @@ function rowsOf(data: unknown): Record<string, unknown>[] | null {
   }
   if (data && typeof data === "object") {
     const record = data as Record<string, unknown>;
-    if (Array.isArray(record.items)) return rowsOf(record.items);
+    for (const key of [
+      "items",
+      "rows",
+      "alerts",
+      "history",
+      "operations",
+      "results",
+      "data",
+    ]) {
+      if (Array.isArray(record[key])) return rowsOf(record[key]);
+    }
     return [record];
   }
   return null;
@@ -189,7 +198,7 @@ export default function GenericSectionView({
     setLoading(true);
     setError(null);
     try {
-      const path = endpoint.path.replace(":orgId", orgId);
+      const path = endpoint.path.replaceAll(":orgId", encodeURIComponent(orgId));
       setRows(rowsOf(await merGet<unknown>(path)));
     } catch (e) {
       setError(errText(e, t("mer.shared.genericLoadFailed")));

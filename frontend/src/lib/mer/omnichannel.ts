@@ -189,7 +189,7 @@ export async function getChannel(
   orgId: string,
   channelId: string
 ): Promise<SalesChannel> {
-  return merGet<SalesChannel>(`${base(orgId)}/channels/${channelId}`);
+  return merGet<SalesChannel>(`${base(orgId)}/channels/${encodeURIComponent(channelId)}`);
 }
 
 export async function createChannel(
@@ -214,7 +214,7 @@ export async function updateChannel(
     active?: boolean;
   }
 ): Promise<SalesChannel> {
-  return merPatch<SalesChannel>(`${base(orgId)}/channels/${channelId}`, body);
+  return merPatch<SalesChannel>(`${base(orgId)}/channels/${encodeURIComponent(channelId)}`, body);
 }
 
 export async function getChannelAvailability(
@@ -222,7 +222,7 @@ export async function getChannelAvailability(
   channelId: string
 ): Promise<ChannelAvailability[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/channels/${channelId}/availability`
+    `${base(orgId)}/channels/${encodeURIComponent(channelId)}/availability`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -245,7 +245,7 @@ export async function getChannelOrder(
   orgId: string,
   orderId: string
 ): Promise<ImportedOrder> {
-  return merGet<ImportedOrder>(`${base(orgId)}/orders/${orderId}`);
+  return merGet<ImportedOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}`);
 }
 
 // ── Pre-orders & click & collect ───────────────────────────────────────────
@@ -289,7 +289,7 @@ export async function reservePreOrder(
   preOrderId: string
 ): Promise<PreOrder> {
   return merPost<PreOrder>(
-    `${base(orgId)}/pre-orders/${preOrderId}/reserve`,
+    `${base(orgId)}/pre-orders/${encodeURIComponent(preOrderId)}/reserve`,
     {}
   );
 }
@@ -299,7 +299,7 @@ export async function cancelPreOrder(
   preOrderId: string
 ): Promise<PreOrder> {
   return merPost<PreOrder>(
-    `${base(orgId)}/pre-orders/${preOrderId}/cancel`,
+    `${base(orgId)}/pre-orders/${encodeURIComponent(preOrderId)}/cancel`,
     {}
   );
 }
@@ -309,7 +309,7 @@ export async function confirmPickup(
   preOrderId: string,
   pickupCode: string
 ): Promise<PreOrder> {
-  return merPost<PreOrder>(`${base(orgId)}/pre-orders/${preOrderId}/pickup`, {
+  return merPost<PreOrder>(`${base(orgId)}/pre-orders/${encodeURIComponent(preOrderId)}/pickup`, {
     pickupCode,
   });
 }
@@ -331,7 +331,7 @@ export async function listChannelPrices(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<ChannelPrice>> {
-  return pageOf<ChannelPrice>(merGet<any>(`${base(orgId)}/channels/${channelId}/prices`, { params: {
+  return pageOf<ChannelPrice>(merGet<any>(`${base(orgId)}/channels/${encodeURIComponent(channelId)}/prices`, { params: {
     page,
     pageSize,
   } }), page, pageSize);
@@ -343,7 +343,7 @@ export async function setChannelPrice(
   body: { sku: string; price: number }
 ): Promise<ChannelPrice> {
   return merPost<ChannelPrice>(
-    `${base(orgId)}/channels/${channelId}/prices`,
+    `${base(orgId)}/channels/${encodeURIComponent(channelId)}/prices`,
     body
   );
 }

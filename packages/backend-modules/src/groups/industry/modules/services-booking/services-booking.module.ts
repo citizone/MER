@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
@@ -21,6 +22,7 @@ import { ServicesBookingController } from "./presentation/http/services-booking.
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		HrmPayrollModule,
 		CustomerCrmModule,
@@ -34,14 +36,6 @@ import { ServicesBookingController } from "./presentation/http/services-booking.
 				registerPersistentStore(
 					"services-booking:InMemoryServicesBookingStore",
 					new InMemoryServicesBookingStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"services-booking:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

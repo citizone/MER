@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { InMemoryReleaseProgressStore } from "./application/release-progress-store";
 import { ReleaseProgressService } from "./application/release-progress.service";
@@ -13,7 +14,7 @@ import { ReleaseProgressController } from "./presentation/http/release-progress.
  * audit module for the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule],
+	imports: [SharedOutboxModule, AuditActivityModule],
 	controllers: [ReleaseProgressController],
 	providers: [
 		{
@@ -22,14 +23,6 @@ import { ReleaseProgressController } from "./presentation/http/release-progress.
 				registerPersistentStore(
 					"release-progress:InMemoryReleaseProgressStore",
 					new InMemoryReleaseProgressStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"release-progress:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

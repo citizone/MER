@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -71,12 +72,15 @@ export class StrategyOkrController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("cycleId") cycleId?: string,
 		@Query("parentObjectiveId") parentObjectiveId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.okr.listObjectives(orgId, {
-				cycleId,
-				parentObjectiveId,
-			}),
+			data: paginateListIfRequested(
+				this.okr.listObjectives(orgId, { cycleId, parentObjectiveId }),
+				page,
+				pageSize,
+			),
 		};
 	}
 
@@ -284,8 +288,10 @@ export class StrategyOkrController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("status") status?: DecisionStatus,
 		@Query("keyResultId") keyResultId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.okr.listDecisions(orgId, { status, keyResultId }) };
+		return { data: paginateListIfRequested(this.okr.listDecisions(orgId, { status, keyResultId }), page, pageSize) };
 	}
 
 	@Post("decisions/:decisionId/review")

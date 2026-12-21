@@ -257,14 +257,14 @@ export async function updateChannel(
     webhookSecretRef?: string;
   }
 ): Promise<ChannelConnection> {
-    return merPatch<ChannelConnection>(`${base(orgId)}/channels/${channelId}`, body);
+    return merPatch<ChannelConnection>(`${base(orgId)}/channels/${encodeURIComponent(channelId)}`, body);
 }
 
 export async function deleteChannel(
   orgId: string,
   channelId: string
 ): Promise<ChannelConnection> {
-    return merDelete<ChannelConnection>(`${base(orgId)}/channels/${channelId}`);
+    return merDelete<ChannelConnection>(`${base(orgId)}/channels/${encodeURIComponent(channelId)}`);
 }
 
 // ── Conversations (unified inbox) ──────────────────────────────────────────
@@ -292,7 +292,7 @@ export async function getConversation(
   conversationId: string
 ): Promise<ConversationDetail> {
     return merGet<ConversationDetail>(
-    `${base(orgId)}/conversations/${conversationId}`
+    `${base(orgId)}/conversations/${encodeURIComponent(conversationId)}`
   );
 }
 
@@ -301,7 +301,7 @@ export async function postMessage(
   conversationId: string,
   text: string
 ): Promise<Message> {
-    return merPost<Message>(`${base(orgId)}/conversations/${conversationId}/messages`, {
+    return merPost<Message>(`${base(orgId)}/conversations/${encodeURIComponent(conversationId)}/messages`, {
     text,
   });
 }
@@ -317,7 +317,7 @@ export async function assignConversation(
   }
 ): Promise<ConversationAssignment> {
     return merPost<ConversationAssignment>(
-    `${base(orgId)}/conversations/${conversationId}/assign`,
+    `${base(orgId)}/conversations/${encodeURIComponent(conversationId)}/assign`,
     body
   );
 }
@@ -327,7 +327,7 @@ export async function resolveConversation(
   conversationId: string
 ): Promise<Conversation> {
     return merPost<Conversation>(
-    `${base(orgId)}/conversations/${conversationId}/resolve`,
+    `${base(orgId)}/conversations/${encodeURIComponent(conversationId)}/resolve`,
     {}
   );
 }
@@ -338,7 +338,7 @@ export async function createDraftOrder(
   body: { lines: DraftOrderLine[]; phone?: string; address?: string }
 ): Promise<DraftOrder> {
     return merPost<DraftOrder>(
-    `${base(orgId)}/conversations/${conversationId}/draft-orders`,
+    `${base(orgId)}/conversations/${encodeURIComponent(conversationId)}/draft-orders`,
     body
   );
 }
@@ -352,7 +352,7 @@ export async function requestTicket(
     orderId?: string;
   }
 ): Promise<unknown> {
-    return merPost(`${base(orgId)}/conversations/${conversationId}/request-ticket`, body);
+    return merPost(`${base(orgId)}/conversations/${encodeURIComponent(conversationId)}/request-ticket`, body);
 }
 
 export async function getAssignmentStats(
@@ -400,7 +400,7 @@ export async function updateChatbotFlow(
     active?: boolean;
   }
 ): Promise<ChatbotFlow> {
-    return merPatch<ChatbotFlow>(`${base(orgId)}/chatbot-flows/${flowId}`, body);
+    return merPatch<ChatbotFlow>(`${base(orgId)}/chatbot-flows/${encodeURIComponent(flowId)}`, body);
 }
 
 export async function evaluateChatbotFlow(
@@ -409,7 +409,7 @@ export async function evaluateChatbotFlow(
   text: string
 ): Promise<ChatbotEvaluation> {
     return merPost<ChatbotEvaluation>(
-    `${base(orgId)}/chatbot-flows/${flowId}/evaluate`,
+    `${base(orgId)}/chatbot-flows/${encodeURIComponent(flowId)}/evaluate`,
     { text }
   );
 }
@@ -432,7 +432,7 @@ export async function updateLiveSession(
   sessionId: string,
   body: { title?: string; scheduledAt?: number; status?: LiveSessionStatus }
 ): Promise<LiveSession> {
-    return merPatch<LiveSession>(`${base(orgId)}/live-sessions/${sessionId}`, body);
+    return merPatch<LiveSession>(`${base(orgId)}/live-sessions/${encodeURIComponent(sessionId)}`, body);
 }
 
 export async function listCommentRules(
@@ -440,7 +440,7 @@ export async function listCommentRules(
   sessionId: string
 ): Promise<CommentRule[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/live-sessions/${sessionId}/comment-rules`
+    `${base(orgId)}/live-sessions/${encodeURIComponent(sessionId)}/comment-rules`
   );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
@@ -451,7 +451,7 @@ export async function addCommentRule(
   body: { pattern: string; sku: string; quantity?: number }
 ): Promise<CommentRule> {
     return merPost<CommentRule>(
-    `${base(orgId)}/live-sessions/${sessionId}/comment-rules`,
+    `${base(orgId)}/live-sessions/${encodeURIComponent(sessionId)}/comment-rules`,
     body
   );
 }
@@ -462,7 +462,7 @@ export async function simulateLiveComment(
   body: { externalCustomerId: string; customerName?: string; text: string }
 ): Promise<unknown> {
     return merPost(
-    `${base(orgId)}/live-sessions/${sessionId}/comments/simulate`,
+    `${base(orgId)}/live-sessions/${encodeURIComponent(sessionId)}/comments/simulate`,
     body
   );
 }
@@ -486,10 +486,10 @@ export async function listCareLogs(orgId: string): Promise<CareMessageLog[]> {
 }
 
 export async function deleteChatbotFlow(orgId: string, flowId: string) {
-  return merDelete<ChatbotFlow>(`${base(orgId)}/chatbot-flows/${flowId}`);
+  return merDelete<ChatbotFlow>(`${base(orgId)}/chatbot-flows/${encodeURIComponent(flowId)}`);
 }
 export async function deleteLiveSession(orgId: string, sessionId: string) {
-  return merDelete<LiveSession>(`${base(orgId)}/live-sessions/${sessionId}`);
+  return merDelete<LiveSession>(`${base(orgId)}/live-sessions/${encodeURIComponent(sessionId)}`);
 }
 export async function confirmDraftOrder(
   orgId: string,
@@ -504,7 +504,7 @@ export async function confirmDraftOrder(
   }
 ) {
   return merPost<DraftOrder>(
-    `${base(orgId)}/draft-orders/${draftOrderId}/confirm`,
+    `${base(orgId)}/draft-orders/${encodeURIComponent(draftOrderId)}/confirm`,
     body
   );
 }

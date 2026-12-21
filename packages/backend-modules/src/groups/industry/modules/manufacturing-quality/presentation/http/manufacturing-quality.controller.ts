@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -130,8 +131,18 @@ export class ManufacturingQualityController {
 
 	@Get("boms")
 	@SetMetadata(MANUFACTURING_QUALITY_PERMISSION, "manufacturing-quality.read")
-	async listBoms(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.mrp.listBoms(orgId) };
+	async listBoms(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: paginateListIfRequested(
+				this.mrp.listBoms(orgId),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("boms/:bomId")

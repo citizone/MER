@@ -124,7 +124,7 @@ export async function getOffering(
   orgId: string,
   offeringId: string
 ): Promise<ServiceOffering> {
-    return merGet<ServiceOffering>(`${base(orgId)}/offerings/${offeringId}`);
+    return merGet<ServiceOffering>(`${base(orgId)}/offerings/${encodeURIComponent(offeringId)}`);
 }
 
 export async function createOffering(
@@ -139,7 +139,7 @@ export async function updateOffering(
   offeringId: string,
   body: Partial<OfferingBody> & { active?: boolean }
 ): Promise<ServiceOffering> {
-    return merPatch<ServiceOffering>(`${base(orgId)}/offerings/${offeringId}`, body);
+    return merPatch<ServiceOffering>(`${base(orgId)}/offerings/${encodeURIComponent(offeringId)}`, body);
 }
 
 // ── Bookings ───────────────────────────────────────────────────────────────
@@ -171,7 +171,7 @@ export async function listBookings(
 }
 
 export async function getBooking(orgId: string, bookingId: string): Promise<Booking> {
-    return merGet<Booking>(`${base(orgId)}/bookings/${bookingId}`);
+    return merGet<Booking>(`${base(orgId)}/bookings/${encodeURIComponent(bookingId)}`);
 }
 
 export async function createBooking(
@@ -187,7 +187,7 @@ async function bookingAction(
   action: "confirm" | "cancel" | "no-show",
   next: BookingStatus
 ): Promise<Booking> {
-    return merPost<Booking>(`${base(orgId)}/bookings/${bookingId}/${action}`, {});
+    return merPost<Booking>(`${base(orgId)}/bookings/${encodeURIComponent(bookingId)}/${encodeURIComponent(action)}`, {});
 }
 
 export const confirmBooking = (orgId: string, bookingId: string) =>
@@ -202,7 +202,7 @@ export async function completeBooking(
   bookingId: string,
   paymentMethod?: string
 ): Promise<Booking> {
-    return merPost<Booking>(`${base(orgId)}/bookings/${bookingId}/complete`, {
+    return merPost<Booking>(`${base(orgId)}/bookings/${encodeURIComponent(bookingId)}/complete`, {
     paymentMethod,
   });
 }

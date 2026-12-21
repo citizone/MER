@@ -105,5 +105,5 @@ export async function getCeoDashboard(
   if (params.channel) search.set("channel", params.channel);
   if (params.branchId) search.set("branchId", params.branchId);
   const query = `?${search.toString()}`;
-  return merGet<CeoDashboard>(`/orgs/${orgId}/executive/ceo-dashboard${query}`);
+  return merGet<CeoDashboard>(`/orgs/${encodeURIComponent(orgId)}/executive/ceo-dashboard${query}`);
 }

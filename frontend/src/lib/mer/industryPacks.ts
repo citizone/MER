@@ -99,7 +99,7 @@ export async function listPacks(orgId: string): Promise<IndustryPack[]> {
 }
 
 export async function getPack(orgId: string, code: string): Promise<IndustryPack> {
-    return merGet<IndustryPack>(`${base(orgId)}/${code}`);
+    return merGet<IndustryPack>(`${base(orgId)}/${encodeURIComponent(code)}`);
 }
 
 export async function comparePacks(
@@ -115,7 +115,7 @@ export async function applyPack(
   code: string,
   actorId?: string
 ): Promise<PackApplication> {
-    return merPost<PackApplication>(`${base(orgId)}/${code}/apply`, { actorId });
+    return merPost<PackApplication>(`${base(orgId)}/${encodeURIComponent(code)}/apply`, { actorId });
 }
 
 // ── Tenant configuration + application history ─────────────────────────────
@@ -150,13 +150,13 @@ export interface StarterKit {
   totalEstimatedMinutes: number;
 }
 export async function starterKit(orgId: string, code: string): Promise<StarterKit> {
-  return merPost<StarterKit>(`${base(orgId)}/starter-kit/${code}`, {});
+  return merPost<StarterKit>(`${base(orgId)}/starter-kit/${encodeURIComponent(code)}`, {});
 }
 export async function packTemplates(
   orgId: string,
   code: string
 ): Promise<{ reports: string[]; documents: string[] }> {
-  return merGet(`${base(orgId)}/templates/${code}`);
+  return merGet(`${base(orgId)}/templates/${encodeURIComponent(code)}`);
 }
 export interface ImportPreview {
   id: string;
@@ -177,7 +177,7 @@ export async function commitImport(
   orgId: string,
   previewId: string
 ): Promise<Record<string, unknown>> {
-  return merPost(`${base(orgId)}/import-preview/${previewId}/commit`, {});
+  return merPost(`${base(orgId)}/import-preview/${encodeURIComponent(previewId)}/commit`, {});
 }
 export interface UpgradeSuggestions {
   appliedPacks: string[];

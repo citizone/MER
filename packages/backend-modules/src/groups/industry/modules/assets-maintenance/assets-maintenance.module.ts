@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
@@ -15,7 +16,7 @@ import { Up26AssetsService } from "./application/up26-assets.service";
  * master data; audit comes from the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule, HrmPayrollModule],
+	imports: [SharedOutboxModule, AuditActivityModule, HrmPayrollModule],
 	controllers: [AssetsMaintenanceController],
 	providers: [
 		{
@@ -24,14 +25,6 @@ import { Up26AssetsService } from "./application/up26-assets.service";
 				registerPersistentStore(
 					"assets-maintenance:InMemoryAssetsMaintenanceStore",
 					new InMemoryAssetsMaintenanceStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"assets-maintenance:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

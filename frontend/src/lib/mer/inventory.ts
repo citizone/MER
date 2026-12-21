@@ -108,7 +108,7 @@ export async function updateWarehouse(
   warehouseId: string,
   body: { name?: string; active?: boolean }
 ): Promise<Warehouse> {
-  return merPatch<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`, body);
+  return merPatch<Warehouse>(`${base(orgId)}/warehouses/${encodeURIComponent(warehouseId)}`, body);
 }
 
 /** Soft delete: deactivates; backend refuses (409) while stock remains. */
@@ -116,7 +116,7 @@ export async function deleteWarehouse(
   orgId: string,
   warehouseId: string
 ): Promise<Warehouse> {
-  return merDelete<Warehouse>(`${base(orgId)}/warehouses/${warehouseId}`);
+  return merDelete<Warehouse>(`${base(orgId)}/warehouses/${encodeURIComponent(warehouseId)}`);
 }
 
 // ── Balances ───────────────────────────────────────────────────────────────
@@ -350,7 +350,7 @@ export async function setExpiryThreshold(
 
 export async function deleteExpiryThreshold(orgId: string, categoryId: string) {
   const encodedCategoryId = encodeURIComponent(categoryId);
-  return merDelete(`${base(orgId)}/expiry-thresholds/${encodedCategoryId}`);
+  return merDelete(`${base(orgId)}/expiry-thresholds/${encodeURIComponent(encodedCategoryId)}`);
 }
 
 export async function getExpiryReport(
@@ -464,13 +464,13 @@ export async function updateLabelTemplate(
   body: Partial<BarcodeLabelTemplate>
 ): Promise<BarcodeLabelTemplate> {
   return merPatch<BarcodeLabelTemplate>(
-    `${base(orgId)}/label-templates/${templateId}`,
+    `${base(orgId)}/label-templates/${encodeURIComponent(templateId)}`,
     body
   );
 }
 
 export async function deleteLabelTemplate(orgId: string, templateId: string) {
-  return merDelete(`${base(orgId)}/label-templates/${templateId}`);
+  return merDelete(`${base(orgId)}/label-templates/${encodeURIComponent(templateId)}`);
 }
 
 export async function listLabelPrintJobs(
@@ -499,7 +499,7 @@ export async function markLabelPrintJobPrinted(
   jobId: string
 ): Promise<LabelPrintJob> {
   return merPost<LabelPrintJob>(
-    `${base(orgId)}/label-print-jobs/${jobId}/mark-printed`,
+    `${base(orgId)}/label-print-jobs/${encodeURIComponent(jobId)}/mark-printed`,
     {}
   );
 }
@@ -509,7 +509,7 @@ export async function lookupBarcode(
   code: string
 ): Promise<BarcodeLookup> {
   const encodedCode = encodeURIComponent(code);
-  return merGet<BarcodeLookup>(`${base(orgId)}/barcodes/${encodedCode}`);
+  return merGet<BarcodeLookup>(`${base(orgId)}/barcodes/${encodeURIComponent(encodedCode)}`);
 }
 
 // ── Settings: low-stock thresholds ─────────────────────────────────────────

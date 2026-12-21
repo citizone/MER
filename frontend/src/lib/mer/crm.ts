@@ -271,7 +271,7 @@ export async function getCustomer(
   orgId: string,
   customerId: string
 ): Promise<Customer> {
-    return merGet<Customer>(`${base(orgId)}/${customerId}`);
+    return merGet<Customer>(`${base(orgId)}/${encodeURIComponent(customerId)}`);
 }
 
 export async function createCustomer(
@@ -298,7 +298,7 @@ export async function listPurchases(
   pageSize = 20
 ): Promise<PageResult<PurchaseRecord>> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/${customerId}/purchases`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/purchases`,
     { params: { page, pageSize } }
   );
   return toPage<PurchaseRecord>(data, page, pageSize);
@@ -309,7 +309,7 @@ export async function getPointsBalance(
   orgId: string,
   customerId: string
 ): Promise<PointsBalance> {
-    return merGet<PointsBalance>(`${base(orgId)}/${customerId}/points`);
+    return merGet<PointsBalance>(`${base(orgId)}/${encodeURIComponent(customerId)}/points`);
 }
 
 export async function listPointTransactions(
@@ -319,7 +319,7 @@ export async function listPointTransactions(
   pageSize = 20
 ): Promise<PageResult<PointTransaction>> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/${customerId}/points/transactions`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/points/transactions`,
     { params: { page, pageSize } }
   );
   return toPage<PointTransaction>(data, page, pageSize);
@@ -336,7 +336,7 @@ export async function adjustPoints(
   body: { points: number; reference: string; reason?: string }
 ): Promise<AdjustPointsResult> {
     return merPost<AdjustPointsResult>(
-    `${base(orgId)}/${customerId}/points/adjust`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/points/adjust`,
     body
   );
 }
@@ -346,7 +346,7 @@ export async function getBenefits(
   customerId: string,
   categoryId?: string
 ): Promise<CustomerBenefits> {
-    return merGet<CustomerBenefits>(`${base(orgId)}/${customerId}/benefits`, {
+    return merGet<CustomerBenefits>(`${base(orgId)}/${encodeURIComponent(customerId)}/benefits`, {
     params: categoryId ? { categoryId } : {},
   });
 }
@@ -355,7 +355,7 @@ export async function getClv(
   orgId: string,
   customerId: string
 ): Promise<CustomerClv> {
-    return merGet<CustomerClv>(`${base(orgId)}/${customerId}/clv`);
+    return merGet<CustomerClv>(`${base(orgId)}/${encodeURIComponent(customerId)}/clv`);
 }
 
 // ── Segments (configuration) ───────────────────────────────────────────────
@@ -376,7 +376,7 @@ export async function assignSegment(
   customerId: string,
   segmentId: string
 ): Promise<Customer> {
-    return merPost<Customer>(`${base(orgId)}/${customerId}/segments`, {
+    return merPost<Customer>(`${base(orgId)}/${encodeURIComponent(customerId)}/segments`, {
     segmentId,
   });
 }
@@ -429,7 +429,7 @@ export async function runWinbackCampaign(
   campaignId: string
 ): Promise<WinbackRunResult> {
     return merPost<WinbackRunResult>(
-    `${base(orgId)}/winback-campaigns/${campaignId}/run`,
+    `${base(orgId)}/winback-campaigns/${encodeURIComponent(campaignId)}/run`,
     {}
   );
 }
@@ -441,7 +441,7 @@ export async function listWinbackOutreaches(
   pageSize = 20
 ): Promise<PageResult<WinbackOutreach>> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/winback-campaigns/${campaignId}/outreaches`,
+    `${base(orgId)}/winback-campaigns/${encodeURIComponent(campaignId)}/outreaches`,
     { params: { page, pageSize } }
   );
   return toPage<WinbackOutreach>(data, page, pageSize);
@@ -464,14 +464,14 @@ export async function getChain(
   orgId: string,
   chainId: string
 ): Promise<ChainConfig> {
-    return merGet<ChainConfig>(`${base(orgId)}/chains/${chainId}`);
+    return merGet<ChainConfig>(`${base(orgId)}/chains/${encodeURIComponent(chainId)}`);
 }
 
 export async function getChainSettlement(
   orgId: string,
   chainId: string
 ): Promise<ChainSettlement> {
-    return merGet<ChainSettlement>(`${base(orgId)}/chains/${chainId}/settlement`);
+    return merGet<ChainSettlement>(`${base(orgId)}/chains/${encodeURIComponent(chainId)}/settlement`);
 }
 
 export async function listChainTransfers(
@@ -481,7 +481,7 @@ export async function listChainTransfers(
   pageSize = 20
 ): Promise<PageResult<ChainTransfer>> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/chains/${chainId}/transfers`,
+    `${base(orgId)}/chains/${encodeURIComponent(chainId)}/transfers`,
     { params: { page, pageSize } }
   );
   return toPage<ChainTransfer>(data, page, pageSize);
@@ -492,7 +492,7 @@ export async function getChainPoints(
   customerId: string,
   chainId: string
 ): Promise<ChainPointsView> {
-    return merGet<ChainPointsView>(`${base(orgId)}/${customerId}/chain-points`, {
+    return merGet<ChainPointsView>(`${base(orgId)}/${encodeURIComponent(customerId)}/chain-points`, {
     params: { chainId },
   });
 }
@@ -503,7 +503,7 @@ export async function getVoucherWallet(
   chainId: string
 ): Promise<ChainVoucher[]> {
     const data: any = await merGet<any>(
-    `${base(orgId)}/${customerId}/voucher-wallet`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/voucher-wallet`,
     { params: { chainId } }
   );
   return Array.isArray(data) ? data : (data?.vouchers ?? data?.items ?? []);
@@ -514,7 +514,7 @@ export async function deleteCustomer(
   orgId: string,
   customerId: string
 ): Promise<Customer> {
-    return merDelete<Customer>(`${base(orgId)}/${customerId}`);
+    return merDelete<Customer>(`${base(orgId)}/${encodeURIComponent(customerId)}`);
 }
 
 // Re-exported so screens can patch a customer through the same surface.
@@ -530,7 +530,7 @@ export async function updateCustomer(
     birthDate: string;
   }>
 ): Promise<Customer> {
-    return merPatch<Customer>(`${base(orgId)}/${customerId}`, body);
+    return merPatch<Customer>(`${base(orgId)}/${encodeURIComponent(customerId)}`, body);
 }
 
 // ── At-risk, consent, birthday, points spend/expire ────────────────────────
@@ -562,7 +562,7 @@ export async function updateCustomerConsent(
   customerId: string,
   body: { channels: WinbackChannel[]; source?: string }
 ): Promise<Customer> {
-  return merPatch<Customer>(`${base(orgId)}/${customerId}/consent`, body);
+  return merPatch<Customer>(`${base(orgId)}/${encodeURIComponent(customerId)}/consent`, body);
 }
 
 export interface BirthdayVoucher {
@@ -581,7 +581,7 @@ export async function claimBirthdayVoucher(
   year?: number
 ): Promise<BirthdayVoucher> {
   return merPost<BirthdayVoucher>(
-    `${base(orgId)}/${customerId}/benefits/birthday-voucher`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/benefits/birthday-voucher`,
     year === undefined ? {} : { year }
   );
 }
@@ -598,7 +598,7 @@ export async function spendPoints(
   body: { points: number; reference: string }
 ): Promise<SpendPointsResult> {
   return merPost<SpendPointsResult>(
-    `${base(orgId)}/${customerId}/points/spend`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/points/spend`,
     body
   );
 }
@@ -641,7 +641,7 @@ export async function spendChainPoints(
   body: { chainId: string; points: number; reference: string }
 ): Promise<SpendPointsResult & { transfers: ChainTransfer[] }> {
   return merPost<SpendPointsResult & { transfers: ChainTransfer[] }>(
-    `${base(orgId)}/${customerId}/chain-points/spend`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/chain-points/spend`,
     body
   );
 }
@@ -652,7 +652,7 @@ export async function issueChainVoucher(
   body: { chainId: string; valueVnd: number }
 ): Promise<ChainVoucher> {
   return merPost<ChainVoucher>(
-    `${base(orgId)}/${customerId}/chain-vouchers`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/chain-vouchers`,
     body
   );
 }
@@ -664,7 +664,7 @@ export async function redeemChainVoucher(
   chainId: string
 ): Promise<ChainVoucher> {
   return merPost<ChainVoucher>(
-    `${base(orgId)}/${customerId}/voucher-wallet/${voucherId}/redeem`,
+    `${base(orgId)}/${encodeURIComponent(customerId)}/voucher-wallet/${encodeURIComponent(voucherId)}/redeem`,
     { chainId }
   );
 }
@@ -715,7 +715,7 @@ export async function getCrmLead(
   orgId: string,
   leadId: string
 ): Promise<CrmLead> {
-  return merGet<CrmLead>(`${base(orgId)}/leads/${leadId}`);
+  return merGet<CrmLead>(`${base(orgId)}/leads/${encodeURIComponent(leadId)}`);
 }
 
 export async function updateCrmLead(
@@ -723,5 +723,5 @@ export async function updateCrmLead(
   leadId: string,
   body: { status?: CrmLeadStatus; note?: string }
 ): Promise<CrmLead> {
-  return merPatch<CrmLead>(`${base(orgId)}/leads/${leadId}`, body);
+  return merPatch<CrmLead>(`${base(orgId)}/leads/${encodeURIComponent(leadId)}`, body);
 }

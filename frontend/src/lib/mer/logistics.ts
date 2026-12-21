@@ -252,7 +252,7 @@ export async function getCarrier(
   orgId: string,
   carrierId: string
 ): Promise<Carrier> {
-    return merGet<Carrier>(`${base(orgId)}/carriers/${carrierId}`);
+    return merGet<Carrier>(`${base(orgId)}/carriers/${encodeURIComponent(carrierId)}`);
 }
 
 export async function createCarrier(
@@ -267,14 +267,14 @@ export async function updateCarrier(
   carrierId: string,
   body: { name?: string; active?: boolean }
 ): Promise<Carrier> {
-    return merPatch<Carrier>(`${base(orgId)}/carriers/${carrierId}`, body);
+    return merPatch<Carrier>(`${base(orgId)}/carriers/${encodeURIComponent(carrierId)}`, body);
 }
 
 export async function deleteCarrier(
   orgId: string,
   carrierId: string
 ): Promise<unknown> {
-    return merDelete(`${base(orgId)}/carriers/${carrierId}`);
+    return merDelete(`${base(orgId)}/carriers/${encodeURIComponent(carrierId)}`);
 }
 
 export async function createCarrierService(
@@ -283,7 +283,7 @@ export async function createCarrierService(
   body: { code: string; name: string; estimatedTransitHours: number }
 ): Promise<CarrierService> {
     return merPost<CarrierService>(
-    `${base(orgId)}/carriers/${carrierId}/services`,
+    `${base(orgId)}/carriers/${encodeURIComponent(carrierId)}/services`,
     body
   );
 }
@@ -366,7 +366,7 @@ export async function getShipment(
   orgId: string,
   shipmentId: string
 ): Promise<Shipment> {
-    return merGet<Shipment>(`${base(orgId)}/shipments/${shipmentId}`);
+    return merGet<Shipment>(`${base(orgId)}/shipments/${encodeURIComponent(shipmentId)}`);
 }
 
 export async function createShipment(
@@ -389,7 +389,7 @@ export async function cancelShipment(
   orgId: string,
   shipmentId: string
 ): Promise<Shipment> {
-    return merPost<Shipment>(`${base(orgId)}/shipments/${shipmentId}/cancel`, {});
+    return merPost<Shipment>(`${base(orgId)}/shipments/${encodeURIComponent(shipmentId)}/cancel`, {});
 }
 
 // ── Tracking (logs) ────────────────────────────────────────────────────────
@@ -397,7 +397,7 @@ export async function getTracking(
   orgId: string,
   shipmentId: string
 ): Promise<TrackingView> {
-    return merGet<TrackingView>(`${base(orgId)}/shipments/${shipmentId}/tracking`);
+    return merGet<TrackingView>(`${base(orgId)}/shipments/${encodeURIComponent(shipmentId)}/tracking`);
 }
 
 // ── Label batches (functions) ──────────────────────────────────────────────
@@ -412,7 +412,7 @@ export async function getLabelBatch(
   orgId: string,
   batchId: string
 ): Promise<LabelBatch> {
-    return merGet<LabelBatch>(`${base(orgId)}/label-batches/${batchId}`);
+    return merGet<LabelBatch>(`${base(orgId)}/label-batches/${encodeURIComponent(batchId)}`);
 }
 
 // ── COD reconciliations (logs) ─────────────────────────────────────────────
@@ -443,7 +443,7 @@ export async function resolveCodReconciliation(
   note?: string
 ): Promise<CodReconciliation> {
     return merPost<CodReconciliation>(
-    `${base(orgId)}/cod-reconciliations/${reconciliationId}/resolve`,
+    `${base(orgId)}/cod-reconciliations/${encodeURIComponent(reconciliationId)}/resolve`,
     { note }
   );
 }
@@ -477,7 +477,7 @@ export async function updateRoutingRule(
   body: { distanceKm?: number; priority?: number; active?: boolean }
 ): Promise<WarehouseRoutingRule> {
     return merPatch<WarehouseRoutingRule>(
-    `${base(orgId)}/routing-rules/${ruleId}`,
+    `${base(orgId)}/routing-rules/${encodeURIComponent(ruleId)}`,
     body
   );
 }
@@ -486,5 +486,5 @@ export async function deleteRoutingRule(
   orgId: string,
   ruleId: string
 ): Promise<unknown> {
-    return merDelete(`${base(orgId)}/routing-rules/${ruleId}`);
+    return merDelete(`${base(orgId)}/routing-rules/${encodeURIComponent(ruleId)}`);
 }

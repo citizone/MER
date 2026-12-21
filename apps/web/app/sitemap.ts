@@ -38,8 +38,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	// fetch is total — API empty/down still returns the full static
 	// sitemap below, never an error.
 	const dynamic = await fetchSitemapSlugs();
+	// A dynamic slug that collides with a static sibling route
+	// advertises THAT page instead of the product/dish/article:
+	// /mer-tech/gio-hang is the noindex cart, /mer-market/an-vat/
+	// tra-cuu-don the noindex order lookup, /bai-viet/module the
+	// module index. Such rows must never enter the sitemap (the
+	// detail route itself is shadowed by the static segment).
+	const RESERVED: Record<"tech" | "food" | "classified" | "articles", ReadonlySet<string>> = {
+		tech: new Set(["gio-hang", "thanh-toan", "tra-cuu-don", "yeu-thich", "so-sanh"]),
+		food: new Set(["tra-cuu-don"]),
+		classified: new Set(),
+		articles: new Set(["module", "danh-muc"]),
+	};
 	const dynamicEntries = [
-		...dynamic.tech.map((row) => ({
+		...dynamic.tech
+			.filter((row) => !RESERVED.tech.has(row.slug))
+			.map((row) => ({
 			path: `/mer-tech/${row.slug}`,
 			priority: 0.8,
 			changeFrequency: "weekly" as const,
@@ -47,7 +61,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 				? { lastModified: new Date(row.updatedAt).toISOString() }
 				: {}),
 		})),
-		...dynamic.food.map((row) => ({
+		...dynamic.food
+			.filter((row) => !RESERVED.food.has(row.slug))
+			.map((row) => ({
 			path: `/mer-market/an-vat/${row.slug}`,
 			priority: 0.8,
 			changeFrequency: "weekly" as const,
@@ -55,7 +71,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 				? { lastModified: new Date(row.updatedAt).toISOString() }
 				: {}),
 		})),
-		...dynamic.classified.map((row) => ({
+		...dynamic.classified
+			.filter((row) => !RESERVED.classified.has(row.slug))
+			.map((row) => ({
 			path: `/mer-market/rao-vat/${row.slug}`,
 			priority: 0.7,
 			changeFrequency: "daily" as const,
@@ -63,7 +81,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 				? { lastModified: new Date(row.updatedAt).toISOString() }
 				: {}),
 		})),
-		...dynamic.articles.map((row) => ({
+		...dynamic.articles
+			.filter((row) => !RESERVED.articles.has(row.slug))
+			.map((row) => ({
 			path: `/bai-viet/${row.slug}`,
 			priority: 0.7,
 			changeFrequency: "monthly" as const,
@@ -79,7 +99,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		lastModified?: string;
 		images?: string[];
 	};
-	const img = (src?: string) => (src ? [`${SITE_URL}${src}`] : undefined);
+	const img = (src?: string) =>
+		src ? [/^https?:\/\//i.test(src) ? src : `${SITE_URL}${src}`] : undefined;
 	const entries: Entry[] = [
 		{ path: "/", priority: 1, changeFrequency: "weekly" },
 		{ path: "/gioi-thieu", priority: 0.8, changeFrequency: "monthly" },

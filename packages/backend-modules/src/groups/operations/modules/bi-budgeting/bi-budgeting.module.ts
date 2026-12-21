@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AccountingModule } from "../../../finance/modules/accounting/accounting.module";
 import { AccountingService } from "../../../finance/modules/accounting/application/accounting.service";
 import { PosSalesModule } from "../../../sales/modules/pos-sales/pos-sales.module";
@@ -22,6 +23,7 @@ import { Up26BiService } from "./application/up26-bi.service";
  */
 @Module({
 	imports: [
+		SharedOutboxModule,
 		AuditActivityModule,
 		AccountingModule,
 		PosSalesModule,
@@ -35,14 +37,6 @@ import { Up26BiService } from "./application/up26-bi.service";
 				registerPersistentStore(
 					"bi-budgeting:InMemoryBiBudgetingStore",
 					new InMemoryBiBudgetingStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"bi-budgeting:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

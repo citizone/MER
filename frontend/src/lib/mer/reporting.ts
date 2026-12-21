@@ -268,7 +268,7 @@ export async function getDefinition(
   orgId: string,
   definitionId: string
 ): Promise<ReportDefinition> {
-    return merGet<ReportDefinition>(`${base(orgId)}/definitions/${definitionId}`);
+    return merGet<ReportDefinition>(`${base(orgId)}/definitions/${encodeURIComponent(definitionId)}`);
 }
 
 export async function createDefinition(
@@ -284,7 +284,7 @@ export async function updateDefinition(
   body: Partial<ReportDefinition>
 ): Promise<ReportDefinition> {
     return merPatch<ReportDefinition>(
-    `${base(orgId)}/definitions/${definitionId}`,
+    `${base(orgId)}/definitions/${encodeURIComponent(definitionId)}`,
     body
   );
 }
@@ -294,7 +294,7 @@ export async function deleteDefinition(
   definitionId: string
 ): Promise<{ deleted: boolean }> {
     return merDelete<{ deleted: boolean }>(
-    `${base(orgId)}/definitions/${definitionId}`
+    `${base(orgId)}/definitions/${encodeURIComponent(definitionId)}`
   );
 }
 
@@ -303,7 +303,7 @@ export async function runReport(
   definitionId: string,
   body: { from?: number; to?: number } = {}
 ): Promise<ReportRun> {
-    return merPost<ReportRun>(`${base(orgId)}/reports/${definitionId}/run`, body);
+    return merPost<ReportRun>(`${base(orgId)}/reports/${encodeURIComponent(definitionId)}/run`, body);
 }
 
 export async function listRuns(
@@ -315,7 +315,7 @@ export async function listRuns(
 }
 
 export async function getRun(orgId: string, runId: string): Promise<ReportRun> {
-    return merGet<ReportRun>(`${base(orgId)}/runs/${runId}`);
+    return merGet<ReportRun>(`${base(orgId)}/runs/${encodeURIComponent(runId)}`);
 }
 
 export async function listMetrics(orgId: string): Promise<MetricSnapshot[]> {
@@ -383,14 +383,14 @@ export async function updateSchedule(
   scheduleId: string,
   body: Partial<ScheduledReport>
 ): Promise<ScheduledReport> {
-    return merPatch<ScheduledReport>(`${base(orgId)}/schedules/${scheduleId}`, body);
+    return merPatch<ScheduledReport>(`${base(orgId)}/schedules/${encodeURIComponent(scheduleId)}`, body);
 }
 
 export async function deleteSchedule(
   orgId: string,
   scheduleId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/schedules/${scheduleId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/schedules/${encodeURIComponent(scheduleId)}`);
 }
 
 export async function runDueSchedules(
@@ -429,14 +429,14 @@ export async function updateAlertRule(
   ruleId: string,
   body: Partial<AlertRule>
 ): Promise<AlertRule> {
-    return merPatch<AlertRule>(`${base(orgId)}/alert-rules/${ruleId}`, body);
+    return merPatch<AlertRule>(`${base(orgId)}/alert-rules/${encodeURIComponent(ruleId)}`, body);
 }
 
 export async function deleteAlertRule(
   orgId: string,
   ruleId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/alert-rules/${ruleId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/alert-rules/${encodeURIComponent(ruleId)}`);
 }
 
 export async function evaluateAlerts(
@@ -469,7 +469,7 @@ async function instanceAction(
   body: { assigneeId?: string; note?: string }
 ): Promise<AlertInstance> {
     return merPost<AlertInstance>(
-    `${base(orgId)}/alerts/instances/${instanceId}/${action}`,
+    `${base(orgId)}/alerts/instances/${encodeURIComponent(instanceId)}/${encodeURIComponent(action)}`,
     body
   );
 }
@@ -515,7 +515,7 @@ export async function suggestionFeedback(
   }
 ): Promise<PurchaseSuggestion> {
     return merPost<PurchaseSuggestion>(
-    `${base(orgId)}/purchase-suggestions/${suggestionId}/feedback`,
+    `${base(orgId)}/purchase-suggestions/${encodeURIComponent(suggestionId)}/feedback`,
     {
       decision: body.status,
       note: body.note,
@@ -601,7 +601,7 @@ export async function completeAlertTask(
   orgId: string,
   taskId: string
 ): Promise<AlertTask> {
-  return merPost<AlertTask>(`${base(orgId)}/alert-tasks/${taskId}/complete`, {});
+  return merPost<AlertTask>(`${base(orgId)}/alert-tasks/${encodeURIComponent(taskId)}/complete`, {});
 }
 
 export interface RevenueWindow {

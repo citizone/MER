@@ -178,7 +178,7 @@ export async function getQuotation(
   orgId: string,
   quotationId: string
 ): Promise<Quotation> {
-    return merGet<Quotation>(`${base(orgId)}/quotations/${quotationId}`);
+    return merGet<Quotation>(`${base(orgId)}/quotations/${encodeURIComponent(quotationId)}`);
 }
 
 export async function createQuotation(
@@ -193,7 +193,7 @@ async function quotationAction(
   quotationId: string,
   action: "send" | "accept"
 ): Promise<Quotation> {
-    return merPost<Quotation>(`${base(orgId)}/quotations/${quotationId}/${action}`, {});
+    return merPost<Quotation>(`${base(orgId)}/quotations/${encodeURIComponent(quotationId)}/${encodeURIComponent(action)}`, {});
 }
 
 export const sendQuotation = (orgId: string, quotationId: string) =>
@@ -206,7 +206,7 @@ export async function createOrderFromQuotation(
   orgId: string,
   quotationId: string
 ): Promise<B2bOrder> {
-    return merPost<B2bOrder>(`${base(orgId)}/quotations/${quotationId}/orders`, {});
+    return merPost<B2bOrder>(`${base(orgId)}/quotations/${encodeURIComponent(quotationId)}/orders`, {});
 }
 
 export async function listOrders(
@@ -219,14 +219,14 @@ export async function listOrders(
 }
 
 export async function getOrder(orgId: string, orderId: string): Promise<B2bOrder> {
-    return merGet<B2bOrder>(`${base(orgId)}/orders/${orderId}`);
+    return merGet<B2bOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}`);
 }
 
 export async function deliverOrder(
   orgId: string,
   orderId: string
 ): Promise<B2bOrder> {
-    return merPost<B2bOrder>(`${base(orgId)}/orders/${orderId}/deliver`, {});
+    return merPost<B2bOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/deliver`, {});
 }
 
 // ── Invoices ───────────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ export async function issueInvoice(
   orderId: string,
   dueDays?: number
 ): Promise<B2bInvoice> {
-    return merPost<B2bInvoice>(`${base(orgId)}/orders/${orderId}/invoices`, {
+    return merPost<B2bInvoice>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/invoices`, {
     dueDays,
   });
 }
@@ -253,7 +253,7 @@ export async function getInvoice(
   orgId: string,
   invoiceId: string
 ): Promise<B2bInvoice> {
-    return merGet<B2bInvoice>(`${base(orgId)}/invoices/${invoiceId}`);
+    return merGet<B2bInvoice>(`${base(orgId)}/invoices/${encodeURIComponent(invoiceId)}`);
 }
 
 // ── Customer decision / signature request ──────────────────────────────────
@@ -268,7 +268,7 @@ export async function recordCustomerDecision(
   }
 ): Promise<Quotation> {
   return merPost<Quotation>(
-    `${base(orgId)}/quotations/${quotationId}/customer-decision`,
+    `${base(orgId)}/quotations/${encodeURIComponent(quotationId)}/customer-decision`,
     body
   );
 }
@@ -277,7 +277,7 @@ export async function requestQuotationSignature(
   quotationId: string
 ): Promise<Quotation> {
   return merPost<Quotation>(
-    `${base(orgId)}/quotations/${quotationId}/signature-request`,
+    `${base(orgId)}/quotations/${encodeURIComponent(quotationId)}/signature-request`,
     {}
   );
 }
@@ -315,7 +315,7 @@ export async function setCreditTerms(
   }
 ): Promise<CustomerCreditTerms> {
   return merPost<CustomerCreditTerms>(
-    `${base(orgId)}/customers/${customerId}/credit-terms`,
+    `${base(orgId)}/customers/${encodeURIComponent(customerId)}/credit-terms`,
     body
   );
 }
@@ -324,7 +324,7 @@ export async function getCreditSummary(
   customerId: string
 ): Promise<CustomerCreditSummary> {
   return merGet<CustomerCreditSummary>(
-    `${base(orgId)}/customers/${customerId}/credit`
+    `${base(orgId)}/customers/${encodeURIComponent(customerId)}/credit`
   );
 }
 

@@ -264,7 +264,7 @@ export async function saveOnboardingProgress(
     // Stable idempotency key per resume point: a retry after a network
   // drop replays the same save instead of creating a second record.
   return merPut<OnboardingProgress>(
-    `${base(orgId)}/progress/${flowId}`,
+    `${base(orgId)}/progress/${encodeURIComponent(flowId)}`,
     { currentStepCode, draftRef },
     {
       idempotencyKey: `onboarding:${orgId}:${flowId}:${currentStepCode}:${draftRef ?? ""}`,
@@ -276,7 +276,7 @@ export async function clearOnboardingProgress(
   orgId: string,
   flowId: OnboardingFlowId
 ): Promise<void> {
-    await merDelete(`${base(orgId)}/progress/${flowId}`);
+    await merDelete(`${base(orgId)}/progress/${encodeURIComponent(flowId)}`);
 }
 
 // ── Completion conditions, read from the owning modules ─────────────────────

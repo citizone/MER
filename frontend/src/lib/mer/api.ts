@@ -6,6 +6,19 @@ import axios, {
 } from "axios";
 import Cookies from "js-cookie";
 import i18n from "i18next";
+import {
+  cleanApiParams,
+  normalizeApiPath,
+  normalizePageParams,
+  serializeApiParams,
+} from "./apiParams";
+
+export {
+  cleanApiParams,
+  normalizeApiPath,
+  normalizePageParams,
+  serializeApiParams,
+} from "./apiParams";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MER API client (FE-03).
@@ -22,8 +35,9 @@ import i18n from "i18next";
 // database seeder (pnpm db:seed), not from frontend fixtures.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const MER_API_URL =
-  process.env.NEXT_PUBLIC_MER_API_URL || "http://localhost:3001/api/v1";
+export const MER_API_URL = (
+  process.env.NEXT_PUBLIC_MER_API_URL || "http://localhost:3001/api/v1"
+).replace(/\/+$/, "");
 
 export interface MerApiErrorShape {
   code: string;
@@ -262,9 +276,24 @@ export interface MerRequestConfig extends AxiosRequestConfig {
 export const merApi: AxiosInstance = axios.create({
   baseURL: MER_API_URL,
   headers: { "Content-Type": "application/json" },
+  // Backend query parsers read comma-joined arrays; axios' default
+  // `key[]=` shape was silently ignored (filter not applied).
+  paramsSerializer: params =>
+    serializeApiParams(params as Record<string, unknown>),
 });
 
 merApi.interceptors.request.use(config => {
+  // Encode path segments exactly once + collapse duplicate/trailing
+  // slashes for EVERY call site: raw interpolation of slug/code ids
+  // containing "/", "?" or "#" used to reshape the route and call the
+  // wrong module (bugfix 2026-12-21). Empty filters are dropped so a
+  // blank `status=` cannot filter a list down to nothing.
+  if (config.url) config.url = normalizeApiPath(config.url);
+  if (config.params && typeof config.params === "object") {
+    config.params = cleanApiParams(
+      config.params as Record<string, unknown>
+    );
+  }
   const method = (config.method ?? "get").toUpperCase();
   if (
     !["GET", "HEAD", "OPTIONS"].includes(method) &&
@@ -373,8 +402,10 @@ export async function merPage<T>(
   path: string,
   params: Record<string, unknown> & { page?: number; pageSize?: number } = {}
 ): Promise<PageResult<T>> {
-  const page = params.page ?? 1;
-  const pageSize = params.pageSize ?? 20;
+  const { page, pageSize } = normalizePageParams(
+    params.page ?? 1,
+    params.pageSize ?? 20
+  );
   const response = await merApi.get(path, {
     params: { ...params, page, pageSize },
   });

@@ -26,6 +26,16 @@ export interface RegisteredRoute {
 	publicRoute: boolean;
 	/** Source file, relative to the repo root when known. */
 	file: string;
+	/** Path params named in @Param("x") in the handler signature. */
+	declaredPathParams: string[];
+	/** Query params named in @Query("x") / inline @Query() object type. */
+	queryParams: string[];
+	/** Handler takes a whole @Query() object of a named (non-inline) type. */
+	queryObject: boolean;
+	/** Handler declares a @Body() parameter. */
+	hasBody: boolean;
+	/** Explicit @HttpCode(n), else null (Nest default: POST 201, else 200). */
+	httpCode: number | null;
 }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -36,6 +46,47 @@ function walk(dir: string, out: string[] = []): string[] {
 		else if (/\.(ts|tsx)$/.test(name)) out.push(p);
 	}
 	return out;
+}
+
+/**
+ * Handler signature following a route decorator: the decorator block
+ * may carry @SetMetadata/@HttpCode lines, then the method declaration.
+ * Returns the text between the method name's parentheses (balanced),
+ * plus any @HttpCode declared in the decorator block. BUGFIX-2112:
+ * the registry used to carry only method/path/permission, so OpenAPI
+ * could not document query params or the real success status and no
+ * gate could catch a @Param name that disagrees with the path.
+ */
+function handlerSignature(
+	src: string,
+	from: number,
+): { signature: string; httpCode: number | null } {
+	const rest = src.slice(from, from + 4000);
+	const methodMatch = rest.match(
+		/\n[ \t]+(?:async\s+)?[A-Za-z_$][\w$]*\s*\(/,
+	);
+	if (!methodMatch || methodMatch.index === undefined)
+		return { signature: "", httpCode: null };
+	const decoratorBlock = rest.slice(0, methodMatch.index);
+	const httpCodeMatch = decoratorBlock.match(/@HttpCode\(\s*(\d{3})\s*\)/);
+	const open = methodMatch.index + methodMatch[0].length - 1;
+	let depth = 0;
+	for (let i = open; i < rest.length; i += 1) {
+		const ch = rest[i]!;
+		if (ch === "(") depth += 1;
+		else if (ch === ")") {
+			depth -= 1;
+			if (depth === 0)
+				return {
+					signature: rest.slice(open + 1, i),
+					httpCode: httpCodeMatch ? Number(httpCodeMatch[1]) : null,
+				};
+		}
+	}
+	return {
+		signature: rest.slice(open + 1),
+		httpCode: httpCodeMatch ? Number(httpCodeMatch[1]) : null,
+	};
 }
 
 function normalizePath(p: string): string {
@@ -128,6 +179,27 @@ export function scanRouteRegistry(
 				}
 				const method = m[7]!.toUpperCase();
 				const sub = m[8] ?? "";
+				const { signature, httpCode } = handlerSignature(
+					src,
+					tokenRe.lastIndex,
+				);
+				const queryParams = new Set<string>();
+				for (const q of signature.matchAll(
+					/@Query\(\s*["'`]([^"'`]+)["'`]/g,
+				))
+					queryParams.add(q[1]!);
+				let queryObject = false;
+				const wholeQuery = signature.match(
+					/@Query\(\s*\)\s*\w+\s*:\s*(\{[^}]*\}|[A-Za-z_$][\w$<>[\]| ]*)/,
+				);
+				if (wholeQuery) {
+					if (wholeQuery[1]!.startsWith("{")) {
+						for (const key of wholeQuery[1]!.matchAll(
+							/([A-Za-z_$][\w$]*)\??:/g,
+						))
+							queryParams.add(key[1]!);
+					} else queryObject = true;
+				}
 				lastRoute = {
 					module,
 					method,
@@ -135,6 +207,15 @@ export function scanRouteRegistry(
 					permission: pendingPermission,
 					publicRoute: pendingPublic,
 					file: repoRoot ? relative(repoRoot, file) : file,
+					declaredPathParams: [
+						...signature.matchAll(
+							/@Param\(\s*["'`]([^"'`]+)["'`]/g,
+						),
+					].map((p) => p[1]!),
+					queryParams: [...queryParams].sort(),
+					queryObject,
+					hasBody: /@Body\(/.test(signature),
+					httpCode,
 				};
 				routes.push(lastRoute);
 				lastRouteEnd = tokenRe.lastIndex;

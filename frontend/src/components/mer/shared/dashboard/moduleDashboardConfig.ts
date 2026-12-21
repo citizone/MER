@@ -32,7 +32,8 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
   "social-live-commerce": {
     sources: ["conversations", "live-sessions", "channels", "draft-orders"],
   },
-  "trade-in": { sources: ["valuations", "condition-grades", "subsidies"] },
+  // condition-grades is a settings object, not a list.
+  "trade-in": { sources: ["valuations", "subsidies"] },
   "marketing-automation": {
     sources: ["campaigns", "vouchers", "flash-sales", "journeys"],
   },
@@ -44,8 +45,10 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
     sources: ["pick-tasks", "count-sessions", "assignments", "zones"],
   },
   purchasing: { sources: ["orders", "suppliers", "receipts", "invoices"] },
+  // Portal reads are supplier-scoped (403 for admin); accounts is the
+  // admin-side list that drives this module's landing.
   "supplier-portal": {
-    sources: ["purchase-orders", "asn", "payables", "documents"],
+    sources: ["accounts"],
   },
   "logistics-fulfilment": {
     sources: [
@@ -63,8 +66,10 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
     sources: ["profiles", "variants", "attribute-sets", "price-lists"],
   },
   "customer-crm": { sources: ["customers", "segments", "winback-campaigns"] },
+  // Portal reads are customer-scoped (403 for admin); accounts is the
+  // admin-side list.
   "customer-self-service": {
-    sources: ["orders", "returns", "accounts", "bookings"],
+    sources: ["accounts"],
   },
   "support-warranty": {
     sources: ["claims", "tickets", "serials", "centers"],

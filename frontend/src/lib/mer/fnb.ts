@@ -164,7 +164,7 @@ export async function createTable(
 }
 
 export async function closeTable(orgId: string, tableId: string): Promise<DiningTable> {
-    return merPost<DiningTable>(`${base(orgId)}/tables/${tableId}/close`, {});
+    return merPost<DiningTable>(`${base(orgId)}/tables/${encodeURIComponent(tableId)}/close`, {});
 }
 
 // ── Recipes (settings) ─────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ async function ticketAction(
   action: "start" | "complete" | "cancel",
   next: KitchenTicketStatus
 ): Promise<KitchenTicket> {
-    return merPost<KitchenTicket>(`${base(orgId)}/tickets/${ticketId}/${action}`, {});
+    return merPost<KitchenTicket>(`${base(orgId)}/tickets/${encodeURIComponent(ticketId)}/${encodeURIComponent(action)}`, {});
 }
 
 export const startTicket = (orgId: string, ticketId: string) =>

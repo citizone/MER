@@ -161,7 +161,7 @@ export async function getProject(
   orgId: string,
   projectId: string
 ): Promise<Project> {
-    return merGet<Project>(`${base(orgId)}/${projectId}`);
+    return merGet<Project>(`${base(orgId)}/${encodeURIComponent(projectId)}`);
 }
 
 export async function createProject(
@@ -176,21 +176,21 @@ export async function updateProject(
   projectId: string,
   body: Partial<ProjectBody> & { status?: ProjectStatus }
 ): Promise<Project> {
-    return merPatch<Project>(`${base(orgId)}/${projectId}`, body);
+    return merPatch<Project>(`${base(orgId)}/${encodeURIComponent(projectId)}`, body);
 }
 
 export async function completeProject(
   orgId: string,
   projectId: string
 ): Promise<Project> {
-    return merPost<Project>(`${base(orgId)}/${projectId}/complete`, {});
+    return merPost<Project>(`${base(orgId)}/${encodeURIComponent(projectId)}/complete`, {});
 }
 
 export async function getProjectReport(
   orgId: string,
   projectId: string
 ): Promise<ProjectReport> {
-    return merGet<ProjectReport>(`${base(orgId)}/${projectId}/report`);
+    return merGet<ProjectReport>(`${base(orgId)}/${encodeURIComponent(projectId)}/report`);
 }
 
 export async function listMilestones(
@@ -198,7 +198,7 @@ export async function listMilestones(
   projectId: string
 ): Promise<Milestone[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/${projectId}/milestones`
+    `${base(orgId)}/${encodeURIComponent(projectId)}/milestones`
   );
   return toList<Milestone>(data);
 }
@@ -208,7 +208,7 @@ export async function createMilestone(
   projectId: string,
   body: { name: string; dueDate?: number }
 ): Promise<Milestone> {
-    return merPost<Milestone>(`${base(orgId)}/${projectId}/milestones`, body);
+    return merPost<Milestone>(`${base(orgId)}/${encodeURIComponent(projectId)}/milestones`, body);
 }
 
 export async function completeMilestone(
@@ -217,7 +217,7 @@ export async function completeMilestone(
   milestoneId: string
 ): Promise<Milestone> {
     return merPost<Milestone>(
-    `${base(orgId)}/${projectId}/milestones/${milestoneId}/complete`,
+    `${base(orgId)}/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}/complete`,
     {}
   );
 }
@@ -247,7 +247,7 @@ export async function listTasks(
 }
 
 export async function getTask(orgId: string, taskId: string): Promise<ProjectTask> {
-    return merGet<ProjectTask>(`${base(orgId)}/tasks/${taskId}`);
+    return merGet<ProjectTask>(`${base(orgId)}/tasks/${encodeURIComponent(taskId)}`);
 }
 
 export async function createTask(
@@ -255,7 +255,7 @@ export async function createTask(
   projectId: string,
   body: TaskBody
 ): Promise<ProjectTask> {
-    return merPost<ProjectTask>(`${base(orgId)}/${projectId}/tasks`, body);
+    return merPost<ProjectTask>(`${base(orgId)}/${encodeURIComponent(projectId)}/tasks`, body);
 }
 
 export async function setTaskStatus(
@@ -263,7 +263,7 @@ export async function setTaskStatus(
   taskId: string,
   status: TaskStatus
 ): Promise<ProjectTask> {
-    return merPost<ProjectTask>(`${base(orgId)}/tasks/${taskId}/status`, { status });
+    return merPost<ProjectTask>(`${base(orgId)}/tasks/${encodeURIComponent(taskId)}/status`, { status });
 }
 
 export interface TimeLogBody {
@@ -280,7 +280,7 @@ export async function listTimeLogs(
   taskId: string
 ): Promise<TimeLog[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/tasks/${taskId}/time-logs`
+    `${base(orgId)}/tasks/${encodeURIComponent(taskId)}/time-logs`
   );
   return toList<TimeLog>(data);
 }
@@ -290,7 +290,7 @@ export async function logTime(
   taskId: string,
   body: TimeLogBody
 ): Promise<TimeLog> {
-    return merPost<TimeLog>(`${base(orgId)}/tasks/${taskId}/time-logs`, body);
+    return merPost<TimeLog>(`${base(orgId)}/tasks/${encodeURIComponent(taskId)}/time-logs`, body);
 }
 
 // ── Templates / forecast / profitability / timer (UP26) ────────────────────
@@ -342,7 +342,7 @@ export async function instantiateProjectTemplate(
   tasks: ProjectTask[];
   assignments: TaskAssignment[];
 }> {
-  return merPost(`${base(orgId)}/templates/${templateId}/instantiate`, body);
+  return merPost(`${base(orgId)}/templates/${encodeURIComponent(templateId)}/instantiate`, body);
 }
 export type MilestoneRisk = "done" | "on-track" | "at-risk" | "late" | "no-due-date";
 export interface ProjectForecast {
@@ -367,7 +367,7 @@ export async function getProjectForecast(
   orgId: string,
   projectId: string
 ): Promise<ProjectForecast> {
-  return merGet<ProjectForecast>(`${base(orgId)}/${projectId}/forecast`);
+  return merGet<ProjectForecast>(`${base(orgId)}/${encodeURIComponent(projectId)}/forecast`);
 }
 export interface ProjectProfitability {
   code: string;
@@ -388,7 +388,7 @@ export async function getProjectProfitability(
   orgId: string,
   projectId: string
 ): Promise<ProjectProfitability> {
-  return merGet<ProjectProfitability>(`${base(orgId)}/${projectId}/profitability`);
+  return merGet<ProjectProfitability>(`${base(orgId)}/${encodeURIComponent(projectId)}/profitability`);
 }
 export interface TaskTimer {
   id: string;
@@ -412,7 +412,7 @@ export async function startTaskTimer(
     hourlyRate?: number;
   }
 ): Promise<TaskTimer> {
-  return merPost<TaskTimer>(`${base(orgId)}/tasks/${taskId}/timer/start`, body);
+  return merPost<TaskTimer>(`${base(orgId)}/tasks/${encodeURIComponent(taskId)}/timer/start`, body);
 }
 export interface StopTaskTimerResult {
   timer: TaskTimer;
@@ -425,7 +425,7 @@ export async function stopTaskTimer(
   body: { stoppedAt?: number; note?: string } = {}
 ): Promise<StopTaskTimerResult> {
   return merPost<StopTaskTimerResult>(
-    `${base(orgId)}/timers/${timerId}/stop`,
+    `${base(orgId)}/timers/${encodeURIComponent(timerId)}/stop`,
     body
   );
 }
@@ -453,7 +453,7 @@ export async function getProjectTemplate(
   orgId: string,
   templateId: string
 ): Promise<ProjectTemplate> {
-  return merGet<ProjectTemplate>(`${base(orgId)}/templates/${templateId}`);
+  return merGet<ProjectTemplate>(`${base(orgId)}/templates/${encodeURIComponent(templateId)}`);
 }
 
 export async function autoAssignProjectTasks(

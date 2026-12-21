@@ -174,7 +174,12 @@ export function CrudFormModal({
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Reset the form every time the page opens (create vs edit of a row).
+  // Reset the form every time the page opens AND when the record
+  // changes while open (edit A -> edit B without closing): keying on
+  // isOpen alone kept A's values in B's form, so Save wrote A's data
+  // into B (bugfix 2026-12-21). Typing is safe: the signature only
+  // changes when mode/entity change, not on parent re-renders.
+  const formSignature = `${pageMode}:${inferredId ?? ""}`;
   useEffect(() => {
     if (isOpen) {
       setValues(initialValues);
@@ -182,10 +187,8 @@ export function CrudFormModal({
       setServerError(null);
       setBusy(false);
     }
-    // initialValues is rebuilt by the caller per open; keying on isOpen
-    // alone avoids wiping in-progress typing on parent re-renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, formSignature]);
 
   const setValue = (name: string, value: string | boolean) => {
     setValues(prev => ({ ...prev, [name]: value }));

@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -56,8 +57,18 @@ export class FnbKitchenController {
 
 	@Get("areas")
 	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
-	async listAreas(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.fnb.listAreas(orgId) };
+	async listAreas(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: paginateListIfRequested(
+				this.fnb.listAreas(orgId),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Post("tables")
@@ -149,8 +160,18 @@ export class FnbKitchenController {
 
 	@Get("recipes")
 	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
-	async listRecipes(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.fnb.listRecipes(orgId) };
+	async listRecipes(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: paginateListIfRequested(
+				this.fnb.listRecipes(orgId),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("recipes/:dishSku")

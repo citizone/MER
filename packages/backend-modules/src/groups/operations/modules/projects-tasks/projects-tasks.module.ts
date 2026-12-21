@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
@@ -16,7 +17,7 @@ import { ProjectsTasksController } from "./presentation/http/projects-tasks.cont
  * module's OutboxStore (batch-1/2 pattern).
  */
 @Module({
-	imports: [AuditActivityModule, HrmPayrollModule],
+	imports: [SharedOutboxModule, AuditActivityModule, HrmPayrollModule],
 	controllers: [ProjectsTasksController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { ProjectsTasksController } from "./presentation/http/projects-tasks.cont
 				registerPersistentStore(
 					"projects-tasks:InMemoryProjectsTasksStore",
 					new InMemoryProjectsTasksStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"projects-tasks:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

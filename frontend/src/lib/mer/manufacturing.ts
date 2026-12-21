@@ -146,7 +146,7 @@ export async function getOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-    return merGet<ProductionOrder>(`${base(orgId)}/orders/${orderId}`);
+    return merGet<ProductionOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}`);
 }
 
 export async function createOrder(
@@ -161,7 +161,7 @@ export async function startOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/start`, {});
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/start`, {});
 }
 
 export async function recordQc(
@@ -169,7 +169,7 @@ export async function recordQc(
   orderId: string,
   body: { criteria: QcCriterion[]; checkedBy?: string }
 ): Promise<QcCheck> {
-    return merPost<QcCheck>(`${base(orgId)}/orders/${orderId}/qc`, body);
+    return merPost<QcCheck>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/qc`, body);
 }
 
 export async function resolveHold(
@@ -178,7 +178,7 @@ export async function resolveHold(
   disposition: HoldDisposition
 ): Promise<ProductionOrder> {
     return merPost<ProductionOrder>(
-    `${base(orgId)}/orders/${orderId}/resolve-hold`,
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/resolve-hold`,
     { disposition }
   );
 }
@@ -188,7 +188,7 @@ export async function completeOrder(
   orderId: string,
   producedQuantity: number
 ): Promise<ProductionOrder> {
-    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/complete`, {
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/complete`, {
     producedQuantity,
   });
 }
@@ -197,5 +197,5 @@ export async function cancelOrder(
   orgId: string,
   orderId: string
 ): Promise<ProductionOrder> {
-    return merPost<ProductionOrder>(`${base(orgId)}/orders/${orderId}/cancel`, {});
+    return merPost<ProductionOrder>(`${base(orgId)}/orders/${encodeURIComponent(orderId)}/cancel`, {});
 }

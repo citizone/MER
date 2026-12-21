@@ -233,6 +233,29 @@ export function paginate<T>(
 	};
 }
 
+/**
+ * BUGFIX-2112: several list handlers ignored the page/pageSize query
+ * the admin client always sends, returning the whole array while the
+ * client rendered it as page 1 of 1. Handlers that return a plain
+ * array wrap it here: no pagination params keeps the legacy array
+ * shape (existing consumers/tests), page/pageSize present returns the
+ * standard PaginatedResult the client's toPage/merPage already reads.
+ */
+export function paginateListIfRequested<T>(
+	items: T[],
+	page?: unknown,
+	pageSize?: unknown,
+): T[] | PaginatedResult<T> {
+	if (page === undefined && pageSize === undefined) return items;
+	const query = parsePageQuery({ page, pageSize });
+	const start = (query.page - 1) * query.pageSize;
+	return paginate(
+		items.slice(start, start + query.pageSize),
+		items.length,
+		query,
+	);
+}
+
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
 
 export function isValidIdempotencyKey(value: unknown): value is string {

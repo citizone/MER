@@ -12,7 +12,7 @@ import {
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
-import { ApiError } from "@mer/backend-platform";
+import { ApiError, paginateListIfRequested } from "@mer/backend-platform";
 import { ProductSeoService } from "../../application/product-seo.service";
 import type {
 	CategoryInput,
@@ -139,8 +139,11 @@ export class AdminSeoController {
 
 	@Get("tags")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.read")
-	async listTags(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.seo.listTagsOverview(orgId) };
+	async listTags(@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return { data: paginateListIfRequested(this.seo.listTagsOverview(orgId), page, pageSize) };
 	}
 	@Post("categories")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")

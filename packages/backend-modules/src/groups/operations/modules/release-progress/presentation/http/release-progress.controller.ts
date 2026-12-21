@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -62,8 +63,18 @@ export class ReleaseProgressController {
 
 	@Get("releases")
 	@SetMetadata(RELEASE_PROGRESS_PERMISSION, "release.read")
-	async listReleases(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.release.listReleases(orgId) };
+	async listReleases(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: paginateListIfRequested(
+				this.release.listReleases(orgId),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("releases/:releaseId")

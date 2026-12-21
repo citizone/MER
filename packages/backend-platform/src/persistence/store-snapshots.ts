@@ -208,6 +208,87 @@ export function restoreStoreState(
 	}
 }
 
+/**
+ * Legacy snapshot merge (BUGFIX-2112): 21 modules used to provide a
+ * private OutboxStore (snapshot key "<module>:OutboxStore") and POS a
+ * private TraceStore, so cross-module events/traces never reached the
+ * shared instance subscribers/readers use. Those modules now import
+ * the shared store; their old snapshot rows are merged into it here
+ * instead of being orphaned — dispatched outbox records keep their
+ * status (no redelivery), pending/failed ones become dispatchable to
+ * the now-shared handlers, and trace steps are unioned per key.
+ */
+const LEGACY_SNAPSHOT_TARGETS: Record<string, string> = {
+	"pos-sales:TraceStore": "architecture-operations:TraceStore",
+};
+
+function legacySnapshotTarget(name: string): string | null {
+	if (LEGACY_SNAPSHOT_TARGETS[name]) return LEGACY_SNAPSHOT_TARGETS[name]!;
+	if (name.endsWith(":OutboxStore") && name !== "shared:OutboxStore")
+		return "shared:OutboxStore";
+	return null;
+}
+
+export function mergeLegacyStoreState(
+	instance: object,
+	state: Record<string, unknown>,
+): void {
+	if (!instance || typeof instance !== "object") return;
+	if (!state || typeof state !== "object" || Array.isArray(state)) return;
+	const target = instance as Record<string, unknown>;
+	for (const [key, raw] of Object.entries(state)) {
+		if (DANGEROUS_KEYS.has(key)) continue;
+		const value = decode(raw);
+		const current = target[key];
+		if (current instanceof Map && value instanceof Map) {
+			for (const [k, v] of value.entries()) {
+				const existing = current.get(k);
+				if (existing === undefined) current.set(k, v);
+				else if (Array.isArray(existing) && Array.isArray(v)) {
+					const seen = new Set(
+						existing.map((x) => JSON.stringify(x)),
+					);
+					for (const item of v)
+						if (!seen.has(JSON.stringify(item)))
+							existing.push(item);
+				}
+			}
+		} else if (Array.isArray(current) && Array.isArray(value)) {
+			const eventIdOf = (item: unknown): string | null => {
+				const id = (item as { envelope?: { eventId?: unknown } })
+					?.envelope?.eventId;
+				return typeof id === "string" ? id : null;
+			};
+			const seen = new Set(
+				current
+					.map(eventIdOf)
+					.filter((id): id is string => id !== null),
+			);
+			for (const item of value) {
+				const id = eventIdOf(item);
+				if (id !== null && seen.has(id)) continue;
+				if (id !== null) seen.add(id);
+				current.push(item);
+			}
+		} else if (current === undefined) {
+			target[key] = value;
+		}
+	}
+	// OutboxStore keeps records[] and byId in lockstep; after merging
+	// both fields separately, rebuild the index from the merged list
+	// so identity (and idempotent append) holds for legacy records.
+	const records = target.records;
+	const byId = target.byId;
+	if (Array.isArray(records) && byId instanceof Map) {
+		byId.clear();
+		for (const record of records) {
+			const id = (record as { envelope?: { eventId?: unknown } })
+				?.envelope?.eventId;
+			if (typeof id === "string") byId.set(id, record);
+		}
+	}
+}
+
 function hashJson(json: string): string {
 	return createHash("sha256").update(json).digest("hex");
 }
@@ -294,16 +375,38 @@ export async function initializePersistentStores(
 		"SELECT name, state FROM mer_store_snapshots",
 	)) as { name: string; state: Record<string, unknown> }[];
 	let hydrated = 0;
+	const legacyRows: typeof rows = [];
 	for (const row of rows) {
 		const entry = registry.get(row.name);
-		if (!entry) continue; // store removed/renamed in code; row kept as-is
+		if (!entry) {
+			// Store removed/renamed in code; row kept as-is — except the
+			// legacy private-outbox/trace rows, merged below into the
+			// shared store that replaced them (BUGFIX-2112).
+			if (legacySnapshotTarget(row.name)) legacyRows.push(row);
+			continue;
+		}
 		const state =
 			typeof row.state === "string" ? JSON.parse(row.state) : row.state;
 		restoreStoreState(entry.instance, state);
 		hydrated += 1;
 	}
+	for (const row of legacyRows) {
+		const targetName = legacySnapshotTarget(row.name)!;
+		const entry = registry.get(targetName);
+		if (!entry) continue;
+		const state =
+			typeof row.state === "string" ? JSON.parse(row.state) : row.state;
+		mergeLegacyStoreState(entry.instance, state);
+		hydrated += 1;
+	}
 	for (const entry of registry.values()) {
 		entry.lastHash = snapshotJson(entry.instance).hash;
+		// Restored outbox records (incl. merged legacy pending/failed)
+		// must dispatch without waiting for the next append.
+		const schedule = (entry.instance as { scheduleDispatch?: unknown })
+			.scheduleDispatch;
+		if (typeof schedule === "function")
+			(schedule as () => void).call(entry.instance);
 	}
 	activeDb = db;
 	const intervalMs =

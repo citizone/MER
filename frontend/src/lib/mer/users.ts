@@ -152,7 +152,7 @@ export async function getAccount(
   orgId: string,
   accountId: string
 ): Promise<AccountView> {
-    return merGet<AccountView>(`${base(orgId)}/${accountId}`);
+    return merGet<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}`);
 }
 
 export async function updateProfile(
@@ -166,7 +166,7 @@ export async function updateProfile(
     notificationPreferences?: Record<string, boolean>;
   }
 ): Promise<AccountView> {
-    return merPatch<AccountView>(`${base(orgId)}/${accountId}/profile`, body);
+    return merPatch<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/profile`, body);
 }
 
 async function lifecycle(
@@ -175,7 +175,7 @@ async function lifecycle(
   action: "activate" | "suspend" | "close",
   body?: Record<string, unknown>
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/${action}`, body ?? {});
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/${encodeURIComponent(action)}`, body ?? {});
 }
 
 export const activateAccount = (orgId: string, accountId: string) =>
@@ -193,7 +193,7 @@ export async function mergeAccounts(
   accountId: string,
   duplicateId: string
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/merge`, { duplicateId });
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/merge`, { duplicateId });
 }
 
 export async function changePassword(
@@ -201,7 +201,7 @@ export async function changePassword(
   accountId: string,
   password: string
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/change-password`, { password });
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/change-password`, { password });
 }
 
 export async function assignRole(
@@ -209,7 +209,7 @@ export async function assignRole(
   accountId: string,
   role: RoleName
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/assign-role`, { role });
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/assign-role`, { role });
 }
 
 export async function assignJobRole(
@@ -217,7 +217,7 @@ export async function assignJobRole(
   accountId: string,
   jobRole: JobRoleName
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/job-roles`, { jobRole });
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/job-roles`, { jobRole });
 }
 
 export async function removeJobRole(
@@ -225,7 +225,7 @@ export async function removeJobRole(
   accountId: string,
   jobRole: JobRoleName
 ): Promise<AccountView> {
-    return merDelete<AccountView>(`${base(orgId)}/${accountId}/job-roles/${jobRole}`);
+    return merDelete<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/job-roles/${encodeURIComponent(jobRole)}`);
 }
 
 export async function switchRoleContext(
@@ -233,7 +233,7 @@ export async function switchRoleContext(
   accountId: string,
   activeJobRoles: JobRoleName[]
 ): Promise<AccountView> {
-    return merPost<AccountView>(`${base(orgId)}/${accountId}/role-context`, {
+    return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/role-context`, {
     activeJobRoles,
   });
 }
@@ -243,7 +243,7 @@ export async function getEffectivePermissions(
   accountId: string
 ): Promise<EffectivePermissions> {
     return merGet<EffectivePermissions>(
-    `${base(orgId)}/${accountId}/effective-permissions`
+    `${base(orgId)}/${encodeURIComponent(accountId)}/effective-permissions`
   );
 }
 
@@ -312,7 +312,7 @@ export async function listSessions(
   orgId: string,
   accountId: string
 ): Promise<AccountSession[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/${accountId}/sessions`);
+    const data: any = await merGet<any>(`${base(orgId)}/${encodeURIComponent(accountId)}/sessions`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -321,7 +321,7 @@ export async function createSession(
   accountId: string,
   body: { deviceLabel: string; trustedDevice?: boolean; loginProof?: string }
 ): Promise<IssuedAccountSession> {
-    return merPost<IssuedAccountSession>(`${base(orgId)}/${accountId}/sessions`, body);
+    return merPost<IssuedAccountSession>(`${base(orgId)}/${encodeURIComponent(accountId)}/sessions`, body);
 }
 
 export async function revokeSession(
@@ -330,7 +330,7 @@ export async function revokeSession(
   sessionId: string
 ): Promise<{ revoked: boolean }> {
     return merDelete<{ revoked: boolean }>(
-    `${base(orgId)}/${accountId}/sessions/${sessionId}`
+    `${base(orgId)}/${encodeURIComponent(accountId)}/sessions/${encodeURIComponent(sessionId)}`
   );
 }
 
@@ -339,7 +339,7 @@ export async function revokeAllSessions(
   accountId: string
 ): Promise<{ revoked: number }> {
     return merPost<{ revoked: number }>(
-    `${base(orgId)}/${accountId}/sessions/revoke-all`,
+    `${base(orgId)}/${encodeURIComponent(accountId)}/sessions/revoke-all`,
     {}
   );
 }
@@ -350,7 +350,7 @@ export async function trustDevice(
   sessionId: string
 ): Promise<AccountSession> {
     return merPost<AccountSession>(
-    `${base(orgId)}/${accountId}/sessions/${sessionId}/trust`,
+    `${base(orgId)}/${encodeURIComponent(accountId)}/sessions/${encodeURIComponent(sessionId)}/trust`,
     {}
   );
 }
@@ -371,7 +371,7 @@ export async function verifyMfa(
   code: string
 ): Promise<{ recoveryCodes: string[] }> {
     return merPost<{ recoveryCodes: string[] }>(
-    `${base(orgId)}/${accountId}/mfa/verify`,
+    `${base(orgId)}/${encodeURIComponent(accountId)}/mfa/verify`,
     { code }
   );
 }
@@ -382,7 +382,7 @@ export async function challengeMfa(
   code: string
 ): Promise<{ verified: boolean }> {
     return merPost<{ verified: boolean }>(
-    `${base(orgId)}/${accountId}/mfa/challenge`,
+    `${base(orgId)}/${encodeURIComponent(accountId)}/mfa/challenge`,
     { code }
   );
 }
@@ -393,7 +393,7 @@ export async function disableMfa(
   accountId: string,
   code: string
 ): Promise<AccountView> {
-  return merPost<AccountView>(`${base(orgId)}/${accountId}/mfa/disable`, {
+  return merPost<AccountView>(`${base(orgId)}/${encodeURIComponent(accountId)}/mfa/disable`, {
     code,
   });
 }

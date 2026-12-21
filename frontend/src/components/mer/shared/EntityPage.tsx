@@ -25,102 +25,63 @@ import { createPortal } from "react-dom";
 import { Button, Card, CardBody } from "reactstrap";
 import { useTranslation } from "react-i18next";
 
-export type EntityPageMode =
-  | "new"
-  | "view"
-  | "edit"
-  | "delete"
-  | "duplicate"
-  | "action"
-  | "bulk"
-  | "import"
-  | "export"
-  | "history";
+export {
+  ENTITY_PAGE_MODES,
+  entityIntentFromPathname,
+  entityPathFor,
+  listPathFromPathname,
+  parseEntitySegments,
+  validateEntityIntent,
+  type EntityPageIntent,
+  type EntityPageMode,
+} from "./entityRoute";
+import {
+  ENTITY_PAGE_MODES,
+  entityPathFor,
+  listPathFromPathname,
+  validateEntityIntent,
+  type EntityPageIntent,
+  type EntityPageMode,
+} from "./entityRoute";
 
 const INTENT_KEY = "mer-entity-page-intent";
 
-export interface EntityPageIntent {
-  listPath: string;
-  mode: EntityPageMode;
-  entityId?: string;
-  title: string;
-}
-
-export function entityPathFor(
-  listPath: string,
-  mode: EntityPageMode,
-  entityId?: string
-): string {
-  const base = listPath.replace(/\/+$/, "");
-  // Encode the id as ONE segment: an id containing "/", "?" or "#"
-  // (slug-like ids) must not reshape the route or smuggle a query.
-  const id = entityId ? encodeURIComponent(entityId) : undefined;
-  if (mode === "new") return `${base}/new`;
-  if (mode === "view") return id ? `${base}/${id}` : `${base}/view`;
-  return id ? `${base}/${id}/${mode}` : `${base}/${mode}`;
-}
-
-function safeDecode(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    // Malformed percent-encoding in a hand-typed URL must not crash
-    // the route render; treat the raw segment as the id (lookup 404s).
-    return segment;
-  }
-}
-
-/** Parse an entity suffix (segments after the list route). */
-export function parseEntitySegments(segments: string[]): {
-  mode: EntityPageMode;
-  entityId?: string;
-} | null {
-  if (segments.length === 0) return null;
-  const [first, second] = segments;
-  if (segments.length === 1) {
-    if (first === "new") return { mode: "new" };
-    if (first === "view" || first === "edit" || first === "delete" || first === "duplicate" || first === "action" || first === "bulk" || first === "import" || first === "export" || first === "history")
-      return { mode: first };
-    return { mode: "view", entityId: safeDecode(first) };
-  }
-  if (segments.length === 2 && ["edit", "delete", "duplicate", "action", "view", "history"].includes(second)) {
-    return { mode: second as EntityPageMode, entityId: safeDecode(first) };
-  }
-  return null;
-}
-
-const ENTITY_MODES: EntityPageMode[] = [
+export const ENTITY_MODES: readonly EntityPageMode[] = [
   "new",
   "view",
   "edit",
   "delete",
   "duplicate",
   "action",
+  "bulk",
+  "import",
+  "export",
+  "history",
 ];
+
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/** Encode an entity id as exactly one URL segment. */
+function encodeEntityId(rawId: string): string {
+  const entityId = safeDecode(rawId);
+  return encodeURIComponent(entityId);
+}
 
 export function readEntityIntent(): EntityPageIntent | null {
   try {
     const raw = sessionStorage.getItem(INTENT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<EntityPageIntent>;
-    // Validate the shape: sessionStorage is same-tab writable by any
-    // script, and a malformed intent must degrade to "no intent",
-    // never crash a consumer or reopen an arbitrary path.
-    if (
-      typeof parsed.listPath !== "string" ||
-      !parsed.listPath.startsWith("/") ||
-      parsed.listPath.startsWith("//") ||
-      !ENTITY_MODES.includes(parsed.mode as EntityPageMode)
-    ) {
-      return null;
-    }
-    return {
-      listPath: parsed.listPath,
-      mode: parsed.mode as EntityPageMode,
-      entityId:
-        typeof parsed.entityId === "string" ? parsed.entityId : undefined,
-      title: typeof parsed.title === "string" ? parsed.title : "",
-    };
+    const intent = validateEntityIntent(
+      JSON.parse(raw) as Partial<EntityPageIntent>
+    );
+    if (intent && !ENTITY_MODES.includes(intent.mode)) return null;
+    return intent;
   } catch {
     return null;
   }
@@ -159,16 +120,13 @@ export function EntityPage({
     openCount += 1;
     document.body.classList.add("mer-entity-page-open");
     if (!nested && typeof window !== "undefined") {
-      const segments = window.location.pathname.split("/").filter(Boolean);
-      // List route = /modules/<module>/<section> or /mer/<section>.
-      const listPath =
-        segments[0] === "modules" && segments.length >= 3
-          ? `/${segments.slice(0, 3).join("/")}`
-          : segments[0] === "mer" && segments.length >= 2
-            ? `/${segments.slice(0, 2).join("/")}`
-            : window.location.pathname;
+      const listPath = listPathFromPathname(window.location.pathname);
       listPathRef.current = listPath;
-      const target = entityPathFor(listPath, mode, entityId);
+      const target = entityPathFor(
+        listPath,
+        mode,
+        entityId ? encodeEntityId(entityId) : undefined
+      );
       if (window.location.pathname !== target) {
         window.history.pushState({ merEntityPage: true }, "", target);
         pushedRef.current = true;
@@ -187,7 +145,11 @@ export function EntityPage({
         /* sessionStorage unavailable — page still works in-place */
       }
     }
-    const onPop = () => onClose();
+    // Back to the list route closes the page; Forward back onto the
+    // entity route must not close the page it just returned to.
+    const onPop = () => {
+      if (window.location.pathname === listPathRef.current) onClose();
+    };
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);

@@ -31,7 +31,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | ecommerce | omnichannel | 25 | 0 | yes | 25 | 0 | covered |
 | ecommerce | product-pim | 41 | 0 | yes | 17 | 0 | covered |
 | ecommerce | product-seo | 36 | 9 | yes | 24 | 0 | covered |
-| finance | accounting | 11 | 0 | yes | 4 | 0 | covered |
+| finance | accounting | 11 | 0 | yes | 5 | 0 | covered |
 | finance | bank-qr-payments | 15 | 1 | yes | 15 | 0 | covered |
 | finance | finance-receivables | 34 | 0 | yes | 19 | 0 | covered |
 | finance | integrations-invoicing | 26 | 0 | yes | 14 | 0 | covered |
@@ -67,7 +67,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | ai-copilot | 15 | 0 | yes | 8 | 0 | covered |
 | system | architecture-operations | 13 | 0 | yes | 7 | 0 | covered |
 | system | audit-activity | 9 | 0 | yes | 9 | 0 | covered |
-| system | automation-api | 24 | 0 | yes | 12 | 0 | covered |
+| system | automation-api | 24 | 0 | yes | 14 | 0 | covered |
 | system | classifieds | 20 | 0 | yes | 19 | 0 | covered |
 | system | content-cms | 16 | 0 | yes | 13 | 0 | covered |
 | system | customization-engine | 23 | 0 | yes | 23 | 0 | covered |

@@ -178,7 +178,7 @@ export async function revokeApiKey(
   orgId: string,
   keyId: string
 ): Promise<ApiKey> {
-    return merPost<ApiKey>(`${base(orgId)}/api-keys/${keyId}/revoke`, {});
+    return merPost<ApiKey>(`${base(orgId)}/api-keys/${encodeURIComponent(keyId)}/revoke`, {});
 }
 
 // ── Webhooks ───────────────────────────────────────────────────────────────
@@ -195,7 +195,7 @@ export async function getWebhook(
   orgId: string,
   subscriptionId: string
 ): Promise<WebhookSubscription> {
-    return merGet<WebhookSubscription>(`${base(orgId)}/webhooks/${subscriptionId}`);
+    return merGet<WebhookSubscription>(`${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}`);
 }
 
 export async function createWebhook(
@@ -211,7 +211,7 @@ export async function setWebhookPaused(
   paused: boolean
 ): Promise<WebhookSubscription> {
     return merPost<WebhookSubscription>(
-    `${base(orgId)}/webhooks/${subscriptionId}/${paused ? "pause" : "resume"}`,
+    `${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}/${paused ? "pause" : "resume"}`,
     {}
   );
 }
@@ -239,7 +239,7 @@ export async function getRule(
   orgId: string,
   ruleId: string
 ): Promise<AutomationRule> {
-    return merGet<AutomationRule>(`${base(orgId)}/rules/${ruleId}`);
+    return merGet<AutomationRule>(`${base(orgId)}/rules/${encodeURIComponent(ruleId)}`);
 }
 
 export async function createRule(
@@ -260,7 +260,7 @@ export async function setRulePaused(
   paused: boolean
 ): Promise<AutomationRule> {
     return merPost<AutomationRule>(
-    `${base(orgId)}/rules/${ruleId}/${paused ? "pause" : "resume"}`,
+    `${base(orgId)}/rules/${encodeURIComponent(ruleId)}/${paused ? "pause" : "resume"}`,
     {}
   );
 }

@@ -108,7 +108,7 @@ export async function listTenants(
 }
 
 export async function getTenant(tenantId: string): Promise<PlatformTenant> {
-    return merGet<PlatformTenant>(`/platform/tenants/${tenantId}`);
+    return merGet<PlatformTenant>(`/platform/tenants/${encodeURIComponent(tenantId)}`);
 }
 
 export async function provisionTenant(
@@ -135,7 +135,7 @@ export async function setTenantSuspended(
   suspended: boolean
 ): Promise<PlatformTenant> {
     return merPost<PlatformTenant>(
-    `/platform/tenants/${tenantId}/${suspended ? "suspend" : "activate"}`,
+    `/platform/tenants/${encodeURIComponent(tenantId)}/${suspended ? "suspend" : "activate"}`,
     {}
   );
 }
@@ -144,14 +144,14 @@ export async function setTenantSuspended(
 export async function getTenantBrandingAdmin(
   tenantId: string
 ): Promise<TenantBranding> {
-    return merGet<TenantBranding>(`/platform/tenants/${tenantId}/branding`);
+    return merGet<TenantBranding>(`/platform/tenants/${encodeURIComponent(tenantId)}/branding`);
 }
 
 export async function updateTenantBranding(
   tenantId: string,
   body: UpdateBrandingBody
 ): Promise<TenantBranding> {
-    return merPut<TenantBranding>(`/platform/tenants/${tenantId}/branding`, body);
+    return merPut<TenantBranding>(`/platform/tenants/${encodeURIComponent(tenantId)}/branding`, body);
 }
 
 /**
@@ -160,5 +160,5 @@ export async function updateTenantBranding(
  * calls this to theme itself (components/mer/branding).
  */
 export async function getOwnBranding(orgId: string): Promise<TenantBranding> {
-    return merGet<TenantBranding>(`/orgs/${orgId}/branding`);
+    return merGet<TenantBranding>(`/orgs/${encodeURIComponent(orgId)}/branding`);
 }

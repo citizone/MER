@@ -247,7 +247,7 @@ export async function getBudget(
   orgId: string,
   budgetId: string
 ): Promise<BudgetWithLines> {
-    return merGet<BudgetWithLines>(`${base(orgId)}/budgets/${budgetId}`);
+    return merGet<BudgetWithLines>(`${base(orgId)}/budgets/${encodeURIComponent(budgetId)}`);
 }
 
 export async function createBudget(
@@ -262,14 +262,14 @@ export async function updateBudget(
   budgetId: string,
   body: Partial<Budget>
 ): Promise<Budget> {
-    return merPatch<Budget>(`${base(orgId)}/budgets/${budgetId}`, body);
+    return merPatch<Budget>(`${base(orgId)}/budgets/${encodeURIComponent(budgetId)}`, body);
 }
 
 export async function deleteBudget(
   orgId: string,
   budgetId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/budgets/${budgetId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/budgets/${encodeURIComponent(budgetId)}`);
 }
 
 export async function addBudgetLine(
@@ -277,14 +277,14 @@ export async function addBudgetLine(
   budgetId: string,
   body: { accountCode: string; amount: number; category?: string; note?: string }
 ): Promise<BudgetLine> {
-    return merPost<BudgetLine>(`${base(orgId)}/budgets/${budgetId}/lines`, body);
+    return merPost<BudgetLine>(`${base(orgId)}/budgets/${encodeURIComponent(budgetId)}/lines`, body);
 }
 
 export async function getBudgetVariance(
   orgId: string,
   budgetId: string
 ): Promise<BudgetVariance> {
-    return merGet<BudgetVariance>(`${base(orgId)}/budgets/${budgetId}/variance`);
+    return merGet<BudgetVariance>(`${base(orgId)}/budgets/${encodeURIComponent(budgetId)}/variance`);
 }
 
 // ── Scenarios ──────────────────────────────────────────────────────────────
@@ -310,14 +310,14 @@ export async function updateScenario(
   scenarioId: string,
   body: Partial<Scenario>
 ): Promise<Scenario> {
-  return merPatch<Scenario>(`${base(orgId)}/scenarios/${scenarioId}`, body);
+  return merPatch<Scenario>(`${base(orgId)}/scenarios/${encodeURIComponent(scenarioId)}`, body);
 }
 
 export async function getScenario(
   orgId: string,
   scenarioId: string
 ): Promise<Scenario> {
-    return merGet<Scenario>(`${base(orgId)}/scenarios/${scenarioId}`);
+    return merGet<Scenario>(`${base(orgId)}/scenarios/${encodeURIComponent(scenarioId)}`);
 }
 
 export async function createScenario(
@@ -331,7 +331,7 @@ export async function deleteScenario(
   orgId: string,
   scenarioId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/scenarios/${scenarioId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/scenarios/${encodeURIComponent(scenarioId)}`);
 }
 
 export async function projectScenario(
@@ -339,7 +339,7 @@ export async function projectScenario(
   scenarioId: string
 ): Promise<ScenarioProjection> {
     return merPost<ScenarioProjection>(
-    `${base(orgId)}/scenarios/${scenarioId}/project`,
+    `${base(orgId)}/scenarios/${encodeURIComponent(scenarioId)}/project`,
     {}
   );
 }
@@ -367,7 +367,7 @@ export async function updateKpi(
   key: string,
   body: Partial<KpiDefinition>
 ): Promise<KpiDefinition> {
-  return merPatch<KpiDefinition>(`${base(orgId)}/kpis/${key}`, body);
+  return merPatch<KpiDefinition>(`${base(orgId)}/kpis/${encodeURIComponent(key)}`, body);
 }
 
 export async function createKpi(
@@ -381,7 +381,7 @@ export async function deleteKpi(
   orgId: string,
   key: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/kpis/${key}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/kpis/${encodeURIComponent(key)}`);
 }
 
 export async function getKpiValue(
@@ -389,7 +389,7 @@ export async function getKpiValue(
   key: string,
   period?: string
 ): Promise<KpiValue> {
-    return merGet<KpiValue>(`${base(orgId)}/kpis/${key}/value`, {
+    return merGet<KpiValue>(`${base(orgId)}/kpis/${encodeURIComponent(key)}/value`, {
     params: period ? { period } : {},
   });
 }
@@ -424,14 +424,14 @@ export async function updateWidget(
   widgetId: string,
   body: Partial<DashboardWidget>
 ): Promise<DashboardWidget> {
-    return merPatch<DashboardWidget>(`${base(orgId)}/widgets/${widgetId}`, body);
+    return merPatch<DashboardWidget>(`${base(orgId)}/widgets/${encodeURIComponent(widgetId)}`, body);
 }
 
 export async function deleteWidget(
   orgId: string,
   widgetId: string
 ): Promise<{ deleted: boolean }> {
-    return merDelete<{ deleted: boolean }>(`${base(orgId)}/widgets/${widgetId}`);
+    return merDelete<{ deleted: boolean }>(`${base(orgId)}/widgets/${encodeURIComponent(widgetId)}`);
 }
 
 // ── Three-scenario forecast ────────────────────────────────────────────────
@@ -484,7 +484,7 @@ export async function getOrgUnitVariance(
   alertThresholdPct?: number
 ): Promise<OrgUnitVariance> {
   return merGet<OrgUnitVariance>(
-    `${base(orgId)}/budgets/${budgetId}/org-unit-variance`,
+    `${base(orgId)}/budgets/${encodeURIComponent(budgetId)}/org-unit-variance`,
     { params: alertThresholdPct === undefined ? {} : { alertThresholdPct } }
   );
 }
@@ -499,7 +499,7 @@ export async function getKpiConfidence(
   key: string,
   period?: string
 ): Promise<KpiConfidence> {
-  return merGet<KpiConfidence>(`${base(orgId)}/kpis/${key}/confidence`, {
+  return merGet<KpiConfidence>(`${base(orgId)}/kpis/${encodeURIComponent(key)}/confidence`, {
     params: period ? { period } : {},
   });
 }

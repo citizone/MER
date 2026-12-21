@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { HrmPayrollModule } from "../../../people/modules/hrm-payroll/hrm-payroll.module";
 import { HrmPayrollService } from "../../../people/modules/hrm-payroll/application/hrm-payroll.service";
@@ -16,7 +17,7 @@ import { DeliveryCodController } from "./presentation/http/delivery-cod.controll
  * employee master data. Audit comes from the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule, HrmPayrollModule],
+	imports: [SharedOutboxModule, AuditActivityModule, HrmPayrollModule],
 	controllers: [DeliveryCodController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { DeliveryCodController } from "./presentation/http/delivery-cod.controll
 				registerPersistentStore(
 					"delivery-cod:InMemoryDeliveryCodStore",
 					new InMemoryDeliveryCodStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"delivery-cod:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

@@ -176,14 +176,14 @@ export async function openCycle(
   orgId: string,
   cycleId: string
 ): Promise<ReviewCycle> {
-  return merPost<ReviewCycle>(`${base(orgId)}/cycles/${cycleId}/open`, {});
+  return merPost<ReviewCycle>(`${base(orgId)}/cycles/${encodeURIComponent(cycleId)}/open`, {});
 }
 
 export async function closeCycle(
   orgId: string,
   cycleId: string
 ): Promise<ReviewCycle> {
-  return merPost<ReviewCycle>(`${base(orgId)}/cycles/${cycleId}/close`, {});
+  return merPost<ReviewCycle>(`${base(orgId)}/cycles/${encodeURIComponent(cycleId)}/close`, {});
 }
 
 // ── Goals / KPIs ───────────────────────────────────────────────────────────
@@ -228,7 +228,7 @@ export async function getReview(
   orgId: string,
   reviewId: string
 ): Promise<PerformanceReview> {
-    return merGet<PerformanceReview>(`${base(orgId)}/reviews/${reviewId}`);
+    return merGet<PerformanceReview>(`${base(orgId)}/reviews/${encodeURIComponent(reviewId)}`);
 }
 
 export async function createReview(
@@ -251,7 +251,7 @@ export async function submitSelfAssessment(
   body: AssessmentBody
 ): Promise<PerformanceReview> {
     return merPost<PerformanceReview>(
-    `${base(orgId)}/reviews/${reviewId}/self-assessment`,
+    `${base(orgId)}/reviews/${encodeURIComponent(reviewId)}/self-assessment`,
     body
   );
 }
@@ -262,7 +262,7 @@ export async function submitManagerReview(
   body: AssessmentBody
 ): Promise<PerformanceReview> {
     return merPost<PerformanceReview>(
-    `${base(orgId)}/reviews/${reviewId}/manager-review`,
+    `${base(orgId)}/reviews/${encodeURIComponent(reviewId)}/manager-review`,
     body
   );
 }
@@ -271,7 +271,7 @@ export async function completeReview(
   orgId: string,
   reviewId: string
 ): Promise<PerformanceReview> {
-    return merPost<PerformanceReview>(`${base(orgId)}/reviews/${reviewId}/complete`, {});
+    return merPost<PerformanceReview>(`${base(orgId)}/reviews/${encodeURIComponent(reviewId)}/complete`, {});
 }
 
 export async function getEmployeeHistory(
@@ -279,7 +279,7 @@ export async function getEmployeeHistory(
   employeeId: string
 ): Promise<PerformanceReview[]> {
   const data: any = await merGet<any>(
-    `${base(orgId)}/employees/${employeeId}/history`
+    `${base(orgId)}/employees/${encodeURIComponent(employeeId)}/history`
   );
   return toList<PerformanceReview>(data);
 }
@@ -309,14 +309,14 @@ export async function updateCommissionRule(
   ruleId: string,
   body: Partial<CommissionRuleBody> & { active?: boolean }
 ): Promise<CommissionRule> {
-    return merPatch<CommissionRule>(`${base(orgId)}/commission-rules/${ruleId}`, body);
+    return merPatch<CommissionRule>(`${base(orgId)}/commission-rules/${encodeURIComponent(ruleId)}`, body);
 }
 
 export async function deleteCommissionRule(
   orgId: string,
   ruleId: string
 ): Promise<CommissionRule> {
-    return merDelete<CommissionRule>(`${base(orgId)}/commission-rules/${ruleId}`, {
+    return merDelete<CommissionRule>(`${base(orgId)}/commission-rules/${encodeURIComponent(ruleId)}`, {
     data: {},
   });
 }
@@ -343,7 +343,7 @@ export async function getSalesKpi(
   employeeId: string,
   period?: string
 ): Promise<SalesKpi> {
-    return merGet<SalesKpi>(`${base(orgId)}/salespeople/${employeeId}/sales-kpi`, {
+    return merGet<SalesKpi>(`${base(orgId)}/salespeople/${encodeURIComponent(employeeId)}/sales-kpi`, {
     params: { period },
   });
 }
@@ -353,21 +353,21 @@ export async function getCycle(
   orgId: string,
   cycleId: string
 ): Promise<ReviewCycle> {
-  return merGet<ReviewCycle>(`${base(orgId)}/cycles/${cycleId}`);
+  return merGet<ReviewCycle>(`${base(orgId)}/cycles/${encodeURIComponent(cycleId)}`);
 }
 
 export async function getGoal(
   orgId: string,
   goalId: string
 ): Promise<PerformanceGoal> {
-  return merGet<PerformanceGoal>(`${base(orgId)}/goals/${goalId}`);
+  return merGet<PerformanceGoal>(`${base(orgId)}/goals/${encodeURIComponent(goalId)}`);
 }
 
 export async function getCommissionRule(
   orgId: string,
   ruleId: string
 ): Promise<CommissionRule> {
-  return merGet<CommissionRule>(`${base(orgId)}/commission-rules/${ruleId}`);
+  return merGet<CommissionRule>(`${base(orgId)}/commission-rules/${encodeURIComponent(ruleId)}`);
 }
 
 export interface EmployeeKpiSummary {
@@ -412,7 +412,7 @@ export async function getEmployeeKpi(
   period?: string
 ): Promise<EmployeeKpiSummary> {
   return merGet<EmployeeKpiSummary>(
-    `${base(orgId)}/kpi/employees/${employeeId}`,
+    `${base(orgId)}/kpi/employees/${encodeURIComponent(employeeId)}`,
     { params: { period } }
   );
 }
@@ -536,7 +536,7 @@ export async function getImprovementPlan(
   orgId: string,
   planId: string
 ): Promise<ImprovementPlan> {
-  return merGet<ImprovementPlan>(`${base(orgId)}/improvement-plans/${planId}`);
+  return merGet<ImprovementPlan>(`${base(orgId)}/improvement-plans/${encodeURIComponent(planId)}`);
 }
 
 export async function checkInImprovementPlan(
@@ -550,7 +550,7 @@ export async function checkInImprovementPlan(
   }
 ): Promise<ImprovementPlan> {
   return merPost<ImprovementPlan>(
-    `${base(orgId)}/improvement-plans/${planId}/check-ins`,
+    `${base(orgId)}/improvement-plans/${encodeURIComponent(planId)}/check-ins`,
     body
   );
 }
@@ -560,7 +560,7 @@ export async function completeImprovementPlan(
   planId: string
 ): Promise<ImprovementPlan> {
   return merPost<ImprovementPlan>(
-    `${base(orgId)}/improvement-plans/${planId}/complete`,
+    `${base(orgId)}/improvement-plans/${encodeURIComponent(planId)}/complete`,
     {}
   );
 }
@@ -570,7 +570,7 @@ export async function cancelImprovementPlan(
   planId: string
 ): Promise<ImprovementPlan> {
   return merPost<ImprovementPlan>(
-    `${base(orgId)}/improvement-plans/${planId}/cancel`,
+    `${base(orgId)}/improvement-plans/${encodeURIComponent(planId)}/cancel`,
     {}
   );
 }

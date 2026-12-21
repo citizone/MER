@@ -67,7 +67,21 @@ export class OutboxStore {
 		}
 		const eventId = input.eventId ?? randomUUID();
 		const existing = this.byId.get(eventId);
-		if (existing) return existing.envelope as DomainEventEnvelope<TType>;
+		if (existing) {
+			// Idempotent replay is tenant+type scoped: the same eventId
+			// under another tenant (or type) is a collision, never a
+			// replay of the other tenant's envelope (BUGFIX-2112).
+			if (
+				existing.envelope.tenantId !==
+					input.tenantId.trim().toLowerCase() ||
+				existing.envelope.type !== input.type
+			) {
+				throw new RangeError(
+					"eventId was already used for a different tenant or event type",
+				);
+			}
+			return existing.envelope as DomainEventEnvelope<TType>;
+		}
 		const envelope: DomainEventEnvelope<TType> = {
 			eventId,
 			type: input.type,
@@ -84,7 +98,28 @@ export class OutboxStore {
 		};
 		this.records.push(record);
 		this.byId.set(eventId, record);
+		// BUGFIX-2112: dispatch is the outbox's job, not each
+		// publisher's memory. Only 7 of ~260 append sites called
+		// dispatchPending(), so most cross-module events (omnichannel
+		// imports, HRM, projects, automation inputs…) sat pending
+		// until an unrelated module happened to dispatch the shared
+		// outbox. Schedule a serialized pass on a microtask so
+		// same-tick related appends land first.
+		this.scheduleDispatch();
 		return envelope;
+	}
+
+	private dispatchScheduled = false;
+
+	/** Queue a dispatch pass (also used after snapshot restore). */
+	scheduleDispatch(): void {
+		if (this.dispatchScheduled) return;
+		this.dispatchScheduled = true;
+		queueMicrotask(() => {
+			if (!this.dispatchScheduled) return;
+			this.dispatchScheduled = false;
+			void this.dispatchPending().catch(() => undefined);
+		});
 	}
 
 	/**
@@ -93,6 +128,9 @@ export class OutboxStore {
 	 * record failed; later records are still attempted.
 	 */
 	async dispatchPending(): Promise<{ dispatched: number; failed: number }> {
+		// An explicit pass includes every record appended so far, so a
+		// still-queued scheduled pass would only retry failures early.
+		this.dispatchScheduled = false;
 		// Serialize dispatchers: services fire dispatch after append
 		// while callers may also await it — each call queues a fresh
 		// pass behind the previous one (deferred to a microtask, so

@@ -247,7 +247,7 @@ export async function lookupSerial(
 ): Promise<WarrantyLookup> {
     const encodedSerial = encodeURIComponent(serial);
     return merGet<WarrantyLookup>(
-    `${base(orgId)}/lookup/${encodedSerial}`,
+    `${base(orgId)}/lookup/${encodeURIComponent(encodedSerial)}`,
     { params: at ? { at } : {} }
   );
 }
@@ -273,7 +273,7 @@ export async function sellExtendedWarranty(
   body: { extraMonths: number; fee: number }
 ): Promise<ExtendedWarrantyPack> {
     return merPost<ExtendedWarrantyPack>(
-    `${base(orgId)}/serials/${serialId}/extended-warranty`,
+    `${base(orgId)}/serials/${encodeURIComponent(serialId)}/extended-warranty`,
     body
   );
 }
@@ -323,14 +323,14 @@ export async function diagnoseClaim(
   claimId: string,
   body: { diagnosis: string; estimatedCost?: number }
 ): Promise<WarrantyClaim> {
-    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${claimId}/diagnose`, body);
+    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/diagnose`, body);
 }
 
 export async function startRepair(
   orgId: string,
   claimId: string
 ): Promise<WarrantyClaim> {
-    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${claimId}/start-repair`, {});
+    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/start-repair`, {});
 }
 
 export async function completeClaim(
@@ -338,7 +338,7 @@ export async function completeClaim(
   claimId: string,
   actualCost: number
 ): Promise<WarrantyClaim> {
-    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${claimId}/complete`, {
+    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/complete`, {
     actualCost,
   });
 }
@@ -348,7 +348,7 @@ export async function rejectClaim(
   claimId: string,
   reason: string
 ): Promise<WarrantyClaim> {
-    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${claimId}/reject`, { reason });
+    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/reject`, { reason });
 }
 
 export async function approveExchange(
@@ -356,7 +356,7 @@ export async function approveExchange(
   claimId: string,
   replacementSerial?: string
 ): Promise<WarrantyClaim> {
-    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${claimId}/approve-exchange`, {
+    return merPost<WarrantyClaim>(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/approve-exchange`, {
     replacementSerial,
   });
 }
@@ -419,7 +419,7 @@ export async function createClaimSurvey(
   orgId: string,
   claimId: string
 ): Promise<Record<string, unknown>> {
-  return merPost(`${base(orgId)}/claims/${claimId}/survey`, {});
+  return merPost(`${base(orgId)}/claims/${encodeURIComponent(claimId)}/survey`, {});
 }
 export interface ReplySuggestion {
   number: string;

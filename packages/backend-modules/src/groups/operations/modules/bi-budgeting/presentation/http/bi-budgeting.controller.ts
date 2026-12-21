@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -67,8 +68,16 @@ export class BiBudgetingController {
 		@Query("period") period?: string,
 		@Query("status") status?: Budget["status"],
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.bi.listBudgets(orgId, { period, status, q }) };
+		return {
+			data: paginateListIfRequested(
+				this.bi.listBudgets(orgId, { period, status, q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("budgets/:budgetId")
@@ -173,8 +182,16 @@ export class BiBudgetingController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("budgetId") budgetId?: string,
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.bi.listScenarios(orgId, { budgetId, q }) };
+		return {
+			data: paginateListIfRequested(
+				this.bi.listScenarios(orgId, { budgetId, q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("scenarios/:scenarioId")
@@ -260,8 +277,16 @@ export class BiBudgetingController {
 	async listKpis(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.bi.listKpis(orgId, { q }) };
+		return {
+			data: paginateListIfRequested(
+				this.bi.listKpis(orgId, { q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Get("kpis/:key/value")
@@ -337,8 +362,16 @@ export class BiBudgetingController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("role") role?: string,
 		@Query("q") q?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.bi.listWidgets(orgId, { role, q }) };
+		return {
+			data: paginateListIfRequested(
+				this.bi.listWidgets(orgId, { role, q }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Patch("widgets/:widgetId")

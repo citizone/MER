@@ -174,7 +174,7 @@ export async function getBlogEntry(
   orgId: string,
   entryId: string
 ): Promise<BlogEntry> {
-  return merGet<BlogEntry>(`${base(orgId)}/entries/${entryId}`);
+  return merGet<BlogEntry>(`${base(orgId)}/entries/${encodeURIComponent(entryId)}`);
 }
 
 export async function createBlogEntry(
@@ -189,7 +189,7 @@ export async function updateBlogEntry(
   entryId: string,
   body: BlogEntryBody
 ): Promise<BlogEntry> {
-  return merPatch<BlogEntry>(`${base(orgId)}/entries/${entryId}`, body);
+  return merPatch<BlogEntry>(`${base(orgId)}/entries/${encodeURIComponent(entryId)}`, body);
 }
 
 export async function transitionBlogEntry(
@@ -197,7 +197,7 @@ export async function transitionBlogEntry(
   entryId: string,
   to: EntryStatus
 ): Promise<BlogEntry> {
-  return merPost<BlogEntry>(`${base(orgId)}/entries/${entryId}/transition`, {
+  return merPost<BlogEntry>(`${base(orgId)}/entries/${encodeURIComponent(entryId)}/transition`, {
     to,
   });
 }
@@ -221,7 +221,7 @@ export async function updateBlogCategory(
   body: BlogCategoryBody
 ): Promise<BlogCategory> {
   return merPatch<BlogCategory>(
-    `${base(orgId)}/categories/${categoryId}`,
+    `${base(orgId)}/categories/${encodeURIComponent(categoryId)}`,
     body
   );
 }
@@ -230,7 +230,7 @@ export async function deleteBlogCategory(
   orgId: string,
   categoryId: string
 ): Promise<BlogCategory> {
-  return merDelete<BlogCategory>(`${base(orgId)}/categories/${categoryId}`);
+  return merDelete<BlogCategory>(`${base(orgId)}/categories/${encodeURIComponent(categoryId)}`);
 }
 
 export async function listBlogTags(orgId: string): Promise<BlogTag[]> {
@@ -249,12 +249,12 @@ export async function updateBlogTag(
   tagId: string,
   body: BlogTagBody
 ): Promise<BlogTag> {
-  return merPatch<BlogTag>(`${base(orgId)}/tags/${tagId}`, body);
+  return merPatch<BlogTag>(`${base(orgId)}/tags/${encodeURIComponent(tagId)}`, body);
 }
 
 export async function deleteBlogTag(
   orgId: string,
   tagId: string
 ): Promise<BlogTag> {
-  return merDelete<BlogTag>(`${base(orgId)}/tags/${tagId}`);
+  return merDelete<BlogTag>(`${base(orgId)}/tags/${encodeURIComponent(tagId)}`);
 }

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
 import { CustomerCrmModule } from "../../../sales/modules/customer-crm/customer-crm.module";
@@ -16,7 +17,12 @@ import { SupportWarrantyController } from "./presentation/http/support-warranty.
  * AuditStore, claim events go to the outbox.
  */
 @Module({
-	imports: [AuditActivityModule, CatalogInventoryModule, CustomerCrmModule],
+	imports: [
+		SharedOutboxModule,
+		AuditActivityModule,
+		CatalogInventoryModule,
+		CustomerCrmModule,
+	],
 	controllers: [SupportWarrantyController],
 	providers: [
 		{
@@ -25,14 +31,6 @@ import { SupportWarrantyController } from "./presentation/http/support-warranty.
 				registerPersistentStore(
 					"support-warranty:InMemorySupportWarrantyStore",
 					new InMemorySupportWarrantyStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"support-warranty:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{
@@ -48,7 +46,17 @@ import { SupportWarrantyController } from "./presentation/http/support-warranty.
 				audit: AuditStore,
 				outbox: OutboxStore,
 				crm: CustomerCrmService,
-			) => new SupportWarrantyService(store, { audit, outbox, crm }),
+			) => {
+				const service = new SupportWarrantyService(store, {
+					audit,
+					outbox,
+					crm,
+				});
+				// BUGFIX-2112: social.ticket-requested handler was never
+				// registered, so escalated conversations opened no ticket.
+				service.registerOutboxHandlers(outbox);
+				return service;
+			},
 		},
 	],
 	exports: [SupportWarrantyService, InMemorySupportWarrantyStore],

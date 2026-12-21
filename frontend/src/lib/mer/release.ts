@@ -128,7 +128,7 @@ export async function getRelease(
   orgId: string,
   releaseId: string
 ): Promise<Release> {
-    return merGet<Release>(`${base(orgId)}/releases/${releaseId}`);
+    return merGet<Release>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}`);
 }
 
 export async function createRelease(
@@ -143,7 +143,7 @@ export async function updateRelease(
   releaseId: string,
   body: Partial<Release>
 ): Promise<Release> {
-    return merPatch<Release>(`${base(orgId)}/releases/${releaseId}`, body);
+    return merPatch<Release>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}`, body);
 }
 
 // ── Gates ──────────────────────────────────────────────────────────────────
@@ -151,7 +151,7 @@ export async function listGates(
   orgId: string,
   releaseId: string
 ): Promise<ReleaseGate[]> {
-    const data: any = await merGet<any>(`${base(orgId)}/releases/${releaseId}/gates`);
+    const data: any = await merGet<any>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}/gates`);
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 
@@ -160,7 +160,7 @@ export async function addGate(
   releaseId: string,
   body: { gateKey: string; title: string; required?: boolean }
 ): Promise<ReleaseGate> {
-    return merPost<ReleaseGate>(`${base(orgId)}/releases/${releaseId}/gates`, body);
+    return merPost<ReleaseGate>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}/gates`, body);
 }
 
 export async function signOffGate(
@@ -176,7 +176,7 @@ export async function signOffGate(
   }
 ): Promise<ReleaseGate> {
     return merPost<ReleaseGate>(
-    `${base(orgId)}/releases/${releaseId}/gates/${gateId}/sign-off`,
+    `${base(orgId)}/releases/${encodeURIComponent(releaseId)}/gates/${encodeURIComponent(gateId)}/sign-off`,
     {
       decision: body.status,
       evidenceRef: body.evidenceRef,
@@ -191,12 +191,12 @@ export async function getProgress(
   orgId: string,
   releaseId: string
 ): Promise<ReleaseProgress> {
-    return merGet<ReleaseProgress>(`${base(orgId)}/releases/${releaseId}/progress`);
+    return merGet<ReleaseProgress>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}/progress`);
 }
 
 export async function getReleaseNotes(
   orgId: string,
   releaseId: string
 ): Promise<ReleaseNotes> {
-    return merGet<ReleaseNotes>(`${base(orgId)}/releases/${releaseId}/notes`);
+    return merGet<ReleaseNotes>(`${base(orgId)}/releases/${encodeURIComponent(releaseId)}/notes`);
 }

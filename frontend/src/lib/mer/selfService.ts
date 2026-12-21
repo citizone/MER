@@ -164,7 +164,7 @@ export async function deactivateSelfServiceAccount(
   accountId: string
 ): Promise<CustomerAccount> {
     return merPost<CustomerAccount>(
-    `${base(orgId)}/accounts/${accountId}/deactivate`,
+    `${base(orgId)}/accounts/${encodeURIComponent(accountId)}/deactivate`,
     {}
   );
 }
@@ -198,7 +198,7 @@ export async function getCustomerOrder(
   source: SelfServiceOrderSource,
   orderId: string
 ): Promise<SelfServiceOrder> {
-    return merGet<SelfServiceOrder>(`${base(orgId)}/orders/${source}/${orderId}`, {
+    return merGet<SelfServiceOrder>(`${base(orgId)}/orders/${encodeURIComponent(source)}/${encodeURIComponent(orderId)}`, {
     params: { userId },
   });
 }
@@ -210,7 +210,7 @@ export async function getOrderTracking(
   orderId: string
 ): Promise<SelfServiceOrderTracking> {
     return merGet<SelfServiceOrderTracking>(
-    `${base(orgId)}/orders/${source}/${orderId}/tracking`,
+    `${base(orgId)}/orders/${encodeURIComponent(source)}/${encodeURIComponent(orderId)}/tracking`,
     { params: { userId } }
   );
 }
@@ -331,7 +331,7 @@ export async function createReorder(
   orderId: string
 ): Promise<ReorderDraft> {
   return merPost<ReorderDraft>(
-    `${base(orgId)}/orders/${source}/${orderId}/reorder`,
+    `${base(orgId)}/orders/${encodeURIComponent(source)}/${encodeURIComponent(orderId)}/reorder`,
     { userId }
   );
 }
@@ -351,7 +351,7 @@ export async function confirmReorder(
   reorderId: string
 ): Promise<ReorderDraft> {
   return merPost<ReorderDraft>(
-    `${base(orgId)}/reorders/${reorderId}/confirm`,
+    `${base(orgId)}/reorders/${encodeURIComponent(reorderId)}/confirm`,
     { userId }
   );
 }

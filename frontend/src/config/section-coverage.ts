@@ -100,3 +100,109 @@ export function isSectionHandled(slug: string, section: string): boolean {
   if (GENERIC_SECTION_MODULES.has(slug)) return true;
   return (HANDLED_SECTIONS[slug] ?? []).includes(section);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Generic-section endpoint selection (bugfix 2026-12-21, runtime-probed
+// against the real API with an owner session).
+//
+// GenericSectionView used to call the FIRST parameter-free GET of the
+// submenu. That called endpoints that are not parameter-free in
+// practice and showed their 400/403/404 as the section's error:
+//   executive/ceo-dashboard   needs ?from&to          -> 400
+//   commerce-orders/track     needs ?code             -> 404
+//   services/commissions      needs ?ratePct          -> 400
+//   public/sites/resolve      needs ?domain, public   -> 400
+//   supplier-portal/*, self-service/* (portal-scoped) -> 403 for admin
+// Those sections now render the honest needs-input state instead of
+// firing a doomed request at the wrong surface. When several readable
+// GETs exist, a list-like endpoint (last segment = section id or a
+// plural resource) wins over dashboard/summary/track-style aggregates.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface GenericEndpointLike {
+  method: string;
+  path: string;
+}
+
+/** GET paths that require query input or a portal/public surface. */
+export const GENERIC_QUERY_REQUIRED_PATHS: ReadonlySet<string> = new Set([
+  "/orgs/:orgId/executive/ceo-dashboard",
+  "/orgs/:orgId/commerce-orders/track",
+  "/orgs/:orgId/services/commissions",
+  "/orgs/:orgId/assets/lookup/qr",
+  "/orgs/:orgId/commerce-reviews/wishlist",
+  "/orgs/:orgId/commerce-reviews/compare",
+  "/orgs/:orgId/companies/accountant-portfolio",
+  "/orgs/:orgId/industry-packs/compare",
+  "/orgs/:orgId/inventory/balances/in-unit",
+  "/orgs/:orgId/inventory/fefo-suggestion",
+  "/orgs/:orgId/notifications/changes",
+  "/orgs/:orgId/pim/price-resolution",
+  "/orgs/:orgId/projects/timers/active",
+  "/orgs/:orgId/purchasing/quotes/compare",
+  "/orgs/:orgId/seo/links/suggestions",
+  "/orgs/:orgId/seo/redirects/resolve",
+  "/orgs/:orgId/b2b/dealer/catalog",
+]);
+
+/** Portal surfaces an admin/owner session is not linked to. */
+const GENERIC_PORTAL_PREFIXES = [
+  "/orgs/:orgId/supplier-portal/",
+  "/orgs/:orgId/self-service/",
+] as const;
+
+/** Aggregate/action last segments that are not a section list. */
+const GENERIC_NON_LIST_SEGMENTS: ReadonlySet<string> = new Set([
+  "dashboard",
+  "summary",
+  "overview",
+  "track",
+  "resolve",
+  "health",
+  "export.csv",
+  "gate",
+  "status",
+]);
+
+export function isGenericReadableEndpoint(
+  endpoint: GenericEndpointLike
+): boolean {
+  if (endpoint.method !== "GET") return false;
+  // Admin generic view only calls org-scoped endpoints; public/platform
+  // surfaces need their own inputs (domain, siteKey, platform role).
+  if (!endpoint.path.startsWith("/orgs/:orgId/")) return false;
+  if (
+    !endpoint.path
+      .split("/")
+      .every(segment => !segment.startsWith(":") || segment === ":orgId")
+  ) {
+    return false;
+  }
+  if (GENERIC_QUERY_REQUIRED_PATHS.has(endpoint.path)) return false;
+  if (
+    GENERIC_PORTAL_PREFIXES.some(prefix => endpoint.path.startsWith(prefix))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The endpoint GenericSectionView may call for a submenu, or undefined
+ * when the section needs input/a dedicated screen (honest empty state,
+ * never a doomed request).
+ */
+export function readableGenericEndpoint<T extends GenericEndpointLike>(
+  sectionId: string,
+  endpoints: readonly T[]
+): T | undefined {
+  const readable = endpoints.filter(isGenericReadableEndpoint);
+  if (readable.length === 0) return undefined;
+  const lastSegment = (path: string) =>
+    path.split("/").filter(Boolean).pop() ?? "";
+  return (
+    readable.find(ep => lastSegment(ep.path) === sectionId) ??
+    readable.find(ep => !GENERIC_NON_LIST_SEGMENTS.has(lastSegment(ep.path))) ??
+    readable[0]
+  );
+}

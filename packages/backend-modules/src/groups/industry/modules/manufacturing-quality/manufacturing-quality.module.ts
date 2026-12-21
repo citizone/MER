@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { CatalogInventoryModule } from "../../../supply/modules/catalog-inventory/catalog-inventory.module";
 import { CatalogInventoryService } from "../../../supply/modules/catalog-inventory/application/catalog-inventory.service";
@@ -16,7 +17,7 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
  * QC. Audit comes from the shared AuditStore.
  */
 @Module({
-	imports: [AuditActivityModule, CatalogInventoryModule],
+	imports: [SharedOutboxModule, AuditActivityModule, CatalogInventoryModule],
 	controllers: [ManufacturingQualityController],
 	providers: [
 		{
@@ -25,14 +26,6 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
 				registerPersistentStore(
 					"manufacturing-quality:InMemoryManufacturingQualityStore",
 					new InMemoryManufacturingQualityStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"manufacturing-quality:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

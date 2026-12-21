@@ -1,3 +1,4 @@
+import { paginateListIfRequested } from "@mer/backend-platform";
 import {
 	Body,
 	Controller,
@@ -100,8 +101,16 @@ export class AssetsMaintenanceController {
 	async listSchedules(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query("assetId") assetId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.assets.listSchedules(orgId, { assetId }) };
+		return {
+			data: paginateListIfRequested(
+				this.assets.listSchedules(orgId, { assetId }),
+				page,
+				pageSize,
+			),
+		};
 	}
 
 	@Post("schedules/check-due")

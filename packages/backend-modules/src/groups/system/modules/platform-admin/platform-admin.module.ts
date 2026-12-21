@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
+import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { UserAccountsModule } from "../user-accounts/user-accounts.module";
 import { UserAccountsService } from "../user-accounts/application/user-accounts.service";
@@ -22,7 +23,7 @@ import { TenantSupportController } from "./presentation/http/tenant-support.cont
  * the session guard enforces.
  */
 @Module({
-	imports: [AuditActivityModule, UserAccountsModule],
+	imports: [SharedOutboxModule, AuditActivityModule, UserAccountsModule],
 	controllers: [
 		PlatformAdminController,
 		TenantBrandingController,
@@ -35,14 +36,6 @@ import { TenantSupportController } from "./presentation/http/tenant-support.cont
 				registerPersistentStore(
 					"platform-admin:InMemoryPlatformTenantStore",
 					new InMemoryPlatformTenantStore(),
-				),
-		},
-		{
-			provide: OutboxStore,
-			useFactory: () =>
-				registerPersistentStore(
-					"platform-admin:OutboxStore",
-					new OutboxStore(),
 				),
 		},
 		{

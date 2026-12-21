@@ -152,7 +152,7 @@ export async function getAccount(
   orgId: string,
   accountCode: string
 ): Promise<LedgerAccount> {
-    return merGet<LedgerAccount>(`${base(orgId)}/accounts/${accountCode}`);
+    return merGet<LedgerAccount>(`${base(orgId)}/accounts/${encodeURIComponent(accountCode)}`);
 }
 
 export async function createAccount(
@@ -189,7 +189,7 @@ export async function getEntry(
   orgId: string,
   entryId: string
 ): Promise<JournalEntry> {
-    return merGet<JournalEntry>(`${base(orgId)}/journal-entries/${entryId}`);
+    return merGet<JournalEntry>(`${base(orgId)}/journal-entries/${encodeURIComponent(entryId)}`);
 }
 
 export async function postEntry(
@@ -211,7 +211,7 @@ export async function getLedger(
   accountCode: string,
   period?: string
 ): Promise<LedgerView> {
-    return merGet<LedgerView>(`${base(orgId)}/ledger/${accountCode}`, {
+    return merGet<LedgerView>(`${base(orgId)}/ledger/${encodeURIComponent(accountCode)}`, {
     params: period ? { period } : {},
   });
 }
