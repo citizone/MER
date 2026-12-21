@@ -21732,22 +21732,20 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         MerEnvelope: {
-            data: {
-                [key: string]: unknown;
-            };
+            data: unknown;
             meta?: {
                 [key: string]: unknown;
             };
+            requestId?: string;
         };
         MerError: {
             error: {
                 code: string;
                 message: string;
-                fields?: {
-                    field?: string;
-                    code?: string;
-                    message?: string;
-                }[];
+                requestId: string;
+                details?: {
+                    [key: string]: unknown;
+                };
             };
         };
     };
@@ -21817,7 +21815,10 @@ export interface operations {
     };
     getOrgsByOrgIdAccountingAccounts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -21891,7 +21892,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21998,7 +21999,9 @@ export interface operations {
     };
     getOrgsByOrgIdAccountingHealthCheck: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -22072,7 +22075,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22120,7 +22123,13 @@ export interface operations {
     };
     getOrgsByOrgIdAccountingJournalEntries: {
         parameters: {
-            query?: never;
+            query?: {
+                accountCode?: string;
+                page?: string;
+                pageSize?: string;
+                period?: string;
+                referenceId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -22194,7 +22203,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22301,7 +22310,9 @@ export interface operations {
     };
     getOrgsByOrgIdAccountingLedgerByAccountCode: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -22377,7 +22388,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22425,7 +22436,9 @@ export interface operations {
     };
     getOrgsByOrgIdAccountingTrialBalance: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -22500,7 +22513,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22565,7 +22578,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22687,7 +22700,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22735,7 +22748,12 @@ export interface operations {
     };
     getOrgsByOrgIdAiAuditLog: {
         parameters: {
-            query?: never;
+            query?: {
+                blocked?: string;
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -22809,7 +22827,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22873,7 +22891,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22997,7 +23015,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23045,7 +23063,9 @@ export interface operations {
     };
     getOrgsByOrgIdAiDrafts: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23119,7 +23139,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23184,7 +23204,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23248,7 +23268,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23355,7 +23375,9 @@ export interface operations {
     };
     getOrgsByOrgIdAiSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                windowDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23413,7 +23435,12 @@ export interface operations {
     };
     getOrgsByOrgIdAssets: {
         parameters: {
-            query?: never;
+            query?: {
+                category?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23487,7 +23514,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23593,7 +23620,9 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsIdle: {
         parameters: {
-            query?: never;
+            query?: {
+                idleDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23651,7 +23680,9 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsLookupQr: {
         parameters: {
-            query?: never;
+            query?: {
+                payload?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23709,7 +23740,12 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsMaintenance: {
         parameters: {
-            query?: never;
+            query?: {
+                assetId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -23783,7 +23819,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23907,7 +23943,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23972,7 +24008,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24020,7 +24056,9 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsReminders: {
         parameters: {
-            query?: never;
+            query?: {
+                withinDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -24078,7 +24116,11 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsSchedules: {
         parameters: {
-            query?: never;
+            query?: {
+                assetId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -24152,7 +24194,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24216,7 +24258,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24388,7 +24430,9 @@ export interface operations {
     };
     getOrgsByOrgIdAssetsByAssetIdDepreciation: {
         parameters: {
-            query?: never;
+            query?: {
+                at?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -24464,7 +24508,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24647,7 +24691,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24712,7 +24756,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24777,7 +24821,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24883,7 +24927,10 @@ export interface operations {
     };
     getOrgsByOrgIdAuditLogsAlerts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -24941,7 +24988,10 @@ export interface operations {
     };
     getOrgsByOrgIdAuditLogsAlertsFeed: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string;
+                since?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -25073,7 +25123,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25179,7 +25229,10 @@ export interface operations {
     };
     getOrgsByOrgIdAuditLogsTimelineByUserId: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -25254,7 +25307,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25361,7 +25414,10 @@ export interface operations {
     };
     getOrgsByOrgIdAutomationApiKeys: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -25435,7 +25491,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25499,7 +25555,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25564,7 +25620,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25628,7 +25684,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25676,7 +25732,11 @@ export interface operations {
     };
     getOrgsByOrgIdAutomationExecutions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                ruleId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -25866,7 +25926,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25914,7 +25974,10 @@ export interface operations {
     };
     getOrgsByOrgIdAutomationRules: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -25988,7 +26051,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26052,7 +26115,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26176,7 +26239,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26241,7 +26304,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26423,7 +26486,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26471,7 +26534,12 @@ export interface operations {
     };
     getOrgsByOrgIdAutomationWebhookDeliveries: {
         parameters: {
-            query?: never;
+            query?: {
+                eventType?: string;
+                page?: string;
+                pageSize?: string;
+                subscriptionId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -26529,7 +26597,10 @@ export interface operations {
     };
     getOrgsByOrgIdAutomationWebhooks: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -26603,7 +26674,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26727,7 +26798,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26792,7 +26863,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26916,7 +26987,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26964,7 +27035,9 @@ export interface operations {
     };
     getOrgsByOrgIdB2bDealerCatalog: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27022,7 +27095,11 @@ export interface operations {
     };
     getOrgsByOrgIdB2bDealerOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27096,7 +27173,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27144,7 +27221,13 @@ export interface operations {
     };
     getOrgsByOrgIdB2bInvoices: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                orderId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27261,7 +27344,12 @@ export interface operations {
     };
     getOrgsByOrgIdB2bOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27395,7 +27483,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27460,7 +27548,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27508,7 +27596,12 @@ export interface operations {
     };
     getOrgsByOrgIdB2bPriceList: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                sku?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27582,7 +27675,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27630,7 +27723,12 @@ export interface operations {
     };
     getOrgsByOrgIdB2bQuotations: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -27704,7 +27802,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27828,7 +27926,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27893,7 +27991,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27958,7 +28056,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28023,7 +28121,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28088,7 +28186,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28443,7 +28541,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28565,7 +28663,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28805,7 +28903,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28870,7 +28968,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28935,7 +29033,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29048,7 +29146,13 @@ export interface operations {
     };
     getOrgsByOrgIdBiBudgets: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                period?: string;
+                q?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -29122,7 +29226,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29237,7 +29341,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -29370,7 +29480,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29418,7 +29528,9 @@ export interface operations {
     };
     getOrgsByOrgIdBiBudgetsByBudgetIdOrgUnitVariance: {
         parameters: {
-            query?: never;
+            query?: {
+                alertThresholdPct?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -29552,7 +29664,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29600,7 +29712,11 @@ export interface operations {
     };
     getOrgsByOrgIdBiKpis: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -29674,7 +29790,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29730,7 +29846,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -29846,7 +29968,9 @@ export interface operations {
     };
     getOrgsByOrgIdBiKpisByKeyConfidence: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -29905,7 +30029,9 @@ export interface operations {
     };
     getOrgsByOrgIdBiKpisByKeyValue: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -29964,7 +30090,12 @@ export interface operations {
     };
     getOrgsByOrgIdBiScenarios: {
         parameters: {
-            query?: never;
+            query?: {
+                budgetId?: string;
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -30038,7 +30169,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30153,7 +30284,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -30286,7 +30423,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30334,7 +30471,12 @@ export interface operations {
     };
     getOrgsByOrgIdBiWidgets: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                q?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -30408,7 +30550,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30464,7 +30606,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -30712,7 +30860,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30819,7 +30967,15 @@ export interface operations {
     };
     getOrgsByOrgIdClassifiedsListings: {
         parameters: {
-            query?: never;
+            query?: {
+                categoryCode?: string;
+                page?: string;
+                pageSize?: string;
+                posterId?: string;
+                province?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -30893,7 +31049,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31082,7 +31238,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31147,7 +31303,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31212,7 +31368,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31277,7 +31433,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31342,7 +31498,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31407,7 +31563,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31455,7 +31611,12 @@ export interface operations {
     };
     getOrgsByOrgIdClassifiedsPosters: {
         parameters: {
-            query?: never;
+            query?: {
+                blocked?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -31589,7 +31750,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31654,7 +31815,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31702,7 +31863,13 @@ export interface operations {
     };
     getOrgsByOrgIdClassifiedsReports: {
         parameters: {
-            query?: never;
+            query?: {
+                listingId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -31776,7 +31943,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31841,7 +32008,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31889,7 +32056,10 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceCartAdminAbandoned: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -31947,7 +32117,13 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceCartAdminCarts: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -32138,7 +32314,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32202,7 +32378,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32266,7 +32442,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32381,16 +32557,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32455,7 +32625,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32579,7 +32749,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32770,7 +32940,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32876,7 +33046,12 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceCheckoutAdminSessions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -32950,7 +33125,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33130,16 +33305,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33204,7 +33373,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33310,7 +33479,16 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceOrdersOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                paymentMethod?: string;
+                paymentStatus?: string;
+                phone?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -33384,7 +33562,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33508,7 +33686,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33573,7 +33751,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33638,7 +33816,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33882,7 +34060,10 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceOrdersTrack: {
         parameters: {
-            query?: never;
+            query?: {
+                code?: string;
+                phone?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -33940,7 +34121,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommercePromotionsCoupons: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -34014,7 +34197,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34078,7 +34261,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34126,7 +34309,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommercePromotionsCouponsRedemptions: {
         parameters: {
-            query?: never;
+            query?: {
+                couponId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -34200,7 +34385,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34489,7 +34674,10 @@ export interface operations {
     };
     getOrgsByOrgIdCommercePromotionsFlashSales: {
         parameters: {
-            query?: never;
+            query?: {
+                productId?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -34563,7 +34751,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34811,7 +34999,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34876,7 +35064,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34924,7 +35112,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommercePromotionsPromotions: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -34998,7 +35188,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35062,7 +35252,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35293,7 +35483,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceReviewsCompare: {
         parameters: {
-            query?: never;
+            query?: {
+                customerKey?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -35367,7 +35559,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35415,7 +35607,10 @@ export interface operations {
     };
     deleteOrgsByOrgIdCommerceReviewsCompare: {
         parameters: {
-            query?: never;
+            query?: {
+                customerKey?: string;
+                productId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -35489,7 +35684,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35654,7 +35849,12 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceReviewsReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                productId?: string;
+                rating?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -35728,7 +35928,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35976,7 +36176,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36041,7 +36241,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36089,7 +36289,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceReviewsWishlist: {
         parameters: {
-            query?: never;
+            query?: {
+                customerKey?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -36163,7 +36365,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36211,7 +36413,10 @@ export interface operations {
     };
     deleteOrgsByOrgIdCommerceReviewsWishlist: {
         parameters: {
-            query?: never;
+            query?: {
+                customerKey?: string;
+                productId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -36285,7 +36490,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36391,7 +36596,10 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceShippingTaxMethods: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                zoneId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -36465,7 +36673,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36712,7 +36920,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36760,7 +36968,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceShippingTaxTaxClasses: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -36834,7 +37044,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37081,7 +37291,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37129,7 +37339,9 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceShippingTaxZones: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -37203,7 +37415,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37509,7 +37721,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37574,7 +37786,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37681,7 +37893,16 @@ export interface operations {
     };
     getOrgsByOrgIdCommerceTransactionsTransactions: {
         parameters: {
-            query?: never;
+            query?: {
+                method?: string;
+                orderId?: string;
+                page?: string;
+                pageSize?: string;
+                reconciled?: string;
+                search?: string;
+                status?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -37755,7 +37976,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37879,7 +38100,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37992,7 +38213,12 @@ export interface operations {
     };
     getOrgsByOrgIdCompanies: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                parentCompanyId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -38066,7 +38292,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38188,7 +38414,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38244,16 +38470,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38301,7 +38521,9 @@ export interface operations {
     };
     getOrgsByOrgIdCompaniesAccountantPortfolio: {
         parameters: {
-            query?: never;
+            query?: {
+                accountantId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -38375,7 +38597,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38439,7 +38661,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38545,7 +38767,13 @@ export interface operations {
     };
     getOrgsByOrgIdCompaniesIntercompanyTransactions: {
         parameters: {
-            query?: never;
+            query?: {
+                fromCompanyId?: string;
+                page?: string;
+                pageSize?: string;
+                toCompanyId?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -38619,7 +38847,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38683,7 +38911,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38988,7 +39216,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39160,7 +39388,17 @@ export interface operations {
     };
     getOrgsByOrgIdContentCmsEntries: {
         parameters: {
-            query?: never;
+            query?: {
+                categoryId?: string;
+                featured?: string;
+                locale?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+                tagId?: string;
+                typeCode?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -39234,7 +39472,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39423,7 +39661,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39545,7 +39783,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39791,7 +40029,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39898,7 +40136,12 @@ export interface operations {
     };
     getOrgsByOrgIdCustomers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                segmentId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -39972,7 +40215,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40020,7 +40263,10 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersAtRisk: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string;
+                minRiskScore?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -40094,7 +40340,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40260,7 +40506,10 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersChainsByChainIdTransfers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -40319,7 +40568,14 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersLeads: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+                pillar?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -40517,7 +40773,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40639,7 +40895,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40761,7 +41017,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40809,7 +41065,10 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersWinbackCampaignsByCampaignIdOutreaches: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -40885,7 +41144,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41116,7 +41375,9 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersByCustomerIdBenefits: {
         parameters: {
-            query?: never;
+            query?: {
+                categoryId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -41192,7 +41453,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41240,7 +41501,9 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersByCustomerIdChainPoints: {
         parameters: {
-            query?: never;
+            query?: {
+                chainId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -41316,7 +41579,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41381,7 +41644,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41446,7 +41709,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41694,7 +41957,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41759,7 +42022,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41824,7 +42087,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41872,7 +42135,10 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersByCustomerIdPointsTransactions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -41931,7 +42197,10 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersByCustomerIdPurchases: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -42007,7 +42276,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42055,7 +42324,9 @@ export interface operations {
     };
     getOrgsByOrgIdCustomersByCustomerIdVoucherWallet: {
         parameters: {
-            query?: never;
+            query?: {
+                chainId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -42132,7 +42403,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42297,7 +42568,9 @@ export interface operations {
     };
     getOrgsByOrgIdCustomizationEngineFields: {
         parameters: {
-            query?: never;
+            query?: {
+                objectType?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -42371,7 +42644,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42494,7 +42767,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42558,7 +42831,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42680,7 +42953,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42922,7 +43195,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43172,7 +43445,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43220,7 +43493,9 @@ export interface operations {
     };
     getOrgsByOrgIdCustomizationEngineRules: {
         parameters: {
-            query?: never;
+            query?: {
+                objectCode?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -43294,7 +43569,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43601,7 +43876,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43649,7 +43924,12 @@ export interface operations {
     };
     getOrgsByOrgIdDeliveryCodRemittances: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                shipperId?: string;
+                shipperName?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -43723,7 +44003,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43771,7 +44051,10 @@ export interface operations {
     };
     getOrgsByOrgIdDeliveryCodSettlementCalendar: {
         parameters: {
-            query?: never;
+            query?: {
+                shipperId?: string;
+                shipperName?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -43845,7 +44128,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43893,7 +44176,10 @@ export interface operations {
     };
     getOrgsByOrgIdDeliveryCodSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                shipperId?: string;
+                shipperName?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -43951,7 +44237,14 @@ export interface operations {
     };
     getOrgsByOrgIdDeliveryDeliveries: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                shipperId?: string;
+                sourceId?: string;
+                sourceType?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -44025,7 +44318,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44149,7 +44442,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44214,7 +44507,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44279,7 +44572,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44344,7 +44637,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44409,7 +44702,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44474,7 +44767,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44580,7 +44873,9 @@ export interface operations {
     };
     getOrgsByOrgIdDeliveryFeeTables: {
         parameters: {
-            query?: never;
+            query?: {
+                zone?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -44654,7 +44949,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44769,7 +45064,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -44885,7 +45186,9 @@ export interface operations {
     };
     getOrgsByOrgIdDeliverySlaWindows: {
         parameters: {
-            query?: never;
+            query?: {
+                zone?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -44959,7 +45262,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45074,7 +45377,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -45190,7 +45499,14 @@ export interface operations {
     };
     getOrgsByOrgIdDocuments: {
         parameters: {
-            query?: never;
+            query?: {
+                documentType?: string;
+                page?: string;
+                pageSize?: string;
+                sourceId?: string;
+                sourceType?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -45264,7 +45580,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45312,7 +45628,10 @@ export interface operations {
     };
     getOrgsByOrgIdDocumentsApprovalInbox: {
         parameters: {
-            query?: never;
+            query?: {
+                approverId?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -45370,7 +45689,9 @@ export interface operations {
     };
     getOrgsByOrgIdDocumentsApprovals: {
         parameters: {
-            query?: never;
+            query?: {
+                documentId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -45504,7 +45825,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45569,7 +45890,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45691,7 +46012,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45756,7 +46077,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45878,7 +46199,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45943,7 +46264,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46067,7 +46388,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46250,7 +46571,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46358,7 +46679,10 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveActionItems: {
         parameters: {
-            query?: never;
+            query?: {
+                actorId?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46416,7 +46740,10 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveApprovals: {
         parameters: {
-            query?: never;
+            query?: {
+                approverId?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46491,7 +46818,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46555,7 +46882,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46603,7 +46930,9 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveBriefing: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46661,7 +46990,12 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveCeoDashboard: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: string;
+                channel?: string;
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46719,7 +47053,9 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveDigest: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46777,7 +47113,9 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveOverview: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46835,7 +47173,10 @@ export interface operations {
     };
     getOrgsByOrgIdExecutivePrioritizedInbox: {
         parameters: {
-            query?: never;
+            query?: {
+                actorId?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46893,7 +47234,11 @@ export interface operations {
     };
     getOrgsByOrgIdExecutiveWorkspaces: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                role?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -46967,7 +47312,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47387,7 +47732,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47452,7 +47797,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47517,7 +47862,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47582,7 +47927,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47647,7 +47992,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47753,7 +48098,12 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceAgencyCollections: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                partnerId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -47827,7 +48177,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47949,7 +48299,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48121,7 +48471,9 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceAgencySettlements: {
         parameters: {
-            query?: never;
+            query?: {
+                partnerId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48195,7 +48547,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48243,7 +48595,9 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceAging: {
         parameters: {
-            query?: never;
+            query?: {
+                asOf?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48308,16 +48662,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48365,7 +48713,11 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceBankReconciliationLines: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48439,7 +48791,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48563,7 +48915,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48611,7 +48963,9 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceCashflowForecast: {
         parameters: {
-            query?: never;
+            query?: {
+                weeks?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48669,7 +49023,13 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceDebtRemindersLog: {
         parameters: {
-            query?: never;
+            query?: {
+                counterpartyId?: string;
+                documentId?: string;
+                page?: string;
+                pageSize?: string;
+                tier?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48743,7 +49103,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48807,7 +49167,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48914,7 +49274,12 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceInstallments: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -48988,7 +49353,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49052,7 +49417,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49116,7 +49481,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49240,7 +49605,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49305,7 +49670,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49370,7 +49735,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49418,7 +49783,12 @@ export interface operations {
     };
     getOrgsByOrgIdFinancePayables: {
         parameters: {
-            query?: never;
+            query?: {
+                counterpartyId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -49492,7 +49862,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49540,7 +49910,12 @@ export interface operations {
     };
     getOrgsByOrgIdFinancePayments: {
         parameters: {
-            query?: never;
+            query?: {
+                counterpartyId?: string;
+                direction?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -49614,7 +49989,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49721,7 +50096,12 @@ export interface operations {
     };
     getOrgsByOrgIdFinanceReceivables: {
         parameters: {
-            query?: never;
+            query?: {
+                counterpartyId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -49795,7 +50175,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49843,7 +50223,10 @@ export interface operations {
     };
     getOrgsByOrgIdFnbAreas: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -49917,7 +50300,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49965,7 +50348,12 @@ export interface operations {
     };
     getOrgsByOrgIdFnbOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                tableId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50039,7 +50427,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50146,7 +50534,10 @@ export interface operations {
     };
     getOrgsByOrgIdFnbRecipes: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50284,7 +50675,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50391,7 +50782,10 @@ export interface operations {
     };
     getOrgsByOrgIdFnbReportsDishProfit: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50449,7 +50843,10 @@ export interface operations {
     };
     getOrgsByOrgIdFnbReportsTableTurnover: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50507,7 +50904,12 @@ export interface operations {
     };
     getOrgsByOrgIdFnbTables: {
         parameters: {
-            query?: never;
+            query?: {
+                areaId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50581,7 +50983,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50705,7 +51107,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50753,7 +51155,14 @@ export interface operations {
     };
     getOrgsByOrgIdFnbTickets: {
         parameters: {
-            query?: never;
+            query?: {
+                orderId?: string;
+                page?: string;
+                pageSize?: string;
+                station?: string;
+                status?: string;
+                tableId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -50887,7 +51296,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50952,7 +51361,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51017,7 +51426,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51065,7 +51474,13 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiActions: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+                source?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -51139,7 +51554,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51263,7 +51678,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51328,7 +51743,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51392,7 +51807,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51498,7 +51913,9 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiBenchmarksReport: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -51572,7 +51989,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51620,7 +52037,12 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiCdpCustomers: {
         parameters: {
-            query?: never;
+            query?: {
+                minChurnRisk?: string;
+                page?: string;
+                pageSize?: string;
+                segment?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -51695,7 +52117,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51759,7 +52181,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51881,7 +52303,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51945,7 +52367,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51993,7 +52415,10 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiDocumentsDrafts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -52126,7 +52551,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52190,7 +52615,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52314,7 +52739,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52362,7 +52787,13 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiInboxMessages: {
         parameters: {
-            query?: never;
+            query?: {
+                channel?: string;
+                intent?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -52436,7 +52867,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52542,7 +52973,10 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiIncidents: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -52616,7 +53050,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52738,7 +53172,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52786,7 +53220,10 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiOfflineBatches: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -52860,7 +53297,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52908,7 +53345,9 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiOfflineConflicts: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -52983,7 +53422,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53105,7 +53544,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53286,7 +53725,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53408,7 +53847,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53588,7 +54027,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53653,7 +54092,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53718,7 +54157,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53783,7 +54222,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53831,7 +54270,10 @@ export interface operations {
     };
     getOrgsByOrgIdGrowthAiPayments: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -53905,7 +54347,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53969,7 +54411,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54033,7 +54475,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54219,7 +54661,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54283,7 +54725,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54347,7 +54789,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54469,7 +54911,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54533,7 +54975,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54713,7 +55155,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54836,7 +55278,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54900,7 +55342,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -54965,7 +55407,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55088,7 +55530,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55153,7 +55595,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55275,7 +55717,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55339,7 +55781,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55403,7 +55845,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55509,7 +55951,9 @@ export interface operations {
     };
     getOrgsByOrgIdHeadlessApiKeys: {
         parameters: {
-            query?: never;
+            query?: {
+                siteId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -55583,7 +56027,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55648,7 +56092,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55696,7 +56140,11 @@ export interface operations {
     };
     getOrgsByOrgIdHrmAttendance: {
         parameters: {
-            query?: never;
+            query?: {
+                employeeId?: string;
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -55770,7 +56218,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55834,7 +56282,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55899,7 +56347,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55963,7 +56411,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56027,7 +56475,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56149,7 +56597,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56256,7 +56704,12 @@ export interface operations {
     };
     getOrgsByOrgIdHrmCandidates: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                postingId?: string;
+                stage?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -56330,7 +56783,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56454,7 +56907,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56519,7 +56972,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56567,7 +57020,9 @@ export interface operations {
     };
     getOrgsByOrgIdHrmContracts: {
         parameters: {
-            query?: never;
+            query?: {
+                employeeId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -56641,7 +57096,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56765,7 +57220,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56887,7 +57342,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57059,7 +57514,13 @@ export interface operations {
     };
     getOrgsByOrgIdHrmEmployees: {
         parameters: {
-            query?: never;
+            query?: {
+                departmentId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -57133,7 +57594,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57305,7 +57766,9 @@ export interface operations {
     };
     getOrgsByOrgIdHrmEmployeesByEmployeeIdShiftEligibility: {
         parameters: {
-            query?: never;
+            query?: {
+                date?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -57364,7 +57827,10 @@ export interface operations {
     };
     getOrgsByOrgIdHrmJobPostings: {
         parameters: {
-            query?: never;
+            query?: {
+                departmentId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -57438,7 +57904,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57610,7 +58076,12 @@ export interface operations {
     };
     getOrgsByOrgIdHrmLeaveRequests: {
         parameters: {
-            query?: never;
+            query?: {
+                employeeId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -57684,7 +58155,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57808,7 +58279,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57930,7 +58401,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58113,7 +58584,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58178,7 +58649,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58362,7 +58833,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58410,7 +58881,9 @@ export interface operations {
     };
     getOrgsByOrgIdHrmPositions: {
         parameters: {
-            query?: never;
+            query?: {
+                departmentId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -58484,7 +58957,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -58771,7 +59244,10 @@ export interface operations {
     };
     getOrgsByOrgIdIndustryPacksApplications: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -58829,7 +59305,10 @@ export interface operations {
     };
     getOrgsByOrgIdIndustryPacksCompare: {
         parameters: {
-            query?: never;
+            query?: {
+                a?: string;
+                b?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -58945,7 +59424,9 @@ export interface operations {
     };
     getOrgsByOrgIdIndustryPacksFeatures: {
         parameters: {
-            query?: never;
+            query?: {
+                storeId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -59019,7 +59500,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59083,7 +59564,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59139,16 +59620,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59213,7 +59688,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59336,7 +59811,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59460,7 +59935,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59508,7 +59983,11 @@ export interface operations {
     };
     getOrgsByOrgIdIntegrationsCashRegisters: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -59582,7 +60061,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59754,7 +60233,10 @@ export interface operations {
     };
     getOrgsByOrgIdIntegrationsCashRegistersByRegisterIdTransmissionBatches: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -59830,7 +60312,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59956,7 +60438,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60004,7 +60486,12 @@ export interface operations {
     };
     getOrgsByOrgIdIntegrationsEinvoices: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                sourceId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -60078,7 +60565,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60261,7 +60748,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60326,7 +60813,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60391,7 +60878,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60497,7 +60984,13 @@ export interface operations {
     };
     getOrgsByOrgIdIntegrationsPayments: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                provider?: string;
+                referenceId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -60571,7 +61064,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60635,7 +61128,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60759,7 +61252,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60824,7 +61317,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60889,7 +61382,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60937,7 +61430,11 @@ export interface operations {
     };
     getOrgsByOrgIdIntegrationsProviders: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61011,7 +61508,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61140,7 +61637,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61188,7 +61685,13 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryBalances: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61246,7 +61749,9 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryBalancesByCondition: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61304,7 +61809,11 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryBalancesInUnit: {
         parameters: {
-            query?: never;
+            query?: {
+                sku?: string;
+                unit?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61421,7 +61930,10 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryExpiryReport: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+                withinDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61495,7 +62007,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61617,7 +62129,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61724,7 +62236,11 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryFefoSuggestion: {
         parameters: {
-            query?: never;
+            query?: {
+                quantity?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61798,7 +62314,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61846,7 +62362,11 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryLabelPrintJobs: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -61920,7 +62440,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62035,16 +62555,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62166,7 +62680,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62397,7 +62911,11 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryLots: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -62471,7 +62989,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62519,7 +63037,14 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryMovements: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                referenceId?: string;
+                search?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -62593,7 +63118,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62641,7 +63166,11 @@ export interface operations {
     };
     getOrgsByOrgIdInventoryReplenishmentSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                coverDays?: string;
+                leadTimeDays?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -62715,7 +63244,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62779,7 +63308,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -62907,7 +63436,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63029,7 +63558,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63276,7 +63805,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63398,7 +63927,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63513,7 +64042,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -63646,7 +64181,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63694,7 +64229,12 @@ export interface operations {
     };
     getOrgsByOrgIdLogisticsCodReconciliations: {
         parameters: {
-            query?: never;
+            query?: {
+                carrierId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -63768,7 +64308,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63833,7 +64373,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -63956,7 +64496,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64020,7 +64560,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64143,7 +64683,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64207,7 +64747,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64271,7 +64811,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64335,7 +64875,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64383,7 +64923,9 @@ export interface operations {
     };
     getOrgsByOrgIdLogisticsRoutingRules: {
         parameters: {
-            query?: never;
+            query?: {
+                zone?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -64457,7 +64999,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64513,7 +65055,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -64629,7 +65177,14 @@ export interface operations {
     };
     getOrgsByOrgIdLogisticsShipments: {
         parameters: {
-            query?: never;
+            query?: {
+                carrierId?: string;
+                page?: string;
+                pageSize?: string;
+                sourceId?: string;
+                sourceType?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -64703,7 +65258,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64767,7 +65322,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64831,7 +65386,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64955,7 +65510,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65079,7 +65634,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65143,7 +65698,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65191,7 +65746,10 @@ export interface operations {
     };
     getOrgsByOrgIdManufacturingBoms: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -65329,7 +65887,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65452,7 +66010,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65618,7 +66176,11 @@ export interface operations {
     };
     getOrgsByOrgIdManufacturingOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -65692,7 +66254,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65816,7 +66378,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -65881,7 +66443,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66005,7 +66567,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66070,7 +66632,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66135,7 +66697,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66199,7 +66761,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66247,7 +66809,12 @@ export interface operations {
     };
     getOrgsByOrgIdMarketingCampaigns: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -66321,7 +66888,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66385,7 +66952,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66574,7 +67141,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66698,7 +67265,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66763,7 +67330,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66811,7 +67378,12 @@ export interface operations {
     };
     getOrgsByOrgIdMarketingCarts: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -66885,7 +67457,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66949,7 +67521,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67013,7 +67585,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67061,7 +67633,11 @@ export interface operations {
     };
     getOrgsByOrgIdMarketingFlashSales: {
         parameters: {
-            query?: never;
+            query?: {
+                campaignId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -67135,7 +67711,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67200,7 +67776,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67265,7 +67841,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67389,7 +67965,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67511,7 +68087,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67575,7 +68151,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67639,7 +68215,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67761,7 +68337,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67883,7 +68459,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67948,7 +68524,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -67996,7 +68572,12 @@ export interface operations {
     };
     getOrgsByOrgIdMarketingRedemptions: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                voucherId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -68054,7 +68635,11 @@ export interface operations {
     };
     getOrgsByOrgIdMarketingVouchers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -68128,7 +68713,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68192,7 +68777,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68316,7 +68901,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68364,7 +68949,11 @@ export interface operations {
     };
     getOrgsByOrgIdMediaPublishingAssignments: {
         parameters: {
-            query?: never;
+            query?: {
+                authorId?: string;
+                editorId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -68438,7 +69027,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68502,7 +69091,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68626,7 +69215,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68739,16 +69328,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68870,7 +69453,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -68977,7 +69560,9 @@ export interface operations {
     };
     getOrgsByOrgIdMediaPublishingCategories: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -69051,7 +69636,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -69363,7 +69948,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -69488,7 +70073,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -69594,7 +70179,10 @@ export interface operations {
     };
     getOrgsByOrgIdMerPlatformDeliveryZones: {
         parameters: {
-            query?: never;
+            query?: {
+                active?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -69668,7 +70256,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -69840,7 +70428,12 @@ export interface operations {
     };
     getOrgsByOrgIdMerPlatformFoodOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -69974,7 +70567,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70080,7 +70673,14 @@ export interface operations {
     };
     getOrgsByOrgIdMerPlatformItems: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                locale?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -70154,7 +70754,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70402,7 +71002,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70524,7 +71124,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70697,16 +71297,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70883,16 +71477,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -70947,16 +71535,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -71004,7 +71586,14 @@ export interface operations {
     };
     getOrgsByOrgIdMerPlatformSubmissions: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+                pillar?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -71062,7 +71651,12 @@ export interface operations {
     };
     "getOrgsByOrgIdMerPlatformSubmissionsExport.csv": {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                pillar?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -71251,16 +71845,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -71382,7 +71970,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -71446,7 +72034,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -71494,7 +72082,9 @@ export interface operations {
     };
     getOrgsByOrgIdNotificationsChanges: {
         parameters: {
-            query?: never;
+            query?: {
+                since?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -71626,7 +72216,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72096,7 +72686,12 @@ export interface operations {
     };
     getOrgsByOrgIdOkrDecisions: {
         parameters: {
-            query?: never;
+            query?: {
+                keyResultId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -72170,7 +72765,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72218,7 +72813,9 @@ export interface operations {
     };
     getOrgsByOrgIdOkrDecisionsVerificationBoard: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -72293,7 +72890,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72482,7 +73079,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72546,7 +73143,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72594,7 +73191,12 @@ export interface operations {
     };
     getOrgsByOrgIdOkrObjectives: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+                page?: string;
+                pageSize?: string;
+                parentObjectiveId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -72668,7 +73270,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -72975,7 +73577,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73099,7 +73701,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73163,7 +73765,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73211,7 +73813,12 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelChannels: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -73285,7 +73892,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73516,7 +74123,10 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelChannelsByChannelIdPrices: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -73592,7 +74202,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73640,7 +74250,10 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelFeeStatements: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -73714,7 +74327,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -73762,7 +74375,9 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelFeeStatementsReport: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -73820,7 +74435,13 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -73894,7 +74515,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74001,7 +74622,14 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelPreOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -74075,7 +74703,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74139,7 +74767,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74263,7 +74891,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74328,7 +74956,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74393,7 +75021,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74441,7 +75069,13 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelPriceSyncChangeLog: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                sku?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -74499,7 +75133,9 @@ export interface operations {
     };
     getOrgsByOrgIdOmnichannelPriceSyncDrift: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -74631,7 +75267,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -74695,7 +75331,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75000,7 +75636,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75122,7 +75758,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75177,16 +75813,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75424,7 +76054,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75472,7 +76102,10 @@ export interface operations {
     };
     getOrgsByOrgIdOperationsOfflineSyncOperations: {
         parameters: {
-            query?: never;
+            query?: {
+                deviceId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -75547,7 +76180,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75669,7 +76302,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75784,7 +76417,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -75917,7 +76556,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75982,7 +76621,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76047,7 +76686,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76286,7 +76925,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76409,7 +77048,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76595,7 +77234,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76717,7 +77356,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76841,7 +77480,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76906,7 +77545,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -76971,7 +77610,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77200,7 +77839,10 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceAlerts: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -77258,7 +77900,13 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceCommissionAccruals: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                period?: string;
+                salespersonId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -77390,7 +78038,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77505,7 +78153,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -77695,7 +78349,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77810,16 +78464,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77875,16 +78523,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -77991,7 +78633,10 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceGoals: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+                employeeId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78065,7 +78710,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78172,7 +78817,10 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceImprovementPlans: {
         parameters: {
-            query?: never;
+            query?: {
+                employeeId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78246,7 +78894,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78370,7 +79018,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78435,7 +79083,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78500,7 +79148,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78548,7 +79196,9 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceKpiEmployees: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78606,7 +79256,9 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceKpiEmployeesByEmployeeId: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78665,7 +79317,9 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceQuickAssessments: {
         parameters: {
-            query?: never;
+            query?: {
+                employeeId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78739,7 +79393,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78787,7 +79441,12 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                cycleId?: string;
+                employeeId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -78861,7 +79520,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -78985,7 +79644,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -79050,7 +79709,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -79115,7 +79774,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -79163,7 +79822,9 @@ export interface operations {
     };
     getOrgsByOrgIdPerformanceSalespeopleByEmployeeIdSalesKpi: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -79222,7 +79883,10 @@ export interface operations {
     };
     getOrgsByOrgIdPimAttributeSets: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -79296,7 +79960,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -79650,7 +80314,12 @@ export interface operations {
     };
     getOrgsByOrgIdPimChannelSkuMappings: {
         parameters: {
-            query?: never;
+            query?: {
+                channel?: string;
+                page?: string;
+                pageSize?: string;
+                productId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -79724,7 +80393,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -79772,7 +80441,10 @@ export interface operations {
     };
     getOrgsByOrgIdPimPriceLists: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -79846,7 +80518,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80077,7 +80749,13 @@ export interface operations {
     };
     getOrgsByOrgIdPimPriceResolution: {
         parameters: {
-            query?: never;
+            query?: {
+                at?: string;
+                branchId?: string;
+                channel?: string;
+                segmentId?: string;
+                sku?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -80135,7 +80813,11 @@ export interface operations {
     };
     getOrgsByOrgIdPimProfiles: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -80209,7 +80891,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80457,7 +81139,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80631,7 +81313,11 @@ export interface operations {
     };
     getOrgsByOrgIdPimProfilesByProfileIdDataQuality: {
         parameters: {
-            query?: never;
+            query?: {
+                channels?: string;
+                sku?: string;
+                threshold?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -80707,7 +81393,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80772,7 +81458,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80837,7 +81523,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -80902,7 +81588,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81009,7 +81695,10 @@ export interface operations {
     };
     getOrgsByOrgIdPimPublishBatches: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -81083,7 +81772,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81147,7 +81836,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81271,7 +81960,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81336,7 +82025,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81384,7 +82073,11 @@ export interface operations {
     };
     getOrgsByOrgIdPimVariants: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                productId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -81458,7 +82151,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81582,7 +82275,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81630,7 +82323,9 @@ export interface operations {
     };
     getOrgsByOrgIdPimVariantsByVariantIdPrice: {
         parameters: {
-            query?: never;
+            query?: {
+                channel?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -81706,7 +82401,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81754,7 +82449,9 @@ export interface operations {
     };
     getOrgsByOrgIdPlatformCoreConfigBySlug: {
         parameters: {
-            query?: never;
+            query?: {
+                packageTier?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -81894,7 +82591,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82080,7 +82777,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82442,7 +83139,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82506,7 +83203,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82570,7 +83267,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82634,7 +83331,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82816,7 +83513,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -82938,7 +83635,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83060,7 +83757,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83166,7 +83863,11 @@ export interface operations {
     };
     getOrgsByOrgIdPlatformCoreSolutionComposerSolutions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -83240,7 +83941,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83406,7 +84107,13 @@ export interface operations {
     };
     getOrgsByOrgIdPosBuildOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -83480,7 +84187,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83604,7 +84311,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83669,7 +84376,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83717,7 +84424,13 @@ export interface operations {
     };
     getOrgsByOrgIdPosBuyBacks: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                orderId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -83791,7 +84504,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -83839,7 +84552,14 @@ export interface operations {
     };
     getOrgsByOrgIdPosOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                shiftId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -83913,7 +84633,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84155,7 +84875,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84338,7 +85058,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84386,7 +85106,9 @@ export interface operations {
     };
     getOrgsByOrgIdPosProductsByProductIdComboAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -84445,7 +85167,10 @@ export interface operations {
     };
     getOrgsByOrgIdPosProductsByProductIdUpsellSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -84504,7 +85229,13 @@ export interface operations {
     };
     getOrgsByOrgIdPosShifts: {
         parameters: {
-            query?: never;
+            query?: {
+                cashierId?: string;
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -84578,7 +85309,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84702,7 +85433,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84882,7 +85613,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -84946,7 +85677,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85068,7 +85799,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85315,7 +86046,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85363,7 +86094,11 @@ export interface operations {
     };
     getOrgsByOrgIdProductSeoProducts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -85437,7 +86172,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85552,16 +86287,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85682,16 +86411,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85813,7 +86536,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85920,7 +86643,10 @@ export interface operations {
     };
     getOrgsByOrgIdProductSeoTags: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -85994,7 +86720,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86363,7 +87089,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86485,7 +87211,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86540,16 +87266,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86729,7 +87449,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86851,7 +87571,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -87023,7 +87743,13 @@ export interface operations {
     };
     getOrgsByOrgIdProductsReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                productId?: string;
+                q?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -87263,7 +87989,10 @@ export interface operations {
     };
     getOrgsByOrgIdProductsSkuRules: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -87337,7 +88066,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -87461,7 +88190,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -87835,7 +88564,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88089,7 +88818,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88145,16 +88874,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88261,7 +88984,11 @@ export interface operations {
     };
     getOrgsByOrgIdProductsByProductIdReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -88337,7 +89064,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88385,7 +89112,10 @@ export interface operations {
     };
     getOrgsByOrgIdProductsByProductIdVariants: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -88461,7 +89191,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88526,7 +89256,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88760,7 +89490,12 @@ export interface operations {
     };
     getOrgsByOrgIdProjects: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -88834,7 +89569,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -88882,7 +89617,13 @@ export interface operations {
     };
     getOrgsByOrgIdProjectsTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                assigneeId?: string;
+                page?: string;
+                pageSize?: string;
+                projectId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -89016,7 +89757,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89140,7 +89881,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89205,7 +89946,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89253,7 +89994,9 @@ export interface operations {
     };
     getOrgsByOrgIdProjectsTemplates: {
         parameters: {
-            query?: never;
+            query?: {
+                workType?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -89327,7 +90070,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89451,7 +90194,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89499,7 +90242,9 @@ export interface operations {
     };
     getOrgsByOrgIdProjectsTimersActive: {
         parameters: {
-            query?: never;
+            query?: {
+                workerId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -89574,7 +90319,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89763,7 +90508,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89828,7 +90573,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89876,7 +90621,11 @@ export interface operations {
     };
     getOrgsByOrgIdProjectsByProjectIdForecast: {
         parameters: {
-            query?: never;
+            query?: {
+                asOf?: string;
+                atRiskThresholdDays?: string;
+                dailyCapacityMinutes?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -90011,7 +90760,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90068,16 +90817,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90125,7 +90868,9 @@ export interface operations {
     };
     getOrgsByOrgIdProjectsByProjectIdProfitability: {
         parameters: {
-            query?: never;
+            query?: {
+                asOf?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -90260,7 +91005,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90308,7 +91053,11 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingDraftReceipts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -90366,7 +91115,13 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingInvoices: {
         parameters: {
-            query?: never;
+            query?: {
+                matchStatus?: string;
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+                supplierId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -90440,7 +91195,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90564,7 +91319,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90612,7 +91367,12 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                supplierId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -90686,7 +91446,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90934,7 +91694,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -90999,7 +91759,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91064,7 +91824,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91112,7 +91872,9 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingPriceAlerts: {
         parameters: {
-            query?: never;
+            query?: {
+                thresholdPercent?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91170,7 +91932,12 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingQuotes: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                sku?: string;
+                supplierId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91244,7 +92011,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91292,7 +92059,11 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingQuotesCompare: {
         parameters: {
-            query?: never;
+            query?: {
+                includeExpired?: string;
+                quantity?: string;
+                sku?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91350,7 +92121,11 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingReceipts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91467,7 +92242,11 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                coverDays?: string;
+                leadTimeDays?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91541,7 +92320,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91589,7 +92368,11 @@ export interface operations {
     };
     getOrgsByOrgIdPurchasingSuppliers: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                search?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -91663,7 +92446,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91952,7 +92735,13 @@ export interface operations {
     };
     getOrgsByOrgIdRealEstateLeads: {
         parameters: {
-            query?: never;
+            query?: {
+                listingId?: string;
+                page?: string;
+                pageSize?: string;
+                propertyCode?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -92026,7 +92815,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92215,7 +93004,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92263,7 +93052,13 @@ export interface operations {
     };
     getOrgsByOrgIdRealEstateListings: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+                propertyCode?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -92337,7 +93132,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92385,7 +93180,20 @@ export interface operations {
     };
     getOrgsByOrgIdRealEstateListingsSearch: {
         parameters: {
-            query?: never;
+            query?: {
+                areaMax?: string;
+                areaMin?: string;
+                bedrooms?: string;
+                bedroomsMin?: string;
+                district?: string;
+                kind?: string;
+                page?: string;
+                pageSize?: string;
+                priceMax?: string;
+                priceMin?: string;
+                province?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -92519,7 +93327,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92584,7 +93392,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92649,7 +93457,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92714,7 +93522,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92779,7 +93587,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92844,7 +93652,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92909,7 +93717,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93031,7 +93839,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93138,7 +93946,14 @@ export interface operations {
     };
     getOrgsByOrgIdRealEstateProperties: {
         parameters: {
-            query?: never;
+            query?: {
+                district?: string;
+                page?: string;
+                pageSize?: string;
+                projectCode?: string;
+                province?: string;
+                type?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -93212,7 +94027,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93377,7 +94192,10 @@ export interface operations {
     };
     getOrgsByOrgIdReleaseReleases: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -93451,7 +94269,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93699,7 +94517,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93765,7 +94583,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93831,7 +94649,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -93879,7 +94697,9 @@ export interface operations {
     };
     getOrgsByOrgIdReleaseReleasesByReleaseIdChangelog: {
         parameters: {
-            query?: never;
+            query?: {
+                modules?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -93938,7 +94758,9 @@ export interface operations {
     };
     getOrgsByOrgIdReleaseReleasesByReleaseIdChanges: {
         parameters: {
-            query?: never;
+            query?: {
+                moduleKey?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -94014,7 +94836,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94138,7 +94960,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94263,7 +95085,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94429,7 +95251,11 @@ export interface operations {
     };
     getOrgsByOrgIdReportingAlertRules: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -94503,7 +95329,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94559,7 +95385,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -94675,7 +95507,10 @@ export interface operations {
     };
     getOrgsByOrgIdReportingAlertTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                assigneeId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -94750,7 +95585,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94814,7 +95649,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -94862,7 +95697,12 @@ export interface operations {
     };
     getOrgsByOrgIdReportingAlertsInstances: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                ruleId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -94937,7 +95777,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95002,7 +95842,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95067,7 +95907,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95132,7 +95972,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95180,7 +96020,13 @@ export interface operations {
     };
     getOrgsByOrgIdReportingDefinitions: {
         parameters: {
-            query?: never;
+            query?: {
+                category?: string;
+                dashboard?: string;
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -95254,7 +96100,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95369,7 +96215,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -95559,7 +96411,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95607,7 +96459,12 @@ export interface operations {
     };
     getOrgsByOrgIdReportingMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                accountCode?: string;
+                metric?: string;
+                warehouseId?: string;
+                windowDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -95665,7 +96522,9 @@ export interface operations {
     };
     getOrgsByOrgIdReportingMetricsTimeSeries: {
         parameters: {
-            query?: never;
+            query?: {
+                days?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -95723,7 +96582,13 @@ export interface operations {
     };
     getOrgsByOrgIdReportingPurchaseSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                safetyStock?: string;
+                warehouseId?: string;
+                windowDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -95798,7 +96663,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95863,7 +96728,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95911,7 +96776,9 @@ export interface operations {
     };
     getOrgsByOrgIdReportingRevenueRootCause: {
         parameters: {
-            query?: never;
+            query?: {
+                windowDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -95969,7 +96836,11 @@ export interface operations {
     };
     getOrgsByOrgIdReportingRuns: {
         parameters: {
-            query?: never;
+            query?: {
+                definitionId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96086,7 +96957,11 @@ export interface operations {
     };
     getOrgsByOrgIdReportingSchedules: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96160,7 +97035,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96224,7 +97099,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96280,7 +97155,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -96454,7 +97335,12 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceAccounts: {
         parameters: {
-            query?: never;
+            query?: {
+                active?: string;
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96528,7 +97414,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96593,7 +97479,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96641,7 +97527,11 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceBookings: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96715,7 +97605,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96763,7 +97653,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceLoyalty: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96885,7 +97777,12 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                source?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -96943,7 +97840,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceOrdersBySourceByOrderId: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97021,7 +97920,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97069,7 +97968,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceOrdersBySourceByOrderIdTracking: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97129,7 +98030,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServicePortalSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97187,7 +98090,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceReorders: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97262,7 +98167,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97310,7 +98215,11 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceReturns: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97384,7 +98293,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97432,7 +98341,9 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceWallet: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97506,7 +98417,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97571,7 +98482,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97619,7 +98530,10 @@ export interface operations {
     };
     getOrgsByOrgIdSelfServiceWarranty: {
         parameters: {
-            query?: never;
+            query?: {
+                serial?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97751,7 +98665,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -97858,7 +98772,11 @@ export interface operations {
     };
     getOrgsByOrgIdSeoBranches: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                q?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -97932,7 +98850,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98115,7 +99033,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98180,7 +99098,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98361,7 +99279,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98665,7 +99583,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98787,7 +99705,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98835,7 +99753,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoGate: {
         parameters: {
-            query?: never;
+            query?: {
+                releaseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -99084,7 +100004,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99132,7 +100052,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoHealthPages: {
         parameters: {
-            query?: never;
+            query?: {
+                fixLimit?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -99264,7 +100186,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99328,7 +100250,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99450,7 +100372,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99556,7 +100478,10 @@ export interface operations {
     };
     getOrgsByOrgIdSeoLinksSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string;
+                targetPath?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -99752,7 +100677,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99939,7 +100864,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100061,7 +100986,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100109,7 +101034,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoRedirectsResolve: {
         parameters: {
-            query?: never;
+            query?: {
+                path?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -100175,7 +101102,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -100300,7 +101233,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100364,7 +101297,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100546,7 +101479,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100726,7 +101659,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100790,7 +101723,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100854,7 +101787,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -100960,7 +101893,12 @@ export interface operations {
     };
     getOrgsByOrgIdSeoSearchConsoleSerp: {
         parameters: {
-            query?: never;
+            query?: {
+                domain?: string;
+                feature?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -101034,7 +101972,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101098,7 +102036,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101146,7 +102084,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoSearchConsoleSerpTrends: {
         parameters: {
-            query?: never;
+            query?: {
+                domain?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -101278,7 +102218,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101513,16 +102453,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101708,7 +102642,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101773,7 +102707,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101838,7 +102772,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101944,7 +102878,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoSitemapsIndex: {
         parameters: {
-            query?: never;
+            query?: {
+                domain?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -102076,7 +103012,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102124,7 +103060,9 @@ export interface operations {
     };
     getOrgsByOrgIdSeoSitemapsRobots: {
         parameters: {
-            query?: never;
+            query?: {
+                domain?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -102256,7 +103194,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102320,7 +103258,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102384,7 +103322,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102449,7 +103387,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102497,7 +103435,15 @@ export interface operations {
     };
     getOrgsByOrgIdServicesBookings: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                employeeId?: string;
+                from?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -102571,7 +103517,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102695,7 +103641,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102760,7 +103706,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102825,7 +103771,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102890,7 +103836,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -102955,7 +103901,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103003,7 +103949,11 @@ export interface operations {
     };
     getOrgsByOrgIdServicesCommissions: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                ratePct?: string;
+                to?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -103061,7 +104011,11 @@ export interface operations {
     };
     getOrgsByOrgIdServicesOfferings: {
         parameters: {
-            query?: never;
+            query?: {
+                active?: string;
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -103135,7 +104089,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103307,7 +104261,12 @@ export interface operations {
     };
     getOrgsByOrgIdServicesReminders: {
         parameters: {
-            query?: never;
+            query?: {
+                bookingId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -103381,7 +104340,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103487,7 +104446,9 @@ export interface operations {
     };
     getOrgsByOrgIdServicesTreatmentCards: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -103561,7 +104522,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103617,16 +104578,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103748,7 +104703,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103996,7 +104951,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104061,7 +105016,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104368,7 +105323,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104433,7 +105388,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104498,7 +105453,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104563,7 +105518,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104627,7 +105582,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104749,7 +105704,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104873,7 +105828,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105053,7 +106008,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105233,7 +106188,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105348,7 +106303,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -105538,7 +106499,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105594,7 +106555,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -105727,7 +106694,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105775,7 +106742,15 @@ export interface operations {
     };
     getOrgsByOrgIdSocialConversations: {
         parameters: {
-            query?: never;
+            query?: {
+                channelId?: string;
+                hasPhone?: string;
+                label?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                unreadOnly?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -105909,7 +106884,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105974,7 +106949,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106039,7 +107014,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106104,7 +107079,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106169,7 +107144,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106217,7 +107192,10 @@ export interface operations {
     };
     getOrgsByOrgIdSocialDraftOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                conversationId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -106292,7 +107270,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106414,7 +107392,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106470,7 +107448,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -106662,7 +107646,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106727,7 +107711,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106792,7 +107776,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106840,7 +107824,12 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalAccounts: {
         parameters: {
-            query?: never;
+            query?: {
+                active?: string;
+                page?: string;
+                pageSize?: string;
+                supplierId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -106914,7 +107903,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -106979,7 +107968,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107027,7 +108016,12 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalAsn: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107101,7 +108095,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107149,7 +108143,12 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalConfirmations: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107207,7 +108206,14 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalDocuments: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                purchaseOrderId?: string;
+                status?: string;
+                supplierId?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107281,7 +108287,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107394,7 +108400,11 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalNotifications: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107452,7 +108462,9 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalPayables: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107510,7 +108522,9 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalPaymentSchedule: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107568,7 +108582,12 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalPurchaseOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107643,7 +108662,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107691,7 +108710,9 @@ export interface operations {
     };
     getOrgsByOrgIdSupplierPortalScorecard: {
         parameters: {
-            query?: never;
+            query?: {
+                userId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -107766,7 +108787,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107831,7 +108852,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107896,7 +108917,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107944,7 +108965,10 @@ export interface operations {
     };
     getOrgsByOrgIdSupportCenters: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -108018,7 +109042,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108066,7 +109090,13 @@ export interface operations {
     };
     getOrgsByOrgIdSupportClaims: {
         parameters: {
-            query?: never;
+            query?: {
+                centerId?: string;
+                page?: string;
+                pageSize?: string;
+                serialId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -108140,7 +109170,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108264,7 +109294,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108329,7 +109359,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108394,7 +109424,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108459,7 +109489,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108524,7 +109554,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108580,16 +109610,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108653,7 +109677,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108701,7 +109725,9 @@ export interface operations {
     };
     getOrgsByOrgIdSupportLookupBySerial: {
         parameters: {
-            query?: never;
+            query?: {
+                at?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -108760,7 +109786,11 @@ export interface operations {
     };
     getOrgsByOrgIdSupportPacks: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                serialId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -108956,7 +109986,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109004,7 +110034,13 @@ export interface operations {
     };
     getOrgsByOrgIdSupportSerials: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                sku?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -109078,7 +110114,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109142,7 +110178,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109266,7 +110302,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109314,7 +110350,9 @@ export interface operations {
     };
     getOrgsByOrgIdSupportSlaAlerts: {
         parameters: {
-            query?: never;
+            query?: {
+                withinHours?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -109447,7 +110485,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109495,7 +110533,12 @@ export interface operations {
     };
     getOrgsByOrgIdSupportTickets: {
         parameters: {
-            query?: never;
+            query?: {
+                conversationId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -109569,7 +110612,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109856,7 +110899,10 @@ export interface operations {
     };
     getOrgsByOrgIdTradeInSubsidies: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -109930,7 +110976,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109978,7 +111024,12 @@ export interface operations {
     };
     getOrgsByOrgIdTradeInValuations: {
         parameters: {
-            query?: never;
+            query?: {
+                customerId?: string;
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -110052,7 +111103,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110116,7 +111167,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110240,7 +111291,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110305,7 +111356,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110427,7 +111478,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110491,7 +111542,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110546,16 +111597,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110619,7 +111664,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110683,7 +111728,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110747,7 +111792,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110811,7 +111856,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110875,7 +111920,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110939,7 +111984,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111003,7 +112048,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111247,7 +112292,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111311,7 +112356,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111491,7 +112536,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111606,16 +112651,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111680,7 +112719,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111745,7 +112784,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111810,7 +112849,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -111875,7 +112914,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112064,7 +113103,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112129,7 +113168,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112253,7 +113292,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112377,7 +113416,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112434,7 +113473,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -112502,7 +113547,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112567,7 +113612,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112632,7 +113677,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112688,16 +113733,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112762,7 +113801,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112886,7 +113925,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -112942,16 +113981,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113081,7 +114114,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113205,7 +114238,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113261,16 +114294,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113387,16 +114414,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113452,16 +114473,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113757,7 +114772,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113997,7 +115012,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114062,7 +115077,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114127,7 +115142,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114240,7 +115255,12 @@ export interface operations {
     };
     getOrgsByOrgIdWarehouseAssignments: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -114362,7 +115382,10 @@ export interface operations {
     };
     getOrgsByOrgIdWarehouseBins: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+                zoneId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -114436,7 +115459,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114667,7 +115690,12 @@ export interface operations {
     };
     getOrgsByOrgIdWarehouseCountSessions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -114741,7 +115769,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114865,7 +115893,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114930,7 +115958,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -114994,7 +116022,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115042,7 +116070,10 @@ export interface operations {
     };
     getOrgsByOrgIdWarehouseFefoPromotions: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+                withinDays?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -115100,7 +116131,13 @@ export interface operations {
     };
     getOrgsByOrgIdWarehousePickTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                referenceId?: string;
+                status?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -115174,7 +116211,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115289,16 +116326,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115363,7 +116394,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115427,7 +116458,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115492,7 +116523,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -115540,7 +116571,12 @@ export interface operations {
     };
     getOrgsByOrgIdWarehousePutawaySuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                sku?: string;
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -115598,7 +116634,9 @@ export interface operations {
     };
     getOrgsByOrgIdWarehouseZones: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: string;
+            };
             header?: never;
             path: {
                 orgId: string;
@@ -115672,7 +116710,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116036,7 +117074,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116098,7 +117136,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116210,7 +117248,11 @@ export interface operations {
     };
     getPlatformTenants: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+                status?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -116280,7 +117322,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116342,7 +117384,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116390,7 +117432,9 @@ export interface operations {
     };
     getPlatformTenantsHealth: {
         parameters: {
-            query?: never;
+            query?: {
+                healthStatus?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -116567,16 +117611,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -116942,7 +117980,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117066,7 +118104,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117122,16 +118160,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117186,16 +118218,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117243,7 +118269,9 @@ export interface operations {
     };
     getPlatformTenantsByTenantIdUsageSnapshots: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string;
+            };
             header?: never;
             path: {
                 tenantId: string;
@@ -117317,7 +118345,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117365,7 +118393,18 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeyCatalogProducts: {
         parameters: {
-            query?: never;
+            query?: {
+                brand?: string;
+                category?: string;
+                condition?: string;
+                inStock?: string;
+                page?: string;
+                pageSize?: string;
+                priceMax?: string;
+                priceMin?: string;
+                q?: string;
+                sort?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -117598,7 +118637,16 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeyClassifiedsListings: {
         parameters: {
-            query?: never;
+            query?: {
+                categoryCode?: string;
+                page?: string;
+                pageSize?: string;
+                priceMax?: string;
+                priceMin?: string;
+                province?: string;
+                search?: string;
+                sort?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -117672,7 +118720,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117796,7 +118844,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117860,7 +118908,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117966,7 +119014,9 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeyContent: {
         parameters: {
-            query?: never;
+            query?: {
+                locale?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -118098,7 +119148,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118162,7 +119212,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118226,7 +119276,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118274,7 +119324,9 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeyItemsByKind: {
         parameters: {
-            query?: never;
+            query?: {
+                locale?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -118408,7 +119460,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118456,7 +119508,10 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeySeo: {
         parameters: {
-            query?: never;
+            query?: {
+                locale?: string;
+                path?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -118588,7 +119643,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118652,7 +119707,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118767,16 +119822,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118841,7 +119890,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -118965,7 +120014,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119155,7 +120204,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119219,7 +120268,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119399,16 +120448,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119473,7 +120516,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119595,7 +120638,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119650,16 +120693,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119723,7 +120760,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119771,7 +120808,10 @@ export interface operations {
     };
     getPublicMerPlatformBySiteKeyTechProductsBySlugReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: string;
+                pageSize?: string;
+            };
             header?: never;
             path: {
                 siteKey: string;
@@ -119847,7 +120887,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119969,7 +121009,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -120033,7 +121073,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -120097,7 +121137,7 @@ export interface operations {
         };
         responses: {
             /** @description Success (MER envelope) */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -120145,7 +121185,9 @@ export interface operations {
     };
     getPublicSitesResolve: {
         parameters: {
-            query?: never;
+            query?: {
+                domain?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
