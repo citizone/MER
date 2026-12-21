@@ -487,3 +487,62 @@ test("cross-tenant and viewer denial on market admin surfaces", async () => {
 	);
 	assert.equal(otherSellers.body.data.total, 0);
 });
+
+test("seed classifieds/CMS commerce never reach public list, detail or sitemap", async () => {
+	const category = await req(
+		"POST",
+		`${classifiedsBase}/categories`,
+		{ code: "seed-ext-dien-tu", name: "Seed điện tử", attributes: [] },
+		owner.token,
+	);
+	assert.equal(category.status, 201, JSON.stringify(category.body));
+	const created = await req(
+		"POST",
+		`${classifiedsBase}/listings`,
+		{
+			categoryCode: "seed-ext-dien-tu",
+			title: "Tin đăng seed approved",
+			description: "Fixture",
+			priceVnd: 5_212_696,
+			province: "TP. Hồ Chí Minh",
+			images: [],
+			attributes: {},
+			posterId: "seed-poster",
+			posterPhone: "0901234567",
+		},
+		owner.token,
+	);
+	assert.equal(created.status, 201, JSON.stringify(created.body));
+	const approved = await req(
+		"POST",
+		`${classifiedsBase}/listings/${created.body.data.id}/approve`,
+		{},
+		owner.token,
+	);
+	assert.equal(approved.body.data.status, "approved");
+	// Admin still sees it; public surfaces must not.
+	const adminList = await req(
+		"GET",
+		`${classifiedsBase}/listings?status=approved&search=seed`,
+		undefined,
+		owner.token,
+	);
+	assert.ok(adminList.body.data.total >= 1);
+	const publicList = await req("GET", `${pub}/classifieds/listings?search=seed`);
+	assert.equal(publicList.body.data.total, 0, JSON.stringify(publicList.body));
+	const slug = approved.body.data.slug ?? created.body.data.slug;
+	if (slug) {
+		const detail = await req("GET", `${pub}/classifieds/listings/${slug}`);
+		assert.equal(detail.status, 404);
+	}
+	const categories = await req("GET", `${pub}/classifieds/categories`);
+	assert.ok(
+		!JSON.stringify(categories.body).includes("seed-ext"),
+		"seed category leaked",
+	);
+	const sitemap = await req("GET", `${pub}/sitemap-slugs`);
+	assert.ok(
+		!JSON.stringify(sitemap.body).includes("seed"),
+		`seed slug in sitemap: ${JSON.stringify(sitemap.body).slice(0, 300)}`,
+	);
+});

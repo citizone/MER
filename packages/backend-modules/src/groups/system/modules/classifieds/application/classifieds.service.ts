@@ -34,6 +34,53 @@ import {
 import type { WebsitePacksService } from "../../website-packs/application/website-packs.service";
 import type { ClassifiedsStore } from "./classifieds-store";
 
+
+/**
+ * Public seed gate (2026-12-21 live audit): seed-extended listings
+ * approved in the owner tenant rendered on Rao Vat with invented
+ * prices/phones and entered the sitemap — the classifieds twin of
+ * the MER Tech catalog leak. Fail-closed on seed/demo markers in
+ * slug, category, title or attributes; admin reads are untouched.
+ */
+const SEED_SEGMENT = /(^|-)(seed|demo)(-|$)/;
+const SEED_TITLE =
+	/^\[(demo|seed)\]|\((demo|seed)\)\s*$|\bseed\s+(approved|hidden|pending|rejected|draft|demo)\b|^(tin đăng|món|sản phẩm|bài viết)\s+seed\b/i;
+const INTERNAL_ATTRIBUTE_KEYS = new Set([
+	"cost", "costprice", "unitcost", "purchaseprice", "buyprice",
+	"margin", "marginpct", "profit", "stockstate", "stockstatus",
+	"inventorystate", "warehouse", "warehousecode", "bin", "bincode",
+	"supplier", "seed", "demo", "seeded", "fixture",
+]);
+
+export function isSeedListing(listing: Listing): boolean {
+	if (SEED_SEGMENT.test(listingSlug(listing))) return true;
+	if (SEED_SEGMENT.test(listing.categoryCode.trim().toLowerCase())) return true;
+	if (SEED_TITLE.test(listing.title.trim())) return true;
+	for (const [key, value] of Object.entries(listing.attributes ?? {})) {
+		const folded = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+		if (
+			(folded === "seed" || folded === "demo" || folded === "seeded") &&
+			(value === true || value === "true" || value === 1)
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function publicAttributes(
+	attributes: Record<string, unknown>,
+): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(attributes ?? {})) {
+		if (INTERNAL_ATTRIBUTE_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ""))) {
+			continue;
+		}
+		out[key] = value;
+	}
+	return out;
+}
+
 export interface ClassifiedsServiceDeps {
 	audit?: AuditStore;
 	/**
@@ -825,6 +872,7 @@ export class ClassifiedsService {
 			}
 		}
 		return [...byCode.values()]
+			.filter((category) => !SEED_SEGMENT.test(category.code.trim().toLowerCase()))
 			.sort((a, b) => a.code.localeCompare(b.code))
 			.map((category) => ({
 				code: category.code,
@@ -858,7 +906,7 @@ export class ClassifiedsService {
 			priceVnd: listing.priceVnd ?? null,
 			province: listing.province,
 			images: [...listing.images],
-			attributes: { ...listing.attributes },
+			attributes: publicAttributes(listing.attributes),
 			posterName: listing.posterName ?? "",
 			posterPhone: listing.posterPhone,
 			status: "approved",
@@ -877,6 +925,7 @@ export class ClassifiedsService {
 			.filter(
 				(listing) =>
 					listing.status === "approved" &&
+					!isSeedListing(listing) &&
 					(listing.expiresAt === undefined || listing.expiresAt > now),
 			);
 	}

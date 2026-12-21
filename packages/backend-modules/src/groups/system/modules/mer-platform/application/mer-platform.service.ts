@@ -1958,6 +1958,34 @@ export class MerPlatformService {
 
 	// ── Public read API (published only, no session) ───────────────
 
+	/**
+	 * Public seed gate for commerce CMS kinds (2026-12-21 live audit):
+	 * seed food/classified/tech items must never render or enter the
+	 * sitemap with invented prices, even when published in the owner
+	 * tenant. Articles/content kinds are editorial and untouched.
+	 */
+	private isSeedCommerceItem(item: MerPlatformItem): boolean {
+		if (
+			item.kind !== "food-item" &&
+			item.kind !== "classified-listing" &&
+			item.kind !== "tech-product"
+		) {
+			return false;
+		}
+		if (/(^|-)(seed|demo)(-|$)/.test(item.slug.trim().toLowerCase())) return true;
+		const title = item.title.trim();
+		if (
+			/^\[(demo|seed)\]/i.test(title) ||
+			/\bseed\s+(approved|hidden|pending|rejected|draft|demo)\b/i.test(title) ||
+			/^(tin đăng|món|sản phẩm)\s+seed\b/i.test(title)
+		) {
+			return true;
+		}
+		const category = String(item.data.category ?? "").trim().toLowerCase();
+		if (/(^|-)(seed|demo)(-|$)/.test(category)) return true;
+		return item.data.seed === true || item.data.demo === true;
+	}
+
 	publicContent(siteKey: string, locale?: string): MerPlatformPublicContent {
 		const tenant = this.resolvePublishedTenant(siteKey);
 		const settings = this.store.getSettings(tenant)!;
@@ -1967,6 +1995,7 @@ export class MerPlatformService {
 		for (const kind of MER_PLATFORM_ITEM_KINDS) items[kind] = [];
 		for (const item of this.store.listItems(tenant)) {
 			if (item.status !== "published") continue;
+			if (this.isSeedCommerceItem(item)) continue;
 			if (wantedLocale && item.locale !== wantedLocale) continue;
 			items[item.kind].push(this.publicItem(item));
 		}
@@ -2539,6 +2568,7 @@ export class MerPlatformService {
 			const seen = new Map<string, number | undefined>();
 			for (const item of this.store.listItems(tenant)) {
 				if (item.kind !== kind || item.status !== "published") continue;
+				if (this.isSeedCommerceItem(item)) continue;
 				const current = seen.get(item.slug);
 				if (current === undefined || (item.updatedAt ?? 0) > current) {
 					seen.set(item.slug, item.updatedAt);
