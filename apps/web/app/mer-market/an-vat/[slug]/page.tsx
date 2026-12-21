@@ -10,8 +10,24 @@ import {
 	itemCover,
 	selectPillarItems,
 } from "../../../../components/site/pillars-data";
-import { SITE_URL, pageMetadata } from "../../../../components/site/seo";
+import {
+	SITE_URL,
+	pageMetadata,
+	schemaImageUrl,
+} from "../../../../components/site/seo";
 import { JsonLd } from "../../../../components/site/jsonld";
+
+// ISR 60s: public detail/list data already revalidates at 60s in
+// the storefront fetch layer; keep the HTML cacheable too.
+export const revalidate = 60;
+
+// No slugs are known at build time (real listings/products arrive
+// from the admin); generate each detail page on first request and
+// serve it from the ISR cache for 60s instead of rendering every
+// hit against the API.
+export function generateStaticParams() {
+	return [];
+}
 
 const FALLBACK_IMAGE = "/images/mer-wide-img-cafe-fnb.svg";
 
@@ -69,9 +85,7 @@ export default async function MerAnVatItemPage({
 						name: item.title,
 						description: item.summary || item.title,
 						url: `${SITE_URL}/mer-market/an-vat/${item.slug}`,
-						image: cover.startsWith("http")
-							? cover
-							: `${SITE_URL}${cover}`,
+						image: schemaImageUrl(item.title, cover, "MER Ăn Vặt"),
 						...(category ? { category: category.label.vi } : {}),
 						offers: {
 							"@type": "Offer",

@@ -147,18 +147,25 @@ export class CommerceCartController {
 		};
 	}
 
+	// Merge into a customer's cart is NOT public: the guest token
+	// proves ownership of the guest cart only, never of the target
+	// customerId, and the merged cart (with its access token) is
+	// returned. Until a verified customer session exists, merge is a
+	// staff operation (commerce-cart.manage, staff channel).
 	@Post("carts/:cartId/merge")
-	@SetMetadata(COMMERCE_CART_PERMISSION, "public")
-	@SetMetadata(PUBLIC_ROUTE, true)
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
 	async mergeGuestCart(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("cartId", new ParseUUIDPipe()) cartId: string,
 		@Headers("x-cart-token") accessToken: string | undefined,
+		@Headers("x-actor-id") actorId: string | undefined,
 		@Body() body: { customerId: string },
 	) {
 		return {
 			data: await this.carts.mergeGuestCart(orgId, cartId, body?.customerId, {
 				accessToken,
+				actorId,
+				channel: "staff",
 			}),
 		};
 	}
@@ -186,10 +193,12 @@ export class CommerceCartController {
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.carts.listCarts(
-				orgId,
-				{ status, customerId, search },
-				{ page, pageSize },
+			data: stripCartTokens(
+				this.carts.listCarts(
+					orgId,
+					{ status, customerId, search },
+					{ page, pageSize },
+				),
 			),
 		};
 	}
@@ -200,7 +209,7 @@ export class CommerceCartController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("cartId", new ParseUUIDPipe()) cartId: string,
 	) {
-		return { data: this.carts.getCart(orgId, cartId) };
+		return { data: stripCartTokens(this.carts.getCart(orgId, cartId)) };
 	}
 
 	@Get("admin/abandoned")
@@ -210,7 +219,7 @@ export class CommerceCartController {
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: this.carts.listAbandoned(orgId, { page, pageSize }) };
+		return { data: stripCartTokens(this.carts.listAbandoned(orgId, { page, pageSize })) };
 	}
 
 	@Get("admin/dashboard")
@@ -230,6 +239,45 @@ export class CommerceCartController {
 			body?.abandonAfterHours,
 			{ actorId: body?.actorId },
 		);
-		return { data: { marked: marked.length, carts: marked } };
+		// Sweep is commerce-cart.manage: staff receive the recovery
+		// tokens to send recovery links, but never guest access tokens.
+		return {
+			data: {
+				marked: marked.length,
+				carts: marked.map((cart) => stripCartTokens(cart, true)),
+			},
+		};
 	}
+}
+
+/**
+ * Admin cart views must not carry guest credentials: a read-only
+ * (viewer) session with commerce-cart.read could otherwise lift a
+ * cart access/recovery token and mutate the cart through the public
+ * guest routes, bypassing the read-only guard. Recovery tokens are
+ * only exposed by the manage-gated sweep (keepRecoveryToken).
+ */
+function stripCartTokens<T>(value: T, keepRecoveryToken = false): T {
+	if (Array.isArray(value)) {
+		return value.map((entry) => stripCartTokens(entry, keepRecoveryToken)) as T;
+	}
+	if (value && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		if (Array.isArray(record.items) && "accessToken" in record) {
+			const { accessToken: _access, recoveryToken, ...rest } = record;
+			return {
+				...rest,
+				...(keepRecoveryToken && recoveryToken ? { recoveryToken } : {}),
+			} as T;
+		}
+		if (Array.isArray(record.items)) {
+			return {
+				...record,
+				items: record.items.map((entry) =>
+					stripCartTokens(entry, keepRecoveryToken),
+				),
+			} as T;
+		}
+	}
+	return value;
 }

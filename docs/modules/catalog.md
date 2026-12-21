@@ -21,21 +21,23 @@ Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng
 
 ## API
 
-**36 route**, base `/api/v1/orgs/:orgId/products` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**38 route**, base `/api/v1/orgs/:orgId/products` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
 | `:productId` | 18 | `GET /api/v1/orgs/:orgId/products/:productId` |
 | `(gốc)` | 2 | `GET /api/v1/orgs/:orgId/products` |
 | `bootstrap` | 1 | `POST /api/v1/orgs/:orgId/products/bootstrap` |
+| `export.csv` | 1 | `GET /api/v1/orgs/:orgId/products/export.csv` |
 | `facets` | 1 | `GET /api/v1/orgs/:orgId/products/facets` |
+| `import` | 1 | `POST /api/v1/orgs/:orgId/products/import` |
 | `options` | 4 | `GET /api/v1/orgs/:orgId/products/options` |
 | `reviews` | 3 | `GET /api/v1/orgs/:orgId/products/reviews` |
 | `search` | 1 | `GET /api/v1/orgs/:orgId/products/search` |
 | `sku-rules` | 2 | `POST /api/v1/orgs/:orgId/products/sku-rules` |
 | `taxonomies` | 4 | `GET /api/v1/orgs/:orgId/products/taxonomies/:kind` |
 
-<details><summary>Toàn bộ 36 route</summary>
+<details><summary>Toàn bộ 38 route</summary>
 
 - `GET /api/v1/orgs/:orgId/products`
 - `GET /api/v1/orgs/:orgId/products/:productId`
@@ -48,6 +50,8 @@ Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng
 - `PATCH /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
 - `DELETE /api/v1/orgs/:orgId/products/:productId/variants/:variantId`
 - `POST /api/v1/orgs/:orgId/products/bootstrap`
+- `GET /api/v1/orgs/:orgId/products/export.csv`
+- `POST /api/v1/orgs/:orgId/products/import`
 - `GET /api/v1/orgs/:orgId/products/options`
 - `POST /api/v1/orgs/:orgId/products/options`
 - `PATCH /api/v1/orgs/:orgId/products/options/:optionId`

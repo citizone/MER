@@ -9,8 +9,8 @@ public route lacks a bespoke test, or when a non-public route declares
 no permission.
 
 - Modules: 67
-- Routes: 1605 (covered 1604, uncovered 1)
-- Public routes: 88 (bespoke-tested 87)
+- Routes: 1611 (covered 1610, uncovered 1)
+- Public routes: 89 (bespoke-tested 89)
 - Routes without permission: 0
 
 Coverage kinds: `matrix` = `runRouteMatrix` probes every route of the
@@ -20,8 +20,8 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 
 | Group | Module | Routes | Public | Matrix | Bespoke routes | Uncovered | Status |
 |---|---|---:|---:|---|---:|---:|---|
-| ecommerce | catalog | 36 | 0 | yes | 7 | 0 | covered |
-| ecommerce | commerce-cart | 15 | 10 | yes | 15 | 0 | covered |
+| ecommerce | catalog | 38 | 0 | yes | 10 | 0 | covered |
+| ecommerce | commerce-cart | 15 | 9 | yes | 15 | 0 | covered |
 | ecommerce | commerce-checkout | 7 | 5 | yes | 7 | 0 | covered |
 | ecommerce | commerce-orders | 11 | 1 | yes | 11 | 0 | covered |
 | ecommerce | commerce-promotions | 22 | 0 | yes | 22 | 0 | covered |
@@ -30,7 +30,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | ecommerce | commerce-transactions | 9 | 0 | yes | 9 | 0 | covered |
 | ecommerce | omnichannel | 25 | 0 | yes | 25 | 0 | covered |
 | ecommerce | product-pim | 41 | 0 | yes | 17 | 0 | covered |
-| ecommerce | product-seo | 36 | 9 | yes | 23 | 0 | covered |
+| ecommerce | product-seo | 36 | 9 | yes | 24 | 0 | covered |
 | finance | accounting | 11 | 0 | yes | 4 | 0 | covered |
 | finance | bank-qr-payments | 15 | 1 | yes | 15 | 0 | covered |
 | finance | finance-receivables | 34 | 0 | yes | 19 | 0 | covered |
@@ -66,9 +66,9 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | supply | supplier-portal | 15 | 0 | yes | 5 | 0 | covered |
 | system | ai-copilot | 15 | 0 | yes | 8 | 0 | covered |
 | system | architecture-operations | 13 | 0 | yes | 7 | 0 | covered |
-| system | audit-activity | 8 | 0 | yes | 7 | 0 | covered |
+| system | audit-activity | 9 | 0 | yes | 9 | 0 | covered |
 | system | automation-api | 24 | 0 | yes | 12 | 0 | covered |
-| system | classifieds | 20 | 0 | yes | 18 | 0 | covered |
+| system | classifieds | 20 | 0 | yes | 19 | 0 | covered |
 | system | content-cms | 16 | 0 | yes | 13 | 0 | covered |
 | system | customization-engine | 23 | 0 | yes | 23 | 0 | covered |
 | system | extension-sdk | 10 | 0 | yes | 10 | 0 | covered |
@@ -76,9 +76,9 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | headless-api | 6 | 3 | yes | 6 | 0 | covered |
 | system | industry-packs | 13 | 0 | yes | 3 | 0 | covered |
 | system | media-publishing | 19 | 0 | yes | 9 | 0 | covered |
-| system | mer-platform | 72 | 43 | yes | 66 | 0 | covered |
+| system | mer-platform | 74 | 45 | yes | 68 | 0 | covered |
 | system | multi-company | 15 | 0 | yes | 14 | 0 | covered |
-| system | notifications | 11 | 0 | yes | 0 | 0 | covered |
+| system | notifications | 12 | 0 | yes | 2 | 0 | covered |
 | system | platform-admin | 23 | 0 | yes | 22 | 0 | covered |
 | system | platform-core | 29 | 0 | yes | 19 | 0 | covered |
 | system | platform-seo | 77 | 0 | yes | 77 | 0 | covered |
@@ -91,7 +91,6 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 
 ## Gaps
 
-- `GET /public/:storefront/sitemaps/:fileName` (product-seo): public without bespoke test
 - `GET /health` (api-core): uncovered
 
 ## Mutating routes declared with a read permission

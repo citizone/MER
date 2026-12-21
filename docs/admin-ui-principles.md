@@ -120,3 +120,35 @@ sách đó, phục vụ bởi catch-all `[...entity]` render lại đúng sectio
     `frontend/src/components/mer` + `frontend/src/layouts` trừ
     allowlist điều hướng; route `[...entity]` và `EntityPage` trong
     CRUD dùng chung bắt buộc tồn tại).
+
+### Trang thao tác hàng loạt, nhập/xuất, lịch sử (21/12, đợt tiếp nối)
+
+- **Bulk action là trang riêng** (`<danh-sách>/bulk`, `BulkActionPage`):
+  chọn bản ghi bằng checkbox trên bảng (chọn theo trang, thanh chọn
+  hiện số lượng), mở trang bulk liệt kê đúng các bản ghi đã chọn,
+  chọn thao tác bằng radio card, thao tác nguy hiểm phải tick xác
+  nhận ngay trong trang (không `window.confirm`), chạy từng bản ghi
+  qua API thật và giữ kết quả thành công/thất bại kèm lý do ngay trên
+  trang. Viewer/demo xem được trang nhưng nút chạy bị khoá.
+- **Nhập/xuất là trang riêng** (`<danh-sách>/import|export`,
+  `ImportPage`/`ExportPage`): xuất CSV UTF-8 (BOM cho Excel) theo
+  đúng phạm vi lọc hiện tại, tải toàn bộ trang qua API; nhập CSV có
+  file mẫu, xem trước từng dòng, báo mọi lỗi kiểm tra cùng lúc (cột
+  bắt buộc, định dạng), nhập từng dòng qua API tạo thật và báo kết
+  quả từng dòng. Viewer được xuất (chỉ đọc), không được nhập.
+- **Lịch sử/audit trong trang chi tiết** (`EntityHistory`): timeline
+  Velzon đọc audit store thật theo bản ghi, mới → cũ, diff trường
+  trước → sau, tải thêm theo trang; không hiện mã định danh kỹ thuật
+  của người thao tác. Trang audit-logs có xuất CSV theo bộ lọc và
+  chi tiết sự kiện là trang thực thể kèm lịch sử cùng đối tượng.
+- **Dữ liệu liên quan trong trang chi tiết** dùng `RelatedSection`
+  (thẻ Velzon + badge số lượng + link xem tất cả sang module sở hữu +
+  trạng thái trống/lỗi/thử lại trung thực) và `DetailTabs` khi nhiều
+  nhóm liên quan; không ẩn hẳn mục liên quan khi trống.
+- **Picker chọn ngay trong form** (sản phẩm/danh mục/thương hiệu/SKU,
+  media): khối chọn mở rộng inline trong trang form (tìm kiếm + danh
+  sách + chip đã chọn), không modal, không trang chồng trang.
+- **Thông báo**: chi tiết thông báo là trang thực thể kèm lịch sử;
+  bulk thông báo (đã đọc/lưu trữ/xoá…) chạy trên trang bulk riêng —
+  chuông header chỉ chọn và chuyển sang trang bulk, không chạy bulk
+  ngay trong dropdown.

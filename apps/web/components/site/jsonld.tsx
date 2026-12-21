@@ -9,16 +9,28 @@
 import { PRICING_PACKAGES } from "./pricing";
 import {
 	ogImageUrl,
+	schemaImageUrl,
 	SITE_CONTENT_DATE,
 	SITE_MODIFIED_DATE,
 	SITE_URL,
 } from "./seo";
 
 export function JsonLd({ data }: { data: Record<string, unknown> }) {
+	// Escape the characters that can break out of the script element:
+	// detail-page schema carries CMS/user-supplied titles (MER Tech,
+	// food, classifieds), so a title containing "</script>" must stay
+	// inert JSON text, never markup. \uXXXX escapes are valid JSON
+	// string escapes, so parsers still read the original value.
+	const json = JSON.stringify(data)
+		.replace(/</g, "\\u003c")
+		.replace(/>/g, "\\u003e")
+		.replace(/&/g, "\\u0026")
+		.replace(/\u2028/g, "\\u2028")
+		.replace(/\u2029/g, "\\u2029");
 	return (
 		<script
 			type="application/ld+json"
-			dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+			dangerouslySetInnerHTML={{ __html: json }}
 		/>
 	);
 }
@@ -217,11 +229,7 @@ export function articleJsonLd({
 		dateModified: dateModified ?? SITE_MODIFIED_DATE,
 		...(section ? { articleSection: section } : {}),
 		// Raster share card: Google Article images must not be SVG.
-		image: image && /\.(jpe?g|png|webp)(\?|$)/i.test(image)
-			? image.startsWith("http")
-				? image
-				: `${SITE_URL}${image}`
-			: ogImageUrl(headline, section),
+		image: schemaImageUrl(headline, image, section),
 	};
 }
 

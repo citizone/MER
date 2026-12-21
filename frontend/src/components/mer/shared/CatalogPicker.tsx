@@ -11,7 +11,6 @@ import {
   listVariants,
 } from "@/lib/mer/catalog";
 import { matchesSearch } from "@/lib/mer/text";
-import { EntityPage } from "./EntityPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Catalog picker (Platform P0): pick real catalog records in admin —
@@ -21,8 +20,8 @@ import { EntityPage } from "./EntityPage";
 // side); taxonomy lists are filtered locally with matchesSearch.
 // Selected refs render as removable chips; the server re-validates
 // every ref against the tenant catalog on save. No-popup standard
-// (2026-12-21): picking happens on a nested EntityPage with the search
-// box + full result list, not an inline dropdown overlay.
+// (2026-12-21): picking expands inline inside the form (search box +
+// result list in a bordered panel), never a modal or overlay page.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type CatalogPickerMode = "product" | "category" | "brand" | "variant";
@@ -238,7 +237,8 @@ export default function CatalogPicker({
         color="light"
         className="w-100 text-start d-flex align-items-center gap-2"
         disabled={disabled}
-        onClick={openPicker}
+        onClick={() => (open ? setOpen(false) : openPicker())}
+        aria-expanded={open}
       >
         <i className="ri-search-line text-muted"></i>
         <span className="text-muted text-truncate">{placeholderText}</span>
@@ -249,80 +249,101 @@ export default function CatalogPicker({
           max: multiple ? max : 1,
         })}
       </div>
-      <EntityPage
-        isOpen={open}
-        title={placeholderText}
-        mode="action"
-        nested
-        onClose={() => setOpen(false)}
-        footer={
-          <Button color="primary" onClick={() => setOpen(false)}>
-            {t("mer.common.back")}
-          </Button>
-        }
-      >
-        {chips}
-        <Input
-          value={query}
-          disabled={disabled}
-          autoFocus
-          placeholder={placeholderText}
-          onChange={e => onQuery(e.target.value)}
-        />
-        <div className="form-text mb-3">
-          {t("mer.shared.catalogPicker.selectedCount", {
-            count: value.length,
-            max: multiple ? max : 1,
-          })}
-        </div>
-        {loading ? (
-          <div className="p-3 text-center">
-            <Spinner size="sm" />
+      {open && (
+        <div className="border rounded p-3 mt-2 bg-light-subtle">
+          <div className="d-flex align-items-center gap-2 mb-2">
+            <span className="fw-medium fs-13 flex-grow-1">
+              {placeholderText}
+            </span>
+            <span className="text-muted fs-12">
+              {t("mer.adminOps.pickerInlineHint")}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              color="light"
+              onClick={() => setOpen(false)}
+            >
+              <i className="ri-arrow-up-s-line align-bottom me-1" />
+              {t("mer.adminOps.pickerClose")}
+            </Button>
           </div>
-        ) : error ? (
-          <div className="p-3 text-danger small">{error}</div>
-        ) : options.length === 0 ? (
-          <div className="p-3 text-muted small">
-            {t("mer.shared.catalogPicker.empty")}
-          </div>
-        ) : (
-          <div className="list-group">
-            {options.map(opt => {
-              const selected = value.includes(opt.ref);
-              return (
-                <button
-                  key={opt.ref}
-                  type="button"
-                  className={`list-group-item list-group-item-action d-flex align-items-center gap-2 ${
-                    selected ? "active" : ""
-                  }`}
-                  onClick={() => toggle(opt)}
-                >
-                  <i
-                    className={
-                      selected
-                        ? "ri-checkbox-circle-fill"
-                        : "ri-checkbox-blank-circle-line text-muted"
-                    }
-                  />
-                  <span className="flex-grow-1">
-                    <span className="d-block">{opt.label}</span>
-                    {opt.hint && (
-                      <span
-                        className={`d-block small ${
-                          selected ? "" : "text-muted"
-                        }`}
-                      >
-                        {opt.hint}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              );
+          {chips}
+          <Input
+            value={query}
+            disabled={disabled}
+            autoFocus
+            placeholder={placeholderText}
+            onChange={e => onQuery(e.target.value)}
+          />
+          <div className="form-text mb-3">
+            {t("mer.shared.catalogPicker.selectedCount", {
+              count: value.length,
+              max: multiple ? max : 1,
             })}
           </div>
-        )}
-      </EntityPage>
+          {loading ? (
+            <div className="p-3 text-center">
+              <Spinner size="sm" />
+            </div>
+          ) : error ? (
+            <div className="p-3 text-danger small">{error}</div>
+          ) : options.length === 0 ? (
+            <div className="p-3 text-muted small">
+              {t("mer.shared.catalogPicker.empty")}
+            </div>
+          ) : (
+            <div
+              className="list-group overflow-auto"
+              style={{ maxHeight: 320 }}
+            >
+              {options.map(opt => {
+                const selected = value.includes(opt.ref);
+                return (
+                  <button
+                    key={opt.ref}
+                    type="button"
+                    className={`list-group-item list-group-item-action d-flex align-items-center gap-2 ${
+                      selected ? "active" : ""
+                    }`}
+                    onClick={() => toggle(opt)}
+                  >
+                    <i
+                      className={
+                        selected
+                          ? "ri-checkbox-circle-fill"
+                          : "ri-checkbox-blank-circle-line text-muted"
+                      }
+                    />
+                    <span className="flex-grow-1">
+                      <span className="d-block">{opt.label}</span>
+                      {opt.hint && (
+                        <span
+                          className={`d-block small ${
+                            selected ? "" : "text-muted"
+                          }`}
+                        >
+                          {opt.hint}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="d-flex justify-content-end mt-3">
+            <Button
+              type="button"
+              color="primary"
+              size="sm"
+              onClick={() => setOpen(false)}
+            >
+              {t("mer.adminOps.pickerClose")}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

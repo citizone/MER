@@ -61,6 +61,12 @@ export interface CrudDataTableProps<T> {
   emptyHint?: string;
   onRowClick?: (row: T) => void;
   selectedKey?: string | null;
+  /** Row checkboxes for bulk actions (bulk itself is a separate page). */
+  selectable?: boolean;
+  selectedKeys?: string[];
+  onSelectionChange?: (keys: string[]) => void;
+  /** Rendered in the selection bar; typically opens the bulk page. */
+  bulkBar?: React.ReactNode;
 }
 
 function pageWindow(page: number, totalPages: number): number[] {
@@ -91,7 +97,32 @@ export function CrudDataTable<T>({
   emptyHint,
   onRowClick,
   selectedKey,
+  selectable = false,
+  selectedKeys = [],
+  onSelectionChange,
+  bulkBar,
 }: CrudDataTableProps<T>) {
+  const pageKeys = rows.map(row => rowKey(row));
+  const allPageSelected =
+    pageKeys.length > 0 && pageKeys.every(key => selectedKeys.includes(key));
+  const somePageSelected = pageKeys.some(key => selectedKeys.includes(key));
+  const togglePage = (checked: boolean) => {
+    if (!onSelectionChange) return;
+    onSelectionChange(
+      checked
+        ? [...new Set([...selectedKeys, ...pageKeys])]
+        : selectedKeys.filter(key => !pageKeys.includes(key))
+    );
+  };
+  const toggleRow = (key: string, checked: boolean) => {
+    if (!onSelectionChange) return;
+    onSelectionChange(
+      checked
+        ? [...new Set([...selectedKeys, key])]
+        : selectedKeys.filter(entry => entry !== key)
+    );
+  };
+  const columnCount = columns.length + (selectable ? 1 : 0);
   const { t } = useTranslation();
   const totalRecords = total ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
@@ -134,10 +165,46 @@ export function CrudDataTable<T>({
           )}
         </div>
 
+        {selectable && selectedKeys.length > 0 && (
+          <div className="d-flex align-items-center flex-wrap gap-2 px-3 py-2 mb-3 rounded bg-light-subtle border">
+            <span className="fs-13 fw-medium flex-grow-1">
+              {t("mer.adminOps.selectedCount", {
+                count: selectedKeys.length,
+              })}
+            </span>
+            {bulkBar}
+            <Button
+              size="sm"
+              color="light"
+              onClick={() => onSelectionChange?.([])}
+            >
+              {t("mer.adminOps.clearSelection")}
+            </Button>
+          </div>
+        )}
+
         <div className="table-responsive">
           <Table className="align-middle table-nowrap mb-0" hover>
             <thead className="table-light text-muted">
               <tr>
+                {selectable && (
+                  <th style={{ width: 36 }}>
+                    <div className="form-check mb-0">
+                      <Input
+                        type="checkbox"
+                        className="form-check-input"
+                        aria-label={t("mer.adminOps.selectPage")}
+                        checked={allPageSelected}
+                        innerRef={(el: HTMLInputElement | null) => {
+                          if (el)
+                            el.indeterminate =
+                              somePageSelected && !allPageSelected;
+                        }}
+                        onChange={e => togglePage(e.target.checked)}
+                      />
+                    </div>
+                  </th>
+                )}
                 {columns.map(col => (
                   <th key={col.key} className={col.headerClassName}>
                     {col.header}
@@ -148,7 +215,7 @@ export function CrudDataTable<T>({
             <tbody>
               {loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length} className="text-center py-4">
+                  <td colSpan={columnCount} className="text-center py-4">
                     <div className="mer-table-empty">
                       <Spinner size="sm" className="me-2" />
                       <span className="text-muted">
@@ -160,7 +227,7 @@ export function CrudDataTable<T>({
               )}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length} className="text-center py-5">
+                  <td colSpan={columnCount} className="text-center py-5">
                     <div className="mer-table-empty">
                     <i className="ri-inbox-line display-6 text-muted d-block mb-2"></i>
                     <div className="fw-medium">
@@ -194,6 +261,19 @@ export function CrudDataTable<T>({
                     style={onRowClick ? { cursor: "pointer" } : undefined}
                     className={selectedKey === key ? "table-active" : ""}
                   >
+                    {selectable && (
+                      <td onClick={e => e.stopPropagation()}>
+                        <div className="form-check mb-0">
+                          <Input
+                            type="checkbox"
+                            className="form-check-input"
+                            aria-label={t("mer.adminOps.selectRow")}
+                            checked={selectedKeys.includes(key)}
+                            onChange={e => toggleRow(key, e.target.checked)}
+                          />
+                        </div>
+                      </td>
+                    )}
                     {columns.map(col => (
                       <td key={col.key} className={col.className}>
                         {col.render(row)}

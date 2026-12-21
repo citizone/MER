@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Header,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -129,6 +130,28 @@ export class AuditLogsController {
 	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
 	async listAnomalies(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.up26.listAnomalies(orgId) };
+	}
+
+	// CONT-BE-2112: filtered audit export (declared before :eventId).
+	@Get("export.csv")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	@Header("Content-Type", "text/csv; charset=utf-8")
+	@Header(
+		"Content-Disposition",
+		'attachment; filename="mer-audit-logs.csv"',
+	)
+	async exportCsv(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query() query: AuditLogQuery,
+	) {
+		return this.queryLogs.exportCsv(orgId, {
+			actorId: query.actorId,
+			action: query.action,
+			objectType: query.objectType,
+			objectId: query.objectId,
+			from: parseTimestamp(query.from),
+			to: parseTimestamp(query.to),
+		});
 	}
 
 	@Get("timeline/:userId")

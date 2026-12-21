@@ -20,11 +20,10 @@ import {
 } from "@/lib/mer/platform";
 import { matchesSearch } from "@/lib/mer/text";
 import { errText, useOrgId } from "@/components/mer/shared";
-import { EntityPage } from "./EntityPage";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Media picker ("Add media") for the product/blog editors, as a nested
-// EntityPage (no popup): browse the
+// Media picker ("Add media") for the product/blog editors, expanding
+// inline inside the editor form (no popup, no overlay page): browse the
 // real MER Platform image library (accent-insensitive search), upload
 // a new image into it, or paste an image URL. Selection returns
 // absolute URLs the storefront can serve.
@@ -171,28 +170,19 @@ export default function MediaPicker({
     onClose();
   };
 
+  if (!isOpen) return null;
   return (
-    <EntityPage
-      isOpen={isOpen}
-      title={t("mer.mediaPicker.title")}
-      mode="action"
-      nested
-      onClose={onClose}
-      footer={
-        <React.Fragment>
-          <Button color="light" onClick={onClose}>
-            {t("mer.mediaPicker.cancel")}
-          </Button>
-          <Button
-            color="primary"
-            disabled={picked.length === 0 && urlInput.trim() === ""}
-            onClick={confirm}
-          >
-            {t("mer.mediaPicker.useSelected", { v1: picked.length })}
-          </Button>
-        </React.Fragment>
-      }
-    >
+    <div className="border rounded p-3 mt-2 mb-3 bg-light-subtle">
+      <div className="d-flex align-items-center gap-2 mb-3">
+        <h6 className="mb-0 flex-grow-1">{t("mer.mediaPicker.title")}</h6>
+        <span className="text-muted fs-12">
+          {t("mer.adminOps.pickerInlineHint")}
+        </span>
+        <Button type="button" size="sm" color="light" onClick={onClose}>
+          <i className="ri-arrow-up-s-line align-bottom me-1" />
+          {t("mer.adminOps.pickerClose")}
+        </Button>
+      </div>
         {error && (
           <Alert color="danger" className="py-2">
             {error}
@@ -279,6 +269,18 @@ export default function MediaPicker({
             })}
           </Row>
         )}
-    </EntityPage>
+      <div className="d-flex gap-2 justify-content-end mt-3 pt-3 border-top flex-wrap">
+        <Button color="light" onClick={onClose}>
+          {t("mer.mediaPicker.cancel")}
+        </Button>
+        <Button
+          color="primary"
+          disabled={picked.length === 0 && urlInput.trim() === ""}
+          onClick={confirm}
+        >
+          {t("mer.mediaPicker.useSelected", { v1: picked.length })}
+        </Button>
+      </div>
+    </div>
   );
 }

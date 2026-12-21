@@ -108,6 +108,12 @@ const ALLOWLIST = [
 	"apps/web/app/mer-market/",
 	"frontend/src/components/mer/platform/BlogSection.tsx",
 	"frontend/src/app/global-error.tsx",
+	// CONT-2112: public solution composer + food order tracking,
+	// same bilingual { vi, en } pick() pattern as pillars.tsx.
+	"apps/web/components/site/solution-composer.tsx",
+	"apps/web/components/site/food-track.tsx",
+	"apps/web/app/cau-hinh-giai-phap/",
+	"apps/web/components/site/home-pillars.tsx",
 ];
 
 const VIETNAMESE = /[\u00c0-\u00d6\u00d8-\u1ef9]/;

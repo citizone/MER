@@ -83,7 +83,12 @@ describe("commerce-orders lifecycle + price authority", () => {
 			`${base()}/track?code=${order.code}&phone=${CUSTOMER.phone}`,
 		);
 		assert.equal(tracked.status, 200, JSON.stringify(tracked.body));
-		assert.equal(tracked.body.data.id, order.id);
+		assert.equal(tracked.body.data.code, order.code);
+		// Minimised public view: no internal id, customer or address —
+		// the code is sequential and the phone is often known.
+		assert.equal(tracked.body.data.id, undefined);
+		assert.equal(tracked.body.data.customer, undefined);
+		assert.equal(tracked.body.data.address, undefined);
 		const wrongPhone = await api.request(
 			"GET",
 			`${base()}/track?code=${order.code}&phone=0900000000`,

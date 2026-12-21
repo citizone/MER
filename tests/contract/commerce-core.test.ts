@@ -104,12 +104,17 @@ test("cart: guest cart totals, coupon preview, merge into customer cart", async 
 	// Tenant isolation.
 	throwsCode(() => carts.getCart(TENANT_B, guest.id), "CART_NOT_FOUND");
 
-	const customerCart = await carts.createCart(TENANT_A, {
-		customerId: "cust-1",
-		items: [{ ...MOUSE, quantity: 1 }],
-	});
+	// Customer-linked carts and merge are staff-channel operations:
+	// a public customerId claim is unverified (see regression test in
+	// commerce-ownership-qa-2112.test.ts).
+	const customerCart = await carts.createCart(
+		TENANT_A,
+		{ customerId: "cust-1", items: [{ ...MOUSE, quantity: 1 }] },
+		{ channel: "staff" },
+	);
 	const merged = await carts.mergeGuestCart(TENANT_A, guest.id, "cust-1", {
 		accessToken: guest.accessToken,
+		channel: "staff",
 	});
 	assert.equal(merged.id, customerCart.id);
 	assert.equal(merged.totals.itemCount, 4);

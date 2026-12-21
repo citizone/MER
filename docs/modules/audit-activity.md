@@ -21,7 +21,7 @@ Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trê
 
 ## API
 
-**8 route**, base `/api/v1/orgs/:orgId/audit-logs` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
+**9 route**, base `/api/v1/orgs/:orgId/audit-logs` (nguồn: `ROUTE_INVENTORY` trong `tests/contract/module-groups.test.ts`; đường dẫn dưới đây đã gồm tiền tố `/api/v1`).
 
 | Nhóm endpoint | Số route | Ví dụ |
 | --- | ---: | --- |
@@ -29,10 +29,11 @@ Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trê
 | `(gốc)` | 1 | `GET /api/v1/orgs/:orgId/audit-logs` |
 | `alerts` | 2 | `GET /api/v1/orgs/:orgId/audit-logs/alerts` |
 | `anomalies` | 2 | `POST /api/v1/orgs/:orgId/audit-logs/anomalies/scan` |
+| `export.csv` | 1 | `GET /api/v1/orgs/:orgId/audit-logs/export.csv` |
 | `timeline` | 1 | `GET /api/v1/orgs/:orgId/audit-logs/timeline/:userId` |
 | `trace-package` | 1 | `POST /api/v1/orgs/:orgId/audit-logs/trace-package` |
 
-<details><summary>Toàn bộ 8 route</summary>
+<details><summary>Toàn bộ 9 route</summary>
 
 - `GET /api/v1/orgs/:orgId/audit-logs`
 - `GET /api/v1/orgs/:orgId/audit-logs/alerts`
@@ -42,6 +43,7 @@ Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trê
 - `POST /api/v1/orgs/:orgId/audit-logs/trace-package`
 - `POST /api/v1/orgs/:orgId/audit-logs/anomalies/scan`
 - `GET /api/v1/orgs/:orgId/audit-logs/anomalies`
+- `GET /api/v1/orgs/:orgId/audit-logs/export.csv`
 
 </details>
 

@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto"
-import { ApiError, FieldValidator } from "@mer/backend-platform"
+import {
+	ApiError,
+	FieldValidator,
+	parseIdempotencyKey,
+} from "@mer/backend-platform"
 
 /**
  * MER Tech public commerce facade (TECH-P0-2112).
@@ -38,6 +42,7 @@ export interface TechCatalogPort {
 			orderId?: string
 			orderCode?: string
 			forcePending?: boolean
+			idempotencyKey?: string
 		},
 	): Promise<unknown>
 	publicProductReviews(
@@ -1472,6 +1477,13 @@ export class MerTechCommerceFacade {
 				"content is required (max 5000 characters)",
 			)
 		}
+		const idempotencyKey = parseIdempotencyKey(body.idempotencyKey)
+		if (idempotencyKey === null)
+			v.add(
+				"idempotencyKey",
+				"INVALID",
+				"idempotencyKey must be 8-128 characters of [A-Za-z0-9._:-]",
+			)
 		const orderCode = text(body.orderCode)
 		const phone = text(body.phone)
 		if ((orderCode && !phone) || (!orderCode && phone)) {
@@ -1537,6 +1549,7 @@ export class MerTechCommerceFacade {
 					orderId,
 					orderCode: verifiedPurchase ? orderCode : undefined,
 					forcePending: true,
+					...(idempotencyKey ? { idempotencyKey } : {}),
 				},
 			),
 		)

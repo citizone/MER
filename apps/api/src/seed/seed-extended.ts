@@ -8122,6 +8122,7 @@ export async function seedExtendedModules(
 			if (spec.cancel)
 				session = checkout.cancelSession(org, session.id, {
 					actorId: ACTOR,
+					channel: "staff" as const,
 				});
 			s.done("commerce-checkout", "sessions", session, true, session.status);
 		}

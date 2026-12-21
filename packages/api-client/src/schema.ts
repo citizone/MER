@@ -827,6 +827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/audit-logs/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /orgs/:orgId/audit-logs/export.csv (permission: audit-activity.read) */
+        get: operations["getOrgsByOrgIdAuditLogsExport.csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/audit-logs/timeline/{userId}": {
         parameters: {
             query?: never;
@@ -2543,7 +2560,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** POST /orgs/:orgId/commerce-cart/carts/:cartId/merge (permission: public) */
+        /** POST /orgs/:orgId/commerce-cart/carts/:cartId/merge (permission: commerce-cart.manage) */
         post: operations["postOrgsByOrgIdCommerceCartCartsByCartIdMerge"];
         delete?: never;
         options?: never;
@@ -10796,6 +10813,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/notifications/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /orgs/:orgId/notifications/export.csv (permission: notifications.read) */
+        get: operations["getOrgsByOrgIdNotificationsExport.csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/notifications/mark-all-read": {
         parameters: {
             query?: never;
@@ -13968,6 +14002,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/products/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /orgs/:orgId/products/export.csv (permission: catalog.product.read) */
+        get: operations["getOrgsByOrgIdProductsExport.csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/products/facets": {
         parameters: {
             query?: never;
@@ -13979,6 +14030,23 @@ export interface paths {
         get: operations["getOrgsByOrgIdProductsFacets"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/products/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /orgs/:orgId/products/import (permission: catalog.product.manage) */
+        post: operations["postOrgsByOrgIdProductsImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20905,6 +20973,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/mer-platform/{siteKey}/composer/compose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /public/mer-platform/:siteKey/composer/compose (permission: public) */
+        post: operations["postPublicMerPlatformBySiteKeyComposerCompose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/mer-platform/{siteKey}/composer/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /public/mer-platform/:siteKey/composer/options (permission: public) */
+        get: operations["getPublicMerPlatformBySiteKeyComposerOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/mer-platform/{siteKey}/content": {
         parameters: {
             query?: never;
@@ -24969,6 +25071,64 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    "getOrgsByOrgIdAuditLogsExport.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -71390,6 +71550,64 @@ export interface operations {
             };
         };
     };
+    "getOrgsByOrgIdNotificationsExport.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
     postOrgsByOrgIdNotificationsMarkAllRead: {
         parameters: {
             query?: never;
@@ -86377,6 +86595,64 @@ export interface operations {
             };
         };
     };
+    "getOrgsByOrgIdProductsExport.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
     getOrgsByOrgIdProductsFacets: {
         parameters: {
             query?: never;
@@ -86387,6 +86663,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdProductsImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -117454,6 +117794,128 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postPublicMerPlatformBySiteKeyComposerCompose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    getPublicMerPlatformBySiteKeyComposerOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success (MER envelope) */
             200: {

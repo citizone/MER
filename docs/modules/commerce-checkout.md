@@ -47,7 +47,7 @@ Thanh toán một bước kiểu Botble: thông tin khách, địa chỉ, vận 
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-checkout/`
-- Admin: menu `/modules/commerce-checkout/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Admin: menu `/modules/commerce-checkout/sessions` (khai báo trong `frontend/src/config/module-menus.ts`)
 - Test: `tests/backend/modules/commerce-checkout/`, `tests/frontend-api/modules/commerce-checkout/`
 
 [← Mục lục tài liệu](../index.md)

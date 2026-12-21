@@ -148,6 +148,160 @@ export function FoodAddButton({ item }: { item: FoodItem }) {
 	);
 }
 
+
+/** Kitchen order summary shared by the cart panel and track page. */
+function FoodOrderSummary({ order }: { order: FoodOrderView }) {
+	const { pick } = useLanguage();
+	return (
+		<div className={pillar.foodOrderSummary}>
+			<p>
+				<strong>
+					{pick({ vi: "Mã đơn", en: "Order code" })}: {order.code}
+				</strong>{" "}
+				· {pick(STATUS_LABEL[order.status] ?? { vi: order.status, en: order.status })}
+			</p>
+			<ul>
+				{order.lines.map((line) => (
+					<li key={line.slug}>
+						{line.quantity} × {line.title} — {formatVnd(line.lineTotalVnd)}
+					</li>
+				))}
+			</ul>
+			<p>
+				{pick({ vi: "Tiền món", en: "Subtotal" })}: {formatVnd(order.subtotalVnd)}
+				{" · "}
+				{pick({ vi: "Phí giao", en: "Delivery fee" })}:{" "}
+				{order.deliveryFeeVnd === null
+					? pick({ vi: "MER báo khi xác nhận", en: "stated by MER at confirmation" })
+					: formatVnd(order.deliveryFeeVnd)}
+				{order.totalVnd !== null
+					? ` · ${pick({ vi: "Tổng", en: "Total" })}: ${formatVnd(order.totalVnd)}`
+					: ""}
+			</p>
+			{order.cancelReason ? (
+				<p>
+					{pick({ vi: "Lý do hủy", en: "Cancel reason" })}: {order.cancelReason}
+				</p>
+			) : null}
+			{order.timeline && order.timeline.length > 0 ? (
+				<ol className={pillar.foodTimeline}>
+					{order.timeline.map((entry, index) => (
+						<li key={`${entry.status}-${index}`}>
+							{pick(STATUS_LABEL[entry.status] ?? { vi: entry.status, en: entry.status })}
+							{entry.note ? ` — ${entry.note}` : ""}
+						</li>
+					))}
+				</ol>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * Dedicated kitchen-status lookup (code + phone), shared by the cart
+ * panel and /mer-market/an-vat/tra-cuu-don so a customer who left the
+ * menu page can still track. Prefill from the query string
+ * (?ma=AV-XXXXXX&sdt=...) when arriving from the order success state.
+ */
+export function FoodTrackForm({
+	initialCode = "",
+	initialPhone = "",
+	standalone = false,
+}: {
+	initialCode?: string;
+	initialPhone?: string;
+	/** Wrap in the light form card when not inside the cart panel. */
+	standalone?: boolean;
+}) {
+	const { pick } = useLanguage();
+	const [trackCode, setTrackCode] = useState(initialCode);
+	const [trackPhone, setTrackPhone] = useState(initialPhone);
+	const [tracked, setTracked] = useState<FoodOrderView | null>(null);
+	const [trackError, setTrackError] = useState("");
+	const [tracking, setTracking] = useState(false);
+	useEffect(() => {
+		const params = new URLSearchParams(window.location.search);
+		const code = params.get("ma");
+		const phone = params.get("sdt");
+		if (code) setTrackCode(code.slice(0, 40));
+		if (phone) setTrackPhone(phone.slice(0, 20));
+	}, []);
+	const handleTrack = async (event: React.FormEvent) => {
+		event.preventDefault();
+		if (!trackCode.trim() || !isValidVnPhone(trackPhone)) {
+			setTrackError(
+				pick({
+					vi: "Nhập mã đơn (dạng AV-XXXXXX) và số điện thoại đã đặt món.",
+					en: "Enter the order code (AV-XXXXXX) and the phone you ordered with.",
+				}),
+			);
+			return;
+		}
+		setTracking(true);
+		setTrackError("");
+		setTracked(null);
+		try {
+			const result = await trackFoodOrder(trackCode.trim(), trackPhone.trim());
+			if (result.ok) {
+				setTracked(result.order);
+			} else {
+				setTrackError(
+					pick({
+						vi: "Không thấy đơn với mã và số điện thoại này. Kiểm tra lại mã đơn (dạng AV-XXXXXX) và số điện thoại đã đặt.",
+						en: "No order matches this code and phone. Check the order code (AV-XXXXXX) and the phone you ordered with.",
+					}),
+				);
+			}
+		} finally {
+			setTracking(false);
+		}
+	};
+	return (
+		<form className={`${pillar.form} ${pillar.foodTrackForm} ${standalone ? pillar.formCard : ""}`} onSubmit={handleTrack} noValidate>
+			<h4 className={pillar.full}>
+				{pick({ vi: "Tra cứu trạng thái bếp", en: "Track kitchen status" })}
+			</h4>
+			<label>
+				<span>{pick({ vi: "Mã đơn", en: "Order code" })}</span>
+				<input
+					type="text"
+					placeholder="AV-XXXXXX"
+					autoComplete="off"
+					value={trackCode}
+					onChange={(event) => setTrackCode(event.target.value)}
+				/>
+			</label>
+			<label>
+				<span>{pick({ vi: "Số điện thoại đã đặt", en: "Phone you ordered with" })}</span>
+				<input
+					type="tel"
+					inputMode="tel"
+					autoComplete="tel"
+					value={trackPhone}
+					onChange={(event) => setTrackPhone(event.target.value)}
+				/>
+			</label>
+			<div className={`${pillar.full} ${pillar.formActions}`}>
+				<button type="submit" className={styles.btnBrown} disabled={tracking}>
+					{tracking
+						? pick({ vi: "Đang tra cứu…", en: "Tracking…" })
+						: pick({ vi: "Tra cứu đơn món", en: "Track food order" })}
+				</button>
+			</div>
+			{trackError ? (
+				<p className={`${pillar.full} ${pillar.formFailed}`} role="alert">
+					{trackError}
+				</p>
+			) : null}
+			{tracked ? (
+				<div className={`${pillar.full} ${pillar.formSent}`} role="status">
+					<FoodOrderSummary order={tracked} />
+				</div>
+			) : null}
+		</form>
+	);
+}
+
 export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 	const { pick, language } = useLanguage();
 	const [entries, setEntries] = useFoodCart();
@@ -170,11 +324,6 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 	const [placing, setPlacing] = useState(false);
 	const [placed, setPlaced] = useState<FoodOrderView | null>(null);
 	const [placeError, setPlaceError] = useState("");
-	const [trackCode, setTrackCode] = useState("");
-	const [trackPhone, setTrackPhone] = useState("");
-	const [tracked, setTracked] = useState<FoodOrderView | null>(null);
-	const [trackError, setTrackError] = useState("");
-	const [tracking, setTracking] = useState(false);
 	const quoteSeq = useRef(0);
 
 	const bySlug = useMemo(
@@ -320,8 +469,6 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 			});
 			if (result.ok) {
 				setPlaced(result.order);
-				setTrackCode(result.order.code);
-				setTrackPhone(form.phone.trim());
 				setEntries([]);
 			} else {
 				setPlaceError(
@@ -341,28 +488,6 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 		}
 	};
 
-	const handleTrack = async (event: React.FormEvent) => {
-		event.preventDefault();
-		setTracking(true);
-		setTrackError("");
-		setTracked(null);
-		try {
-			const result = await trackFoodOrder(trackCode.trim(), trackPhone.trim());
-			if (result.ok) {
-				setTracked(result.order);
-			} else {
-				setTrackError(
-					pick({
-						vi: "Không thấy đơn với mã và số điện thoại này. Kiểm tra lại mã đơn (dạng AV-XXXXXX) và số điện thoại đã đặt.",
-						en: "No order matches this code and phone. Check the order code (AV-XXXXXX) and the phone you ordered with.",
-					}),
-				);
-			}
-		} finally {
-			setTracking(false);
-		}
-	};
-
 	const feeLine = () => {
 		if (quote?.feeStatus === "free")
 			return pick({ vi: "Miễn phí giao", en: "Free delivery" });
@@ -379,57 +504,7 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 		});
 	};
 
-	const orderSummary = (order: FoodOrderView) => (
-		<div className={pillar.foodOrderSummary}>
-			<p>
-				<strong>
-					{pick({ vi: "Mã đơn", en: "Order code" })}: {order.code}
-				</strong>{" "}
-				· {pick(STATUS_LABEL[order.status] ?? { vi: order.status, en: order.status })}
-			</p>
-			<ul>
-				{order.lines.map((line) => (
-					<li key={line.slug}>
-						{line.quantity} × {line.title} — {formatVnd(line.lineTotalVnd)}
-					</li>
-				))}
-			</ul>
-			<p>
-				{pick({ vi: "Tiền món", en: "Subtotal" })}: {formatVnd(order.subtotalVnd)}
-				{" · "}
-				{pick({ vi: "Phí giao", en: "Delivery fee" })}:{" "}
-				{order.deliveryFeeVnd === null
-					? pick({
-							vi: "MER báo khi xác nhận",
-							en: "stated by MER at confirmation",
-						})
-					: formatVnd(order.deliveryFeeVnd)}
-				{order.totalVnd !== null
-					? ` · ${pick({ vi: "Tổng", en: "Total" })}: ${formatVnd(order.totalVnd)}`
-					: ""}
-			</p>
-			{order.cancelReason ? (
-				<p>
-					{pick({ vi: "Lý do hủy", en: "Cancel reason" })}: {order.cancelReason}
-				</p>
-			) : null}
-			{order.timeline && order.timeline.length > 0 ? (
-				<ol className={pillar.foodTimeline}>
-					{order.timeline.map((entry, index) => (
-						<li key={`${entry.status}-${index}`}>
-							{pick(
-								STATUS_LABEL[entry.status] ?? {
-									vi: entry.status,
-									en: entry.status,
-								},
-							)}
-							{entry.note ? ` — ${entry.note}` : ""}
-						</li>
-					))}
-				</ol>
-			) : null}
-		</div>
-	);
+	const orderSummary = (order: FoodOrderView) => <FoodOrderSummary order={order} />;
 
 	return (
 		<div className={pillar.formCard} id="gio-mon">
@@ -450,6 +525,11 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 						})}
 					</p>
 					{orderSummary(placed)}
+					<p>
+						<a href={`/mer-market/an-vat/tra-cuu-don?ma=${encodeURIComponent(placed.code)}&sdt=${encodeURIComponent(form.phone.trim())}`}>
+							{pick({ vi: "Mở trang tra cứu đơn món để theo dõi trạng thái bếp →", en: "Open the food order tracking page to follow the kitchen →" })}
+						</a>
+					</p>
 				</div>
 			) : lines.length === 0 ? (
 				<p className={pillar.formNote} role="status">
@@ -668,46 +748,11 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 				</form>
 			)}
 
-			<form className={`${pillar.form} ${pillar.foodTrackForm}`} onSubmit={handleTrack} noValidate>
-				<h4 className={pillar.full}>
-					{pick({ vi: "Tra cứu trạng thái bếp", en: "Track kitchen status" })}
-				</h4>
-				<label>
-					<span>{pick({ vi: "Mã đơn", en: "Order code" })}</span>
-					<input
-						type="text"
-						placeholder="AV-XXXXXX"
-						value={trackCode}
-						onChange={(event) => setTrackCode(event.target.value)}
-					/>
-				</label>
-				<label>
-					<span>{pick({ vi: "Số điện thoại đã đặt", en: "Phone you ordered with" })}</span>
-					<input
-						type="tel"
-						inputMode="tel"
-						value={trackPhone}
-						onChange={(event) => setTrackPhone(event.target.value)}
-					/>
-				</label>
-				<div className={`${pillar.full} ${pillar.formActions}`}>
-					<button type="submit" className={styles.btnBrown} disabled={tracking}>
-						{tracking
-							? pick({ vi: "Đang tra cứu…", en: "Tracking…" })
-							: pick({ vi: "Tra cứu đơn món", en: "Track food order" })}
-					</button>
-				</div>
-				{trackError ? (
-					<p className={`${pillar.full} ${pillar.formFailed}`} role="alert">
-						{trackError}
-					</p>
-				) : null}
-				{tracked ? (
-					<div className={`${pillar.full} ${pillar.formSent}`} role="status">
-						{orderSummary(tracked)}
-					</div>
-				) : null}
-			</form>
+			<FoodTrackForm
+				key={placed?.code ?? "track"}
+				initialCode={placed?.code ?? ""}
+				initialPhone={placed ? form.phone.trim() : ""}
+			/>
 		</div>
 	);
 }

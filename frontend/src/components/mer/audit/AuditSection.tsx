@@ -32,6 +32,9 @@ import {
   type AuditEvent,
 } from "@/lib/mer/audit";
 import { useTranslation } from "react-i18next";
+import { EntityPage } from "@/components/mer/shared/EntityPage";
+import { ExportPage } from "@/components/mer/shared/ImportExportPage";
+import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import i18n from "@/components/Common/data/i18n";
 import {
   auditActionLabel,
@@ -77,6 +80,7 @@ const LogsView = () => {
   const [pageNum, setPageNum] = useState(1);
   const [selected, setSelected] = useState<AuditEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -115,10 +119,16 @@ const LogsView = () => {
     <React.Fragment>
       <ErrorNotice error={error} />
       <Row>
-        <Col xl={selected ? 7 : 12}>
+        <Col xl={12}>
           <Card>
             <CardBody>
-              <h5 className="card-title mb-3">{t("mer.audit.auditLog")}</h5>
+              <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                <h5 className="card-title mb-0 flex-grow-1">{t("mer.audit.auditLog")}</h5>
+                <Button color="light" onClick={() => setExportOpen(true)}>
+                  <i className="ri-download-2-line align-bottom me-1"></i>
+                  {t("mer.adminOps.exportOpen")}
+                </Button>
+              </div>
               <Row className="mb-3">
                 {(
                   [
@@ -188,11 +198,17 @@ const LogsView = () => {
             </CardBody>
           </Card>
         </Col>
+      </Row>
+
+      <EntityPage
+        isOpen={selected !== null}
+        title={t("mer.audit.eventDetails")}
+        mode="view"
+        entityId={selected?.id}
+        onClose={() => setSelected(null)}
+      >
         {selected && (
-          <Col xl={5}>
-            <Card>
-              <CardBody>
-                <h5 className="card-title mb-3">{t("mer.audit.eventDetails")}</h5>
+          <React.Fragment>
                 <p className="fs-13 mb-2">
                   <strong>{auditActionLabel(t, selected.action)}</strong> · {fmtTime(selected.timestamp)}
                   
@@ -223,11 +239,52 @@ const LogsView = () => {
                 <h6 className="mt-3">{t("mer.audit.hashChainAud05")}</h6>
                 <p className="fs-12 text-break mb-1">{t("mer.audit.previousHash")}: {selected.prevHash}</p>
                 <p className="fs-12 text-break mb-0">{t("mer.audit.currentHash")}: {selected.hash}</p>
-              </CardBody>
-            </Card>
-          </Col>
+                {selected.objectId && (
+                  <div className="mt-3">
+                    <EntityHistory
+                      orgId={orgId}
+                      objectId={selected.objectId}
+                      objectType={selected.objectType}
+                    />
+                  </div>
+                )}
+          </React.Fragment>
         )}
-      </Row>
+      </EntityPage>
+
+      <ExportPage
+        isOpen={exportOpen}
+        title={`${t("mer.adminOps.exportTitle")} — ${t("mer.audit.auditLog")}`}
+        filename="mer-audit-logs.csv"
+        columns={[
+          { key: "time", label: t("mer.audit.time"), value: (ev: AuditEvent) => fmtTime(ev.timestamp) },
+          { key: "action", label: t("mer.audit.action"), value: (ev: AuditEvent) => auditActionLabel(t, ev.action) },
+          { key: "object", label: t("mer.audit.object"), value: (ev: AuditEvent) => enumLabel(t, ev.objectType) },
+          { key: "actor", label: t("mer.audit.performedBy"), value: (ev: AuditEvent) => ev.actorId ? t("mer.audit.systemUser") : t("mer.audit.system") },
+          { key: "changes", label: t("mer.audit.fieldChanges"), value: (ev: AuditEvent) => ev.changes.map(c => fieldLabel(t, c.field)).join(", ") },
+        ]}
+        fetchRows={async () => {
+          const all: AuditEvent[] = [];
+          for (let p = 1; p <= 50; p++) {
+            const chunk = await queryAuditLogs(
+              orgId,
+              {
+                actorId: filter.actorId || undefined,
+                action: filter.action || undefined,
+                objectType: filter.objectType || undefined,
+                objectId: filter.objectId || undefined,
+              },
+              p,
+              100
+            );
+            all.push(...chunk.items);
+            if (all.length >= chunk.total || chunk.items.length === 0)
+              break;
+          }
+          return all;
+        }}
+        onClose={() => setExportOpen(false)}
+      />
     </React.Fragment>
   );
 };

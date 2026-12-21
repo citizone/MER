@@ -449,9 +449,16 @@ test("anti-trap navigation: error/404 surfaces always offer exits", () => {
 	assert.ok(middleware.includes("demoIntent"));
 
 	// Unknown admin section is a real 404, not a soft-404 placeholder.
+	// No-popup refactor: the route delegates to MerSectionRenderer,
+	// which owns the notFound() for unknown sections.
 	const merSection = readFileSync(
 		"frontend/src/app/(with-layout)/mer/[section]/page.tsx",
 		"utf8",
 	);
-	assert.ok(merSection.includes("notFound()"));
+	assert.ok(merSection.includes("MerSectionRenderer"));
+	const merRenderer = readFileSync(
+		"frontend/src/components/mer/MerSectionRenderer.tsx",
+		"utf8",
+	);
+	assert.ok(merRenderer.includes("notFound()"));
 });

@@ -118,10 +118,15 @@ export class CommerceCheckoutController {
 		@Query("pageSize") pageSize?: string,
 	) {
 		return {
-			data: this.checkout.listSessions(
-				orgId,
-				{ status, search },
-				{ page, pageSize },
+			// Strip guest access tokens: a viewer with
+			// commerce-checkout.read must not lift a session token and
+			// place/cancel the order through the public guest routes.
+			data: stripSessionTokens(
+				this.checkout.listSessions(
+					orgId,
+					{ status, search },
+					{ page, pageSize },
+				),
 			),
 		};
 	}
@@ -131,4 +136,19 @@ export class CommerceCheckoutController {
 	async dashboard(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
 		return { data: this.checkout.dashboard(orgId) };
 	}
+}
+
+function stripSessionTokens<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(stripSessionTokens) as T;
+	if (value && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		if ("accessToken" in record && Array.isArray(record.items)) {
+			const { accessToken: _access, ...rest } = record;
+			return rest as T;
+		}
+		if (Array.isArray(record.items)) {
+			return { ...record, items: record.items.map(stripSessionTokens) } as T;
+		}
+	}
+	return value;
 }

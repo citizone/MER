@@ -6,7 +6,7 @@
 
 ## Tổng quan
 
-MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **67 module** thuộc **8 nhóm (A–H)**, tổng **1579 API route** (nguồn: `ROUTE_INVENTORY`).
+MER gồm hai mục tiêu trên cùng một nền tảng: **MER ERP** (phần mềm bán hàng/quản trị doanh nghiệp) và **MER Platform** (nền tảng dựng website cho khách theo CORE + pack ngành, không xây lại admin). Hiện có **67 module** thuộc **8 nhóm (A–H)**, tổng **1585 API route** (nguồn: `ROUTE_INVENTORY`).
 
 Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ việc gì → mở file module trong nhóm để xem nhiệm vụ, chức năng, API, phụ thuộc và vị trí code của đúng module đó → tài liệu vận hành/chuẩn/ADR nằm ở mục cuối trang.
 
@@ -18,10 +18,10 @@ Cách đọc: xem bảng nhóm dưới đây để biết nhóm nào phục vụ
 | B | Nhân sự | Quản lý nhân viên, chấm công, lương và đánh giá hiệu suất. | 2 | 82 |
 | C | Tài chính & kế toán | Sổ sách kế toán, công nợ/dòng tiền, hoá đơn và tích hợp tài chính. | 6 | 126 |
 | D | Bán hàng & khách hàng | Bán tại quầy/đa kênh/B2B, chăm sóc khách hàng, marketing và các nghiệp vụ bán hàng theo ngành (dịch vụ, F&B, giao hàng COD). | 15 | 302 |
-| E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 12 | 312 |
+| E | Sản phẩm, kho & chuỗi cung ứng | Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận và sản xuất. | 12 | 314 |
 | F | Vận hành & quản trị nội bộ | Dự án/công việc, tài liệu phê duyệt, tài sản, hỗ trợ bảo hành, báo cáo và ngân sách. | 6 | 153 |
-| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 320 |
-| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 234 |
+| G | Nền tảng hệ thống & tăng trưởng | Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, AI và quản trị nền tảng/SEO. | 11 | 322 |
+| H | MER Platform & Website | Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, tuỳ biến không fork lõi, headless API và extension SDK. | 12 | 236 |
 
 ### Nhóm A — Điều hành & chiến lược (3 module)
 
@@ -84,7 +84,7 @@ Danh mục sản phẩm/PIM/SEO, tồn kho, mua hàng, kho nâng cao, giao vận
 | Module | Tier | Route | Nhiệm vụ |
 | --- | --- | ---: | --- |
 | [Advanced Warehouse — Kho vận nâng cao (WMS)](modules/advanced-warehouse.md) | extended | 27 | Vận hành kho vật lý: hàng nằm ở đâu (khu vực → ô chứa), việc sàn kho còn nợ (cất hàng, lấy hàng) và tồn sổ sách có khớp thực tế không (kiểm kê). Module không giữ số lượng tồn riêng mà đọc trực tiếp sổ tồn kho và xử lý chênh lệch qua sổ đó. |
-| [Catalog & Inventory — Danh mục sản phẩm](modules/catalog.md) | core | 36 | Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng thái) làm nền cho storefront/SEO và các module bán hàng tham chiếu theo mã sản phẩm. Đây là bản ghi chuẩn của hàng hóa bán lẻ, gồm thương hiệu, danh mục, thuộc tính và biến thể. |
+| [Catalog & Inventory — Danh mục sản phẩm](modules/catalog.md) | core | 38 | Quản lý dữ liệu gốc sản phẩm theo từng tenant (SKU, tên, trạng thái) làm nền cho storefront/SEO và các module bán hàng tham chiếu theo mã sản phẩm. Đây là bản ghi chuẩn của hàng hóa bán lẻ, gồm thương hiệu, danh mục, thuộc tính và biến thể. |
 | [Catalog Inventory — Tồn kho](modules/catalog-inventory.md) | core | 37 | Là nguồn sự thật duy nhất về tồn kho vật lý: sổ cái biến động tồn theo SKU và kho, chỉ ghi thêm không sửa. Mọi module dịch chuyển hàng (POS, mua hàng, kho nâng cao) đều đi qua đây để quy tắc tồn khả dụng chỉ tồn tại một nơi và mọi biến động đều truy vết được. |
 | [Commerce Promotions — Commerce Promotions — Khuyến mãi](modules/commerce-promotions.md) | core | 22 | Khuyến mãi bán hàng kiểu Botble: coupon, khuyến mãi tự động và flash sale có kiểm soát lượt dùng, không bán vượt số lượng. |
 | [Commerce Reviews — Commerce Reviews — Đánh giá & Yêu thích](modules/commerce-reviews.md) | core | 17 | Đánh giá sản phẩm, yêu thích và so sánh kiểu Botble để khách tin tưởng và chọn hàng nhanh hơn. |
@@ -117,12 +117,12 @@ Tài khoản/phân quyền, kiểm toán, đa công ty, tự động hoá/API, A
 | --- | --- | ---: | --- |
 | [AI Copilot — AI Copilot](modules/ai-copilot.md) | extended | 15 | Lớp trợ lý AI dùng chung, không sở hữu dữ liệu nghiệp vụ: trích xuất chứng từ, hỏi đáp, đề xuất và dự báo trên dữ liệu các module khác, mọi ghi dữ liệu đều qua quyết định của con người. |
 | [Architecture & Operations — Vận hành kiến trúc](modules/architecture-operations.md) | core | 13 | Chuẩn hoá kiến trúc, hợp đồng REST API, bảo mật và vận hành cho toàn bộ MER, đồng thời cung cấp bề mặt tra cứu vận hành theo từng tenant. |
-| [Audit & Activity — Nhật ký & Audit](modules/audit-activity.md) | core | 8 | Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trên đối tượng nào, khi nào, kèm diff trước/sau và chuỗi hash chống sửa đổi. |
+| [Audit & Activity — Nhật ký & Audit](modules/audit-activity.md) | core | 9 | Lưu vết kiểm toán chỉ-ghi-thêm (append-only) cho MER: ai làm gì, trên đối tượng nào, khi nào, kèm diff trước/sau và chuỗi hash chống sửa đổi. |
 | [Automation & API — Tự động hoá & API](modules/automation-api.md) | extended | 24 | Mở ERP cho máy móc một cách an toàn: API key theo tenant, đăng ký webhook từ outbox sự kiện và luật tự động hoá phản ứng theo sự kiện, mọi lần phát đều có ghi vết. |
 | [Growth AI & Smart Commerce — Growth AI — Tăng trưởng](modules/growth-ai.md) | extended | 72 | Lớp tăng trưởng trên nền AI Copilot: biến đầu ra AI thành hành động kinh doanh có kiểm soát xuyên module, luôn qua dịch vụ của module chủ quản, sau khi con người phê duyệt và có ghi audit. |
 | [Industry Packs — Gói ngành](modules/industry-packs.md) | extended | 13 | Biến ERP dùng chung thành điểm khởi đầu theo ngành nghề trong một bước, bằng gói mẫu gồm module khuyến nghị, cài đặt vận hành mặc định và bộ dữ liệu seed. |
 | [Multi-Company — Đa công ty](modules/multi-company.md) | extended | 15 | Quản trị cấu trúc tập đoàn trong một tenant: danh mục công ty con/chi nhánh, quan hệ sở hữu, giao dịch nội bộ và báo cáo hợp nhất rút gọn. |
-| [Notifications — Thông báo](modules/notifications.md) | core | 11 | Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng: hộp thư cá nhân theo tenant, cảnh báo và tin nhắn nghiệp vụ, cập nhật gần thời gian thực cho dropdown và trang quản trị. |
+| [Notifications — Thông báo](modules/notifications.md) | core | 12 | Module CORE dùng chung ERP + Platform cho mọi thông báo trong ứng dụng: hộp thư cá nhân theo tenant, cảnh báo và tin nhắn nghiệp vụ, cập nhật gần thời gian thực cho dropdown và trang quản trị. |
 | [Platform Admin — Quản trị nền tảng](modules/platform-admin.md) | core | 23 | Bề mặt của nhà vận hành nền tảng, không gắn theo một tenant: tạo tenant, quản trị vòng đời tenant và thương hiệu hiển thị của từng tenant. |
 | [Platform SEO — SEO nền tảng & Google](modules/platform-seo.md) | extended | 76 | Nền tảng SEO dùng chung cho toàn bộ dự án theo chuẩn Google: mọi bề mặt công khai của mọi module phân giải metadata, canonical, redirect, sitemap và dữ liệu cấu trúc qua đây. |
 | [User Accounts — Người dùng & phân quyền](modules/user-accounts.md) | core | 50 | Quản lý tài khoản nhân viên và khách hàng trong một tenant: vòng đời tài khoản, xác thực, phiên/thiết bị và gán vai trò theo hệ phân quyền RBAC của nền tảng. |
@@ -139,7 +139,7 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | [Extension SDK — SDK mở rộng (plugin)](modules/extension-sdk.md) | extended | 10 | Cách tùy biến sâu cho một khách khi cấu hình không đủ, bằng plugin đăng ký theo site thay vì fork lõi. Plugin gắn hook sự kiện và điểm mở rộng admin dùng chung, theo chính sách phiên bản API công khai. |
 | [Headless Delivery API — API Headless](modules/headless-api.md) | core | 6 | Cửa ngõ API công khai để frontend riêng của từng khách đọc nội dung đã xuất bản và theme của site. Truy cập được kiểm soát bằng khóa API theo site, scope và giới hạn tần suất. |
 | [Media Publishing — Tòa soạn điện tử](modules/media-publishing.md) | industry | 19 | Nghiệp vụ xuất bản tin tức cho website báo/tạp chí trên nền CMS dùng chung: chuyên mục, tin nóng, bố cục trang chủ và quy trình phân công biên tập. Kèm blueprint gói tin tức tòa soạn để dựng site nhanh. |
-| [MER Platform — Quản trị website](modules/mer-platform.md) | core | 72 | Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code. |
+| [MER Platform — Quản trị website](modules/mer-platform.md) | core | 74 | Quản trị toàn bộ những gì frontend công khai và admin MER đang vận hành trong một module: giao diện, text, bài viết, dự án, bảng giá, FAQ, menu/footer, SEO, liên hệ và cấu hình vận hành, để thay đổi đi trọn vòng setting trong admin → API → frontend mà không sửa code. |
 | [MER Platform Core — Lõi nền tảng](modules/platform-core.md) | core | 29 | Kernel của MER Platform: quản lý registry module và trạng thái bật/tắt theo từng site mà không cần deploy lại hay mất dữ liệu. Đây là lớp CORE bắt buộc để ghép module thành website cho từng khách. |
 | [Real Estate — Bất động sản](modules/real-estate.md) | industry | 23 | Nghiệp vụ website bất động sản: dự án, bất động sản, tin bán/cho thuê có kiểm duyệt và khách quan tâm (lead). Kèm blueprint gói bất động sản để dựng site cho sàn/môi giới. |
 | [Site & Theme Engine — Dựng site](modules/site-builder.md) | core | 10 | Quản lý các site khách trên cùng một nền tảng: domain, thương hiệu, theme và trạng thái xuất bản. Cung cấp hợp đồng bàn giao Figma để frontend riêng của từng khách bám đúng dữ liệu và giao diện đã chốt. |
@@ -223,6 +223,7 @@ Dựng và vận hành website khách hàng trên CORE + pack ngành/blueprint, 
 | Tài liệu | Dùng khi nào |
 | --- | --- |
 | [api-test-coverage.md](api-test-coverage.md) | API test coverage matrix |
+| [no-popup-admin-audit-2112.md](no-popup-admin-audit-2112.md) | Kiểm kê popup admin MER trước khi chuyển sang trang thực thể (21/12) |
 | [runbooks/public-demo-admin.md](runbooks/public-demo-admin.md) | Public read-only admin demo — vào 1 chạm, không mật khẩu |
 | [seo-ahrefs-audit.md](seo-ahrefs-audit.md) | Audit SEO theo Ahrefs Site Audit (mercms.shop) |
 

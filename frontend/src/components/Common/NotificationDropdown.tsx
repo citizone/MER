@@ -19,7 +19,6 @@ import SimpleBar from "simplebar-react";
 import { useTranslation } from "react-i18next";
 import { localizeRecordText } from "@/lib/mer/systemLabels";
 import {
-  bulkUpdateNotifications,
   getNotificationChanges,
   getNotificationSummary,
   listNotifications,
@@ -27,7 +26,6 @@ import {
   notificationsOrgId,
   safeNotificationActionUrl,
   updateNotification,
-  type NotificationBulkAction,
   type NotificationItem,
   type NotificationSummary,
   type NotificationTabFilter,
@@ -190,20 +188,6 @@ const NotificationDropdown = () => {
     }
   };
 
-  const runBulk = async (action: NotificationBulkAction) => {
-    if (!orgId || selected.length === 0 || busy) return;
-    setBusy(true);
-    try {
-      await bulkUpdateNotifications(orgId, selected, action);
-      setSelected([]);
-      await load(activeTab);
-    } catch {
-      setError(t("mer.notifications.actionFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const markAllRead = async () => {
     if (!orgId || busy) return;
     setBusy(true);
@@ -313,28 +297,22 @@ const NotificationDropdown = () => {
               size="sm"
               color="soft-primary"
               disabled={busy}
-              onClick={() => void runBulk("read")}
+              onClick={() => {
+                try {
+                  sessionStorage.setItem(
+                    "mer-notification-bulk-ids",
+                    JSON.stringify(selected)
+                  );
+                } catch {
+                  /* bulk page still opens from the list selection */
+                }
+                setSelected([]);
+                setIsOpen(false);
+                router.push(NOTIFICATIONS_ROUTE);
+              }}
             >
-              <i className="ri-check-double-line align-bottom me-1"></i>
-              {t("mer.notifications.markRead")}
-            </Button>
-            <Button
-              size="sm"
-              color="soft-secondary"
-              disabled={busy}
-              onClick={() => void runBulk("archive")}
-            >
-              <i className="ri-archive-line align-bottom me-1"></i>
-              {t("mer.notifications.archive")}
-            </Button>
-            <Button
-              size="sm"
-              color="soft-danger"
-              disabled={busy}
-              onClick={() => void runBulk("delete")}
-            >
-              <i className="ri-delete-bin-line align-bottom me-1"></i>
-              {t("mer.notifications.delete")}
+              <i className="ri-stack-line align-bottom me-1"></i>
+              {t("mer.adminOps.bulkOpen")}
             </Button>
           </div>
         )}

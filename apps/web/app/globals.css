@@ -57,6 +57,25 @@ textarea {
 	font: inherit;
 }
 
+/*
+ * Keyboard focus must stay visible on every interactive element.
+ * Module styles add their own ring (box-shadow) for inputs and
+ * cards; this is the floor for plain links/buttons/summaries that
+ * have no module rule, so Tab navigation never goes invisible.
+ * The skip-link target is focusable only programmatically
+ * (tabIndex=-1), so it must not paint a ring around the page.
+ */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible {
+	outline: 3px solid #d6a94f;
+	outline-offset: 2px;
+}
+main:focus {
+	outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	html {
 		scroll-behavior: auto;

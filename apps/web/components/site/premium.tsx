@@ -595,8 +595,11 @@ export function Estimator() {
 					<Link className={styles.btnBrown} href="/bang-gia">
 						{t("mer.landing.seePricing")}
 					</Link>
-					<Link className={styles.btnBrown} href="/dat-lich-tu-van">
+					<Link className={styles.btnBrown} href={`/dat-lich-tu-van?chu-de=${encodeURIComponent(summary)}`}>
 						{t("mer.landing.estBook")}
+					</Link>
+					<Link className={styles.btnBrown} href="/cau-hinh-giai-phap">
+						{t("mer.landing.estComposer")}
 					</Link>
 				</div>
 			</div>

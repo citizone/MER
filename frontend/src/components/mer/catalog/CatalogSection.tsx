@@ -52,6 +52,9 @@ import {
   bootstrapCatalog,
   buildQuote,
   catalogOrgId,
+  createProduct,
+  deleteProduct,
+  updateProduct,
   convertQuantity,
   deleteVariant,
   createSkuRule,
@@ -77,6 +80,11 @@ import {
 import ProductEditor from "./ProductEditor";
 import ProductDetailPage, { PRODUCT_LIST_PATH } from "./ProductDetailPage";
 import { parseEntitySegments } from "@/components/mer/shared/EntityPage";
+import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
+import {
+  ExportPage,
+  ImportPage,
+} from "@/components/mer/shared/ImportExportPage";
 import ReviewsModeration from "./ReviewsModeration";
 import OptionsTaxonomyManager from "./OptionsTaxonomyManager";
 
@@ -173,6 +181,10 @@ const ProductsView = ({
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ProductRecord | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [variants, setVariants] = useState<PageResult<ProductVariant> | null>(
     null
   );
@@ -561,11 +573,15 @@ const ProductsView = ({
         total={page?.total ?? 0}
         page={pageNum}
         pageSize={20}
-        onPageChange={setPageNum}
+        onPageChange={next => {
+          setPageNum(next);
+          setSelectedKeys([]);
+        }}
         searchValue={q}
         onSearchChange={v => {
           setQ(v);
           setPageNum(1);
+          setSelectedKeys([]);
         }}
         searchPlaceholder={t("mer.catalog.searchByNameSku")}
         onAdd={() => goProduct(`${PRODUCT_LIST_PATH}/new`)}
@@ -573,6 +589,31 @@ const ProductsView = ({
         emptyTitle={t("mer.catalog.noProductsYet")}
         emptyHint={t("mer.catalog.addTheFirstProductToTheCatalog")}
         selectedKey={selected?.id ?? null}
+        selectable
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
+        bulkBar={
+          <Button
+            size="sm"
+            color="soft-primary"
+            onClick={() => setBulkOpen(true)}
+          >
+            <i className="ri-stack-line align-bottom me-1"></i>
+            {t("mer.adminOps.bulkOpen")}
+          </Button>
+        }
+        toolbar={
+          <React.Fragment>
+            <Button color="light" onClick={() => setImportOpen(true)}>
+              <i className="ri-upload-2-line align-bottom me-1"></i>
+              {t("mer.adminOps.importOpen")}
+            </Button>
+            <Button color="light" onClick={() => setExportOpen(true)}>
+              <i className="ri-download-2-line align-bottom me-1"></i>
+              {t("mer.adminOps.exportOpen")}
+            </Button>
+          </React.Fragment>
+        }
         onRowClick={p => goProduct(`${PRODUCT_LIST_PATH}/${p.id}`)}
         columns={[
           {
@@ -792,6 +833,151 @@ const ProductsView = ({
       <p className="text-muted fs-12 mb-3">
         {t("mer.catalog.theCatalogIsTheMasterDataSource")}
       </p>
+
+      <BulkActionPage
+        isOpen={bulkOpen}
+        title={`${t("mer.adminOps.bulkTitle")} — ${t("mer.catalog.productMasterData")}`}
+        permission="catalog.product.manage"
+        items={(page?.items ?? [])
+          .filter(product => selectedKeys.includes(product.id))
+          .map(product => ({
+            id: product.id,
+            label: `${product.sku} · ${product.name}`,
+            hint: product.publishStatus ?? product.status,
+          }))}
+        actions={[
+          {
+            key: "publish",
+            label: t("mer.catalog.published"),
+            icon: "ri-eye-line",
+            run: async item => {
+              const product = page?.items.find(entry => entry.id === item.id);
+              if (!product || product.status !== "active")
+                throw new Error(t("mer.adminOps.bulkItemFailed"));
+              await updateProduct(orgId!, item.id, {
+                sku: product.sku,
+                name: product.name,
+                storefront: {
+                  ...(product.storefront ?? {}),
+                  publishStatus: "published",
+                },
+              });
+            },
+          },
+          {
+            key: "draft",
+            label: t("mer.catalog.draft"),
+            icon: "ri-eye-off-line",
+            run: async item => {
+              const product = page?.items.find(entry => entry.id === item.id);
+              if (!product || product.status !== "active")
+                throw new Error(t("mer.adminOps.bulkItemFailed"));
+              await updateProduct(orgId!, item.id, {
+                sku: product.sku,
+                name: product.name,
+                storefront: {
+                  ...(product.storefront ?? {}),
+                  publishStatus: "draft",
+                },
+              });
+            },
+          },
+          {
+            key: "close",
+            label: t("mer.catalog.deleteCloseProduct"),
+            icon: "ri-delete-bin-line",
+            color: "danger" as const,
+            danger: true,
+            run: async item => {
+              const product = page?.items.find(entry => entry.id === item.id);
+              if (!product || product.status !== "active")
+                throw new Error(t("mer.adminOps.bulkItemFailed"));
+              await deleteProduct(orgId!, item.id);
+            },
+          },
+        ]}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          setSelectedKeys([]);
+          void load();
+        }}
+      />
+
+      <ImportPage
+        isOpen={importOpen}
+        title={`${t("mer.adminOps.importTitle")} — ${t("mer.catalog.productMasterData")}`}
+        templateFilename="mer-products-template.csv"
+        permission="catalog.product.manage"
+        columns={[
+          { key: "sku", label: "SKU", required: true, example: "SP-001" },
+          { key: "name", label: t("mer.catalog.product"), required: true, example: "San pham mau" },
+          { key: "brandName", label: t("mer.catalog.filterBrand") },
+          { key: "categoryId", label: t("mer.catalog.filterCategory") },
+          { key: "barcode", label: "Barcode" },
+          { key: "baseUnit", label: t("mer.catalog.baseUnit2"), example: "cai" },
+          { key: "slug", label: "Slug" },
+        ]}
+        onImportRow={async row => {
+          await createProduct(orgId!, {
+            sku: row.sku ?? "",
+            name: row.name ?? "",
+            brandName: row.brandName || undefined,
+            categoryId: row.categoryId || undefined,
+            barcode: row.barcode || undefined,
+            baseUnit: row.baseUnit || undefined,
+            slug: row.slug || undefined,
+          });
+        }}
+        onClose={() => setImportOpen(false)}
+        onDone={() => void load()}
+      />
+
+      <ExportPage
+        isOpen={exportOpen}
+        title={`${t("mer.adminOps.exportTitle")} — ${t("mer.catalog.productMasterData")}`}
+        filename="mer-products.csv"
+        columns={[
+          { key: "sku", label: "SKU", value: (product: ProductRecord) => product.sku },
+          { key: "name", label: t("mer.catalog.product"), value: (product: ProductRecord) => product.name },
+          { key: "brand", label: t("mer.catalog.filterBrand"), value: (product: ProductRecord) => product.brandName ?? "" },
+          { key: "category", label: t("mer.catalog.filterCategory"), value: (product: ProductRecord) => product.categoryName ?? product.categorySlug ?? "" },
+          { key: "priceMin", label: t("mer.catalog.priceRange"), value: (product: ProductRecord) => product.priceMinVnd ?? "" },
+          { key: "priceMax", label: t("mer.catalog.priceRange"), value: (product: ProductRecord) => product.priceMaxVnd ?? "" },
+          { key: "stock", label: t("mer.catalog.filterStock"), value: (product: ProductRecord) => product.availableQuantity ?? "" },
+          { key: "publish", label: t("mer.catalog.filterPublish"), value: (product: ProductRecord) => product.publishStatus ?? "" },
+          { key: "status", label: t("mer.catalog.status"), value: (product: ProductRecord) => product.status },
+          { key: "slug", label: "Slug", value: (product: ProductRecord) => product.slug ?? "" },
+        ]}
+        fetchRows={async () => {
+          const all: ProductRecord[] = [];
+          for (let p = 1; p <= 50; p++) {
+            const chunk = await listProducts(
+              orgId!,
+              {
+                q: q.trim().replace(/\s+/g, " ") || undefined,
+                category: filters.category || undefined,
+                brand: filters.brand || undefined,
+                collection: filters.collection || undefined,
+                label: filters.label || undefined,
+                tag: filters.tag || undefined,
+                status:
+                  filters.status === "active" || filters.status === "closed"
+                    ? filters.status
+                    : undefined,
+                publishStatus: filters.publish || undefined,
+                stock: filters.stock || undefined,
+              },
+              p,
+              100
+            );
+            all.push(...chunk.items);
+            if (all.length >= chunk.total || chunk.items.length === 0)
+              break;
+          }
+          return all;
+        }}
+        onClose={() => setExportOpen(false)}
+      />
       {selected && (
         <Row>
           <Col xl={12}>

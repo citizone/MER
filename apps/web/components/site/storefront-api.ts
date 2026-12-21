@@ -17,6 +17,7 @@
  * of stale CMS rows with dead permalinks. Nothing is invented.
  */
 import { merPlatformApiBase, merPlatformSiteKey } from "./mer-platform";
+import { idempotencyKeyFor } from "./idempotency";
 import {
 	isSeedSlug,
 	isSeedTitle,
@@ -630,6 +631,7 @@ export async function postClassifiedListing(
 			phone: input.phone,
 			locale: input.locale ?? "vi",
 			website: input.honeypot ?? "",
+			idempotencyKey: idempotencyKeyFor("listing", input),
 		},
 		fetchImpl,
 	);
@@ -779,10 +781,20 @@ export async function fetchSitemapSlugs(
 					entry && typeof entry === "object"
 						? (entry as Record<string, unknown>)
 						: {};
+				// Only a plausible epoch-ms timestamp survives: NaN or an
+				// out-of-range number would make Date#toISOString throw
+				// in sitemap.ts and 500 the whole sitemap, and a bogus
+				// lastmod (1970 / far future) poisons the recrawl signal.
+				const updatedAt =
+					typeof row.updatedAt === "number" &&
+					Number.isFinite(row.updatedAt) &&
+					row.updatedAt >= Date.UTC(2020, 0, 1) &&
+					row.updatedAt <= Date.now() + 86_400_000
+						? row.updatedAt
+						: undefined;
 				return {
 					slug: text(row.slug).toLowerCase(),
-					updatedAt:
-						typeof row.updatedAt === "number" ? row.updatedAt : undefined,
+					updatedAt,
 				};
 			})
 			.filter(
@@ -1008,6 +1020,7 @@ export async function placeFoodOrder(
 			locale: input.locale ?? "vi",
 			website: input.honeypot ?? "",
 			lines: input.lines,
+			idempotencyKey: idempotencyKeyFor("food-order", input),
 		},
 		fetchImpl,
 	);

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Badge,
+  Button,
   Card,
   CardBody,
   Col,
@@ -10,6 +11,9 @@ import {
   Row,
   Table,
 } from "reactstrap";
+import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
+import { ExportPage } from "@/components/mer/shared/ImportExportPage";
+import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
@@ -187,6 +191,10 @@ export function OrdersListScreen() {
   const [transactions, setTransactions] = useState<CommerceTransaction[]>([]);
   const [action, setAction] = useState<OrderAction>(null);
   const [returnTarget, setReturnTarget] = useState<ReturnRequest | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState<OrderStatus>("confirmed");
+  const [exportOpen, setExportOpen] = useState(false);
   const pageSize = 20;
 
   const reload = useCallback(async () => {
@@ -532,13 +540,30 @@ export function OrdersListScreen() {
         total={total}
         page={page}
         pageSize={pageSize}
-        onPageChange={setPage}
+        onPageChange={next => {
+          setPage(next);
+          setSelectedKeys([]);
+        }}
         searchValue={search}
         onSearchChange={value => {
           setSearch(value);
           setPage(1);
+          setSelectedKeys([]);
         }}
         searchPlaceholder={t("mer.commerce.searchPlaceholder")}
+        selectable
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
+        bulkBar={
+          <Button
+            size="sm"
+            color="soft-primary"
+            onClick={() => setBulkOpen(true)}
+          >
+            <i className="ri-stack-line align-bottom me-1"></i>
+            {t("mer.adminOps.bulkOpen")}
+          </Button>
+        }
         toolbar={
           <React.Fragment>
             <StatusFilter
@@ -568,6 +593,10 @@ export function OrdersListScreen() {
                 </option>
               ))}
             </Input>
+            <Button color="light" onClick={() => setExportOpen(true)}>
+              <i className="ri-download-2-line align-bottom me-1"></i>
+              {t("mer.adminOps.exportOpen")}
+            </Button>
             <ReloadButton onClick={() => void reload()} />
           </React.Fragment>
         }
@@ -794,10 +823,14 @@ export function OrdersListScreen() {
                     </CardBody>
                   </Card>
 
-                  {detail.returnRequests.length > 0 && (
-                    <Card className="mb-3">
+                  <Card className="mb-3">
                       <CardBody>
                         <h6 className="mb-3">{t("mer.commerce.orders.returns")}</h6>
+                        {detail.returnRequests.length === 0 && (
+                          <p className="text-muted fs-13 mb-0">
+                            {t("mer.adminOps.relatedEmpty")}
+                          </p>
+                        )}
                         {detail.returnRequests.map(request => (
                           <div
                             key={request.id}
@@ -835,14 +868,17 @@ export function OrdersListScreen() {
                         ))}
                       </CardBody>
                     </Card>
-                  )}
 
-                  {transactions.length > 0 && (
-                    <Card>
+                  <Card className="mb-3">
                       <CardBody>
                         <h6 className="mb-3">
                           {t("mer.commerce.txn.listTitle")}
                         </h6>
+                        {transactions.length === 0 && (
+                          <p className="text-muted fs-13 mb-0">
+                            {t("mer.adminOps.relatedEmpty")}
+                          </p>
+                        )}
                         <Table className="align-middle mb-0" responsive>
                           <tbody>
                             {transactions.map(txn => (
@@ -873,7 +909,6 @@ export function OrdersListScreen() {
                         </Table>
                       </CardBody>
                     </Card>
-                  )}
                 </Col>
                 <Col lg={5}>
                   <Card>
@@ -899,14 +934,108 @@ export function OrdersListScreen() {
                           )}
                         </div>
                       ))}
+                      {detail.timeline.length === 0 && (
+                        <p className="text-muted fs-13 mb-0">
+                          {t("mer.adminOps.relatedEmpty")}
+                        </p>
+                      )}
                     </CardBody>
                   </Card>
+                  <div className="mt-3">
+                    <EntityHistory orgId={orgId} objectId={detail.id} />
+                  </div>
                 </Col>
               </Row>
             </React.Fragment>
           )}
 
       </EntityPage>
+
+      <BulkActionPage
+        isOpen={bulkOpen}
+        title={`${t("mer.adminOps.bulkTitle")} — ${t("mer.commerce.orders.listTitle")}`}
+        permission={MANAGE}
+        items={rows
+          .filter(row => selectedKeys.includes(row.id))
+          .map(row => ({
+            id: row.id,
+            label: `${row.code} · ${row.customer.name}`,
+            hint: `${t(`mer.commerce.orderStatus.${row.status}`)} · ${fmtVnd(row.totals.grandTotalVnd)}`,
+          }))}
+        actions={[
+          {
+            key: "status",
+            label: t("mer.commerce.orders.changeStatus"),
+            icon: "ri-exchange-line",
+            extra: (
+              <Input
+                type="select"
+                value={bulkStatus}
+                aria-label={t("mer.commerce.orders.newStatus")}
+                onChange={event =>
+                  setBulkStatus(event.target.value as OrderStatus)
+                }
+              >
+                {ORDER_STATUSES.filter(
+                  status => status !== "cancelled"
+                ).map(status => (
+                  <option key={status} value={status}>
+                    {t(`mer.commerce.orderStatus.${status}`)}
+                  </option>
+                ))}
+              </Input>
+            ),
+            run: async item => {
+              const order = rows.find(row => row.id === item.id);
+              if (
+                !order ||
+                !ORDER_TRANSITIONS[order.status].includes(bulkStatus)
+              )
+                throw new Error(t("mer.adminOps.bulkItemFailed"));
+              await updateOrderStatus(orgId, item.id, bulkStatus, "");
+            },
+          },
+        ]}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          setSelectedKeys([]);
+          void reload();
+        }}
+      />
+
+      <ExportPage
+        isOpen={exportOpen}
+        title={`${t("mer.adminOps.exportTitle")} — ${t("mer.commerce.orders.listTitle")}`}
+        filename="mer-orders.csv"
+        columns={[
+          { key: "code", label: t("mer.commerce.code"), value: (o: CommerceOrder) => o.code },
+          { key: "customer", label: t("mer.commerce.customer"), value: (o: CommerceOrder) => o.customer.name },
+          { key: "phone", label: t("mer.commerce.customer"), value: (o: CommerceOrder) => o.customer.phone },
+          { key: "status", label: t("mer.commerce.status"), value: (o: CommerceOrder) => t(`mer.commerce.orderStatus.${o.status}`) },
+          { key: "paymentStatus", label: t("mer.commerce.paymentStatus"), value: (o: CommerceOrder) => t(`mer.commerce.paymentStatus.${o.paymentStatus}`) },
+          { key: "paymentMethod", label: t("mer.commerce.paymentMethod"), value: (o: CommerceOrder) => o.paymentMethod },
+          { key: "total", label: t("mer.commerce.grandTotal"), value: (o: CommerceOrder) => o.totals.grandTotalVnd },
+          { key: "paid", label: t("mer.commerce.orders.paidAmount"), value: (o: CommerceOrder) => o.paidAmountVnd },
+          { key: "createdAt", label: t("mer.commerce.createdAt"), value: (o: CommerceOrder) => fmtTime(o.createdAt) },
+        ]}
+        fetchRows={async () => {
+          const all: CommerceOrder[] = [];
+          for (let p = 1; p <= 50; p++) {
+            const chunk = await listOrders(orgId, {
+              page: p,
+              pageSize: 100,
+              search,
+              status,
+              paymentStatus,
+            });
+            all.push(...chunk.items);
+            if (all.length >= chunk.total || chunk.items.length === 0)
+              break;
+          }
+          return all;
+        }}
+        onClose={() => setExportOpen(false)}
+      />
 
       <CrudFormModal
         isOpen={action !== null}

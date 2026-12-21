@@ -210,9 +210,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 	});
 	await rejectsCode(
 		() =>
-			checkout.placeOrder(TENANT_A, forged.id, {
-				idempotencyKey: "forged-discount",
-			}),
+			checkout.placeOrder(
+			TENANT_A,
+			forged.id,
+			{ idempotencyKey: "forged-discount" },
+			{ accessToken: forged.accessToken },
+		),
 		"DISCOUNT_REQUIRES_COUPON",
 	);
 	// Shipping fee below the configured quote.
@@ -222,9 +225,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 	});
 	await rejectsCode(
 		() =>
-			checkout.placeOrder(TENANT_A, cheapShip.id, {
-				idempotencyKey: "cheap-ship",
-			}),
+			checkout.placeOrder(
+			TENANT_A,
+			cheapShip.id,
+			{ idempotencyKey: "cheap-ship" },
+			{ accessToken: cheapShip.accessToken },
+		),
 		"SHIPPING_FEE_MISMATCH",
 	);
 	// Tax claimed without a tax class while classes are configured.
@@ -234,9 +240,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 	});
 	await rejectsCode(
 		() =>
-			checkout.placeOrder(TENANT_A, forgedTax.id, {
-				idempotencyKey: "forged-tax",
-			}),
+			checkout.placeOrder(
+			TENANT_A,
+			forgedTax.id,
+			{ idempotencyKey: "forged-tax" },
+			{ accessToken: forgedTax.accessToken },
+		),
 		"TAX_CLASS_REQUIRED",
 	);
 
@@ -248,9 +257,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 		taxClassId: taxClass.id,
 		taxVnd: 1, // client claim, must be ignored
 	} as never);
-	const placed = await checkout.placeOrder(TENANT_A, session.id, {
-		idempotencyKey: "honest-1",
-	});
+	const placed = await checkout.placeOrder(
+			TENANT_A,
+			session.id,
+			{ idempotencyKey: "honest-1" },
+			{ accessToken: session.accessToken },
+		);
 	// subtotal 2,000,000 - 200,000 + ship 30,000 + tax 10% of 1,800,000
 	assert.equal(placed.order.totals.discountVnd, 200_000);
 	assert.equal(placed.order.totals.taxVnd, 180_000);
@@ -263,9 +275,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 			placed.order.totals.taxVnd,
 	);
 	// Replay does not consume the single usage slot again.
-	const replay = await checkout.placeOrder(TENANT_A, session.id, {
-		idempotencyKey: "honest-1",
-	});
+	const replay = await checkout.placeOrder(
+			TENANT_A,
+			session.id,
+			{ idempotencyKey: "honest-1" },
+			{ accessToken: session.accessToken },
+		);
 	assert.equal(replay.replayed, true);
 	assert.equal(
 		promotions.getCoupon(TENANT_A, promotions.listCoupons(TENANT_A)[0]!.id)
@@ -279,9 +294,12 @@ test("checkout: unbacked discount, forged shipping fee and forged tax are reject
 	});
 	await rejectsCode(
 		() =>
-			checkout.placeOrder(TENANT_A, second.id, {
-				idempotencyKey: "honest-2",
-			}),
+			checkout.placeOrder(
+			TENANT_A,
+			second.id,
+			{ idempotencyKey: "honest-2" },
+			{ accessToken: second.accessToken },
+		),
 		"COUPON_USAGE_LIMIT",
 	);
 	assert.equal(orders.listOrders(TENANT_A).total, 1);

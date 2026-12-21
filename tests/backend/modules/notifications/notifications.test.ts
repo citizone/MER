@@ -54,12 +54,12 @@ test("route matrix: every notifications route (systematic)", async () => {
 		staff,
 		otherTenantOwner: otherTenant,
 	});
-	assert.equal(routes.length, 11);
+	assert.equal(routes.length, 12);
 });
 
-test("route matrix: 11 routes, unauth 401, cross-tenant 403, owner/admin/staff scoping", async () => {
+test("route matrix: 12 routes, unauth 401, cross-tenant 403, owner/admin/staff scoping", async () => {
 	const routes = routesForModule("notifications");
-	assert.equal(routes.length, 11);
+	assert.equal(routes.length, 12);
 	for (const route of routes) {
 		const path = `/${route.path
 			.replace(":orgId", owner.tenantId)

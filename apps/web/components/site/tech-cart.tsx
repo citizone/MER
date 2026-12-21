@@ -779,7 +779,7 @@ function EmptyCart({ title, lead }: { title: Localized; lead: Localized }) {
 		<div className={cart.empty}>
 			<span className={cart.emptyMedia} aria-hidden="true">
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img src={FALLBACK_COVER} alt="" />
+				<img src={FALLBACK_COVER} alt="" width={800} height={450} loading="lazy" decoding="async" />
 			</span>
 			<div className={cart.emptyBody}>
 				<h2>{pick(title)}</h2>
@@ -1033,7 +1033,7 @@ export function TechCartView() {
 													<img
 														src={lineCover(line)}
 														alt={line.title}
-														loading="lazy"
+														width={400} height={300} loading="lazy" decoding="async"
 													/>
 												</Link>
 												<div className={cart.lineBody}>
@@ -2092,7 +2092,7 @@ export function TechCheckoutView() {
 												<img
 													src={lineCover(line)}
 													alt=""
-													loading="lazy"
+													width={96} height={96} loading="lazy" decoding="async"
 												/>
 												<em>{line.qty}</em>
 											</span>

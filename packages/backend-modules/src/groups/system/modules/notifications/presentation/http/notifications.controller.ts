@@ -3,6 +3,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Header,
 	Headers,
 	Inject,
 	Param,
@@ -50,6 +51,26 @@ export class NotificationsController {
 				query ?? {},
 			),
 		};
+	}
+
+	// CONT-BE-2112: own-notifications export (before :id routes).
+	@Get("export.csv")
+	@SetMetadata(NOTIFICATIONS_PERMISSION, "notifications.read")
+	@Header("Content-Type", "text/csv; charset=utf-8")
+	@Header(
+		"Content-Disposition",
+		'attachment; filename="mer-notifications.csv"',
+	)
+	async exportCsv(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Query() query: ListNotificationsQuery,
+	) {
+		return this.notifications.exportCsv(
+			orgId,
+			requireSessionActor(actorHeader),
+			query ?? {},
+		);
 	}
 
 	@Get("summary")

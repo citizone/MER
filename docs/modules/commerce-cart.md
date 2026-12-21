@@ -55,7 +55,7 @@ Giỏ hàng kiểu Botble cho khách vãng lai và khách hàng: thêm/sửa/xó
 ## Vị trí code & test
 
 - Backend: `packages/backend-modules/src/groups/ecommerce/modules/commerce-cart/`
-- Admin: menu `/modules/commerce-cart/dashboard` (khai báo trong `frontend/src/config/module-menus.ts`)
+- Admin: menu `/modules/commerce-cart/carts` (khai báo trong `frontend/src/config/module-menus.ts`)
 - Test: `tests/backend/modules/commerce-cart/`, `tests/frontend-api/modules/commerce-cart/`
 
 [← Mục lục tài liệu](../index.md)

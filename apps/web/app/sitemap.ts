@@ -87,6 +87,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		{ path: "/bang-gia", priority: 0.9, changeFrequency: "monthly" },
 		{ path: "/gia-tri", priority: 0.8, changeFrequency: "monthly" },
 		{ path: "/demo-admin", priority: 0.8, changeFrequency: "monthly" },
+		{ path: "/cau-hinh-giai-phap", priority: 0.85, changeFrequency: "monthly" },
 		{ path: "/uoc-tinh-chi-phi", priority: 0.8, changeFrequency: "monthly" },
 		{ path: "/dat-lich-tu-van", priority: 0.8, changeFrequency: "monthly" },
 		{ path: "/lien-he", priority: 0.8, changeFrequency: "monthly" },

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import {
 	ApiError,
 	assertNonEmptyString,
@@ -7,6 +7,7 @@ import {
 	matchesSearch,
 	normalizeSearchText,
 	createStructuredLogger,
+	toCsv,
 } from "@mer/backend-platform"
 import type { PaginatedResult } from "@mer/backend-platform"
 import {
@@ -4909,11 +4910,52 @@ export class ManageProducts {
 			orderCode?: string
 			/** Public submissions always enter moderation as pending. */
 			forcePending?: boolean
+			/** CONT-BE-2112: replay-safe public review submission. */
+			idempotencyKey?: string
 		} = {},
 	): Promise<ProductReview> {
 		await this.requireProduct(tenantId, productId)
 		const tenant = this.tenantKey(tenantId)
 		const cleaned = assertProductReview(input ?? {})
+		// CONT-BE-2112 idempotency: same key + same review returns the
+		// original pending row (double-submit safe); same key with a
+		// different review is a 409. Only hashes are stored.
+		const keyHash = options.idempotencyKey
+			? createHash("sha256")
+					.update(`${tenant}|review:${productId}|${options.idempotencyKey}`)
+					.digest("hex")
+			: undefined
+		const fingerprint = keyHash
+			? createHash("sha256")
+					.update(
+						JSON.stringify({
+							authorName: cleaned.authorName,
+							authorEmail: cleaned.authorEmail ?? "",
+							rating: cleaned.rating,
+							title: cleaned.title ?? "",
+							content: cleaned.content,
+							orderId: options.orderId ?? "",
+						}),
+					)
+					.digest("hex")
+			: undefined
+		if (keyHash) {
+			const replay = [...this.productReviews.values()].find(
+				(review) =>
+					review.tenantId === tenant &&
+					review.idempotencyKeyHash === keyHash,
+			)
+			if (replay) {
+				if (replay.idempotencyFingerprint !== fingerprint)
+					throw new ApiError(
+						"IDEMPOTENCY_KEY_REUSED",
+						"idempotencyKey was already used with a different payload",
+						409,
+						{ productId },
+					)
+				return replay
+			}
+		}
 		if (options.orderId) {
 			const duplicate = [...this.productReviews.values()].some(
 				(review) =>
@@ -4939,6 +4981,9 @@ export class ManageProducts {
 			...cleaned,
 			status: options.forcePending ? "pending" : cleaned.status,
 			verifiedPurchase: options.verifiedPurchase === true || undefined,
+			...(keyHash
+				? { idempotencyKeyHash: keyHash, idempotencyFingerprint: fingerprint }
+				: {}),
 			orderId: options.orderId,
 			orderCode: options.orderCode,
 			createdAt: now,
@@ -4947,6 +4992,206 @@ export class ManageProducts {
 		this.productReviews.set(`${tenant}:${review.id}`, review)
 		this.resyncProjectionForReview(tenantId, productId)
 		return review
+	}
+
+	/**
+	 * CONT-BE-2112 catalog export: spreadsheet-safe CSV of the admin
+	 * list (same filters as listAdmin), capped at 5,000 rows so one
+	 * request can never stream the whole tenant unbounded. Cost price
+	 * is deliberately not a column.
+	 */
+	async exportProductsCsv(
+		tenantId: string,
+		filter: ProductListFilter & { stock?: string } = {},
+	): Promise<string> {
+		const rows: unknown[][] = []
+		let pageNo = 1
+		for (;;) {
+			const result = await this.listAdmin(tenantId, filter, {
+				page: pageNo,
+				pageSize: 200,
+			})
+			for (const row of result.items) {
+				rows.push([
+					row.sku,
+					row.name,
+					row.slug ?? "",
+					row.status,
+					row.publishStatus,
+					row.categorySlug ?? "",
+					row.brandSlug ?? "",
+					row.variantCount,
+					row.priceMinVnd ?? "",
+					row.priceMaxVnd ?? "",
+					row.availableQuantity ?? "",
+					row.stockStatus,
+					row.barcode ?? "",
+					row.condition ?? "new",
+					row.warrantyMonths ?? "",
+				])
+				if (rows.length >= 5_000) break
+			}
+			if (rows.length >= 5_000 || result.items.length === 0 || pageNo >= result.totalPages)
+				break
+			pageNo += 1
+		}
+		return toCsv(
+			[
+				"sku", "name", "slug", "status", "publishStatus", "category",
+				"brand", "variantCount", "priceMinVnd", "priceMaxVnd",
+				"availableQuantity", "stockStatus", "barcode", "condition",
+				"warrantyMonths",
+			],
+			rows,
+		)
+	}
+
+	/**
+	 * CONT-BE-2112 catalog import (JSON rows; the admin UI parses the
+	 * spreadsheet client-side). Safety contract:
+	 *  - every row is validated first and ALL row errors are reported
+	 *    together; if any row is invalid nothing is created;
+	 *  - SKU is required and is the idempotency anchor: a row whose
+	 *    SKU already exists in the tenant is skipped, so re-running
+	 *    the same import never duplicates products;
+	 *  - imported products are always drafts (never auto-published,
+	 *    never seed/demo) — an admin reviews then publishes;
+	 *  - priceVnd, when present, creates the default variant
+	 *    (`<sku>-1`); no price means no variant, honestly unpriced.
+	 * dryRun validates and reports would-create/skipped only.
+	 */
+	async importProducts(
+		tenantId: string,
+		input: unknown,
+	): Promise<{
+		dryRun: boolean
+		created: { sku: string; id: string; slug?: string }[]
+		skipped: { sku: string; reason: string }[]
+		wouldCreate: string[]
+	}> {
+		const body =
+			input && typeof input === "object" && !Array.isArray(input)
+				? (input as Record<string, unknown>)
+				: {}
+		const dryRun = body.dryRun === true
+		const rawRows = body.rows
+		const errors: { field: string; code: string; message: string }[] = []
+		if (!Array.isArray(rawRows) || rawRows.length === 0)
+			errors.push({ field: "rows", code: "REQUIRED", message: "rows must contain at least one product" })
+		else if (rawRows.length > 200)
+			errors.push({ field: "rows", code: "TOO_MANY", message: "rows accepts at most 200 products per import" })
+		const allowed = new Set([
+			"sku", "name", "slug", "category", "brand", "priceVnd",
+			"compareAtPriceVnd", "barcode", "condition", "warrantyMonths",
+			"description", "featuredImage",
+		])
+		interface ImportRow {
+			sku: string; name: string; slug?: string; category?: string
+			brand?: string; priceVnd?: number; compareAtPriceVnd?: number
+			barcode?: string; condition?: string; warrantyMonths?: number
+			description?: string; featuredImage?: string
+		}
+		const rows: ImportRow[] = []
+		const seenSku = new Set<string>()
+		const text = (value: unknown) =>
+			typeof value === "string" ? value.trim() : ""
+		if (Array.isArray(rawRows)) {
+			rawRows.slice(0, 200).forEach((raw, index) => {
+				const at = `rows[${index}]`
+				if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+					errors.push({ field: at, code: "INVALID_TYPE", message: `${at} must be an object` })
+					return
+				}
+				const row = raw as Record<string, unknown>
+				for (const key of Object.keys(row))
+					if (!allowed.has(key))
+						errors.push({ field: `${at}.${key}`, code: "UNKNOWN_FIELD", message: `${at}.${key} is not an import field` })
+				const sku = text(row.sku).toUpperCase()
+				if (!sku || sku.length > 64 || !/^[A-Z0-9][A-Z0-9._-]*$/.test(sku))
+					errors.push({ field: `${at}.sku`, code: "INVALID_SKU", message: `${at}.sku is required (max 64 chars, A-Z 0-9 . _ -)` })
+				else if (seenSku.has(sku))
+					errors.push({ field: `${at}.sku`, code: "DUPLICATE_SKU", message: `${at}.sku duplicates an earlier row` })
+				else seenSku.add(sku)
+				const name = text(row.name)
+				if (name.length < 2 || name.length > 255)
+					errors.push({ field: `${at}.name`, code: "REQUIRED", message: `${at}.name must be 2-255 characters` })
+				const money = (field: string, value: unknown) => {
+					if (value === undefined || value === null || value === "") return undefined
+					const amount = typeof value === "string" ? Number(value) : value
+					if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > 1_000_000_000_000) {
+						errors.push({ field: `${at}.${field}`, code: "INVALID_MONEY", message: `${at}.${field} must be a positive integer (VND)` })
+						return undefined
+					}
+					return amount
+				}
+				const priceVnd = money("priceVnd", row.priceVnd)
+				const compareAtPriceVnd = money("compareAtPriceVnd", row.compareAtPriceVnd)
+				if (priceVnd !== undefined && compareAtPriceVnd !== undefined && compareAtPriceVnd < priceVnd)
+					errors.push({ field: `${at}.compareAtPriceVnd`, code: "INVALID_MONEY", message: `${at}.compareAtPriceVnd must be >= priceVnd` })
+				const condition = text(row.condition) || undefined
+				if (condition && !(PRODUCT_CONDITIONS as readonly string[]).includes(condition))
+					errors.push({ field: `${at}.condition`, code: "INVALID_ENUM", message: `${at}.condition must be one of: ${PRODUCT_CONDITIONS.join(", ")}` })
+				const warranty = row.warrantyMonths
+				if (warranty !== undefined && warranty !== null && warranty !== "" &&
+					(typeof warranty !== "number" || !Number.isInteger(warranty) || warranty < 0 || warranty > 600))
+					errors.push({ field: `${at}.warrantyMonths`, code: "INVALID", message: `${at}.warrantyMonths must be an integer 0-600` })
+				const featuredImage = text(row.featuredImage) || undefined
+				if (featuredImage && !/^https:\/\//.test(featuredImage) && !featuredImage.startsWith("/"))
+					errors.push({ field: `${at}.featuredImage`, code: "INVALID_URL", message: `${at}.featuredImage must be an https URL or site path` })
+				rows.push({
+					sku, name,
+					slug: text(row.slug) || undefined,
+					category: text(row.category) || undefined,
+					brand: text(row.brand) || undefined,
+					priceVnd, compareAtPriceVnd,
+					barcode: text(row.barcode) || undefined,
+					condition,
+					warrantyMonths: typeof warranty === "number" ? warranty : undefined,
+					description: text(row.description).slice(0, 5_000) || undefined,
+					featuredImage,
+				})
+			})
+		}
+		if (errors.length > 0)
+			throw new ApiError("VALIDATION_FAILED", "catalog import validation failed", 400, { fields: errors })
+		const created: { sku: string; id: string; slug?: string }[] = []
+		const skipped: { sku: string; reason: string }[] = []
+		const wouldCreate: string[] = []
+		for (const row of rows) {
+			const existing = await this.products.findBySku(tenantId, normalizeSku(row.sku))
+			if (existing) {
+				skipped.push({ sku: row.sku, reason: "sku-exists" })
+				continue
+			}
+			if (dryRun) {
+				wouldCreate.push(row.sku)
+				continue
+			}
+			const product = await this.create(tenantId, {
+				sku: row.sku,
+				name: row.name,
+				slug: row.slug,
+				categoryId: row.category,
+				brandName: row.brand,
+				barcode: row.barcode,
+				condition: row.condition as never,
+				warrantyMonths: row.warrantyMonths,
+				storefront: {
+					publishStatus: "draft",
+					description: row.description,
+					featuredImage: row.featuredImage,
+				},
+			})
+			if (row.priceVnd !== undefined) {
+				await this.createVariant(tenantId, product.id, {
+					sku: `${row.sku}-1`,
+					price: row.priceVnd,
+					compareAtPrice: row.compareAtPriceVnd,
+				})
+			}
+			created.push({ sku: row.sku, id: product.id, slug: product.slug })
+		}
+		return { dryRun, created, skipped, wouldCreate }
 	}
 
 	/**

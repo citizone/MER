@@ -465,6 +465,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog.product.manage",
             "CATALOG-FIX-2012",
         ),
+        route("GET", "/orgs/:orgId/products/export.csv", "catalog.product.read", "CONT-BE-2112"),
+        route("POST", "/orgs/:orgId/products/import", "catalog.product.manage", "CONT-BE-2112"),
         route("GET", "/orgs/:orgId/products/options", "catalog.product.read", "STOREFRONT-01"),
         route("POST", "/orgs/:orgId/products/options", "catalog.product.manage", "STOREFRONT-01"),
         route("PATCH", "/orgs/:orgId/products/options/:optionId", "catalog.product.manage", "STOREFRONT-01"),
@@ -583,6 +585,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/audit-logs/trace-package", "audit-activity.read", "UP26"),
         route("POST", "/orgs/:orgId/audit-logs/anomalies/scan", "audit-activity.manage", "UP26"),
         route("GET", "/orgs/:orgId/audit-logs/anomalies", "audit-activity.read", "UP26"),
+        route("GET", "/orgs/:orgId/audit-logs/export.csv", "audit-activity.read", "CONT-BE-2112"),
     ],
     "user-accounts": [
         route(
@@ -5003,6 +5006,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/notifications/:id", "notifications.read", "NOTIF"),
         route("PATCH", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
         route("DELETE", "/orgs/:orgId/notifications/:id", "notifications.manage", "NOTIF"),
+        route("GET", "/orgs/:orgId/notifications/export.csv", "notifications.read", "CONT-BE-2112"),
     ],
     "commerce-cart": [
         route("POST", "/orgs/:orgId/commerce-cart/carts", "public", "commerce"),
@@ -5013,7 +5017,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/clear", "public", "commerce"),
         route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/coupon", "public", "commerce"),
         route("DELETE", "/orgs/:orgId/commerce-cart/carts/:cartId/coupon", "public", "commerce"),
-        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/merge", "public", "commerce"),
+        route("POST", "/orgs/:orgId/commerce-cart/carts/:cartId/merge", "commerce-cart.manage", "commerce"),
         route("POST", "/orgs/:orgId/commerce-cart/carts/recover", "public", "commerce"),
         route("GET", "/orgs/:orgId/commerce-cart/admin/carts", "commerce-cart.read", "commerce"),
         route("GET", "/orgs/:orgId/commerce-cart/admin/carts/:cartId", "commerce-cart.read", "commerce"),
@@ -5089,6 +5093,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/public/mer-platform/:siteKey/submissions", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/media/:mediaId", "public", "PLAT"),
         route("GET", "/public/mer-platform/:siteKey/seo", "public", "PLAT"),
+        route("GET", "/public/mer-platform/:siteKey/composer/options", "public", "CONT-3MANG-2112"),
+        route("POST", "/public/mer-platform/:siteKey/composer/compose", "public", "CONT-3MANG-2112"),
         route("GET", "/public/mer-platform/:siteKey/catalog/products", "public", "P0-3MANG"),
         route("GET", "/public/mer-platform/:siteKey/catalog/products/:slug", "public", "P0-3MANG"),
         route("GET", "/public/mer-platform/:siteKey/catalog/taxonomy", "public", "CATALOG-FIX-2012"),

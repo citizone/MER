@@ -3,6 +3,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Header,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -242,6 +243,41 @@ export class ProductsController {
 	 * Runs automatically on API start for the owner/demo orgs; this
 	 * endpoint lets an admin repair/verify any org on demand.
 	 */
+	// CONT-BE-2112: catalog export/import (literal routes, before
+	// :productId). Import creates drafts only and is SKU-idempotent;
+	// see ManageProducts.importProducts for the safety contract.
+	@Get("export.csv")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.read")
+	@Header("Content-Type", "text/csv; charset=utf-8")
+	@Header(
+		"Content-Disposition",
+		'attachment; filename="mer-catalog-products.csv"',
+	)
+	async exportCsv(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query() query: ProductListQuery,
+	) {
+		const refs = (value?: string) =>
+			value
+				? value.split(",").map((entry) => entry.trim()).filter(Boolean)
+				: undefined
+		return this.products.exportProductsCsv(orgId, {
+			search: query.q,
+			status: parseStatus(query.status),
+			categoryRefs: refs(query.category),
+			brandRefs: refs(query.brand),
+		})
+	}
+
+	@Post("import")
+	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
+	async importProducts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: unknown,
+	) {
+		return { data: await this.products.importProducts(orgId, body ?? {}) }
+	}
+
 	@Post("bootstrap")
 	@SetMetadata(PRODUCT_LIST_PERMISSION, "catalog.product.manage")
 	async bootstrap(@Param("orgId", new ParseUUIDPipe()) orgId: string) {

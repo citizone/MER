@@ -147,6 +147,7 @@ function CategoryGrid({
 									width={800}
 									height={450}
 									loading="lazy"
+									decoding="async"
 								/>
 							</span>
 							<span className={pillar.categoryBody}>
@@ -188,6 +189,7 @@ function EmptyState({
 					width={1200}
 					height={514}
 					loading="lazy"
+					decoding="async"
 				/>
 			</span>
 			<div className={pillar.emptyBody}>
@@ -244,6 +246,7 @@ function ItemCard({
 						width={800}
 						height={600}
 						loading="lazy"
+						decoding="async"
 					/>
 					{badges ? (
 						<span className={pillar.badgeRow}>{badges}</span>
@@ -711,7 +714,11 @@ function useCategoryFilter(
 		valid(initialCategory),
 	);
 	useEffect(() => {
-		setCategoryState(valid(initialCategory));
+		const fromQuery =
+			initialCategory ??
+			new URLSearchParams(window.location.search).get("danh-muc") ??
+			undefined;
+		setCategoryState(valid(fromQuery));
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [initialCategory]);
 	const setCategory = (slug: string) => {
@@ -1232,6 +1239,7 @@ function TechArticles() {
 											width={800}
 											height={500}
 											loading="lazy"
+											decoding="async"
 										/>
 									</span>
 									<span className={pillar.cardBody}>
@@ -1627,6 +1635,8 @@ export function TechView({
 									alt=""
 									width={1600}
 									height={900}
+									fetchPriority="high"
+									decoding="async"
 								/>
 							</figure>
 						</div>
@@ -1800,6 +1810,7 @@ export function TechView({
 													width={800}
 													height={450}
 													loading="lazy"
+													decoding="async"
 												/>
 											</span>
 											<strong>{pick(item.label)}</strong>
@@ -2579,6 +2590,7 @@ export function MarketView({
 								width={900}
 								height={506}
 								loading="lazy"
+								decoding="async"
 							/>
 						</Link>
 						<div className={pillar.splitBody}>
@@ -2626,6 +2638,7 @@ export function MarketView({
 								width={900}
 								height={506}
 								loading="lazy"
+								decoding="async"
 							/>
 						</Link>
 						<div className={pillar.splitBody}>
@@ -4126,6 +4139,8 @@ export function TechDetailView({
 									alt={product.title}
 									width={1200}
 									height={900}
+									fetchPriority="high"
+									decoding="async"
 								/>
 								<span className={pillar.badgeRow}>
 									{discount ? (
@@ -4819,6 +4834,8 @@ export function FoodDetailView({
 								alt={item.title}
 								width={1000}
 								height={750}
+								fetchPriority="high"
+								decoding="async"
 							/>
 						</figure>
 						<DetailBody body={item.body} summary={item.summary} />
@@ -5048,6 +5065,8 @@ export function ListingDetailView({
 								alt={listing.title}
 								width={1000}
 								height={750}
+								fetchPriority="high"
+								decoding="async"
 							/>
 						</figure>
 						<DetailBody
@@ -5176,76 +5195,5 @@ export function ListingDetailView({
 				</Section>
 			) : null}
 		</>
-	);
-}
-
-/* ------------------------------------------------------------------ */
-/* Home: the three pillars                                             */
-/* ------------------------------------------------------------------ */
-
-export function HomePillarsSection() {
-	const { pick } = useLanguage();
-	return (
-		<Section id="ba-mang-chinh" tint>
-			<SectionHead
-				kicker={pick({
-					vi: "Ba mảng chính của MER",
-					en: "MER's three core areas",
-				})}
-				title={pick({
-					vi: "MER tập trung vào 3 mảng thế mạnh",
-					en: "MER focuses on three strengths",
-				})}
-				lead={pick({
-					vi: "Xây dựng hệ thống website cho doanh nghiệp, kinh doanh linh kiện và thiết bị công nghệ, và vận hành chợ online ăn vặt — rao vặt. Ba mảng dùng chung một hệ thống quản trị do chính MER xây dựng.",
-					en: "Building website systems for businesses, selling components and tech devices, and running an online food-and-classifieds market — all on one management system built by MER itself.",
-				})}
-			/>
-			<div className={pillar.splitGrid}>
-				{PILLARS.map((item) => (
-					<article key={item.id} className={pillar.splitCard}>
-						<Link
-							href={item.href}
-							className={pillar.splitMedia}
-							aria-label={pick(item.name)}
-						>
-							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img
-								src={item.image}
-								alt={pick(item.name)}
-								width={900}
-								height={506}
-								loading="lazy"
-							/>
-						</Link>
-						<div className={pillar.splitBody}>
-							<h3>
-								<Link href={item.href}>{pick(item.name)}</Link>
-							</h3>
-							<p>
-								<strong>{pick(item.tagline)}.</strong>{" "}
-								{pick(item.desc)}
-							</p>
-							<ul className={pillar.chipRow}>
-								{item.links.slice(0, 4).map((link) => (
-									<li key={link.href}>
-										<Link
-											className={pillar.chip}
-											href={link.href}
-										>
-											{pick(link.label)}
-										</Link>
-									</li>
-								))}
-							</ul>
-							<Link href={item.href} className={pillar.splitCta}>
-								{pick({ vi: "Khám phá", en: "Explore" })}{" "}
-								{pick(item.name)} →
-							</Link>
-						</div>
-					</article>
-				))}
-			</div>
-		</Section>
 	);
 }

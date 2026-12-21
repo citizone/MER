@@ -20,6 +20,8 @@ import { CustomerCrmModule } from "../../../sales/modules/customer-crm/customer-
 import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { ClassifiedsService } from "../classifieds/application/classifieds.service";
 import { ClassifiedsModule } from "../classifieds/classifieds.module";
+import { PackageEntitlementsService } from "../platform-core/application/package-entitlements.service";
+import { PlatformCoreModule } from "../platform-core/platform-core.module";
 import { InMemoryMerPlatformStore } from "./application/mer-platform-store";
 import { MerPlatformService } from "./application/mer-platform.service";
 import { MerPlatformController } from "./presentation/http/mer-platform.controller";
@@ -70,6 +72,7 @@ function deterministicDemoOrgId(slug: string): string {
 		CommerceReviewsModule,
 		CommerceShippingTaxModule,
 		NotificationsModule,
+		PlatformCoreModule,
 	],
 	controllers: [MerPlatformController, MerPlatformPublicController],
 	providers: [
@@ -95,6 +98,7 @@ function deterministicDemoOrgId(slug: string): string {
 				CommerceReviewsService,
 				CommerceShippingTaxService,
 				NotificationsService,
+				PackageEntitlementsService,
 			],
 			useFactory: (
 				store: InMemoryMerPlatformStore,
@@ -108,12 +112,14 @@ function deterministicDemoOrgId(slug: string): string {
 				lists: CommerceReviewsService,
 				shippingTax: CommerceShippingTaxService,
 				notifications: NotificationsService,
+				composer: PackageEntitlementsService,
 			) =>
 				new MerPlatformService(store, {
 					audit,
 					catalog,
 					classifieds,
 					crm,
+					composer,
 					orders,
 					techCommerce: {
 						cart,
