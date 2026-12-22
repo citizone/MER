@@ -157,6 +157,62 @@ container_state() {
     docker inspect --format '{{.State.Status}}{{if .State.Health}}/{{.State.Health.Status}}{{end}}' "mer-cms-$1" 2>/dev/null || printf ''
 }
 
+
+# DEPLOY-FIX-2212: compose.prod.yaml khai báo volume production là
+# external (ghim đúng tên thật) để hết cảnh báo "already exists but
+# was not created by Docker Compose" và down -v không đụng được.
+# External thiếu volume thì compose up fail-closed. Hàm này chỉ
+# inspect/create-khi-thiếu, KHÔNG bao giờ xoá: trên VPS hiện tại là
+# no-op. Riêng volume DB thiếu trên máy production cũ là dấu hiệu
+# sai máy/sai tên — bắt xác nhận thay vì tự tạo DB rỗng che mất.
+ensure_external_volumes() {
+    local vol
+    for vol in mer-cms_mer-nginx-signal mer-cms_mer-letsencrypt mer-cms_mer-certbot-www; do
+        if ! docker volume inspect "$vol" >/dev/null 2>&1; then
+            warn "Volume external $vol chưa tồn tại — tạo mới (rỗng)."
+            docker volume create "$vol" >/dev/null || die "Không tạo được volume $vol"
+        fi
+    done
+    if ! docker volume inspect mer-cms_mer-db >/dev/null 2>&1; then
+        warn "Volume DB mer-cms_mer-db KHÔNG tồn tại. Nếu đây là máy production cũ: DỪNG, kiểm tra lại máy/tên volume/restore trước."
+        confirm_typed "create-db-volume" "Chỉ tạo DB rỗng khi đây là cài đặt mới hoàn toàn." \
+            || die "Đã huỷ — không tự tạo volume DB rỗng."
+        docker volume create mer-cms_mer-db >/dev/null || die "Không tạo được mer-cms_mer-db"
+    fi
+}
+
+# DEPLOY-FIX-2212: khi up/health fail phải tự in chẩn đoán giới hạn
+# (ps, log đuôi, health/restart/OOM của api, top/stats, trạng thái
+# chờ của Postgres) thay vì một dòng "Up stack thất bại" mù như
+# 22/12. Không in env, không in query text (chỉ state/wait/duration).
+dump_diagnostics() {
+    sect "Chẩn đoán khi thất bại (giới hạn, không chứa bí mật)"
+    dc ps -a || true
+    local svc
+    for svc in api migrate worker web frontend nginx; do
+        info "── logs $svc (tail 80) ──"
+        dc logs --no-color --timestamps --tail=80 "$svc" 2>&1 || true
+    done
+    docker inspect --format 'api: RestartCount={{.RestartCount}} OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}} Health={{json .State.Health}}' mer-cms-api 2>/dev/null || true
+    docker inspect --format 'migrate: ExitCode={{.State.ExitCode}} Error={{.State.Error}}' mer-cms-migrate 2>/dev/null || true
+    docker top mer-cms-api 2>/dev/null || true
+    docker stats --no-stream mer-cms-api mer-cms-worker mer-cms-web mer-cms-frontend mer-cms-db 2>/dev/null || true
+    dc exec -T db psql -U "$PG_USER" -d "$PG_DB" -Atc \
+      "select pid, state, coalesce(wait_event_type,'-'), coalesce(wait_event,'-'), round(extract(epoch from now()-query_start))||'s', application_name from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() order by query_start" \
+      2>/dev/null || true
+}
+
+# Chạy một lệnh up; fail thì in chẩn đoán rồi mới die. Marker deploy
+# không được ghi ở đường fail nên lần update sau tự retry.
+up_or_die() {
+    local label="$1"; shift
+    "$@" || { dump_diagnostics; die "Up thất bại: $label (chẩn đoán ở trên; marker deploy KHÔNG được ghi, chạy lại update sẽ retry)"; }
+}
+
+health_or_die() {
+    cmd_health || { dump_diagnostics; die "$1"; }
+}
+
 # --------------------------------------------------------------------------
 # 4. Kiểm tra .env (dùng cho status + preflight) — chỉ tên khoá, không giá trị
 # --------------------------------------------------------------------------
@@ -293,6 +349,7 @@ services_for_changes() {
             apps/*|packages/*|database/*|seed-data/*)
                 echo api; echo worker ;;
             infra/nginx/*) echo nginx ;;
+            infra/certbot/*) echo certbot ;;
             infra/docs-site/*) echo docs ;;
             infra/postgres/*) echo db ;;
             compose.yaml|compose.prod.yaml|compose.db-access.yaml) echo __ALL__ ;;
@@ -312,8 +369,11 @@ wait_healthy() {
         for svc in api web frontend db; do
             state="$(container_state "$svc")"
             case "$state" in
-                running/healthy|running) : ;;
+                running/healthy) : ;;
                 "") : ;;  # chưa tạo container -> không chặn (vd frontend chưa bật)
+                *unhealthy*|restarting*|exited*|dead*)
+                    warn "Dịch vụ $svc đang ở trạng thái $state — dừng chờ healthy ngay."
+                    return 1 ;;
                 *) pending=1 ;;
             esac
         done
@@ -484,6 +544,7 @@ cmd_health() {
 # --------------------------------------------------------------------------
 preflight() {
     require_docker
+    ensure_external_volumes
     sect "Preflight"
     local avail_kb avail_gb
     avail_kb="$(df -Pk "$PROJECT_DIR" 2>/dev/null | awk 'NR==2 {print $4}')"
@@ -522,24 +583,24 @@ apply_services() {
             fi
         done
         info ">> Up: ${build_list[*]}"
-        dc up -d "${build_list[@]}" || die "Up thất bại: ${build_list[*]}"
+        up_or_die "${build_list[*]}" dc up -d "${build_list[@]}"
     fi
     if (( ${#plain_list[@]} > 0 )); then
         local normal=() p
         for p in "${plain_list[@]}"; do
             if [[ "$p" == "docs" ]]; then
                 info ">> Up: docs (profile docs)"
-                dc_docs up -d docs || die "Up docs thất bại."
+                up_or_die "docs" dc_docs up -d docs
             elif [[ "$p" == "pgadmin" ]]; then
                 info ">> Up: pgadmin (profile admin)"
-                dc_admin up -d pgadmin || die "Up pgadmin thất bại."
+                up_or_die "pgadmin" dc_admin up -d pgadmin
             else
                 normal+=("$p")
             fi
         done
         if (( ${#normal[@]} > 0 )); then
             info ">> Tạo lại (không build): ${normal[*]}"
-            dc up -d --force-recreate "${normal[@]}" || die "Tạo lại thất bại: ${normal[*]}"
+            up_or_die "tạo lại ${normal[*]}" dc up -d --force-recreate "${normal[@]}"
         fi
     fi
 }
@@ -553,9 +614,9 @@ cmd_deploy() {
     info ">> Chạy migrate (one-shot)..."
     dc run --rm migrate || die "Migrate thất bại — dừng deploy."
     info ">> Up toàn bộ stack..."
-    dc up -d || die "Up stack thất bại."
+    up_or_die "toàn bộ stack" dc up -d
     wait_healthy 240 || true
-    cmd_health || die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
     ok "DEPLOY HOÀN TẤT."
 }
@@ -570,7 +631,7 @@ cmd_update() {
         info ">> Cập nhật riêng dịch vụ: $target"
         apply_services "$target"
         wait_healthy 240 || true
-        cmd_health || die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+        health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
         # Cập nhật riêng 1 dịch vụ KHÔNG ghi marker deploy toàn hệ thống:
         # các dịch vụ còn lại có thể vẫn đang chạy bản code cũ hơn HEAD.
         info "Cập nhật riêng dịch vụ $target xong — không ghi marker deploy toàn hệ thống."
@@ -586,8 +647,12 @@ cmd_update() {
     head="$(git rev-parse HEAD)"
     deployed="$(deployed_revision)"
     if [[ "$deployed" == "$head" ]]; then
-        info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — bỏ qua build. Vẫn kiểm tra sức khoẻ:"
-        cmd_health || die "Kiểm tra sức khoẻ thất bại."
+        info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — bỏ qua build. Hội tụ trạng thái compose + kiểm tra sức khoẻ:"
+        # DEPLOY-FIX-2212: marker khớp mà container down/unhealthy thì
+        # update phải tự chữa (up hội tụ), không chỉ curl rồi die.
+        up_or_die "hội tụ toàn bộ stack" dc up -d
+        wait_healthy 240 || true
+        health_or_die "Kiểm tra sức khoẻ thất bại."
         ok "Đã ở bản mới nhất."
         return 0
     fi
@@ -607,10 +672,10 @@ cmd_update() {
             info ">> Compose thay đổi -> build + up toàn bộ stack."
             dc build || die "Build toàn cục thất bại."
             dc run --rm migrate || die "Migrate thất bại."
-            dc up -d || die "Up stack thất bại."
+            up_or_die "toàn bộ stack" dc up -d
         elif [[ -z "$svcs" ]]; then
             info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
-            dc up -d >/dev/null 2>&1 || true   # hội tụ trạng thái compose nếu có lệch
+            up_or_die "hội tụ toàn bộ stack" dc up -d
         else
             info ">> Dịch vụ bị ảnh hưởng bởi phần code chưa deploy: $(printf '%s' "$svcs" | paste -sd' ' -)"
             apply_services "$svcs"
@@ -626,10 +691,10 @@ cmd_update() {
         info ">> Chạy migrate (one-shot)..."
         dc run --rm migrate || die "Migrate thất bại."
         info ">> Up toàn bộ stack..."
-        dc up -d || die "Up stack thất bại."
+        up_or_die "toàn bộ stack" dc up -d
     fi
     wait_healthy 240 || true
-    cmd_health || die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm ở trên)."
+    health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
     ok "UPDATE HOÀN TẤT."
 }
@@ -698,7 +763,7 @@ cmd_bootstrap() {
     fi
     ok "BOOTSTRAP_* bắt buộc đã có mặt (không hiển thị giá trị)."
     info ">> Tạo lại api để bootstrap chạy..."
-    dc up -d --force-recreate api || die "Không tạo lại được api."
+    up_or_die "tạo lại api" dc up -d --force-recreate api
     info ">> Chờ dòng [bootstrap] trong log api (tối đa ~90s)..."
     local line="" i
     for i in $(seq 1 18); do
@@ -820,13 +885,14 @@ svc_up() {
 
 cmd_up() {
     require_docker
+    ensure_external_volumes
     local svc="${1:-}"
     if [[ -z "$svc" ]]; then
         info ">> Up toàn bộ stack (profile docs/pgadmin không tự bật)..."
-        dc up -d
+        up_or_die "toàn bộ stack" dc up -d
     else
         validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
-        svc_up "$svc"
+        up_or_die "$svc" svc_up "$svc"
     fi
 }
 
@@ -938,13 +1004,13 @@ cmd_rebuild_clean() {
                 break
             fi
         done
-        dc up -d "${build_list[@]}" || die "Up thất bại sau rebuild-clean."
+        up_or_die "sau rebuild-clean: ${build_list[*]}" dc up -d "${build_list[@]}"
     fi
     # Các dịch vụ không có build (nginx...) trong đích: chỉ tạo lại
     local plain=()
     while IFS= read -r s; do [[ -n "$s" ]] && ! is_buildable "$s" && plain+=("$s"); done <<< "$svcs"
     if (( ${#plain[@]} > 0 )); then
-        dc up -d --force-recreate "${plain[@]}" || die "Tạo lại thất bại: ${plain[*]}"
+        up_or_die "tạo lại ${plain[*]}" dc up -d --force-recreate "${plain[@]}"
     fi
     wait_healthy 240 || true
     ok "Rebuild-clean xong. Dữ liệu (volume + uploads) nguyên vẹn."

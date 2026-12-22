@@ -231,13 +231,28 @@ export class DemoAdminBootstrapService implements OnApplicationBootstrap {
 		// to the seeded demo products (same bootstrap as the owner org).
 		try {
 			const bootstrap = this.catalog.ensureCatalogBootstrap(tenant.id);
-			// Withdraw any public product-seo projection of demo/seed
-			// rows; the demo admin still sees the full catalogue.
-			const reconciled =
-				await this.catalog.reconcileSeoProjections(tenant.id);
 			this.logger.log(
-				`[demo] Catalog taxonomy bootstrap for demo org: ${bootstrap.created} created, ${bootstrap.existing} existing; SEO projections reconciled over ${reconciled.scanned} products.`,
+				`[demo] Catalog taxonomy bootstrap for demo org: ${bootstrap.created} created, ${bootstrap.existing} existing; SEO projection reconcile scheduled in background.`,
 			);
+			// DEPLOY-FIX-2212: reconcile scans every demo product over
+			// Postgres; Nest awaits onApplicationBootstrap before listen,
+			// so awaiting it here can keep the API unhealthy for minutes.
+			// It is idempotent repair work — background only, logged.
+			setImmediate(() => {
+				const startedAt = Date.now();
+				void this.catalog
+					.reconcileSeoProjections(tenant.id)
+					.then((reconciled) => {
+						this.logger.log(
+							`[demo] SEO projections reconciled over ${reconciled.scanned} products in ${Date.now() - startedAt}ms.`,
+						);
+					})
+					.catch((error) => {
+						this.logger.warn(
+							`[demo] SEO projection reconcile failed: ${error instanceof Error ? error.message : String(error)}`,
+						);
+					});
+			});
 		} catch (error) {
 			this.logger.warn(
 				`[demo] Catalog taxonomy bootstrap failed: ${error instanceof Error ? error.message : String(error)}`,

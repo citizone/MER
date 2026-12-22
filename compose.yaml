@@ -97,6 +97,9 @@ services:
     <<: *app
     container_name: mer-cms-migrate
     command: [pnpm, migrate]
+    # One-shot: the runtime-api image HEALTHCHECK fetches :3001, which
+    # migrate never serves. Disable it so health state stays truthful.
+    healthcheck: { disable: true }
     depends_on:
       db: { condition: service_healthy }
 
@@ -116,7 +119,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 60s
 
   worker:
     <<: *app

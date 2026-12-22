@@ -106,8 +106,40 @@ async function bootstrap() {
 	// Verify/repair the public website claim against durable state:
 	// site key "mercms" must belong to the super admin organisation
 	// or form submissions land in an inbox nobody opens. Idempotent;
-	// also runs from the Nest bootstrap hook.
-	await app.get(MerPlatformBootstrapService).ensurePublicSite();
+	// also runs from the Nest bootstrap hook. DEPLOY-FIX-2212: never
+	// let bootstrap repair work hold the listen socket hostage — on
+	// 22/12 the container stayed unhealthy for minutes after the
+	// "verified" log. Bound the wait, log loudly, keep listening;
+	// the repair continues in the background (catalog work is
+	// already background-only inside the bootstrap service).
+	const bootstrapStartedAt = Date.now();
+	const bootstrapTimeoutMs = Number(
+		process.env.MER_BOOTSTRAP_TIMEOUT_MS ?? 30_000,
+	);
+	let bootstrapTimer: NodeJS.Timeout | undefined;
+	const bootstrapDone = app
+		.get(MerPlatformBootstrapService)
+		.ensurePublicSite()
+		.catch((error) => {
+			console.error("mer-platform bootstrap failed:", error);
+		});
+	const bootstrapTimedOut = await Promise.race([
+		bootstrapDone.then(() => false),
+		new Promise<boolean>((resolve) => {
+			bootstrapTimer = setTimeout(() => resolve(true), bootstrapTimeoutMs);
+			bootstrapTimer.unref?.();
+		}),
+	]);
+	if (bootstrapTimer) clearTimeout(bootstrapTimer);
+	if (bootstrapTimedOut) {
+		console.error(
+			`mer-platform bootstrap still running after ${bootstrapTimeoutMs}ms; continuing to listen, repair continues in background`,
+		);
+	} else {
+		console.log(
+			`mer-platform bootstrap done in ${Date.now() - bootstrapStartedAt}ms`,
+		);
+	}
 	for (const signal of ["SIGTERM", "SIGINT"] as const) {
 		process.once(signal, () => {
 			void stopStorePersistence().catch((error) => {
@@ -115,6 +147,11 @@ async function bootstrap() {
 			});
 		});
 	}
-	await app.listen(Number(process.env.PORT ?? 3001), "0.0.0.0");
+	const port = Number(process.env.PORT ?? 3001);
+	await app.listen(port, "0.0.0.0");
+	console.log(`api listening on 0.0.0.0:${port} (/api/v1/health)`);
 }
-void bootstrap();
+void bootstrap().catch((error) => {
+	console.error("api bootstrap failed:", error);
+	process.exit(1);
+});

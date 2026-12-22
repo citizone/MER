@@ -290,6 +290,14 @@ services:
         limits: { cpus: "0.25", memory: 256M }
 
 volumes:
-  mer-letsencrypt:
-  mer-certbot-www:
-  mer-nginx-signal:
+  # DEPLOY-FIX-2212: production volumes predate Compose labels
+  # ("already exists but was not created by Docker Compose" on every
+  # update). Declare them external pinned to their real names so
+  # Compose mounts the existing data as-is and can never create an
+  # empty volume over it (down -v also leaves external volumes
+  # alone). manage.sh ensures they exist before up; on the current
+  # VPS that is a no-op. Dev keeps managed volumes via compose.yaml.
+  mer-db: { external: true, name: mer-cms_mer-db }
+  mer-letsencrypt: { external: true, name: mer-cms_mer-letsencrypt }
+  mer-certbot-www: { external: true, name: mer-cms_mer-certbot-www }
+  mer-nginx-signal: { external: true, name: mer-cms_mer-nginx-signal }

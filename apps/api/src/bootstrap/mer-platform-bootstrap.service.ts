@@ -79,6 +79,8 @@ function deterministicTenantId(slug: string): string {
 @Injectable()
 export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(MerPlatformBootstrapService.name);
+	/** Catalog bootstrap/migration/reconcile runs in the background. */
+	private catalogBootstrapInFlight: Promise<void> | null = null;
 
 	constructor(
 		@Inject(MerPlatformService)
@@ -142,6 +144,46 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			);
 		}
 		return undefined;
+	}
+
+	/**
+	 * DEPLOY-FIX-2212: catalog taxonomy bootstrap + legacy migration +
+	 * SEO-projection reconcile scan the whole catalog over Postgres.
+	 * Awaiting them in ensurePublicSite() put them on the API listen
+	 * path: on 22/12 the container sat unhealthy for minutes after the
+	 * "verified" log with no listening line. The site claim/seed above
+	 * stays synchronous (forms must land in the right inbox), but this
+	 * idempotent repair work is background-only, coalesced, and logs
+	 * start/finish/duration so a slow run is never silent again.
+	 */
+	private scheduleCatalogBootstrap(org: { id: string; slug: string }): void {
+		if (this.catalogBootstrapInFlight) return;
+		const startedAt = Date.now();
+		this.logger.log(
+			`[catalog] Owner catalog bootstrap/migration scheduled in background for org ${org.slug} (API listen is not blocked).`,
+		);
+		this.catalogBootstrapInFlight = new Promise<void>((resolve) => {
+			setImmediate(() => {
+				void this.ensureCatalog(org)
+					.catch((error) => {
+						this.logger.error(
+							`[catalog] Background catalog bootstrap failed: ${error instanceof Error ? error.message : String(error)}`,
+						);
+					})
+					.finally(() => {
+						this.logger.log(
+							`[catalog] Background catalog bootstrap finished for org ${org.slug} in ${Date.now() - startedAt}ms.`,
+						);
+						this.catalogBootstrapInFlight = null;
+						resolve();
+					});
+			});
+		});
+	}
+
+	/** Test/operator hook: resolves when background catalog work ends. */
+	whenCatalogBootstrapDone(): Promise<void> {
+		return this.catalogBootstrapInFlight ?? Promise.resolve();
 	}
 
 	private async ensureCatalog(org: { id: string; slug: string }): Promise<void> {
@@ -225,7 +267,7 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			this.logger.log(
 				`[mer-platform] Public site "${SITE_KEY}" verified for org ${org.slug}: published v${dashboard.publishedVersion}, inbox ${dashboard.submissionCounts.total} submissions (${dashboard.submissionCounts.byStatus.new ?? 0} new).`,
 			);
-			await this.ensureCatalog(org);
+			this.scheduleCatalogBootstrap(org);
 			return;
 		}
 		if (dashboard.publishedVersion > 0 && dashboard.siteKey === SITE_KEY) {
@@ -234,7 +276,7 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 			this.logger.warn(
 				`[mer-platform] Public site "${SITE_KEY}" for org ${org.slug} is unpublished (v${dashboard.publishedVersion}); website forms cannot be received until it is re-published from Admin → MER Platform.`,
 			);
-			await this.ensureCatalog(org);
+			this.scheduleCatalogBootstrap(org);
 			return;
 		}
 		if (dashboard.siteKey !== SITE_KEY) {
@@ -250,6 +292,6 @@ export class MerPlatformBootstrapService implements OnApplicationBootstrap {
 		this.logger.log(
 			`[mer-platform] Public site "${SITE_KEY}" claimed for org ${org.slug}: seeded ${result.created} default items, published version ${result.publishedVersion}. Customer booking/contact/estimate submissions now land in the MER Platform customer inbox.`,
 		);
-		await this.ensureCatalog(org);
+		this.scheduleCatalogBootstrap(org);
 	}
 }
