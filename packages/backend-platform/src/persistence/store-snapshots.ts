@@ -402,16 +402,23 @@ export async function initializePersistentStores(
 	for (const entry of registry.values()) {
 		entry.lastHash = snapshotJson(entry.instance).hash;
 		// Restored outbox records (incl. merged legacy pending/failed)
-		// must dispatch without waiting for the next append.
+		// must dispatch without waiting for the next append — but
+		// DEPLOY-FIX-2212: deferred a few seconds so the legacy backlog
+		// never competes with API listen/health on the first start
+		// after the shared-outbox merge.
 		const schedule = (entry.instance as { scheduleDispatch?: unknown })
 			.scheduleDispatch;
 		if (typeof schedule === "function")
-			(schedule as () => void).call(entry.instance);
+			(schedule as (delayMs?: number) => void).call(entry.instance, 5_000);
 	}
 	activeDb = db;
 	const intervalMs =
 		options.flushIntervalMs ??
-		Number(process.env.MER_STORE_FLUSH_MS ?? 2000);
+		// DEPLOY-FIX-2212: 2s hashing of ~100 stores saturated the
+		// 1.25-CPU API container (live /health took 6-12s, past the
+		// 5s healthcheck timeout). 5s still checkpoints promptly;
+		// shutdown flush is unchanged.
+		Number(process.env.MER_STORE_FLUSH_MS ?? 5000);
 	if (flushTimer) clearInterval(flushTimer);
 	if (intervalMs > 0) {
 		flushTimer = setInterval(() => {
@@ -475,10 +482,17 @@ export function flushPersistentStores(
 			json: string;
 			hash: string;
 		}[] = [];
+		let hashed = 0;
 		for (const [name, entry] of registry.entries()) {
 			const { json, hash } = snapshotJson(entry.instance);
 			if (hash !== entry.lastHash)
 				dirty.push({ name, entry, json, hash });
+			// DEPLOY-FIX-2212: serializing ~100 stores is synchronous
+			// CPU; yield regularly so a flush never starves health.
+			hashed += 1;
+			if (hashed % 5 === 0) {
+				await new Promise((resolve) => setImmediate(resolve));
+			}
 		}
 		let written = 0;
 		let cursor = 0;

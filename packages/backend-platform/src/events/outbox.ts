@@ -10,6 +10,8 @@ export interface OutboxRecord {
 	/** Epoch milliseconds of the successful dispatch. */
 	dispatchedAt?: number;
 	lastError?: string;
+	/** DEPLOY-FIX-2212: failed records retry with backoff, not hot-loop. */
+	nextRetryAt?: number;
 }
 
 export type DomainEventHandler = (
@@ -110,16 +112,31 @@ export class OutboxStore {
 	}
 
 	private dispatchScheduled = false;
+	private dispatchTimer: NodeJS.Timeout | null = null;
+	private dispatchDueAt = 0;
 
-	/** Queue a dispatch pass (also used after snapshot restore). */
-	scheduleDispatch(): void {
-		if (this.dispatchScheduled) return;
+	/**
+	 * Queue a dispatch pass (also used after snapshot restore).
+	 * DEPLOY-FIX-2212: a positive delay defers the pass (snapshot
+	 * restore passes one so a legacy backlog never competes with API
+	 * listen/health); a sooner request pre-empts a later timer.
+	 */
+	scheduleDispatch(delayMs = 0): void {
+		const dueAt = Date.now() + Math.max(0, delayMs);
+		if (this.dispatchScheduled && this.dispatchDueAt <= dueAt) return;
+		if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
 		this.dispatchScheduled = true;
-		queueMicrotask(() => {
-			if (!this.dispatchScheduled) return;
-			this.dispatchScheduled = false;
-			void this.dispatchPending().catch(() => undefined);
-		});
+		this.dispatchDueAt = dueAt;
+		this.dispatchTimer = setTimeout(
+			() => {
+				this.dispatchTimer = null;
+				if (!this.dispatchScheduled) return;
+				this.dispatchScheduled = false;
+				void this.dispatchPending({ respectBackoff: true }).catch(() => undefined);
+			},
+			Math.max(0, delayMs),
+		);
+		this.dispatchTimer.unref?.();
 	}
 
 	/**
@@ -127,29 +144,64 @@ export class OutboxStore {
 	 * subscribers in append order. One failing handler marks only its own
 	 * record failed; later records are still attempted.
 	 */
-	async dispatchPending(): Promise<{ dispatched: number; failed: number }> {
+	async dispatchPending(
+		options: { respectBackoff?: boolean } = {},
+	): Promise<{ dispatched: number; failed: number }> {
 		// An explicit pass includes every record appended so far, so a
 		// still-queued scheduled pass would only retry failures early.
 		this.dispatchScheduled = false;
+		if (this.dispatchTimer) {
+			clearTimeout(this.dispatchTimer);
+			this.dispatchTimer = null;
+		}
 		// Serialize dispatchers: services fire dispatch after append
 		// while callers may also await it — each call queues a fresh
 		// pass behind the previous one (deferred to a microtask, so
 		// same-tick related writes land first), hence a record is never
 		// delivered twice in parallel and records appended after a pass
 		// started are still picked up by the queued pass.
-		const run = this.dispatchChain.then(() => this.dispatchPendingOnce());
+		const run = this.dispatchChain.then(() =>
+			this.dispatchPendingOnce(options.respectBackoff === true),
+		);
 		this.dispatchChain = run.catch(() => undefined);
 		return run;
 	}
 
-	private async dispatchPendingOnce(): Promise<{
+	private async dispatchPendingOnce(
+		respectBackoff = false,
+	): Promise<{
 		dispatched: number;
 		failed: number;
 	}> {
+		// DEPLOY-FIX-2212: the first start after the shared-outbox merge
+		// inherits every legacy private-outbox backlog at once. An
+		// unbounded pass over the live records array — retrying failed
+		// records on every append-scheduled pass, awaiting handlers
+		// with no timeout, never yielding — can starve the event loop
+		// and the health endpoint for minutes (22/12 unhealthy API).
+		// Bound each pass, snapshot the queue, yield regularly, time
+		// out hung handlers, and back failed records off.
+		const MAX_PER_PASS = 200;
+		const HANDLER_TIMEOUT_MS = Number(
+			process.env.MER_OUTBOX_HANDLER_TIMEOUT_MS ?? 15_000,
+		);
 		let dispatched = 0;
 		let failed = 0;
-		for (const record of this.records) {
+		let attempted = 0;
+		let earliestRetryAt = Number.POSITIVE_INFINITY;
+		for (const record of [...this.records]) {
 			if (record.status === "dispatched") continue;
+			if (
+				respectBackoff &&
+				record.status === "failed" &&
+				record.nextRetryAt !== undefined &&
+				record.nextRetryAt > Date.now()
+			) {
+				earliestRetryAt = Math.min(earliestRetryAt, record.nextRetryAt);
+				continue;
+			}
+			if (attempted >= MAX_PER_PASS) break;
+			attempted += 1;
 			const handlers = [
 				...(this.handlers.get(record.envelope.type) ?? []),
 				...(this.handlers.get("*") ?? []),
@@ -157,18 +209,61 @@ export class OutboxStore {
 			record.attempts += 1;
 			try {
 				for (const handler of handlers) {
-					await handler(record.envelope);
+					let timer: NodeJS.Timeout | undefined;
+					try {
+						await Promise.race([
+							Promise.resolve().then(() => handler(record.envelope)),
+							new Promise<never>((_resolve, reject) => {
+								timer = setTimeout(
+									() =>
+										reject(
+											new Error(
+												`outbox handler timed out after ${HANDLER_TIMEOUT_MS}ms (${record.envelope.type})`,
+											),
+										),
+									HANDLER_TIMEOUT_MS,
+								);
+								timer.unref?.();
+							}),
+						]);
+					} finally {
+						if (timer) clearTimeout(timer);
+					}
 				}
 				record.status = "dispatched";
 				record.dispatchedAt = Date.now();
 				record.lastError = undefined;
+				record.nextRetryAt = undefined;
 				dispatched += 1;
 			} catch (error) {
 				record.status = "failed";
 				record.lastError =
 					error instanceof Error ? error.message : String(error);
+				const backoffMs = Math.min(
+					300_000,
+					5_000 * 2 ** Math.min(record.attempts - 1, 6),
+				);
+				record.nextRetryAt = Date.now() + backoffMs;
+				earliestRetryAt = Math.min(earliestRetryAt, record.nextRetryAt);
 				failed += 1;
 			}
+			if (attempted % 25 === 0) {
+				await new Promise((resolve) => setImmediate(resolve));
+			}
+		}
+		const remaining = this.records.some(
+			(record) =>
+				record.status === "pending" ||
+				(record.status === "failed" &&
+					(record.nextRetryAt === undefined ||
+						record.nextRetryAt <= Date.now())),
+		);
+		if (remaining && attempted >= MAX_PER_PASS) {
+			this.scheduleDispatch(250);
+		} else if (earliestRetryAt !== Number.POSITIVE_INFINITY) {
+			this.scheduleDispatch(
+				Math.max(250, earliestRetryAt - Date.now()),
+			);
 		}
 		return { dispatched, failed };
 	}

@@ -9,6 +9,20 @@ export function createDatabase() {
 		url,
 		synchronize: false,
 		migrationsRun: false,
+		// DEPLOY-FIX-2212: bounded pool + timeouts. Without them a
+		// bootstrap query waiting on a lock/pool waits forever and the
+		// API never listens, with no log line to diagnose (22/12).
+		extra: {
+			max: Number(process.env.MER_DB_POOL_MAX ?? 10),
+			connectionTimeoutMillis: Number(
+				process.env.MER_DB_CONNECT_TIMEOUT_MS ?? 10_000,
+			),
+			query_timeout: Number(process.env.MER_DB_QUERY_TIMEOUT_MS ?? 60_000),
+			statement_timeout: Number(
+				process.env.MER_DB_QUERY_TIMEOUT_MS ?? 60_000,
+			),
+			idle_in_transaction_session_timeout: 60_000,
+		},
 	});
 }
 export const DATABASE = Symbol("MER database");
