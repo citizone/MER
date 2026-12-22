@@ -27,6 +27,7 @@
         "typescript": "5.9.3",
         "tsx": "4.21.0",
         "@types/node": "22.19.3",
+        "js-yaml": "4.3.2",
         "openapi-typescript": "7.10.1",
         "prettier": "^3.10.2"
     }
