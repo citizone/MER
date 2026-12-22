@@ -264,6 +264,7 @@ export class AccountingService {
 			});
 			if (this.deps.outbox && options.correlationId) {
 				this.deps.outbox.append({
+					eventId: `journal-entry:${entry.id}:posted`,
 					type: "accounting.journal-posted",
 					tenantId: entry.tenantId,
 					correlationId: options.correlationId,
