@@ -884,3 +884,94 @@ body.mer-entity-page-open .mer-entity-page-root:has(~ .mer-entity-page-root) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── Dashboard/history anti-clip (2026-12-22) ─────────────────────────────
+   MER Platform dashboard screenshot: KPI labels ellipsised mid-word,
+   tab strips clipped at the card edge, header/menu search placeholders
+   cut off, long history sentences pushing tables wide. Labels wrap to
+   a reserved two-line block (cards stay equal height), tabs scroll
+   horizontally inside their container instead of clipping, and the
+   header search keeps enough width for its full placeholder. */
+.page-content .card.mer-kpi-card {
+  .mer-kpi-label,
+  .mer-kpi-hint {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .mer-kpi-label {
+    min-height: 2.7em;
+  }
+  a {
+    min-width: 0;
+  }
+}
+.page-content .nav-tabs,
+.dropdown .nav-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  max-width: 100%;
+  .nav-item {
+    flex: 0 0 auto;
+  }
+  .nav-link {
+    white-space: nowrap;
+  }
+}
+#page-topbar .app-search {
+  flex: 1 1 340px;
+  max-width: 460px;
+  min-width: min(100%, 260px);
+  .form-control {
+    width: 100%;
+    min-width: 0;
+  }
+}
+.navbar-menu .app-search,
+.navbar-menu .search-box {
+  min-width: 0;
+  max-width: 100%;
+  .form-control {
+    width: 100%;
+    min-width: 0;
+  }
+}
+.page-content .table-responsive td,
+.page-content .table-responsive th {
+  overflow-wrap: break-word;
+}
+@media (max-width: 767.98px) {
+  .page-content .table-responsive td .badge,
+  .page-content .table-responsive th .badge {
+    white-space: normal;
+  }
+  #page-topbar .app-search {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}
+.page-content .card.mer-kpi-card .mer-kpi-label {
+  min-height: 1.35em;
+}
+.page-content .mer-history-table {
+  min-width: 540px;
+  .mer-history-time {
+    white-space: nowrap;
+    width: 1%;
+  }
+}
+@media (max-width: 575.98px) {
+  .page-content .card.mer-kpi-card .card-body {
+    padding: 0.875rem;
+  }
+}
+.page-content .table-nowrap td .mer-wrap-cell {
+  display: block;
+  white-space: normal;
+  overflow-wrap: break-word;
+  min-width: 240px;
+  max-width: 560px;
+}

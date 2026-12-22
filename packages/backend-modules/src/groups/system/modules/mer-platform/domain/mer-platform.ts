@@ -283,10 +283,21 @@ export interface MerPlatformSettings {
 export interface MerPlatformHistoryEntry {
 	id: string;
 	tenantId: string;
+	/** Stable event code, e.g. "settings.published". */
 	action: string;
 	objectType: "settings" | "item" | "submission" | "media" | "food-order" | "delivery-zone";
 	objectId: string;
-	summary: string;
+	/**
+	 * Structured event params (scalars only, no UUID/JSON/phone).
+	 * The admin renders vi/en text from action + params.
+	 */
+	params?: Record<string, string | number | boolean>;
+	/**
+	 * Legacy hard-coded English sentence. Only present on rows
+	 * persisted before DASHFIX-2212; parsed into params on read
+	 * and never returned by the API. New rows do not write it.
+	 */
+	summary?: string;
 	actorId?: string;
 	createdAt: number;
 }

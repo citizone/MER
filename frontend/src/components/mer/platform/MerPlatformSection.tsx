@@ -30,6 +30,14 @@ import {
   type PlatformRow,
 } from "@/lib/mer/platform";
 import { matchesSearch } from "@/lib/mer/text";
+import { listProducts } from "@/lib/mer/catalog";
+import {
+  containsTechnicalText,
+  groupConsecutiveHistory,
+  historyStatusLabel,
+  localizeHistorySummary,
+  normalizeLegacySystemText,
+} from "@/lib/mer/systemLabels";
 import PlatformCrudView from "./PlatformCrudView";
 import { merPlatformSections } from "./configs";
 
@@ -62,7 +70,14 @@ interface Dashboard {
   foodOrderCounts?: { total: number; byStatus: Record<string, number> };
   deliveryZoneCount?: number;
   activeDeliveryZoneCount?: number;
-  recentHistory: { id: string; summary: string; action: string; createdAt: number }[];
+  recentHistory: {
+    id: string;
+    summary: string;
+    summaryKey?: string;
+    summaryParams?: Record<string, string | number>;
+    action: string;
+    createdAt: number;
+  }[];
 }
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -80,30 +95,137 @@ function isSafeUrl(value: string): boolean {
   }
 }
 
+interface DashboardCounts {
+  techPublished: number | null;
+  techDraft: number | null;
+  foodPublished: number | null;
+  classifiedPending: number | null;
+  articlesPublished: number | null;
+}
+
+const EMPTY_COUNTS: DashboardCounts = {
+  techPublished: null,
+  techDraft: null,
+  foodPublished: null,
+  classifiedPending: null,
+  articlesPublished: null,
+};
+
 function DashboardSettingsSection({ section }: { section: string }) {
   const { t } = useTranslation();
   const orgId = useOrgId(getDefaultOrgId);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [draft, setDraft] = useState<Doc | null>(null);
+  const [counts, setCounts] = useState<DashboardCounts>(EMPTY_COUNTS);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const isDashboard = section === "dashboard";
+  const isSettings = section === "settings";
 
+  // Data contract (all org-scoped, real records only):
+  //  - GET /orgs/:orgId/mer-platform/dashboard — aggregate: site/domain,
+  //    published version/time, itemCounts by kind, statusCounts,
+  //    submissionCounts, foodOrderCounts by status, media/zone counts,
+  //    recentHistory (action + summary, summaryKey/Params when present).
+  //  - GET /orgs/:orgId/mer-platform/items?kind=&status=&page=1&pageSize=1
+  //    — paginated total for per-kind status counts the aggregate does
+  //    not split (published articles/food, draft classified listings
+  //    awaiting approval).
+  //  - GET /orgs/:orgId/products?publishStatus=published|draft&page=1&
+  //    pageSize=1 — catalog total; MER Tech products live in the catalog.
+  // Each source settles independently: a failed source shows "—" plus
+  // an honest warning instead of blanking the whole dashboard or
+  // inventing a number.
   const load = useCallback(async () => {
-    if (!orgId) return;
-    try {
-      const [dash, settings] = await Promise.all([
+    if (!orgId || (!isDashboard && !isSettings)) return;
+    const itemTotal = async (kind: string, status: string) => {
+      const data = await merGet<{ total?: number }>(
+        `/orgs/${encodeURIComponent(orgId)}/mer-platform/items?kind=${kind}&status=${status}&page=1&pageSize=1`
+      );
+      return typeof data.total === "number" ? data.total : null;
+    };
+    const jobs: [string, Promise<unknown>][] = [
+      [
+        t("mer.merPlatform.websiteStatus"),
         merGet<Dashboard>(`/orgs/${orgId}/mer-platform/dashboard`),
+      ],
+    ];
+    if (isSettings) {
+      jobs.push([
+        t("mer.merPlatform.settings"),
         merGet<{ draft: Doc }>(`/orgs/${orgId}/mer-platform/settings`),
       ]);
-      setDashboard(dash);
-      setDraft(settings.draft);
-      setError(null);
-    } catch (e) {
-      setError(errText(e, t("mer.merPlatform.loadFailed")));
     }
-  }, [orgId, t]);
+    if (isDashboard) {
+      jobs.push(
+        [
+          t("mer.merPlatform.techPublished"),
+          listProducts(orgId, { publishStatus: "published" }, 1, 1).then(
+            page => page.total
+          ),
+        ],
+        [
+          t("mer.merPlatform.techDraft"),
+          listProducts(orgId, { publishStatus: "draft" }, 1, 1).then(
+            page => page.total
+          ),
+        ],
+        [
+          t("mer.merPlatform.foodItemsPublished"),
+          itemTotal("food-item", "published"),
+        ],
+        [
+          t("mer.merPlatform.classifiedPending"),
+          itemTotal("classified-listing", "draft"),
+        ],
+        [
+          t("mer.merPlatform.articlesPublished"),
+          itemTotal("article", "published"),
+        ]
+      );
+    }
+    const settled = await Promise.allSettled(jobs.map(([, job]) => job));
+    const failed: string[] = [];
+    settled.forEach((result, index) => {
+      const label = jobs[index]![0];
+      if (result.status === "rejected") {
+        failed.push(label);
+        return;
+      }
+      if (index === 0) setDashboard(result.value as Dashboard);
+      else if (isSettings && index === 1) {
+        setDraft((result.value as { draft: Doc }).draft);
+      }
+    });
+    if (isDashboard) {
+      const valueAt = (index: number): number | null => {
+        const result = settled[index];
+        return result?.status === "fulfilled" &&
+          typeof result.value === "number"
+          ? result.value
+          : null;
+      };
+      setCounts({
+        techPublished: valueAt(1),
+        techDraft: valueAt(2),
+        foodPublished: valueAt(3),
+        classifiedPending: valueAt(4),
+        articlesPublished: valueAt(5),
+      });
+    }
+    setFailedSources(failed);
+    setError(
+      settled[0]?.status === "rejected"
+        ? errText(
+            (settled[0] as PromiseRejectedResult).reason,
+            t("mer.merPlatform.loadFailed")
+          )
+        : null
+    );
+  }, [orgId, t, isDashboard, isSettings]);
 
   useEffect(() => {
     void load();
@@ -228,245 +350,455 @@ function DashboardSettingsSection({ section }: { section: string }) {
     </Card>
   );
 
-  const totalItems = dashboard
-    ? Object.values(dashboard.itemCounts).reduce((sum, n) => sum + n, 0)
-    : 0;
-  const submissionCounts = dashboard?.submissionCounts;
-  const totalSubmissions = submissionCounts?.total ?? 0;
-  const kpis: [string, string | number][] = dashboard
-    ? [
-        [t("mer.merPlatform.newSubmissions"), submissionCounts?.byStatus.new ?? 0],
-        [
-          t("mer.merPlatform.pendingFoodOrders"),
-          dashboard.foodOrderCounts?.byStatus.pending ?? 0,
-        ],
-        [
-          t("mer.merPlatform.activeDeliveryZones"),
-          dashboard.activeDeliveryZoneCount ?? 0,
-        ],
-        [t("mer.merPlatform.totalSubmissions"), totalSubmissions],
-        [t("mer.merPlatform.articlesCount"), dashboard.itemCounts.article ?? 0],
-        [t("mer.merPlatform.mediaCount"), dashboard.mediaCount ?? 0],
-        [t("mer.merPlatform.totalItems"), totalItems],
-        [t("mer.merPlatform.publishedItems"), dashboard.statusCounts.published ?? 0],
-        [t("mer.merPlatform.draftItems"), dashboard.statusCounts.draft ?? 0],
-        [t("mer.merPlatform.archivedItems"), dashboard.statusCounts.archived ?? 0],
-        [
-          t("mer.merPlatform.publishedVersion"),
-          dashboard.settingsPublished ? `v${dashboard.publishedVersion}` : t("mer.merPlatform.notPublished"),
-        ],
-      ]
+  // ── Dashboard KPI cards: equal height, wrapped labels, each card
+  // opens the exact section that operates the number. ──────────────
+  interface KpiCard {
+    label: string;
+    value: number | string | null;
+    href: string;
+    icon: string;
+  }
+  const foodByStatus = dashboard?.foodOrderCounts?.byStatus ?? {};
+  const kitchenOrders =
+    (foodByStatus.confirmed ?? 0) +
+    (foodByStatus.preparing ?? 0) +
+    (foodByStatus.delivering ?? 0);
+  const operationCards: KpiCard[] = [
+    {
+      label: t("mer.merPlatform.newSubmissions"),
+      value: dashboard?.submissionCounts?.byStatus.new ?? null,
+      href: "/modules/mer-platform/inbox",
+      icon: "ri-inbox-line",
+    },
+    {
+      label: t("mer.merPlatform.pendingFoodOrders"),
+      value: dashboard ? (foodByStatus.pending ?? 0) : null,
+      href: "/modules/mer-platform/food-orders",
+      icon: "ri-shopping-basket-line",
+    },
+    {
+      label: t("mer.merPlatform.kitchenOrders"),
+      value: dashboard ? kitchenOrders : null,
+      href: "/modules/mer-platform/food-orders",
+      icon: "ri-restaurant-line",
+    },
+    {
+      label: t("mer.merPlatform.classifiedPending"),
+      value: counts.classifiedPending,
+      href: "/modules/mer-platform/classified-listings",
+      icon: "ri-megaphone-line",
+    },
+  ];
+  const contentCards: KpiCard[] = [
+    {
+      label: t("mer.merPlatform.articlesPublished"),
+      value: counts.articlesPublished,
+      href: "/modules/mer-platform/articles",
+      icon: "ri-article-line",
+    },
+    {
+      label: t("mer.merPlatform.techPublished"),
+      value: counts.techPublished,
+      href: "/modules/catalog/products",
+      icon: "ri-cpu-line",
+    },
+    {
+      label: t("mer.merPlatform.techDraft"),
+      value: counts.techDraft,
+      href: "/modules/catalog/products",
+      icon: "ri-draft-line",
+    },
+    {
+      label: t("mer.merPlatform.foodItemsPublished"),
+      value: counts.foodPublished,
+      href: "/modules/mer-platform/food-items",
+      icon: "ri-restaurant-2-line",
+    },
+    {
+      label: t("mer.merPlatform.websiteContent"),
+      value: dashboard?.statusCounts.published ?? null,
+      href: "/modules/mer-platform/items",
+      icon: "ri-layout-grid-line",
+    },
+    {
+      label: t("mer.merPlatform.websiteContentDraft"),
+      value: dashboard?.statusCounts.draft ?? null,
+      href: "/modules/mer-platform/items",
+      icon: "ri-file-edit-line",
+    },
+    {
+      label: t("mer.merPlatform.mediaCount"),
+      value: dashboard?.mediaCount ?? null,
+      href: "/modules/mer-platform/media",
+      icon: "ri-image-line",
+    },
+    {
+      label: t("mer.merPlatform.activeDeliveryZones"),
+      value: dashboard?.activeDeliveryZoneCount ?? null,
+      href: "/modules/mer-platform/delivery-zones",
+      icon: "ri-truck-line",
+    },
+  ];
+
+  const kpiRow = (cards: KpiCard[]) => (
+    <Row className="g-3 mb-3">
+      {cards.map(kpi => (
+        <Col xl={3} md={4} xs={6} key={kpi.label} className="d-flex">
+          <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
+            <CardBody>
+              <a
+                href={kpi.href}
+                className="text-decoration-none text-reset d-block h-100"
+              >
+                <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label">
+                  <i className={`${kpi.icon} align-bottom me-1`}></i>
+                  {kpi.label}
+                </p>
+                <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
+                  {kpi.value === null ? "—" : kpi.value}
+                </h4>
+                <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">
+                  {kpi.value === null
+                    ? t("mer.merPlatform.countUnavailable")
+                    : "\u00a0"}
+                </p>
+              </a>
+            </CardBody>
+          </Card>
+        </Col>
+      ))}
+    </Row>
+  );
+
+  const recentActivity = dashboard
+    ? groupConsecutiveHistory(dashboard.recentHistory, row =>
+        localizeHistorySummary(t, row)
+      )
     : [];
+
+  // ── Publish panel: settings section only. The dashboard shows the
+  // publish state and a shortcut here, never the actions themselves. ─
+  const publishPanel = (
+    <Card className="mb-3">
+      <CardHeader className="d-flex flex-wrap align-items-center gap-2">
+        <h5 className="card-title mb-0 flex-grow-1">
+          {t("mer.merPlatform.publishPanel")}
+        </h5>
+        {dashboard && (
+          <Badge color={dashboard.settingsPublished ? "success" : "warning"}>
+            {dashboard.settingsPublished
+              ? `${t("mer.merPlatform.publishedVersion")}: v${dashboard.publishedVersion}`
+              : t("mer.merPlatform.notPublished")}
+          </Badge>
+        )}
+        {dashboard?.hasUnpublishedChanges && (
+          <Badge color="warning">
+            {t("mer.merPlatform.unpublishedChanges")}
+          </Badge>
+        )}
+      </CardHeader>
+      <CardBody>
+        <p className="text-muted fs-13">{t("mer.merPlatform.publishPanelHint")}</p>
+        <div className="d-flex flex-wrap gap-2">
+          <WriteButton permission="mer-platform.manage"
+            color="primary"
+            disabled={busy || !draft || hasErrors}
+            onClick={() =>
+              void run(
+                async () => {
+                  await merPut(`/orgs/${orgId}/mer-platform/settings`, draft as Record<string, unknown>);
+                },
+                t("mer.merPlatform.savedDraft")
+              )
+            }
+          >
+            <i className="ri-save-line align-bottom me-1"></i>
+            {t("mer.merPlatform.saveDraft")}
+          </WriteButton>
+          <WriteButton permission="mer-platform.manage"
+            color="success"
+            disabled={busy || !draft || hasErrors}
+            onClick={() =>
+              void run(
+                async () => {
+                  await merPut(`/orgs/${orgId}/mer-platform/settings`, draft as Record<string, unknown>);
+                  await merPost(`/orgs/${orgId}/mer-platform/settings/publish`, {});
+                },
+                t("mer.merPlatform.publishedOk")
+              )
+            }
+          >
+            <i className="ri-send-plane-line align-bottom me-1"></i>
+            {t("mer.merPlatform.publish")}
+          </WriteButton>
+          <WriteButton permission="mer-platform.manage"
+            color="light"
+            disabled={busy || !dashboard?.settingsPublished}
+            onClick={() =>
+              void run(
+                async () => {
+                  await merPost(`/orgs/${orgId}/mer-platform/settings/unpublish`, {});
+                },
+                t("mer.merPlatform.unpublishedOk")
+              )
+            }
+          >
+            {t("mer.merPlatform.unpublish")}
+          </WriteButton>
+          <WriteButton permission="mer-platform.manage"
+            color="light"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                async () => {
+                  await merPost(`/orgs/${orgId}/mer-platform/seed-defaults`, {});
+                },
+                t("mer.merPlatform.seededOk")
+              )
+            }
+          >
+            <i className="ri-download-cloud-line align-bottom me-1"></i>
+            {t("mer.merPlatform.seedDefaults")}
+          </WriteButton>
+        </div>
+      </CardBody>
+    </Card>
+  );
 
   return (
     <React.Fragment>
-      <BreadCrumb title={t("mer.merPlatform.title")} pageTitle={t("mer.merPlatform.dashboard")} />
+      <BreadCrumb
+        title={t("mer.merPlatform.title")}
+        pageTitle={t(
+          isSettings
+            ? "mer.merPlatform.settings"
+            : "mer.merPlatform.dashboard"
+        )}
+      />
       <ErrorNotice error={error} />
       {notice && <Alert color="success" className="py-2">{notice}</Alert>}
+      {failedSources.length > 0 && dashboard && (
+        <Alert color="warning" className="py-2">
+          {t("mer.merPlatform.partialDataWarning", {
+            v0: failedSources.join(", "),
+          })}
+        </Alert>
+      )}
       {dashboard?.hasUnpublishedChanges && (
-        <Alert color="warning" className="py-2">{t("mer.merPlatform.unpublishedChanges")}</Alert>
+        <Alert color="warning" className="py-2">
+          {t("mer.merPlatform.unpublishedChanges")}{" "}
+          <a href="/modules/mer-platform/settings" className="alert-link">
+            {t("mer.merPlatform.openSettings")}
+          </a>
+        </Alert>
       )}
 
-      <Row className="g-3 mb-3">
-        {kpis.map(([label, value]) => (
-          <Col xl={2} md={4} sm={6} key={label} className="d-flex">
-            <Card className="card-animate mer-kpi-card h-100 w-100 mb-0">
-              <CardBody>
-                <p className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label" title={label}>{label}</p>
-                <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">{value}</h4>
-                <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
-              </CardBody>
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      {section === "dashboard" && (
-        <div className="d-flex flex-wrap gap-2 mb-4">
-          {(
-            [
-              ["inbox", "mer.merPlatform.inbox", "ri-inbox-line"],
-              ["articles", "mer.merPlatform.articles", "ri-article-line"],
-              ["tech-products", "mer.merPlatform.techProducts", "ri-cpu-line"],
-              ["food-items", "mer.merPlatform.foodItems", "ri-restaurant-line"],
-              ["food-orders", "mer.merPlatform.foodOrders", "ri-shopping-basket-line"],
-              ["delivery-zones", "mer.merPlatform.deliveryZones", "ri-truck-line"],
-              ["classified-listings", "mer.merPlatform.classifiedListings", "ri-megaphone-line"],
-              ["media", "mer.merPlatform.media", "ri-image-line"],
-              ["items", "mer.merPlatform.items", "ri-layout-grid-line"],
-              ["settings", "mer.merPlatform.settings", "ri-settings-3-line"],
-            ] as const
-          ).map(([target, labelKey, icon]) => (
-            <Button
-              key={target}
-              color="light"
-              tag="a"
-              href={`/modules/mer-platform/${target}`}
-            >
-              <i className={`${icon} align-bottom me-1`}></i>
-              {t(labelKey)}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {dashboard && section === "dashboard" && (
-        <Card>
-          <CardHeader>
-            <h5 className="card-title mb-0">
-              {dashboard.siteKey} · {dashboard.domain}
-              {dashboard.publishedAt ? ` · ${fmtTime(dashboard.publishedAt)}` : ""}
-            </h5>
-          </CardHeader>
-          <CardBody>
-            {dashboard.recentHistory.length === 0 ? (
-              <p className="text-muted mb-0">{t("mer.merPlatform.emptyHistory")}</p>
-            ) : (
-              <Table className="align-middle mb-0" responsive>
-                <thead>
-                  <tr>
-                    <th>{t("mer.merPlatform.historySummary")}</th>
-                    <th>{t("mer.merPlatform.historyTime")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dashboard.recentHistory.map(row => (
-                    <tr key={row.id}>
-                      <td>{row.summary}</td>
-                      <td>{fmtTime(row.createdAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            )}
-          </CardBody>
-        </Card>
-      )}
-
-      {draft && section === "settings" && (
+      {isDashboard && (
         <React.Fragment>
-          {card("mer.merPlatform.settings", [
-            field("siteKey", "mer.merPlatform.siteKey", { helpKey: "mer.merPlatform.siteKeyHelp" }),
-            field("domain", "mer.merPlatform.domain"),
-            field("siteName", "mer.merPlatform.siteName"),
-          ])}
-          {card("mer.merPlatform.theme", [
-            field("theme.primaryColor", "mer.merPlatform.primaryColor", { type: "color", col: 4 }),
-            field("theme.accentColor", "mer.merPlatform.accentColor", { type: "color", col: 4 }),
-            field("theme.backgroundColor", "mer.merPlatform.backgroundColor", { type: "color", col: 4 }),
-            field("theme.logoUrl", "mer.merPlatform.logoUrl"),
-            field("theme.bannerUrl", "mer.merPlatform.bannerUrl"),
-            field("theme.heroImageUrl", "mer.merPlatform.heroImageUrl"),
-          ])}
-          {card("mer.merPlatform.contact", [
-            field("contact.zaloPhone", "mer.merPlatform.zaloPhone"),
-            field("contact.hotline", "mer.merPlatform.hotline"),
-            field("contact.zaloUrl", "mer.merPlatform.zaloUrl"),
-            field("contact.messengerUrl", "mer.merPlatform.messengerUrl"),
-            field("contact.facebookUrl", "mer.merPlatform.facebookUrl"),
-            field("contact.email", "mer.merPlatform.email"),
-            field("contact.addressVi", "mer.merPlatform.addressVi"),
-            field("contact.addressEn", "mer.merPlatform.addressEn"),
-          ])}
-          {card("mer.merPlatform.home", [
-            field("home.heroKickerVi", "mer.merPlatform.heroKickerVi"),
-            field("home.heroKickerEn", "mer.merPlatform.heroKickerEn"),
-            field("home.heroTitleVi", "mer.merPlatform.heroTitleVi"),
-            field("home.heroTitleEn", "mer.merPlatform.heroTitleEn"),
-            field("home.heroLeadVi", "mer.merPlatform.heroLeadVi", { type: "textarea", col: 12 }),
-            field("home.heroLeadEn", "mer.merPlatform.heroLeadEn", { type: "textarea", col: 12 }),
-            field("home.ctaLabelVi", "mer.merPlatform.ctaLabelVi"),
-            field("home.ctaLabelEn", "mer.merPlatform.ctaLabelEn"),
-            field("home.ctaHref", "mer.merPlatform.ctaHref"),
-          ])}
-          {card("mer.merPlatform.footer", [
-            field("footer.textVi", "mer.merPlatform.footerTextVi"),
-            field("footer.textEn", "mer.merPlatform.footerTextEn"),
-            field("footer.copyrightVi", "mer.merPlatform.copyrightVi"),
-            field("footer.copyrightEn", "mer.merPlatform.copyrightEn"),
-          ])}
-          {card("mer.merPlatform.operations", [
-            toggle("operations.demoEnabled", "mer.merPlatform.demoEnabled"),
-            toggle("operations.announcementEnabled", "mer.merPlatform.announcementEnabled"),
-            field("operations.announcementVi", "mer.merPlatform.announcementVi"),
-            field("operations.announcementEn", "mer.merPlatform.announcementEn"),
-            field("operations.announcementHref", "mer.merPlatform.announcementHref"),
-            toggle("operations.maintenanceEnabled", "mer.merPlatform.maintenanceEnabled"),
-            field("operations.maintenanceVi", "mer.merPlatform.maintenanceVi", { type: "textarea" }),
-            field("operations.maintenanceEn", "mer.merPlatform.maintenanceEn", { type: "textarea" }),
-          ])}
-          {card("mer.merPlatform.seo", [
-            field("seo.titleVi", "mer.merPlatform.seoTitleVi"),
-            field("seo.titleEn", "mer.merPlatform.seoTitleEn"),
-            field("seo.descriptionVi", "mer.merPlatform.seoDescriptionVi", { type: "textarea", col: 12 }),
-            field("seo.descriptionEn", "mer.merPlatform.seoDescriptionEn", { type: "textarea", col: 12 }),
-            field("seo.ogImageUrl", "mer.merPlatform.ogImageUrl"),
-          ])}
+          <p className="text-muted fs-13">{t("mer.merPlatform.dashboardHint")}</p>
+          <h5 className="mb-2">{t("mer.merPlatform.operationsToday")}</h5>
+          {kpiRow(operationCards)}
+          <h5 className="mb-2">{t("mer.merPlatform.contentOverview")}</h5>
+          {kpiRow(contentCards)}
+
+          <Row className="g-3">
+            <Col xl={4} className="d-flex">
+              <Card className="h-100 w-100 mb-0">
+                <CardHeader>
+                  <h5 className="card-title mb-0">
+                    {t("mer.merPlatform.websiteStatus")}
+                  </h5>
+                </CardHeader>
+                <CardBody>
+                  {dashboard ? (
+                    <React.Fragment>
+                      <p className="mb-2">
+                        <span className="fw-semibold text-break">
+                          {dashboard.domain || dashboard.siteKey}
+                        </span>
+                      </p>
+                      <p className="mb-2">
+                        <Badge
+                          color={
+                            dashboard.settingsPublished
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {dashboard.settingsPublished
+                            ? t("mer.merPlatform.publishStateLive")
+                            : t("mer.merPlatform.publishStateDraft")}
+                        </Badge>
+                      </p>
+                      <p className="text-muted fs-13 mb-1">
+                        {t("mer.merPlatform.publishedVersion")}:{" "}
+                        {dashboard.settingsPublished
+                          ? `v${dashboard.publishedVersion}`
+                          : t("mer.merPlatform.notPublished")}
+                      </p>
+                      {dashboard.publishedAt ? (
+                        <p className="text-muted fs-13 mb-3">
+                          {t("mer.merPlatform.publishedAtLabel")}:{" "}
+                          {fmtTime(dashboard.publishedAt)}
+                        </p>
+                      ) : null}
+                    </React.Fragment>
+                  ) : (
+                    <p className="text-muted fs-13">
+                      {t("mer.merPlatform.countUnavailable")}
+                    </p>
+                  )}
+                  <div className="d-flex flex-wrap gap-2">
+                    <Button
+                      color="primary"
+                      tag="a"
+                      href="/modules/mer-platform/settings"
+                    >
+                      <i className="ri-settings-3-line align-bottom me-1"></i>
+                      {t("mer.merPlatform.openSettings")}
+                    </Button>
+                    <Button
+                      color="light"
+                      tag="a"
+                      href="/modules/mer-platform/history"
+                    >
+                      <i className="ri-history-line align-bottom me-1"></i>
+                      {t("mer.merPlatform.history")}
+                    </Button>
+                  </div>
+                </CardBody>
+              </Card>
+            </Col>
+            <Col xl={8} className="d-flex">
+              <Card className="h-100 w-100 mb-0">
+                <CardHeader className="d-flex flex-wrap align-items-center gap-2">
+                  <h5 className="card-title mb-0 flex-grow-1">
+                    {t("mer.merPlatform.recentActivity")}
+                  </h5>
+                  <a
+                    href="/modules/mer-platform/history"
+                    className="fs-13"
+                  >
+                    {t("mer.merPlatform.viewAllHistory")}
+                  </a>
+                </CardHeader>
+                <CardBody>
+                  {!dashboard ? (
+                    <p className="text-muted mb-0">
+                      {t("mer.merPlatform.countUnavailable")}
+                    </p>
+                  ) : recentActivity.length === 0 ? (
+                    <p className="text-muted mb-0">
+                      {t("mer.merPlatform.emptyHistory")}
+                    </p>
+                  ) : (
+                    <Table className="align-middle mb-0 mer-history-table" responsive>
+                      <thead>
+                        <tr>
+                          <th>{t("mer.merPlatform.historySummary")}</th>
+                          <th>{t("mer.merPlatform.historyTime")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentActivity.map(group => (
+                          <tr key={group.row.id}>
+                            <td className="text-break">
+                              {group.text}
+                              {group.count > 1 && (
+                                <Badge color="light" className="text-muted ms-2">
+                                  {t("mer.merPlatform.repeatedTimes", {
+                                    count: group.count,
+                                  })}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="mer-history-time">
+                              {group.count > 1 &&
+                              group.firstAt &&
+                              group.lastAt &&
+                              group.firstAt !== group.lastAt
+                                ? `${fmtTime(group.firstAt)} – ${fmtTime(group.lastAt)}`
+                                : fmtTime(group.lastAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </CardBody>
+              </Card>
+            </Col>
+          </Row>
         </React.Fragment>
       )}
 
-      <div className="d-flex flex-wrap gap-2 mb-4">
-        <WriteButton permission="mer-platform.manage"
-          color="primary"
-          disabled={busy || !draft || hasErrors}
-          onClick={() =>
-            void run(
-              async () => {
-                await merPut(`/orgs/${orgId}/mer-platform/settings`, draft as Record<string, unknown>);
-              },
-              t("mer.merPlatform.savedDraft")
-            )
-          }
-        >
-          <i className="ri-save-line align-bottom me-1"></i>
-          {t("mer.merPlatform.saveDraft")}
-        </WriteButton>
-        <WriteButton permission="mer-platform.manage"
-          color="success"
-          disabled={busy || !draft || hasErrors}
-          onClick={() =>
-            void run(
-              async () => {
-                await merPut(`/orgs/${orgId}/mer-platform/settings`, draft as Record<string, unknown>);
-                await merPost(`/orgs/${orgId}/mer-platform/settings/publish`, {});
-              },
-              t("mer.merPlatform.publishedOk")
-            )
-          }
-        >
-          <i className="ri-send-plane-line align-bottom me-1"></i>
-          {t("mer.merPlatform.publish")}
-        </WriteButton>
-        <WriteButton permission="mer-platform.manage"
-          color="light"
-          disabled={busy}
-          onClick={() =>
-            void run(
-              async () => {
-                await merPost(`/orgs/${orgId}/mer-platform/settings/unpublish`, {});
-              },
-              t("mer.merPlatform.unpublishedOk")
-            )
-          }
-        >
-          {t("mer.merPlatform.unpublish")}
-        </WriteButton>
-        <WriteButton permission="mer-platform.manage"
-          color="light"
-          disabled={busy}
-          onClick={() =>
-            void run(
-              async () => {
-                await merPost(`/orgs/${orgId}/mer-platform/seed-defaults`, {});
-              },
-              t("mer.merPlatform.seededOk")
-            )
-          }
-        >
-          <i className="ri-download-cloud-line align-bottom me-1"></i>
-          {t("mer.merPlatform.seedDefaults")}
-        </WriteButton>
-      </div>
+      {isSettings && (
+        <React.Fragment>
+          {publishPanel}
+          {draft && (
+            <React.Fragment>
+              {card("mer.merPlatform.settings", [
+                field("siteKey", "mer.merPlatform.siteKey", { helpKey: "mer.merPlatform.siteKeyHelp" }),
+                field("domain", "mer.merPlatform.domain"),
+                field("siteName", "mer.merPlatform.siteName"),
+              ])}
+              {card("mer.merPlatform.theme", [
+                field("theme.primaryColor", "mer.merPlatform.primaryColor", { type: "color", col: 4 }),
+                field("theme.accentColor", "mer.merPlatform.accentColor", { type: "color", col: 4 }),
+                field("theme.backgroundColor", "mer.merPlatform.backgroundColor", { type: "color", col: 4 }),
+                field("theme.logoUrl", "mer.merPlatform.logoUrl"),
+                field("theme.bannerUrl", "mer.merPlatform.bannerUrl"),
+                field("theme.heroImageUrl", "mer.merPlatform.heroImageUrl"),
+              ])}
+              {card("mer.merPlatform.contact", [
+                field("contact.zaloPhone", "mer.merPlatform.zaloPhone"),
+                field("contact.hotline", "mer.merPlatform.hotline"),
+                field("contact.zaloUrl", "mer.merPlatform.zaloUrl"),
+                field("contact.messengerUrl", "mer.merPlatform.messengerUrl"),
+                field("contact.facebookUrl", "mer.merPlatform.facebookUrl"),
+                field("contact.email", "mer.merPlatform.email"),
+                field("contact.addressVi", "mer.merPlatform.addressVi"),
+                field("contact.addressEn", "mer.merPlatform.addressEn"),
+              ])}
+              {card("mer.merPlatform.home", [
+                field("home.heroKickerVi", "mer.merPlatform.heroKickerVi"),
+                field("home.heroKickerEn", "mer.merPlatform.heroKickerEn"),
+                field("home.heroTitleVi", "mer.merPlatform.heroTitleVi"),
+                field("home.heroTitleEn", "mer.merPlatform.heroTitleEn"),
+                field("home.heroLeadVi", "mer.merPlatform.heroLeadVi", { type: "textarea", col: 12 }),
+                field("home.heroLeadEn", "mer.merPlatform.heroLeadEn", { type: "textarea", col: 12 }),
+                field("home.ctaLabelVi", "mer.merPlatform.ctaLabelVi"),
+                field("home.ctaLabelEn", "mer.merPlatform.ctaLabelEn"),
+                field("home.ctaHref", "mer.merPlatform.ctaHref"),
+              ])}
+              {card("mer.merPlatform.footer", [
+                field("footer.textVi", "mer.merPlatform.footerTextVi"),
+                field("footer.textEn", "mer.merPlatform.footerTextEn"),
+                field("footer.copyrightVi", "mer.merPlatform.copyrightVi"),
+                field("footer.copyrightEn", "mer.merPlatform.copyrightEn"),
+              ])}
+              {card("mer.merPlatform.operations", [
+                toggle("operations.demoEnabled", "mer.merPlatform.demoEnabled"),
+                toggle("operations.announcementEnabled", "mer.merPlatform.announcementEnabled"),
+                field("operations.announcementVi", "mer.merPlatform.announcementVi"),
+                field("operations.announcementEn", "mer.merPlatform.announcementEn"),
+                field("operations.announcementHref", "mer.merPlatform.announcementHref"),
+                toggle("operations.maintenanceEnabled", "mer.merPlatform.maintenanceEnabled"),
+                field("operations.maintenanceVi", "mer.merPlatform.maintenanceVi", { type: "textarea" }),
+                field("operations.maintenanceEn", "mer.merPlatform.maintenanceEn", { type: "textarea" }),
+              ])}
+              {card("mer.merPlatform.seo", [
+                field("seo.titleVi", "mer.merPlatform.seoTitleVi"),
+                field("seo.titleEn", "mer.merPlatform.seoTitleEn"),
+                field("seo.descriptionVi", "mer.merPlatform.seoDescriptionVi", { type: "textarea", col: 12 }),
+                field("seo.descriptionEn", "mer.merPlatform.seoDescriptionEn", { type: "textarea", col: 12 }),
+                field("seo.ogImageUrl", "mer.merPlatform.ogImageUrl"),
+              ])}
+            </React.Fragment>
+          )}
+          {publishPanel}
+        </React.Fragment>
+      )}
     </React.Fragment>
   );
 }
@@ -739,9 +1071,17 @@ function InboxSection() {
         .map(entry => {
           const e = entry as PlatformRow;
           const move =
-            e.from || e.to ? ` ${String(e.from ?? "")} → ${String(e.to ?? "")}` : "";
-          const note = e.note ? ` — ${String(e.note)}` : "";
-          return `${fmtTime(Number(e.at) || null)} · ${String(e.action ?? "")}${move}${note}`;
+            e.from || e.to
+              ? ` ${e.from ? historyStatusLabel(t, String(e.from)) : ""} → ${e.to ? historyStatusLabel(t, String(e.to)) : ""}`
+              : "";
+          const note = e.note
+            ? ` — ${normalizeLegacySystemText(t, String(e.note))}`
+            : "";
+          const action = localizeHistorySummary(t, {
+            summary: typeof e.summary === "string" ? e.summary : "",
+            action: typeof e.action === "string" ? e.action : "",
+          });
+          return `${fmtTime(Number(e.at) || null)} · ${action}${move}${note}`;
         })
         .join("\n");
     }
@@ -761,6 +1101,12 @@ function InboxSection() {
           for (const [childKey, child] of Object.entries(
             node as Record<string, unknown>
           )) {
+            if (
+              ["id", "tenantId", "orgId", "actorId"].includes(childKey) ||
+              (typeof child === "string" && containsTechnicalText(child))
+            ) {
+              continue;
+            }
             walk(child, prefix ? `${prefix} · ${detailFieldLabel(childKey)}` : detailFieldLabel(childKey));
           }
           return;
@@ -772,7 +1118,10 @@ function InboxSection() {
       walk(value, "");
       return lines.join("\n") || "—";
     }
-    return String(value);
+    const text = String(value);
+    return containsTechnicalText(text)
+      ? normalizeLegacySystemText(t, text)
+      : text;
   };
 
   return (
@@ -973,7 +1322,23 @@ function InboxSection() {
               <Table className="align-middle" responsive>
                 <tbody>
                   {Object.entries(detail)
-                    .filter(([key]) => !["id", "tenantId", "orgId"].includes(key))
+                    .filter(
+                      ([key, value]) =>
+                        ![
+                          "id",
+                          "tenantId",
+                          "orgId",
+                          "actorId",
+                          "crmLeadId",
+                          "crmCustomerId",
+                          "classifiedListingId",
+                        ].includes(key) &&
+                        !(
+                          typeof value === "string" &&
+                          containsTechnicalText(value) &&
+                          normalizeLegacySystemText(t, value) === value
+                        )
+                    )
                     .map(([key, value]) => (
                       <tr key={key}>
                         <th style={{ width: 220 }}>{detailFieldLabel(key)}</th>

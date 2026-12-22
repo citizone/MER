@@ -16,6 +16,7 @@ import { ExportPage } from "@/components/mer/shared/ImportExportPage";
 import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
+import { normalizeLegacySystemText } from "@/lib/mer/systemLabels";
 import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
 import {
   CrudDataTable,
@@ -920,7 +921,7 @@ export function OrdersListScreen() {
                         <div key={entry.id} className="border-bottom py-2">
                           <div className="d-flex justify-content-between gap-2">
                             <span className="fw-medium fs-13">
-                              {entry.message}
+                              {normalizeLegacySystemText(t, entry.message)}
                             </span>
                             <Badge color="light" className="text-muted">
                               {fmtTime(entry.createdAt)}

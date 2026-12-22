@@ -38,8 +38,11 @@ import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import i18n from "@/components/Common/data/i18n";
 import {
   auditActionLabel,
+  containsTechnicalText,
   enumLabel,
   fieldLabel,
+  normalizeLegacySystemText,
+  scrubTechnicalText,
 } from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -56,10 +59,14 @@ function formatChangeValue(
   if (typeof value === "boolean")
     return translate(value ? "mer.common.yes" : "mer.common.no");
   if (typeof value === "number") return value.toLocaleString();
-  if (typeof value === "string")
+  if (typeof value === "string") {
+    if (containsTechnicalText(value)) {
+      return normalizeLegacySystemText(translate, value) || "—";
+    }
     return /^[a-z][a-z0-9_-]*$/.test(value)
       ? enumLabel(translate, value)
-      : value;
+      : scrubTechnicalText(value) || value;
+  }
   if (Array.isArray(value))
     return value.map(item => formatChangeValue(translate, item)).join(", ");
   return "—";
@@ -236,9 +243,10 @@ const LogsView = () => {
                     </tbody>
                   </Table>
                 )}
-                <h6 className="mt-3">{t("mer.audit.hashChainAud05")}</h6>
-                <p className="fs-12 text-break mb-1">{t("mer.audit.previousHash")}: {selected.prevHash}</p>
-                <p className="fs-12 text-break mb-0">{t("mer.audit.currentHash")}: {selected.hash}</p>
+                <p className="fs-12 text-muted mb-0 mt-3">
+                  <i className="ri-shield-check-line align-bottom me-1"></i>
+                  {t("mer.audit.hashChainAud05")}
+                </p>
                 {selected.objectId && (
                   <div className="mt-3">
                     <EntityHistory

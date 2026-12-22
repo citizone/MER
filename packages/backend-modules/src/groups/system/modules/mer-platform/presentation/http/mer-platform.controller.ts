@@ -37,7 +37,7 @@ export class MerPlatformController {
 	@Get("dashboard")
 	@SetMetadata(MER_PLATFORM_PERMISSION, "mer-platform.read")
 	async dashboard(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-		return { data: this.platform.dashboard(orgId) };
+		return { data: await this.platform.dashboardAggregate(orgId) };
 	}
 
 	@Get("settings")

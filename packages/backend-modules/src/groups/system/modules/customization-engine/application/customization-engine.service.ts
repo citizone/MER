@@ -237,7 +237,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"field-created",
-			`Add field ${field.key} (${field.type}) to ${field.objectType}`,
+			{ fieldKey: field.key, fieldType: field.type, objectType: field.objectType },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.field-created", field.id, {
@@ -308,7 +308,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"field-deleted",
-			`Delete field definition ${deleted.key} from ${deleted.objectType} (keeping ${orphanedObjectIds.length} orphan values)`,
+			{ fieldKey: deleted.key, objectType: deleted.objectType, orphanValues: orphanedObjectIds.length },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.field-deleted", deleted.id, {
@@ -533,7 +533,15 @@ export class CustomizationEngineService {
 			exportedAt: Date.now(),
 			fields: state.fields,
 			values: state.values,
-			history: state.history,
+			history: state.history.map((entry) => ({
+				version: entry.version,
+				action: entry.action,
+				actorId: entry.actorId,
+				at: entry.at,
+				params:
+					entry.params ??
+					parseLegacyCustomizationSummary(entry.action, entry.summary ?? ""),
+			})),
 			objects: state.objects,
 			rules: state.rules,
 		};
@@ -738,7 +746,7 @@ export class CustomizationEngineService {
 				state,
 				options,
 				"defaults-merged",
-				`Upgrade core/blueprint: added ${report.added.length} default fields, kept ${report.kept.length}, conflicts ${report.conflicts.length}`,
+				{ added: report.added.length, kept: report.kept.length, conflicts: report.conflicts.length },
 			);
 			this.store.saveState(tenant, state);
 		}
@@ -791,7 +799,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"object-defined",
-			`Define object ${object.code} (${object.fields.length} fields)`,
+			{ objectCode: object.code, fieldCount: object.fields.length },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.object-defined", object.id, {
@@ -1090,7 +1098,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"rule-defined",
-			`Add rule ${rule.trigger} cho ${rule.objectCode}`,
+			{ trigger: rule.trigger, objectCode: rule.objectCode },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.rule-defined", rule.id, {
@@ -1132,7 +1140,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"rule-deleted",
-			`Delete rule ${deleted!.trigger} of ${deleted!.objectCode}`,
+			{ trigger: deleted!.trigger, objectCode: deleted!.objectCode },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.rule-deleted", ruleId, {
@@ -1326,7 +1334,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"config-imported",
-			`Import configuration (${mode}): ${parsedFields.length} fields, ${parsedObjects.length} object, ${parsedRules.length} rules`,
+			{ mode: String(mode), fields: parsedFields.length, objects: parsedObjects.length, rules: parsedRules.length },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.config-imported", tenant, {
@@ -1352,12 +1360,20 @@ export class CustomizationEngineService {
 		const state = this.store.getState(tenant);
 		return {
 			version: state.version,
-			history: state.history,
+			history: state.history.map((entry) => ({
+				version: entry.version,
+				code: entry.action,
+				action: entry.action,
+				actorId: entry.actorId,
+				at: entry.at,
+				params: entry.params ?? parseLegacyCustomizationSummary(entry.action, entry.summary ?? ""),
+			})),
 			snapshots: state.configSnapshots.map((snapshot) => ({
 				version: snapshot.version,
 				at: snapshot.at,
 				actorId: snapshot.actorId,
-				summary: snapshot.summary,
+				code: snapshot.action ?? "config-snapshot",
+				params: snapshot.params ?? parseLegacyCustomizationSummary(snapshot.action ?? "", snapshot.summary ?? ""),
 				fieldCount: snapshot.fields.length,
 				objectCount: snapshot.objects.length,
 				ruleCount: snapshot.rules.length,
@@ -1417,7 +1433,7 @@ export class CustomizationEngineService {
 			state,
 			options,
 			"config-rollback",
-			`Roll back configuration to version ${version}`,
+			{ version: Number(version) },
 		);
 		this.store.saveState(tenant, state);
 		this.audit(tenant, options, "customization.config-rollback", tenant, {
@@ -2361,7 +2377,7 @@ export class CustomizationEngineService {
 		state: TenantCustomizationState,
 		options: CallOptions,
 		action: string,
-		summary: string,
+		params: Record<string, string | number | boolean>,
 	): void {
 		state.version += 1;
 		const at = Date.now();
@@ -2370,7 +2386,7 @@ export class CustomizationEngineService {
 			action,
 			actorId: options.actorId ?? "system",
 			at,
-			summary,
+			params,
 		});
 		// Configuration snapshot of this version for rollback (CUST-06).
 		// Records/values are data, not configuration, and stay untouched.
@@ -2378,7 +2394,8 @@ export class CustomizationEngineService {
 			version: state.version,
 			at,
 			actorId: options.actorId ?? "system",
-			summary,
+			action,
+			params,
 			fields: JSON.parse(
 				JSON.stringify(state.fields),
 			) as CustomFieldDefinition[],
@@ -2451,5 +2468,57 @@ export class CustomizationEngineService {
 			correlationId: options.correlationId,
 			after,
 		});
+	}
+}
+
+/**
+ * DASHFIX-2212: legacy history rows stored a hard-coded sentence;
+ * parse it into structured params on read (never echo it back).
+ */
+function parseLegacyCustomizationSummary(
+	action: string,
+	summary: string,
+): Record<string, string | number | boolean> {
+	const text = (summary ?? "").trim();
+	let m: RegExpMatchArray | null;
+	switch (action) {
+		case "field-created":
+			m = text.match(/^Add field (\S+) \((\S+)\) to (\S+)$/);
+			return m ? { fieldKey: m[1]!, fieldType: m[2]!, objectType: m[3]! } : {};
+		case "field-deleted":
+			m = text.match(
+				/^Delete field definition (\S+) from (\S+) \(keeping (\d+) orphan values\)$/,
+			);
+			return m
+				? { fieldKey: m[1]!, objectType: m[2]!, orphanValues: Number(m[3]) }
+				: {};
+		case "defaults-merged":
+			m = text.match(
+				/^Upgrade core\/blueprint: added (\d+) default fields, kept (\d+), conflicts (\d+)$/,
+			);
+			return m
+				? { added: Number(m[1]), kept: Number(m[2]), conflicts: Number(m[3]) }
+				: {};
+		case "object-defined":
+			m = text.match(/^Define object (\S+) \((\d+) fields\)$/);
+			return m ? { objectCode: m[1]!, fieldCount: Number(m[2]) } : {};
+		case "rule-defined":
+			m = text.match(/^Add rule (\S+) cho (\S+)$/);
+			return m ? { trigger: m[1]!, objectCode: m[2]! } : {};
+		case "rule-deleted":
+			m = text.match(/^Delete rule (\S+) of (\S+)$/);
+			return m ? { trigger: m[1]!, objectCode: m[2]! } : {};
+		case "config-imported":
+			m = text.match(
+				/^Import configuration \((\S+)\): (\d+) fields, (\d+) object, (\d+) rules$/,
+			);
+			return m
+				? { mode: m[1]!, fields: Number(m[2]), objects: Number(m[3]), rules: Number(m[4]) }
+				: {};
+		case "config-rollback":
+			m = text.match(/^Roll back configuration to version (\d+)$/);
+			return m ? { version: Number(m[1]) } : {};
+		default:
+			return {};
 	}
 }

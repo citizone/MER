@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Spinner } from "reactstrap";
 import { useTranslation } from "react-i18next";
 import { queryAuditLogs, type AuditEvent } from "@/lib/mer/audit";
-import { auditActionLabel, fieldLabel } from "@/lib/mer/systemLabels";
+import {
+  auditActionLabel,
+  fieldLabel,
+  groupConsecutiveHistory,
+  localizeHistorySummary,
+} from "@/lib/mer/systemLabels";
 import { errText, fmtTime } from "@/components/mer/shared";
 import { RelatedSection } from "./RelatedData";
 import { ReadableValue } from "./KeyValue";
@@ -88,7 +93,20 @@ export function EntityHistory({
         </p>
       )}
       <div className="acitivity-timeline">
-        {events.map(event => (
+        {groupConsecutiveHistory(events, event => {
+          const summary =
+            typeof event.after?.summary === "string"
+              ? event.after.summary
+              : typeof event.metadata?.summary === "string"
+                ? event.metadata.summary
+                : "";
+          return summary
+            ? localizeHistorySummary(t, { summary, action: event.action })
+            : auditActionLabel(t, event.action);
+        }).map(group => {
+          const event = group.row;
+          const summaryText = group.text;
+          return (
           <div key={event.id} className="d-flex mb-3">
             <div className="flex-shrink-0">
               <span className="avatar-xs">
@@ -99,11 +117,23 @@ export function EntityHistory({
             </div>
             <div className="flex-grow-1 ms-3">
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <span className="fw-medium fs-13">
-                  {auditActionLabel(t, event.action)}
+                <span className="fw-medium fs-13 text-break">
+                  {summaryText}
                 </span>
+                {group.count > 1 && (
+                  <Badge color="light" className="text-muted">
+                    {t("mer.merPlatform.repeatedTimes", {
+                      count: group.count,
+                    })}
+                  </Badge>
+                )}
                 <Badge color="light" className="text-muted">
-                  {fmtTime(event.timestamp)}
+                  {group.count > 1 &&
+                  group.firstAt &&
+                  group.lastAt &&
+                  group.firstAt !== group.lastAt
+                    ? `${fmtTime(group.firstAt)} – ${fmtTime(group.lastAt)}`
+                    : fmtTime(event.timestamp)}
                 </Badge>
                 <span className="text-muted fs-12">
                   {actorLabel(
@@ -133,7 +163,8 @@ export function EntityHistory({
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
       {loading && (
         <div className="text-center py-2">

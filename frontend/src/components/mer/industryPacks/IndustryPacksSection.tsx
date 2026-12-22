@@ -21,7 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
-import { localizeRecordText } from "@/lib/mer/systemLabels";
+import { localizeRecordText, normalizeLegacySystemText } from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
@@ -549,7 +549,7 @@ const ApplicationsView = () => {
             </p>
             {preview.errors.map((e, i) => (
               <div key={i} className="text-danger fs-13">
-                {t("mer.industryPacks.row")} {e.row}: {e.message}
+                {t("mer.industryPacks.row")} {e.row}: {normalizeLegacySystemText(t, e.message)}
               </div>
             ))}
           </React.Fragment>

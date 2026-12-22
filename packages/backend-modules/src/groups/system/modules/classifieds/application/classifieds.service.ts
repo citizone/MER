@@ -847,6 +847,18 @@ export class ClassifiedsService {
 	}
 
 
+	/** DASHFIX-2212: dashboard KPI counts by status (expiry-aware). */
+	listingCounts(tenantId: string): Record<ListingStatus, number> {
+		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
+		const counts = Object.fromEntries(
+			LISTING_STATUSES.map((status) => [status, 0]),
+		) as Record<ListingStatus, number>;
+		for (const listing of this.store.listListings(tenant)) {
+			counts[this.materializeExpiry(tenant, listing).status] += 1;
+		}
+		return counts;
+	}
+
 	// ── P0-3MANG: public Rao Vặt surface ───────────────────────────
 
 	/**
