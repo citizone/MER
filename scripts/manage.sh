@@ -152,6 +152,17 @@ require_docker() {
     docker info >/dev/null 2>&1 || die "Docker daemon không chạy (hoặc không có quyền). Thử: sudo systemctl start docker"
 }
 
+# DEPLOY-FIX-2212b: compose.prod.yaml từng hỏng YAML (thụt lề sai 1
+# dòng env) và chỉ lộ ra ở bước build sau khi đã pull code. Validate
+# bằng chính Docker Compose (parse + interpolation, -q không in cấu
+# hình/bí mật) TRƯỚC mọi build/up/migrate: lỗi cấu hình dừng sớm,
+# stack cũ giữ nguyên, marker deploy không ghi. Gọi ở preflight và
+# ngay sau safe_pull (code vừa kéo mới là code sẽ deploy).
+validate_compose() {
+    dc config -q >/dev/null || die "Compose config KHÔNG hợp lệ (xem lỗi parse/interpolation ở trên). Dừng trước build/up — stack cũ giữ nguyên, marker deploy KHÔNG ghi. Sửa compose rồi chạy lại update."
+    ok "Compose config hợp lệ (${COMPOSE_FILES[*]})."
+}
+
 # Trạng thái health của 1 container (running/healthy/...), rỗng nếu chưa có
 container_state() {
     docker inspect --format '{{.State.Status}}{{if .State.Health}}/{{.State.Health.Status}}{{end}}' "mer-cms-$1" 2>/dev/null || printf ''
@@ -544,7 +555,6 @@ cmd_health() {
 # --------------------------------------------------------------------------
 preflight() {
     require_docker
-    ensure_external_volumes
     sect "Preflight"
     local avail_kb avail_gb
     avail_kb="$(df -Pk "$PROJECT_DIR" 2>/dev/null | awk 'NR==2 {print $4}')"
@@ -561,6 +571,8 @@ preflight() {
         die "Preflight dừng: script không tự stash/commit. Xử lý các thay đổi trên rồi chạy lại."
     fi
     ok "Cây thư mục sạch, .env đạt yêu cầu."
+    validate_compose
+    ensure_external_volumes
 }
 
 # Build (nếu có build:) + tạo lại các dịch vụ trong danh sách $1 (mỗi dòng 1 tên)
@@ -609,6 +621,7 @@ cmd_deploy() {
     sect "DEPLOY toàn diện — MER (mer-cms)"
     preflight
     safe_pull
+    validate_compose
     info ">> Build toàn bộ dịch vụ có image tự build..."
     dc build || die "Build toàn cục thất bại."
     info ">> Chạy migrate (one-shot)..."
@@ -626,6 +639,7 @@ cmd_update() {
     sect "UPDATE thông minh — MER (mer-cms)"
     preflight
     safe_pull
+    validate_compose
     if [[ -n "$target" ]]; then
         validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
         info ">> Cập nhật riêng dịch vụ: $target"

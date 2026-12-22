@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import { OutboxStore } from "../../packages/backend-platform/src/events/outbox";
 import { MerPlatformBootstrapService } from "../../apps/api/src/bootstrap/mer-platform-bootstrap.service";
@@ -109,4 +110,67 @@ test("compose prod volumes external pinned; manage prints diagnostics", () => {
 	assert.match(manage, /ensure_external_volumes\(\)/);
 	assert.match(manage, /up_or_die "toàn bộ stack" dc up -d/);
 	assert.doesNotMatch(manage, /dc up -d \|\| die "Up stack thất bại\."/);
+});
+
+test("compose files parse as YAML; manage validates compose before build/up", () => {
+	// DEPLOY-FIX-2212b: compose.prod.yaml shipped with one env line
+	// indented 4 spaces instead of 2 — Docker Compose refused to
+	// parse it on the VPS after the code pull. Parse every compose
+	// file with a real YAML parser here so it can never ship again.
+	const require = createRequire(import.meta.url);
+	const yaml = require("js-yaml") as {
+		load: (src: string, opts?: unknown) => unknown;
+		Type: new (tag: string, opts: unknown) => unknown;
+		DEFAULT_SCHEMA: { extend: (types: unknown[]) => unknown };
+	};
+	// Compose-spec custom tags used in this repo (!reset/!override).
+	const schema = yaml.DEFAULT_SCHEMA.extend([
+		new yaml.Type("!reset", { kind: "sequence", construct: () => [] }),
+		new yaml.Type("!override", {
+			kind: "sequence",
+			construct: (data: unknown) => data,
+		}),
+	]);
+	const parse = (src: string) =>
+		yaml.load(src, { schema }) as Record<string, unknown>;
+
+	for (const file of [
+		"compose.yaml",
+		"compose.prod.yaml",
+		"compose.dev.yaml",
+		"compose.db-access.yaml",
+	]) {
+		const doc = parse(readFileSync(file, "utf8"));
+		assert.ok(doc.services, `${file} must define services`);
+	}
+	const prod = parse(readFileSync("compose.prod.yaml", "utf8")) as {
+		"x-prod-env": Record<string, string>;
+		volumes: Record<string, { external: boolean; name: string }>;
+	};
+	assert.ok(
+		"MER_PAYMENTS_SECRET_KEY" in prod["x-prod-env"],
+		"payments secret key must reach api/worker via x-prod-env",
+	);
+	assert.deepEqual(prod.volumes["mer-db"], {
+		external: true,
+		name: "mer-cms_mer-db",
+	});
+	// The exact regression shape must throw, not parse.
+	assert.throws(
+		() =>
+			parse(
+				"x-prod-env:\n  MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}\n    MER_PAYMENTS_SECRET_KEY: ${MER_PAYMENTS_SECRET_KEY:-}\n",
+			),
+		/bad indentation|mapping values are not allowed/,
+	);
+	// manage.sh must validate compose in preflight AND right after
+	// pulling new code, before any build/up/migrate touches the stack.
+	const manage = readFileSync("scripts/manage.sh", "utf8");
+	assert.match(manage, /validate_compose\(\) \{\n\s+dc config -q/);
+	assert.match(manage, /validate_compose\n\s+ensure_external_volumes/);
+	assert.equal(
+		manage.match(/safe_pull\n\s+validate_compose/g)?.length,
+		2,
+		"cmd_deploy and cmd_update both validate after safe_pull",
+	);
 });
