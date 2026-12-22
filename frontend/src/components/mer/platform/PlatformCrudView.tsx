@@ -49,11 +49,16 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
 import {
+  auditActionLabel,
+  containsTechnicalText,
   enumLabel,
   fieldLabel,
+  groupConsecutiveHistory,
+  localizeHistorySummary,
   localizeRecordText,
   localizeSystemName,
   normalizeLegacySystemText,
+  scrubTechnicalText,
   type SystemNamedRecord,
 } from "@/lib/mer/systemLabels";
 // Module-level labels/configs cannot call hooks; they resolve through the
@@ -330,6 +335,21 @@ function displayValue(
   columnKey?: string,
   row?: Record<string, unknown>
 ): string {
+  // History rows: the summary is a system sentence (summaryKey/Params
+  // or legacy English/JSON), the action a code, the actor an id —
+  // all render as readable vi/en, never raw.
+  if (row && columnKey === "summary") {
+    return localizeHistorySummary(t, row);
+  }
+  if (columnKey === "action" && typeof value === "string" && value) {
+    return auditActionLabel(t, value);
+  }
+  if (columnKey === "actorId") {
+    return value ? t("mer.audit.systemUser") : t("mer.audit.system");
+  }
+  if (columnKey === "objectType" && typeof value === "string" && value) {
+    return enumLabel(t, value);
+  }
   // System-composed text with a sibling <field>Key on the same row
   // renders through its locale template (enum siblings included).
   if (
@@ -371,15 +391,24 @@ function displayValue(
     const code = (value as PlatformRow).code;
     if (typeof code === "string") return code;
     const entries = Object.entries(value as PlatformRow).filter(
-      ([, entryValue]) =>
+      ([key, entryValue]) =>
+        !["id", "tenantId", "orgId", "actorId", "objectId"].includes(key) &&
         entryValue !== null &&
         entryValue !== undefined &&
         entryValue !== "" &&
-        typeof entryValue !== "object"
+        typeof entryValue !== "object" &&
+        !(
+          typeof entryValue === "string" &&
+          containsTechnicalText(entryValue) &&
+          !scrubTechnicalText(entryValue)
+        )
     );
     return (
       entries
-        .map(([key, entryValue]) => `${key}: ${displayValue(entryValue)}`)
+        .map(
+          ([key, entryValue]) =>
+            `${fieldLabel(t, key)}: ${displayValue(entryValue, key)}`
+        )
         .join(" · ") || "—"
     );
   }
@@ -562,12 +591,37 @@ export default function PlatformCrudView({
     void load();
   }, [load]);
 
+  const isHistoryList =
+    (config.listPath ?? "").includes("/history") &&
+    config.columns.some(col => col.key === "summary");
   const filtered = useMemo(
-    () => rows.filter(row => matchesSearch(search, JSON.stringify(row))),
-    [rows, search]
+    () =>
+      rows.filter(row =>
+        matchesSearch(
+          search,
+          JSON.stringify(row),
+          isHistoryList ? localizeHistorySummary(t, row) : ""
+        )
+      ),
+    [rows, search, isHistoryList, t]
   );
 
-  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  // History lists collapse consecutive identical legacy lines (seed /
+  // publish retries) into one row with the honest repeat count.
+  const displayRows = useMemo(() => {
+    if (!isHistoryList) return filtered;
+    return groupConsecutiveHistory(filtered, row =>
+      localizeHistorySummary(t, row)
+    ).map(group => ({
+      ...group.row,
+      summary: group.text,
+      _repeatCount: group.count,
+      _firstAt: group.firstAt,
+      _lastAt: group.lastAt,
+    }));
+  }, [filtered, isHistoryList, t]);
+
+  const pageRows = displayRows.slice((page - 1) * pageSize, page * pageSize);
   const rowKeyOf = (row: PlatformRow): string =>
     config.rowKey
       ? config.rowKey(row)
@@ -577,6 +631,10 @@ export default function PlatformCrudView({
   );
 
   const groupBy = config.groupBy ?? "status";
+  const groupLabel = (key: string): string => {
+    const statusKey = platformStatusLabel(key);
+    return statusKey !== key ? t(statusKey) : enumLabel(t, key);
+  };
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rows) {
@@ -614,7 +672,13 @@ export default function PlatformCrudView({
             </StatusBadge>
           );
         }
-        if (col.kind === "time") return fmtTime(Number(value) || null);
+        if (col.kind === "time") {
+          const firstAt = Number(row._firstAt) || null;
+          const lastAt = Number(row._lastAt) || Number(value) || null;
+          return firstAt && lastAt && firstAt !== lastAt
+            ? `${fmtTime(firstAt)} – ${fmtTime(lastAt)}`
+            : fmtTime(lastAt);
+        }
         if (col.kind === "money") {
           return typeof value === "number"
             ? `${value.toLocaleString(numberLocale())} ₫`
@@ -624,7 +688,17 @@ export default function PlatformCrudView({
           return Array.isArray(value) ? value.length : "—";
         }
         if (col.kind === "strong") {
-          return <span className="fw-medium">{displayValue(value, col.key, row)}</span>;
+          const repeat = Number(row._repeatCount) || 1;
+          return (
+            <span className="fw-medium text-break mer-wrap-cell">
+              {displayValue(value, col.key, row)}
+              {repeat > 1 && (
+                <span className="badge bg-light text-muted ms-2">
+                  {t("mer.merPlatform.repeatedTimes", { count: repeat })}
+                </span>
+              )}
+            </span>
+          );
         }
         return displayValue(value, col.key, row);
       },
@@ -790,9 +864,9 @@ export default function PlatformCrudView({
                       <CardBody>
                         <p
                           className="text-uppercase fw-medium text-muted mb-0 fs-12 mer-kpi-label"
-                          title={t(platformStatusLabel(key))}
+                          title={groupLabel(key)}
                         >
-                          {t(platformStatusLabel(key))}
+                          {groupLabel(key)}
                         </p>
                         <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
                           {count.toLocaleString(numberLocale())}
@@ -808,15 +882,19 @@ export default function PlatformCrudView({
               <Col xl={4} className="d-flex">
                 <Card className="h-100 w-100 mb-0">
                   <CardBody>
-                    <h5 className="card-title mb-0">{t("mer.platform.distributionByStatus")}</h5>
+                    <h5 className="card-title mb-0">
+                      {t(
+                        groupBy === "status"
+                          ? "mer.platform.distributionByStatus"
+                          : "mer.platform.distribution"
+                      )}
+                    </h5>
                     <ReactApexChart
                       type="donut"
                       height={190}
                       series={groups.map(([, count]) => count)}
                       options={{
-                        labels: groups.map(([key]) =>
-                          t(platformStatusLabel(key))
-                        ),
+                        labels: groups.map(([key]) => groupLabel(key)),
                         legend: { position: "bottom" },
                         dataLabels: { enabled: false },
                         colors: [
@@ -905,7 +983,7 @@ export default function PlatformCrudView({
               </Button>
             }
             loading={loading}
-            total={filtered.length}
+            total={displayRows.length}
             page={page}
             pageSize={pageSize}
             onPageChange={setPage}
@@ -1027,8 +1105,17 @@ export default function PlatformCrudView({
                   {Object.entries(detail)
                     .filter(
                       ([key, value]) =>
-                        !["tenantId", "keyHash", "id"].includes(key) &&
-                        !/(nameKey|titleKey|labelKey|descriptionKey|categoryKey)$/.test(key) &&
+                        ![
+                          "tenantId",
+                          "keyHash",
+                          "id",
+                          "objectId",
+                          "summaryParams",
+                          "_repeatCount",
+                          "_firstAt",
+                          "_lastAt",
+                        ].includes(key) &&
+                        !/(nameKey|titleKey|labelKey|descriptionKey|categoryKey|summaryKey)$/.test(key) &&
                         !(
                           typeof value === "string" &&
                           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -1133,12 +1220,10 @@ export default function PlatformCrudView({
               if (value === undefined || value === null) return "";
               if (col.kind === "time")
                 return fmtTime(Number(value) || null);
-              return typeof value === "object"
-                ? JSON.stringify(value)
-                : String(value);
+              return displayValue(value, col.key, row);
             },
           }))}
-          rows={filtered}
+          rows={displayRows}
           scopeNote={t("mer.adminOps.exportScope")}
           onClose={() => setExportOpen(false)}
         />

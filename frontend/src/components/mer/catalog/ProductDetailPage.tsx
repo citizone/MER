@@ -69,6 +69,7 @@ import {
   type Promotion,
 } from "@/lib/mer/commerce";
 import { queryAuditLogs, type AuditEvent } from "@/lib/mer/audit";
+import { auditActionLabel, fieldLabel } from "@/lib/mer/systemLabels";
 import { Stars } from "./ReviewsModeration";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -979,11 +980,11 @@ export default function ProductDetailPage({
                     {related.audit.map(event => (
                       <tr key={event.id}>
                         <td className="fs-12">{fmtTime(event.timestamp)}</td>
-                        <td className="fs-12">{event.action}</td>
-                        <td className="fs-12">{event.actorId}</td>
+                        <td className="fs-12">{auditActionLabel(t, event.action)}</td>
+                        <td className="fs-12">{event.actorId ? t("mer.audit.systemUser") : t("mer.audit.system")}</td>
                         <td className="fs-12">
                           {event.changes
-                            ?.map(change => change.field)
+                            ?.map(change => fieldLabel(t, change.field))
                             .join(", ") || "—"}
                         </td>
                       </tr>

@@ -1407,6 +1407,41 @@ export class ManageProducts {
 	 * never silently overwritten. The default variant SKU is stable
 	 * (derived from the slug) so re-runs update in place.
 	 */
+	/**
+	 * DASHFIX-2212: dashboard KPI counts. Explicit publishStatus
+	 * only — absent means draft (same rule as the admin list and
+	 * the public gate), never the repository filter's legacy
+	 * absent-means-published default. Counts only, no prices/cost.
+	 */
+	async productCounts(tenantId: string): Promise<{
+		published: number
+		draft: number
+		pending: number
+		closed: number
+		total: number
+	}> {
+		const counts = { published: 0, draft: 0, pending: 0, closed: 0, total: 0 }
+		let page = 1
+		for (;;) {
+			const result = await this.products.list(tenantId, {}, {
+				page,
+				pageSize: 200,
+			})
+			for (const row of result.items) {
+				counts.total += 1
+				if (row.status === "closed") counts.closed += 1
+				else if (row.storefront?.publishStatus === "published")
+					counts.published += 1
+				else if (row.storefront?.publishStatus === "pending")
+					counts.pending += 1
+				else counts.draft += 1
+			}
+			if (result.items.length === 0 || page >= result.totalPages) break
+			page += 1
+		}
+		return counts
+	}
+
 	async migrateTechProducts(
 		tenantId: string,
 		items: TechProductMigrationInput[],
@@ -2546,11 +2581,11 @@ export class ManageProducts {
 	 * surface as storefront filters.
 	 */
 	async publicTaxonomy(tenantId: string): Promise<{
-		categories: ProductTaxonomyItem[]
-		brands: ProductTaxonomyItem[]
-		tags: ProductTaxonomyItem[]
-		collections: ProductTaxonomyItem[]
-		labels: ProductTaxonomyItem[]
+		categories: Omit<ProductTaxonomyItem, "tenantId">[]
+		brands: Omit<ProductTaxonomyItem, "tenantId">[]
+		tags: Omit<ProductTaxonomyItem, "tenantId">[]
+		collections: Omit<ProductTaxonomyItem, "tenantId">[]
+		labels: Omit<ProductTaxonomyItem, "tenantId">[]
 	}> {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const bySlug = this.categoryBySlugMap(tenant)
@@ -2574,19 +2609,32 @@ export class ManageProducts {
 			views.flatMap((view) => view.collectionSlugs),
 		)
 		const usedLabels = new Set(views.flatMap((view) => view.labelSlugs))
+		// Public allowlist: never leak the internal tenantId UUID.
+		const pub = (
+			items: ProductTaxonomyItem[],
+		): Omit<ProductTaxonomyItem, "tenantId">[] =>
+			items.map(({ tenantId: _tenantId, ...rest }) => rest)
 		return {
-			categories,
-			brands: this.listTaxonomyItems(tenantId, "brands").filter((item) =>
-				usedBrands.has(item.slug),
+			categories: pub(categories),
+			brands: pub(
+				this.listTaxonomyItems(tenantId, "brands").filter((item) =>
+					usedBrands.has(item.slug),
+				),
 			),
-			tags: this.listTaxonomyItems(tenantId, "tags").filter((item) =>
-				usedTags.has(item.slug),
+			tags: pub(
+				this.listTaxonomyItems(tenantId, "tags").filter((item) =>
+					usedTags.has(item.slug),
+				),
 			),
-			collections: this.listTaxonomyItems(tenantId, "collections").filter(
-				(item) => usedCollections.has(item.slug),
+			collections: pub(
+				this.listTaxonomyItems(tenantId, "collections").filter((item) =>
+					usedCollections.has(item.slug),
+				),
 			),
-			labels: this.listTaxonomyItems(tenantId, "labels").filter((item) =>
-				usedLabels.has(item.slug),
+			labels: pub(
+				this.listTaxonomyItems(tenantId, "labels").filter((item) =>
+					usedLabels.has(item.slug),
+				),
 			),
 		}
 	}

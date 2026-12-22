@@ -21,8 +21,10 @@ import { readableGenericEndpoint } from "@/config/section-coverage";
 import { merGet } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
+  auditActionLabel,
   enumLabel,
   fieldLabel,
+  localizeHistorySummary,
   localizeRecordText,
   localizeSystemName,
   normalizeLegacySystemText,
@@ -100,6 +102,13 @@ function cellText(
   // System-composed text (message/title/detail/… with a sibling
   // <field>Key on the same row) renders through its locale template,
   // including enum sibling keys ({{field}}, {{status}}, …).
+  if (row && column === "summary") return localizeHistorySummary(t, row);
+  if (column === "action" && typeof value === "string" && value) {
+    return auditActionLabel(t, value);
+  }
+  if (column === "actorId") {
+    return value ? t("mer.audit.systemUser") : t("mer.audit.system");
+  }
   if (row && typeof value === "string" && typeof row[`${column}Key`] === "string") {
     return localizeRecordText(t, row, column);
   }

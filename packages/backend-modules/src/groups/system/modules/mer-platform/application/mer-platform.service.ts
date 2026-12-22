@@ -38,7 +38,6 @@ import {
 	type MerFoodOrder,
 	type MerFoodOrderLine,
 	type MerFoodOrderStatus,
-	type MerPlatformHistoryEntry,
 	type MerPlatformItem,
 	type MerPlatformItemKind,
 	type MerPlatformItemStatus,
@@ -54,6 +53,17 @@ import {
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
 import type { MerPlatformStore } from "./mer-platform-store";
+import {
+	sanitizeHistoryParams,
+	toHistoryView,
+	type MerPlatformHistoryParams,
+	type MerPlatformHistoryView,
+} from "./mer-platform-history";
+
+export type {
+	MerPlatformHistoryParams,
+	MerPlatformHistoryView,
+} from "./mer-platform-history";
 import {
 	MerTechCommerceFacade,
 	type MerTechCommerceDeps,
@@ -118,6 +128,14 @@ export interface MerPlatformCatalogPort {
 		tenantId: string,
 	): Promise<{ slug: string; updatedAt?: number }[]>;
 	publicTaxonomy(tenantId: string): Promise<unknown>;
+	/** DASHFIX-2212 dashboard KPI counts (catalog = source of truth). */
+	productCounts?(tenantId: string): Promise<{
+		published: number;
+		draft: number;
+		pending: number;
+		closed: number;
+		total: number;
+	}>;
 	/** TECH-P0-2112: catalog review store (one rating source). */
 	createReview(
 		tenantId: string,
@@ -149,6 +167,8 @@ export interface MerPlatformClassifiedsPort {
 		tenantId: string,
 		input: Record<string, unknown>,
 	): { id: string; slug: string; status: string };
+	/** DASHFIX-2212 dashboard KPI counts by listing status. */
+	listingCounts?(tenantId: string): Record<string, number>;
 	createPublicReport(
 		tenantId: string,
 		slug: string,
@@ -320,7 +340,62 @@ export interface MerPlatformDashboard {
 	foodOrderCounts: { total: number; byStatus: Record<string, number> };
 	deliveryZoneCount: number;
 	activeDeliveryZoneCount: number;
-	recentHistory: MerPlatformHistoryEntry[];
+	recentHistory: MerPlatformHistoryView[];
+}
+
+/** DASHFIX-2212: one-call dashboard aggregate for the admin home. */
+export interface MerPlatformDashboardKpis {
+	inbox: {
+		new: number;
+		total: number;
+		byStatus: Record<string, number>;
+		byKind: Record<string, number>;
+		byPillar: Record<string, number>;
+	};
+	articles: { published: number; draft: number; archived: number; total: number };
+	techProducts: {
+		available: boolean;
+		published: number | null;
+		draft: number | null;
+		pending: number | null;
+		closed: number | null;
+		total: number | null;
+		/** Legacy CMS tech-product rows not yet migrated/cleaned. */
+		legacyCmsCount: number;
+	};
+	foodItems: { published: number; draft: number; archived: number; total: number };
+	foodOrders: {
+		pending: number;
+		kitchen: number;
+		total: number;
+		byStatus: Record<string, number>;
+	};
+	classifieds: {
+		available: boolean;
+		pending: number | null;
+		approved: number | null;
+		total: number | null;
+		byStatus: Record<string, number> | null;
+	};
+	websiteContent: {
+		published: number;
+		draft: number;
+		archived: number;
+		total: number;
+		byKind: Record<string, number>;
+	};
+	publish: {
+		published: boolean;
+		version: number;
+		publishedAt?: number;
+		hasUnpublishedChanges: boolean;
+		siteKey: string;
+		domain: string;
+	};
+}
+
+export interface MerPlatformDashboardAggregate extends MerPlatformDashboard {
+	kpis: MerPlatformDashboardKpis;
 }
 
 
@@ -520,6 +595,8 @@ export class MerPlatformService {
 	/** In-memory submission rate-limit windows: key -> hit timestamps. */
 	private readonly submissionHits = new Map<string, number[]>();
 	private techCommerceFacade?: MerTechCommerceFacade;
+	/** DASHFIX-2212: coalesce concurrent tech-product migrations per tenant. */
+	private readonly migrationInFlight = new Map<string, Promise<unknown>>();
 
 	constructor(
 		private readonly store: MerPlatformStore,
@@ -619,6 +696,94 @@ export class MerPlatformService {
 		};
 	}
 
+	/**
+	 * DASHFIX-2212: dashboard + KPI aggregate in one call, scoped to
+	 * this org/site only. Catalog (MER Tech) and classifieds
+	 * (Rao Vặt) counts come through their ports — the catalog stays
+	 * the one source of truth for products, never the CMS items.
+	 * An unwired port reports available:false with null counts
+	 * (honest unknown), an empty org reports real zeros. Counts
+	 * only: no costPrice/internal fields ever leave here.
+	 */
+	async dashboardAggregate(
+		tenantId: string,
+	): Promise<MerPlatformDashboardAggregate> {
+		const tenant = this.tenant(tenantId);
+		const base = this.dashboard(tenant);
+		const items = this.store.listItems(tenant);
+		const byKindStatus = (kind: string) => {
+			const rows = items.filter((item) => item.kind === kind);
+			return {
+				published: rows.filter((r) => r.status === "published").length,
+				draft: rows.filter((r) => r.status === "draft").length,
+				archived: rows.filter((r) => r.status === "archived").length,
+				total: rows.length,
+			};
+		};
+		const techCounts = this.deps.catalog?.productCounts
+			? await this.deps.catalog.productCounts(tenant)
+			: undefined;
+		const listingCounts = this.deps.classifieds?.listingCounts
+			? this.deps.classifieds.listingCounts(tenant)
+			: undefined;
+		const listingTotal = listingCounts
+			? Object.values(listingCounts).reduce((a, b) => a + b, 0)
+			: null;
+		return {
+			...base,
+			kpis: {
+				inbox: {
+					new: base.submissionCounts.byStatus.new ?? 0,
+					total: base.submissionCounts.total,
+					byStatus: base.submissionCounts.byStatus,
+					byKind: base.submissionCounts.byKind,
+					byPillar: base.submissionCounts.byPillar,
+				},
+				articles: byKindStatus("article"),
+				techProducts: {
+					available: techCounts !== undefined,
+					published: techCounts?.published ?? null,
+					draft: techCounts?.draft ?? null,
+					pending: techCounts?.pending ?? null,
+					closed: techCounts?.closed ?? null,
+					total: techCounts?.total ?? null,
+					legacyCmsCount: this.legacyTechProductCount(tenant),
+				},
+				foodItems: byKindStatus("food-item"),
+				foodOrders: {
+					pending: base.foodOrderCounts.byStatus.pending ?? 0,
+					kitchen:
+						(base.foodOrderCounts.byStatus.confirmed ?? 0) +
+						(base.foodOrderCounts.byStatus.preparing ?? 0),
+					total: base.foodOrderCounts.total,
+					byStatus: base.foodOrderCounts.byStatus,
+				},
+				classifieds: {
+					available: listingCounts !== undefined,
+					pending: listingCounts?.pending ?? null,
+					approved: listingCounts?.approved ?? null,
+					total: listingTotal,
+					byStatus: listingCounts ?? null,
+				},
+				websiteContent: {
+					published: base.statusCounts.published ?? 0,
+					draft: base.statusCounts.draft ?? 0,
+					archived: base.statusCounts.archived ?? 0,
+					total: items.length,
+					byKind: base.itemCounts,
+				},
+				publish: {
+					published: base.settingsPublished,
+					version: base.publishedVersion,
+					publishedAt: base.publishedAt,
+					hasUnpublishedChanges: base.hasUnpublishedChanges,
+					siteKey: base.siteKey,
+					domain: base.domain,
+				},
+			},
+		};
+	}
+
 	getSettings(tenantId: string): MerPlatformSettings {
 		return this.ensureSettings(this.tenant(tenantId));
 	}
@@ -639,6 +804,10 @@ export class MerPlatformService {
 		const merged = this.mergeSettings(current.draft, input as Record<string, unknown>, validator);
 		validator.throwIfInvalid();
 		this.assertSiteKeyAvailable(tenant, merged.siteKey);
+		// No-op save (identical draft): no history spam, no churn.
+		if (JSON.stringify(merged) === JSON.stringify(current.draft)) {
+			return current;
+		}
 		const now = Date.now();
 		const next: MerPlatformSettings = {
 			...current,
@@ -647,7 +816,9 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.saveSettings(next);
-		this.record(tenant, options, "settings.updated", "settings", tenant, `Updated draft settings for ${merged.siteKey}`);
+		this.record(tenant, options, "settings.updated", "settings", tenant, {
+			siteKey: merged.siteKey,
+		});
 		return next;
 	}
 
@@ -658,6 +829,16 @@ export class MerPlatformService {
 		const tenant = this.tenant(tenantId);
 		const current = this.ensureSettings(tenant);
 		this.assertSiteKeyAvailable(tenant, current.draft.siteKey);
+		// Repeat publish with no draft changes: idempotent no-op —
+		// no version bump, no history row. Publish itself is a pure
+		// snapshot swap (no cache purge/warm side effects), so the
+		// request returns immediately.
+		if (
+			current.published &&
+			JSON.stringify(current.draft) === JSON.stringify(current.published)
+		) {
+			return current;
+		}
 		const now = Date.now();
 		const next: MerPlatformSettings = {
 			...current,
@@ -668,7 +849,10 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.saveSettings(next);
-		this.record(tenant, options, "settings.published", "settings", tenant, `Published settings version ${next.publishedVersion} for ${next.draft.siteKey}`);
+		this.record(tenant, options, "settings.published", "settings", tenant, {
+			version: next.publishedVersion,
+			siteKey: next.draft.siteKey,
+		});
 		return next;
 	}
 
@@ -678,6 +862,8 @@ export class MerPlatformService {
 	): MerPlatformSettings {
 		const tenant = this.tenant(tenantId);
 		const current = this.ensureSettings(tenant);
+		// Repeat unpublish: already unpublished, nothing to record.
+		if (!current.published) return current;
 		const next: MerPlatformSettings = {
 			...current,
 			published: undefined,
@@ -686,7 +872,9 @@ export class MerPlatformService {
 			updatedAt: Date.now(),
 		};
 		this.store.saveSettings(next);
-		this.record(tenant, options, "settings.unpublished", "settings", tenant, `Unpublished settings for ${next.draft.siteKey}`);
+		this.record(tenant, options, "settings.unpublished", "settings", tenant, {
+			siteKey: next.draft.siteKey,
+		});
 		return next;
 	}
 
@@ -717,7 +905,11 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.insertItem(item);
-		this.record(tenant, options, "item.created", "item", item.id, `Created ${item.kind} ${item.slug} (${item.locale})`);
+		this.record(tenant, options, "item.created", "item", item.id, {
+			kind: item.kind,
+			slug: item.slug,
+			locale: item.locale,
+		});
 		return item;
 	}
 
@@ -791,7 +983,11 @@ export class MerPlatformService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateItem(next);
-		this.record(tenant, options, "item.updated", "item", next.id, `Updated ${next.kind} ${next.slug} (${next.locale})`);
+		this.record(tenant, options, "item.updated", "item", next.id, {
+			kind: next.kind,
+			slug: next.slug,
+			locale: next.locale,
+		});
 		return next;
 	}
 
@@ -803,7 +999,11 @@ export class MerPlatformService {
 		const tenant = this.tenant(tenantId);
 		const existing = this.getItem(tenant, itemId);
 		this.store.deleteItem(tenant, existing.id);
-		this.record(tenant, options, "item.deleted", "item", existing.id, `Deleted ${existing.kind} ${existing.slug} (${existing.locale})`);
+		this.record(tenant, options, "item.deleted", "item", existing.id, {
+			kind: existing.kind,
+			slug: existing.slug,
+			locale: existing.locale,
+		});
 		return { deleted: true, id: existing.id };
 	}
 
@@ -840,7 +1040,11 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.updateItem(next);
-		this.record(tenant, options, "item.transitioned", "item", next.id, `Moved ${next.kind} ${next.slug} to ${target}`);
+		this.record(tenant, options, "item.transitioned", "item", next.id, {
+			kind: next.kind,
+			slug: next.slug,
+			to: target,
+		});
 		return next;
 	}
 
@@ -880,6 +1084,22 @@ export class MerPlatformService {
 		options: MerPlatformCallOptions = {},
 	): Promise<unknown> {
 		const tenant = this.tenant(tenantId);
+		// Concurrent runs (bootstrap + admin button, double click)
+		// coalesce onto one execution; the catalog migration itself
+		// is idempotent by slug, and a no-change run records nothing.
+		const inFlight = this.migrationInFlight.get(tenant);
+		if (inFlight) return inFlight;
+		const run = this.runTechProductMigration(tenant, options).finally(
+			() => this.migrationInFlight.delete(tenant),
+		);
+		this.migrationInFlight.set(tenant, run);
+		return run;
+	}
+
+	private async runTechProductMigration(
+		tenant: string,
+		options: MerPlatformCallOptions,
+	): Promise<unknown> {
 		const catalog = this.requirePort(this.deps.catalog, "catalog");
 		const bootstrap = catalog.ensureCatalogBootstrap(tenant);
 		const legacy = this.store
@@ -906,22 +1126,40 @@ export class MerPlatformService {
 				featured: item.data.featured,
 			})) as never[],
 		)) as Record<string, unknown>;
-		this.record(
-			tenant,
-			options,
-			"tech-products.migrated",
-			"item",
-			tenant,
-			`Migrated legacy tech-products to catalog: ${JSON.stringify(report)}`,
-		);
-		return { bootstrap, legacyCount: legacy.length, ...report };
+		const count = (value: unknown) =>
+			Array.isArray(value) ? value.length : 0;
+		const created = count(report.created);
+		const updated = count(report.updated);
+		const conflicts = count(report.conflicts);
+		// DASHFIX-2212: the bootstrap runs this on every API start.
+		// A no-op run (nothing created/updated/conflicting) must not
+		// spam the admin history — and the recorded params are clean
+		// counts, never the raw JSON report with its tenantId UUID.
+		if (created > 0 || updated > 0 || conflicts > 0) {
+			this.record(tenant, options, "tech-products.migrated", "item", tenant, {
+				created,
+				updated,
+				unchanged: count(report.unchanged),
+				conflicts,
+				legacyCount: legacy.length,
+			});
+		}
+		const { tenantId: _tenantId, ...cleanReport } = report;
+		const { tenantId: _bootstrapTenantId, ...cleanBootstrap } =
+			(bootstrap ?? {}) as Record<string, unknown>;
+		return {
+			bootstrap: cleanBootstrap,
+			legacyCount: legacy.length,
+			...cleanReport,
+		};
 	}
 
-	listHistory(tenantId: string): MerPlatformHistoryEntry[] {
+	listHistory(tenantId: string): MerPlatformHistoryView[] {
 		const tenant = this.tenant(tenantId);
 		return this.store
 			.listHistory(tenant)
-			.sort((a, b) => b.createdAt - a.createdAt);
+			.sort((a, b) => b.createdAt - a.createdAt)
+			.map(toHistoryView);
 	}
 
 	/**
@@ -965,21 +1203,28 @@ export class MerPlatformService {
 						tenant,
 						existing.id,
 						{ data: { ...existing.data, coverImageUrl: seedCover } },
-						options,
+						{ ...options, emitSideEffects: false },
 					);
 					repaired += 1;
 				}
 				skipped += 1;
 				continue;
 			}
-			const item = this.createItem(tenant, seed, options);
+			// Inner seed writes stay silent: one seed.defaults row
+			// summarises the run instead of a row per seeded item.
+			const silent = { ...options, emitSideEffects: false };
+			const item = this.createItem(tenant, seed, silent);
 			if (seed.seedStatus !== "draft") {
-				this.transitionItem(tenant, item.id, "published", options);
+				this.transitionItem(tenant, item.id, "published", silent);
 			}
 			created += 1;
 		}
 		if (created > 0 || repaired > 0) {
-			this.record(tenant, options, "seed.defaults", "settings", tenant, `Seeded ${created} default items, repaired ${repaired} legacy covers (${skipped} already present)`);
+			this.record(tenant, options, "seed.defaults", "settings", tenant, {
+				created,
+				repaired,
+				skipped,
+			});
 		}
 		return {
 			created,
@@ -1099,7 +1344,7 @@ export class MerPlatformService {
 			"settings.site-key-transferred",
 			"settings",
 			to,
-			`Site key ${key} transferred from ${from} (${submissions} submissions, ${items} items)`,
+			{ siteKey: key, submissions, items },
 		);
 		return { from, to, submissions, items };
 	}
@@ -1261,7 +1506,7 @@ export class MerPlatformService {
 			"submission.created",
 			"submission",
 			submission.id,
-			`New ${submission.kind} submission (${pillar}) from ${submission.name} (${submission.phone})`,
+			{ kind: submission.kind, pillar, name: submission.name },
 		);
 		return {
 			id: submission.id,
@@ -1403,7 +1648,7 @@ export class MerPlatformService {
 			"submission.updated",
 			"submission",
 			next.id,
-			`Submission ${next.kind} from ${next.name} is now ${next.status}`,
+			{ kind: next.kind, name: next.name, status: next.status },
 		);
 		return next;
 	}
@@ -1850,7 +2095,7 @@ export class MerPlatformService {
 			"media.uploaded",
 			"media",
 			asset.id,
-			`Uploaded media ${asset.filename} (${asset.mime}, ${asset.size} bytes)`,
+			{ filename: asset.filename, mime: asset.mime, sizeBytes: asset.size },
 		);
 		return this.mediaSummary(tenant, asset);
 	}
@@ -1897,7 +2142,7 @@ export class MerPlatformService {
 			"media.deleted",
 			"media",
 			asset.id,
-			`Deleted media ${asset.filename}`,
+			{ filename: asset.filename },
 		);
 		return { deleted: true, id: asset.id };
 	}
@@ -2829,7 +3074,7 @@ export class MerPlatformService {
 			"delivery-zone.created",
 			"delivery-zone",
 			zone.id,
-			`Delivery zone ${zone.code} (${zone.name}) fee ${zone.feeVnd} VND`,
+			{ zoneCode: zone.code, name: zone.name, feeVnd: zone.feeVnd },
 		);
 		return zone;
 	}
@@ -2859,7 +3104,12 @@ export class MerPlatformService {
 			"delivery-zone.updated",
 			"delivery-zone",
 			updated.id,
-			`Delivery zone ${updated.code} (${updated.name}) fee ${updated.feeVnd} VND, active=${updated.active}`,
+			{
+				zoneCode: updated.code,
+				name: updated.name,
+				feeVnd: updated.feeVnd,
+				active: updated.active,
+			},
 		);
 		return updated;
 	}
@@ -2878,7 +3128,7 @@ export class MerPlatformService {
 			"delivery-zone.deleted",
 			"delivery-zone",
 			existing.id,
-			`Delivery zone ${existing.code} deleted`,
+			{ zoneCode: existing.code },
 		);
 		return { id: existing.id, deleted: true };
 	}
@@ -3282,7 +3532,11 @@ export class MerPlatformService {
 			"food-order.created",
 			"food-order",
 			order.id,
-			`Food order ${order.code} from ${order.customerName} (${order.customerPhone}), subtotal ${order.subtotalVnd} VND, fee ${order.feeStatus}`,
+			{
+				orderCode: order.code,
+				subtotalVnd: order.subtotalVnd,
+				feeStatus: order.feeStatus,
+			},
 		);
 		return this.foodOrderPublicView(order);
 	}
@@ -3501,7 +3755,7 @@ export class MerPlatformService {
 			"food-order.transition",
 			"food-order",
 			updated.id,
-			`Food order ${updated.code}: ${order.status} -> ${to}`,
+			{ orderCode: updated.code, from: order.status, to },
 		);
 		return updated;
 	}
@@ -4205,16 +4459,17 @@ export class MerPlatformService {
 		action: string,
 		objectType: "settings" | "item" | "submission" | "media" | "food-order" | "delivery-zone",
 		objectId: string,
-		summary: string,
+		params: MerPlatformHistoryParams,
 	): void {
 		if (options.emitSideEffects === false) return;
+		const clean = sanitizeHistoryParams(params);
 		this.store.appendHistory({
 			id: randomUUID(),
 			tenantId: tenant,
 			action,
 			objectType,
 			objectId,
-			summary,
+			params: clean,
 			actorId: options.actorId,
 			createdAt: Date.now(),
 		});
@@ -4225,7 +4480,7 @@ export class MerPlatformService {
 			objectType: "mer-platform",
 			objectId,
 			correlationId: options.correlationId,
-			after: { summary },
+			after: { code: action, params: clean },
 		});
 	}
 }

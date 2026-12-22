@@ -21,6 +21,7 @@ import {
   type TraceView,
 } from "@/lib/mer/operations";
 import { useTranslation } from "react-i18next";
+import { enumLabel, normalizeLegacySystemText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -82,7 +83,7 @@ const TracesView = () => {
                   <td className="fs-13">
                     {trace.lastError ? (
                       <Badge color="danger">
-                        {trace.lastError.category}: {trace.lastError.message}
+                        {enumLabel(t, trace.lastError.category)}: {normalizeLegacySystemText(t, trace.lastError.message)}
                       </Badge>
                     ) : (
                       <Badge color="success">{t("mer.operations.noErrors")}</Badge>

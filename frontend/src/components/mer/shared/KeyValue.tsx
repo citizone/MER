@@ -3,6 +3,13 @@
 import React from "react";
 import { Button, Col, FormGroup, Input, Label, Row, Table } from "reactstrap";
 import { useTranslation } from "react-i18next";
+import {
+  containsTechnicalText,
+  fieldLabel,
+  normalizeLegacySystemText,
+  scrubTechnicalText,
+  type TranslateFn,
+} from "@/lib/mer/systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Readable label/value rendering + name/value field builder (Velzon table and
@@ -16,6 +23,12 @@ const TECHNICAL_KEYS = new Set([
   "orgId",
   "tenantId",
   "organizationId",
+  "actorId",
+  "objectId",
+  "correlationId",
+  "requestId",
+  "summaryKey",
+  "summaryParams",
   "createdAt",
   "updatedAt",
 ]);
@@ -38,7 +51,17 @@ function primitiveText(value: unknown, t: Translate): string {
   if (typeof value === "boolean")
     return value ? t("mer.common.yes") : t("mer.common.no");
   if (typeof value === "number") return value.toLocaleString();
-  return String(value);
+  const text = String(value);
+  if (containsTechnicalText(text)) {
+    const rendered = normalizeLegacySystemText(
+      t as unknown as TranslateFn,
+      text
+    );
+    return rendered && rendered !== text
+      ? rendered
+      : scrubTechnicalText(text) || "—";
+  }
+  return text;
 }
 
 /**
@@ -55,9 +78,11 @@ export function resultSummaryText(value: unknown, t: Translate): string {
     if (TECHNICAL_KEYS.has(key) || entry === null || entry === undefined)
       continue;
     if (Array.isArray(entry)) {
-      parts.push(`${humanizeKey(key)}: ${entry.length}`);
+      parts.push(`${fieldLabel(t as unknown as TranslateFn, key)}: ${entry.length}`);
     } else if (typeof entry !== "object") {
-      parts.push(`${humanizeKey(key)}: ${primitiveText(entry, t)}`);
+      parts.push(
+        `${fieldLabel(t as unknown as TranslateFn, key)}: ${primitiveText(entry, t)}`
+      );
     }
     if (parts.length >= 6) break;
   }
@@ -92,7 +117,7 @@ export function ReadableValue({ value, depth = 0 }: { value: unknown; depth?: nu
   const entries = Object.entries(value as Record<string, unknown>).filter(
     ([key, entry]) =>
       entry !== undefined && entry !== null && entry !== "" &&
-      !(depth === 0 && TECHNICAL_KEYS.has(key))
+      !TECHNICAL_KEYS.has(key)
   );
   if (entries.length === 0) return <React.Fragment>—</React.Fragment>;
   return (
@@ -105,7 +130,7 @@ export function ReadableValue({ value, depth = 0 }: { value: unknown; depth?: nu
               className="fw-medium text-muted fs-13"
               style={{ width: "32%", verticalAlign: "top" }}
             >
-              {humanizeKey(key)}
+              {fieldLabel(t as unknown as TranslateFn, key)}
             </th>
             <td className="fs-13 text-break">
               <ReadableValue value={entry} depth={depth + 1} />

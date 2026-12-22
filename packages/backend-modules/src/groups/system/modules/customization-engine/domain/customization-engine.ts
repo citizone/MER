@@ -98,10 +98,13 @@ export interface CustomValuesRecord {
 export interface CustomizationHistoryEntry {
 	/** Config version after this change. */
 	version: number;
+	/** Stable event code; admin renders text from code + params. */
 	action: string;
 	actorId: string;
 	at: number;
-	summary: string;
+	params?: Record<string, string | number | boolean>;
+	/** Legacy hard-coded sentence; parsed into params on read. */
+	summary?: string;
 }
 
 /** Full snapshot of a tenant's customizations (CUST-06/07 export). */
@@ -240,7 +243,10 @@ export interface ConfigVersionSnapshot {
 	version: number;
 	at: number;
 	actorId: string;
-	summary: string;
+	action?: string;
+	params?: Record<string, string | number | boolean>;
+	/** Legacy hard-coded sentence; parsed into params on read. */
+	summary?: string;
 	fields: CustomFieldDefinition[];
 	objects: CustomObjectDefinition[];
 	rules: CustomRuleDefinition[];

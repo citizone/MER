@@ -57,7 +57,7 @@ import {
   type WebhookSubscription,
 } from "@/lib/mer/automation";
 import { useTranslation } from "react-i18next";
-import { enumLabel } from "@/lib/mer/systemLabels";
+import { auditActionLabel, enumLabel, normalizeLegacySystemText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
@@ -747,8 +747,8 @@ const ExecutionsView = () => {
               {(page?.items ?? []).map(x => (
                 <tr key={x.id}>
                   <td className="fs-13">{fmtTime(x.createdAt)}</td>
-                  <td className="fs-12">{x.triggerEventType}</td>
-                  <td>{x.actionType}</td>
+                  <td className="fs-12">{auditActionLabel(t, x.triggerEventType)}</td>
+                  <td>{enumLabel(t, x.actionType)}</td>
                   <td>
                     <Badge
                       color={
@@ -762,7 +762,7 @@ const ExecutionsView = () => {
                       {enumLabel(t, x.status)}
                     </Badge>
                   </td>
-                  <td className="fs-13">{x.detail}</td>
+                  <td className="fs-13 text-break">{normalizeLegacySystemText(t, x.detail ?? "")}</td>
                 </tr>
               ))}
             </tbody>

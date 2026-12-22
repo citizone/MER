@@ -226,6 +226,71 @@ export function fieldLabel(t: TranslateFn, field: string): string {
   return tryTranslate(t, `mer.system.field.${field}`) ?? humanizeCode(field);
 }
 
+// ── Technical text must never reach the screen ──────────────────────────────
+// History/audit/notification records composed by older backend versions
+// embed raw JSON reports, tenant/actor UUIDs and technical keys
+// (tenantId, objectId…) in their summary text. These helpers detect and
+// scrub that material; the legacy parsers below re-render the known
+// shapes as readable vi/en sentences first, so scrubbing is only the
+// last-resort net for shapes nobody has taught the parser yet.
+
+const UUID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const TECHNICAL_KEY_PATTERN =
+  /\b(tenantId|orgId|organizationId|actorId|objectId|correlationId|requestId|summaryKey|summaryParams)\b/;
+
+/** True when text carries a UUID, a JSON blob or a technical key. */
+export function containsTechnicalText(text: string): boolean {
+  if (!text) return false;
+  return (
+    UUID_PATTERN.test(text) ||
+    TECHNICAL_KEY_PATTERN.test(text) ||
+    /\{\s*"/.test(text) ||
+    /\[\s*\{/.test(text)
+  );
+}
+
+/**
+ * Remove JSON blobs, UUIDs and technical key names from display text,
+ * keeping the human-readable remainder. Returns "" when nothing
+ * readable survives (callers then fall back to an action label).
+ */
+export function scrubTechnicalText(text: string): string {
+  if (!text) return "";
+  let out = text;
+  // Drop a trailing ": {…}" / ": […]" report blob wholesale.
+  out = out.replace(/[:：]?\s*(\{[\s\S]*\}|\[[\s\S]*\])\s*$/, "");
+  // Any remaining inline JSON object/array fragments.
+  out = out.replace(/\{[^{}]*\}/g, " ").replace(/\[[^\[\]]*\]/g, " ");
+  out = out.replace(new RegExp(UUID_PATTERN.source, "gi"), " ");
+  out = out.replace(
+    /\b(tenantId|orgId|organizationId|actorId|objectId|correlationId|requestId)\b\s*[:=]?\s*/g,
+    " "
+  );
+  return out
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/[:;,]\s*$/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/** En/vi label for a MER Platform content kind (food-item → dish…). */
+export function historyKindLabel(t: TranslateFn, kind: string): string {
+  return (
+    tryTranslate(t, `mer.system.history.kind.${snake(kind)}`) ??
+    enumLabel(t, kind)
+  );
+}
+
+/** En/vi label for an item/order/submission status code. */
+export function historyStatusLabel(t: TranslateFn, status: string): string {
+  return (
+    tryTranslate(t, `mer.system.history.status.${snake(status)}`) ??
+    enumLabel(t, status)
+  );
+}
+
 // ── Legacy verbatim text ────────────────────────────────────────────────────
 
 const METRIC_PATTERN = [...METRIC_KEYS]
@@ -521,6 +586,199 @@ export function normalizeLegacySystemText(
     );
   }
 
+  // ── MER Platform history summaries (legacy English, composed by the
+  // backend record() calls; newer rows may carry summaryKey/Params and
+  // never reach here). Site keys are public identifiers (mercms), slugs
+  // are content addresses — both stay; UUIDs/JSON never do.
+  const history = (
+    key: string,
+    params: Record<string, string | number>
+  ): string | null =>
+    tryTranslate(t, `mer.system.history.${key}`, params);
+
+  // Published settings version 2 for mercms
+  match = trimmed.match(/^published settings version (\d+) for (\S+)$/i);
+  if (match) {
+    const rendered = history("settingsPublished", {
+      v0: match[1]!,
+      v1: match[2]!,
+    });
+    if (rendered) return rendered;
+  }
+  // Unpublished settings for mercms
+  match = trimmed.match(/^unpublished settings for (\S+)$/i);
+  if (match) {
+    const rendered = history("settingsUnpublished", { v0: match[1]! });
+    if (rendered) return rendered;
+  }
+  // Updated draft settings for mercms
+  match = trimmed.match(/^updated draft settings for (\S+)$/i);
+  if (match) {
+    const rendered = history("settingsDraftUpdated", { v0: match[1]! });
+    if (rendered) return rendered;
+  }
+  // Site key mercms transferred from <uuid> (3 submissions, 12 items)
+  match = trimmed.match(
+    /^site key (\S+) transferred from \S+ \((\d+) submissions?, (\d+) items?\)$/i
+  );
+  if (match) {
+    const rendered = history("siteKeyTransferred", {
+      v0: match[1]!,
+      v1: match[2]!,
+      v2: match[3]!,
+    });
+    if (rendered) return rendered;
+  }
+  // Migrated legacy tech-products to catalog: {JSON report with UUIDs}
+  match = trimmed.match(/^migrated legacy tech-products to catalog:\s*([\s\S]+)$/i);
+  if (match) {
+    let created = 0;
+    let updated = 0;
+    let conflicts = 0;
+    try {
+      const report = JSON.parse(match[1]!) as Record<string, unknown>;
+      const count = (value: unknown): number =>
+        Array.isArray(value)
+          ? value.length
+          : typeof value === "number"
+            ? value
+            : 0;
+      created = count(report.created);
+      updated = count(report.updated);
+      conflicts = count(report.conflicts);
+    } catch {
+      /* unreadable report: render the plain sentence without counts */
+    }
+    const rendered =
+      created + updated + conflicts > 0
+        ? history("techMigratedCounts", {
+            v0: created,
+            v1: updated,
+            v2: conflicts,
+          })
+        : history("techMigrated", {});
+    if (rendered) return rendered;
+  }
+  // Seeded 12 default items, repaired 8 legacy covers (98 already present)
+  match = trimmed.match(
+    /^seeded (\d+) default items?, repaired (\d+) legacy covers? \((\d+) already present\)$/i
+  );
+  if (match) {
+    const rendered = history("seedDefaults", {
+      v0: match[1]!,
+      v1: match[2]!,
+      v2: match[3]!,
+    });
+    if (rendered) return rendered;
+  }
+  // Created/Updated/Deleted <kind> <slug> (<locale>)
+  match = trimmed.match(
+    /^(created|updated|deleted) ([a-z-]+) (\S+) \((vi|en)\)$/i
+  );
+  if (match) {
+    const verb = match[1]!.toLowerCase();
+    const rendered = history(`item${verb[0]!.toUpperCase()}${verb.slice(1)}`, {
+      v0: historyKindLabel(t, match[2]!),
+      v1: match[3]!,
+      v2: match[4]!.toUpperCase(),
+    });
+    if (rendered) return rendered;
+  }
+  // Moved <kind> <slug> to <status>
+  match = trimmed.match(/^moved ([a-z-]+) (\S+) to ([a-z-]+)$/i);
+  if (match) {
+    const rendered = history("itemMoved", {
+      v0: historyKindLabel(t, match[1]!),
+      v1: match[2]!,
+      v2: historyStatusLabel(t, match[3]!),
+    });
+    if (rendered) return rendered;
+  }
+  // New <kind> submission (<pillar>) from <name> (<phone>)
+  match = trimmed.match(
+    /^new ([a-z-]+) submission \(([a-z-]+)\) from (.+?) \([^)]*\)$/i
+  );
+  if (match) {
+    const rendered = history("submissionCreated", {
+      v0: enumLabel(t, match[1]!),
+      v1: match[3]!,
+    });
+    if (rendered) return rendered;
+  }
+  // Submission <kind> from <name> is now <status>
+  match = trimmed.match(/^submission ([a-z-]+) from (.+?) is now ([a-z-]+)$/i);
+  if (match) {
+    const rendered = history("submissionUpdated", {
+      v0: enumLabel(t, match[1]!),
+      v1: match[2]!,
+      v2: historyStatusLabel(t, match[3]!),
+    });
+    if (rendered) return rendered;
+  }
+  // Uploaded media <filename> (<mime>, <bytes> bytes) · Deleted media <filename>
+  match = trimmed.match(/^uploaded media (.+?) \(([^,]+), (\d+) bytes\)$/i);
+  if (match) {
+    const rendered = history("mediaUploaded", {
+      v0: match[1]!,
+      v1: Math.max(1, Math.round(Number(match[3]) / 1024)),
+    });
+    if (rendered) return rendered;
+  }
+  match = trimmed.match(/^deleted media (.+)$/i);
+  if (match) {
+    const rendered = history("mediaDeleted", { v0: match[1]! });
+    if (rendered) return rendered;
+  }
+  // Delivery zone <code> (<name>) fee <n> VND[, active=true|false]
+  match = trimmed.match(
+    /^delivery zone (\S+) \((.+?)\) fee ([\d.,]+) VND(?:, active=(true|false))?$/i
+  );
+  if (match) {
+    const rendered = history("deliveryZoneSaved", {
+      v0: match[2]!,
+      v1: match[3]!,
+      v2:
+        match[4] === undefined
+          ? ""
+          : historyStatusLabel(t, match[4] === "true" ? "active" : "inactive"),
+    });
+    if (rendered) return rendered.replace(/\s*·\s*$/, "").trim();
+  }
+  match = trimmed.match(/^delivery zone (\S+) deleted$/i);
+  if (match) {
+    const rendered = history("deliveryZoneDeleted", { v0: match[1]! });
+    if (rendered) return rendered;
+  }
+  // Food order <code> from <name> (<phone>), subtotal <n> VND, fee <status>
+  match = trimmed.match(
+    /^food order (\S+) from (.+?) \([^)]*\), subtotal ([\d.,]+) VND, fee ([a-z-]+)$/i
+  );
+  if (match) {
+    const rendered = history("foodOrderCreated", {
+      v0: match[1]!,
+      v1: match[2]!,
+      v2: match[3]!,
+    });
+    if (rendered) return rendered;
+  }
+  // Food order <code>: <from> -> <to>
+  match = trimmed.match(/^food order (\S+): ([a-z-]+) -> ([a-z-]+)$/i);
+  if (match) {
+    const rendered = history("foodOrderMoved", {
+      v0: match[1]!,
+      v1: historyStatusLabel(t, match[2]!),
+      v2: historyStatusLabel(t, match[3]!),
+    });
+    if (rendered) return rendered;
+  }
+
+  // Last resort: a system string still carrying JSON/UUID/technical
+  // keys is scrubbed to its readable remainder instead of shown raw.
+  if (containsTechnicalText(trimmed)) {
+    const scrubbed = scrubTechnicalText(trimmed);
+    if (scrubbed && scrubbed !== trimmed) return scrubbed;
+  }
+
   return text;
 }
 
@@ -548,6 +806,9 @@ function resolveParam(
 ): string | number {
   if (typeof value !== "string") return value;
   const text = value.trim();
+  // A param carrying a UUID/JSON blob (legacy report params) never
+  // reaches the sentence raw.
+  if (containsTechnicalText(text)) return scrubTechnicalText(text);
   if (SEVERITY_PARAMS[templateKey] === paramName || SEVERITIES.has(text)) {
     if (SEVERITIES.has(text)) return severityLabelText(t, text);
   }
@@ -735,6 +996,216 @@ export function localizeSystemName(
     record.description ??
     "";
   return normalizeLegacySystemText(t, verbatim);
+}
+
+/**
+ * Readable vi/en sentence for one history/audit record: the
+ * summaryKey+summaryParams template when the backend provides it,
+ * else the legacy summary re-rendered by normalizeLegacySystemText,
+ * else — when the summary is missing or purely technical — the
+ * action code rendered as a sentence. UUID/JSON never survives.
+ */
+export function localizeHistorySummary<T extends object>(
+  t: TranslateFn,
+  record: T | null | undefined
+): string {
+  if (!record) return "";
+  const bag = record as Record<string, unknown>;
+  // Structured backend history (DASHFIX-2212): event code + clean
+  // params, no summary sentence. Render the vi/en template here so
+  // the sentence always follows the selected language.
+  const code =
+    typeof bag.code === "string" && bag.code.trim()
+      ? bag.code.trim()
+      : typeof bag.action === "string"
+        ? bag.action.trim()
+        : "";
+  const rawParams =
+    bag.params && typeof bag.params === "object" && !Array.isArray(bag.params)
+      ? (bag.params as Record<string, unknown>)
+      : null;
+  if (code && rawParams) {
+    const p = (name: string): string => {
+      const value = rawParams[name];
+      if (typeof value === "number" && Number.isFinite(value))
+        return String(value);
+      if (typeof value === "string")
+        return containsTechnicalText(value)
+          ? scrubTechnicalText(value)
+          : value;
+      return "";
+    };
+    const n = (name: string): number => {
+      const value = rawParams[name];
+      return typeof value === "number" && Number.isFinite(value) ? value : 0;
+    };
+    const kind = () => historyKindLabel(t, p("kind") || "page");
+    const status = (name: string) => historyStatusLabel(t, p(name));
+    const templates: Record<
+      string,
+      [string, Record<string, string | number>] | null
+    > = {
+      "settings.published": [
+        "settingsPublished",
+        { v0: p("version"), v1: p("siteKey") },
+      ],
+      "settings.unpublished": ["settingsUnpublished", { v0: p("siteKey") }],
+      "settings.updated": ["settingsDraftUpdated", { v0: p("siteKey") }],
+      "settings.site-key-transferred": [
+        "siteKeyTransferred",
+        { v0: p("siteKey"), v1: p("submissions"), v2: p("items") },
+      ],
+      "seed.defaults": [
+        "seedDefaults",
+        { v0: p("created"), v1: p("repaired"), v2: p("skipped") },
+      ],
+      "tech-products.migrated":
+        n("created") + n("updated") + n("conflicts") > 0
+          ? [
+              "techMigratedCounts",
+              { v0: n("created"), v1: n("updated"), v2: n("conflicts") },
+            ]
+          : ["techMigrated", {}],
+      "item.created": [
+        "itemCreated",
+        { v0: kind(), v1: p("slug"), v2: p("locale").toUpperCase() },
+      ],
+      "item.updated": [
+        "itemUpdated",
+        { v0: kind(), v1: p("slug"), v2: p("locale").toUpperCase() },
+      ],
+      "item.deleted": [
+        "itemDeleted",
+        { v0: kind(), v1: p("slug"), v2: p("locale").toUpperCase() },
+      ],
+      "item.transitioned": [
+        "itemMoved",
+        { v0: kind(), v1: p("slug"), v2: status("to") },
+      ],
+      "submission.created": [
+        "submissionCreated",
+        { v0: enumLabel(t, p("kind")), v1: p("name") },
+      ],
+      "submission.updated": [
+        "submissionUpdated",
+        { v0: enumLabel(t, p("kind")), v1: p("name"), v2: status("status") },
+      ],
+      "media.uploaded": [
+        "mediaUploaded",
+        {
+          v0: p("filename"),
+          v1: Math.max(1, Math.round(n("sizeBytes") / 1024)),
+        },
+      ],
+      "media.deleted": ["mediaDeleted", { v0: p("filename") }],
+      "delivery-zone.created": [
+        "deliveryZoneSaved",
+        { v0: p("name") || p("zoneCode"), v1: p("feeVnd"), v2: "" },
+      ],
+      "delivery-zone.updated": [
+        "deliveryZoneSaved",
+        {
+          v0: p("name") || p("zoneCode"),
+          v1: p("feeVnd"),
+          v2:
+            rawParams.active === undefined
+              ? ""
+              : historyStatusLabel(
+                  t,
+                  rawParams.active === true ? "active" : "inactive"
+                ),
+        },
+      ],
+      "delivery-zone.deleted": ["deliveryZoneDeleted", { v0: p("zoneCode") }],
+      "food-order.created": [
+        "foodOrderCreated",
+        { v0: p("orderCode"), v1: p("name"), v2: p("subtotalVnd") },
+      ],
+      "food-order.transition": [
+        "foodOrderMoved",
+        { v0: p("orderCode"), v1: status("from"), v2: status("to") },
+      ],
+    };
+    const template = templates[code];
+    if (template) {
+      const sentence = tryTranslate(
+        t,
+        `mer.system.history.${template[0]}`,
+        template[1]
+      );
+      if (sentence && !containsTechnicalText(sentence))
+        return sentence.replace(/\s*·\s*$/, "").trim();
+    }
+  }
+  const rendered = localizeRecordText(t, record, "summary").trim();
+  if (rendered && !containsTechnicalText(rendered)) return rendered;
+  const scrubbed = scrubTechnicalText(rendered);
+  const action =
+    typeof bag.action === "string" ? bag.action.trim() : "";
+  if (action) {
+    const known = tryTranslate(
+      t,
+      `mer.system.history.action.${snake(action.replace(/\./g, "_"))}`
+    );
+    if (known) return known;
+    const label = auditActionLabel(t, action);
+    if (label && label !== "—" && !containsTechnicalText(label)) {
+      return label;
+    }
+  }
+  return scrubbed;
+}
+
+/** One history row after consecutive-duplicate grouping. */
+export interface GroupedHistoryRow<T> {
+  row: T;
+  text: string;
+  count: number;
+  /** Earliest timestamp in the run (ms), when rows carry one. */
+  firstAt: number | null;
+  /** Latest timestamp in the run (ms), when rows carry one. */
+  lastAt: number | null;
+}
+
+function historyTimestamp(row: unknown): number | null {
+  if (!row || typeof row !== "object") return null;
+  const bag = row as Record<string, unknown>;
+  for (const key of ["createdAt", "timestamp", "at", "updatedAt"]) {
+    const value = bag[key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      return value;
+    }
+  }
+  return null;
+}
+
+/**
+ * Collapse consecutive rows whose rendered sentence is identical
+ * (seed/publish retries wrote the same legacy line many times) into
+ * one row carrying the honest repeat count and time range. Rows are
+ * expected newest-first; non-consecutive repeats stay separate.
+ */
+export function groupConsecutiveHistory<T>(
+  rows: readonly T[],
+  textOf: (row: T) => string
+): GroupedHistoryRow<T>[] {
+  const groups: GroupedHistoryRow<T>[] = [];
+  for (const row of rows) {
+    const text = textOf(row);
+    const at = historyTimestamp(row);
+    const last = groups[groups.length - 1];
+    if (last && text !== "" && last.text === text) {
+      last.count += 1;
+      if (at !== null) {
+        last.firstAt =
+          last.firstAt === null ? at : Math.min(last.firstAt, at);
+        last.lastAt = last.lastAt === null ? at : Math.max(last.lastAt, at);
+      }
+      continue;
+    }
+    groups.push({ row, text, count: 1, firstAt: at, lastAt: at });
+  }
+  return groups;
 }
 
 /** One executive-briefing line as returned by the backend. */
