@@ -1156,6 +1156,10 @@ export class PosCheckoutService {
 		outbox.subscribe("pos.order-completed", (envelope) => {
 			const payload = envelope.payload as PosOrderCompletedPayload;
 			if (payload.total <= 0) return;
+			// DEPLOY-FIX-2212: a later handler failing marks the whole
+			// record failed; retry must not post a second journal or
+			// append a second journal-posted event (retry storm).
+			if (this.journalByOrder.has(payload.orderId)) return;
 			const entry = accounting.postSalesRevenue(
 				envelope.tenantId,
 				{
@@ -1188,6 +1192,7 @@ export class PosCheckoutService {
 				},
 			});
 			outbox.append({
+				eventId: `pos-order:${payload.orderId}:journal-posted`,
 				type: "accounting.journal-posted",
 				tenantId: envelope.tenantId,
 				correlationId: envelope.correlationId,
@@ -1271,6 +1276,7 @@ export class PosCheckoutService {
 
 		outbox.subscribe("pos.order-returned", (envelope) => {
 			const payload = envelope.payload as PosOrderReturnedPayload;
+			if (this.journalByReturn.has(payload.returnId)) return;
 			const order = pos.getOrder(envelope.tenantId, payload.orderId);
 			const entry = accounting.postSalesReversal(
 				envelope.tenantId,
@@ -1304,6 +1310,7 @@ export class PosCheckoutService {
 				},
 			});
 			outbox.append({
+				eventId: `pos-return:${payload.returnId}:journal-posted`,
 				type: "accounting.journal-posted",
 				tenantId: envelope.tenantId,
 				correlationId: envelope.correlationId,
