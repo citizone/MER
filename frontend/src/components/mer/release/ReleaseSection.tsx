@@ -17,6 +17,7 @@ import {
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -24,6 +25,7 @@ import {
   useOrgId,
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   addGate,
   createRelease,
@@ -80,6 +82,7 @@ const ReleasesView = () => {
   const [gates, setGates] = useState<ReleaseGate[]>([]);
   const [progress, setProgress] = useState<ReleaseProgress | null>(null);
   const [notes, setNotes] = useState<ReleaseNotes | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ version: "", title: "", targetDate: "" });
   const [gateForm, setGateForm] = useState({ templateKey: "", evidenceRef: "" });
   const [error, setError] = useState<string | null>(null);
@@ -102,14 +105,36 @@ const ReleasesView = () => {
 
   const open = async (release: Release) => {
     setError(null);
-    try {
-      setSelected(release);
-      setGates(await listGates(orgId, release.id));
-      setProgress(await getProgress(orgId, release.id));
-      setNotes(await getReleaseNotes(orgId, release.id));
-    } catch (e) {
-      setError(errText(e, t("mer.release.couldNotOpenReleaseDetails")));
-    }
+    setSelected(release);
+    setGates([]);
+    setProgress(null);
+    setNotes(null);
+    setPanelErrors({});
+    // Gates/progress/notes are related panels of the selected
+    // release: settle independently so one failure neither blocks
+    // the others nor becomes a page-wide banner.
+    const { errors } = await settlePanelLoads([
+      {
+        key: "gates",
+        load: () => listGates(orgId, release.id),
+        apply: setGates,
+      },
+      {
+        key: "progress",
+        load: () => getProgress(orgId, release.id),
+        apply: setProgress,
+      },
+      {
+        key: "notes",
+        load: () => getReleaseNotes(orgId, release.id),
+        apply: setNotes,
+      },
+    ]);
+    setPanelErrors(
+      panelErrorTexts(errors, e =>
+        errText(e, t("mer.release.couldNotOpenReleaseDetails"))
+      )
+    );
   };
 
   const signOff = async (gate: ReleaseGate, status: "passed" | "failed" | "waived") => {
@@ -271,6 +296,13 @@ const ReleasesView = () => {
                 {t("mer.release.close")}
               </Button>
             </div>
+            {Object.entries(panelErrors).map(([key, message]) => (
+              <PanelErrorNotice
+                key={key}
+                error={message}
+                onRetry={() => void open(selected)}
+              />
+            ))}
             {progress && (
               <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
                 <div className="progress flex-grow-1" style={{ height: 8, minWidth: 200 }}>

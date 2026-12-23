@@ -22,6 +22,7 @@ import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import AccountingDashboard from "./AccountingDashboard";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -37,6 +38,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   errText,
   fmtNum,
   fmtTime,
@@ -130,6 +132,7 @@ const AccountsView = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [detail, setDetail] = useState<LedgerAccount | null>(null);
   const [detailLedger, setDetailLedger] = useState<LedgerView | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,16 +166,28 @@ const AccountsView = () => {
   const openDetail = async (account: LedgerAccount) => {
     setDetail(account);
     setDetailLedger(null);
-    try {
-      const [fresh, ledger] = await Promise.all([
-        getAccount(orgId, account.code),
-        getLedger(orgId, account.code).catch(() => null),
-      ]);
-      setDetail(fresh);
-      setDetailLedger(ledger);
-    } catch (e) {
-      setError(errText(e));
-    }
+    setError(null);
+    setPanelErrors({});
+    // The account is the primary record (its reload failure keeps the
+    // page-wide error); the ledger totals are a related panel, so a
+    // ledger failure only marks that panel inside the detail page
+    // instead of silently showing "—" balances.
+    const { errors } = await settlePanelLoads([
+      {
+        key: "account",
+        load: () => getAccount(orgId, account.code),
+        apply: setDetail,
+      },
+      {
+        key: "ledger",
+        load: () => getLedger(orgId, account.code),
+        apply: setDetailLedger,
+      },
+    ]);
+    const texts = panelErrorTexts(errors, e => errText(e));
+    if (texts.account) setError(texts.account);
+    const { account: _account, ...rest } = texts;
+    setPanelErrors(rest);
   };
 
   const fields: CrudField[] = [
@@ -344,6 +359,11 @@ const AccountsView = () => {
 
       </>}>
           {detail && (
+            <React.Fragment>
+            <PanelErrorNotice
+              error={panelErrors.ledger ?? null}
+              onRetry={() => void openDetail(detail)}
+            />
             <Table responsive className="mb-0" borderless size="sm">
               <tbody>
                 <tr>
@@ -386,6 +406,7 @@ const AccountsView = () => {
                 </tr>
               </tbody>
             </Table>
+            </React.Fragment>
           )}
 
       </EntityPage>

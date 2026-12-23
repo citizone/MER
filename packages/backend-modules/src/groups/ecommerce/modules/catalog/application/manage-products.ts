@@ -83,12 +83,15 @@ import type {
 	TaxonomyItemInput,
 } from "./product-storefront"
 import {
+	coerceStringAttributeMap,
 	isExplicitlyPublished,
 	isMerTechCategory,
 	isMerTechPublicProduct,
+	isPlainRecord,
 	isPublicVariant,
 	isSeedOrDemoProduct,
 	sanitizePublicAttributes,
+	stringList,
 } from "./public-catalog-policy"
 
 /** GAP-01: optional master-data fields accepted on product create/update. */
@@ -616,6 +619,36 @@ const catalogLogger = createStructuredLogger(undefined, {
 	service: "catalog",
 });
 
+/**
+ * Legacy snapshot/jsonb rows (prodedit2-2312): the taxonomy/option/
+ * review maps are restored from a persisted snapshot and product
+ * jsonb can nest wrong types, so a row may be null, a scalar, or
+ * carry non-string name/slug and non-number sortOrder/createdAt/
+ * rating. List/sort/count paths skip or neutralise such rows instead
+ * of throwing TypeError — one legacy row must never 500 the whole
+ * admin product editor (taxonomy + options + reviews panels).
+ */
+function legacyRowLabel(row: { name?: unknown; slug?: unknown }): string {
+	if (typeof row.name === "string" && row.name) return row.name
+	return typeof row.slug === "string" ? row.slug : ""
+}
+
+function legacySortOrder(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : 9999
+}
+
+function legacyTimestamp(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : 0
+}
+
+function legacyId(value: unknown): string {
+	return typeof value === "string" ? value : ""
+}
+
+function legacyRating(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : 0
+}
+
 export class ManageProducts {
 	/** PIM-01: SKU rules by `${tenant}` and `${tenant}:${categoryId}`. */
 	private readonly skuRules = new Map<string, SkuGenerationRule>()
@@ -693,7 +726,10 @@ export class ManageProducts {
 		kind: ProductTaxonomyKind,
 		slug: string,
 	): ProductTaxonomyItem | undefined {
-		return this.taxonomyItems.get(this.taxonomyKey(tenant, kind, slug))
+		const item = this.taxonomyItems.get(
+			this.taxonomyKey(tenant, kind, slug),
+		)
+		return isPlainRecord(item) ? item : undefined
 	}
 
 	private findTaxonomyById(
@@ -703,9 +739,15 @@ export class ManageProducts {
 		// Legacy snapshot rows are keyed `${tenant}:${id}`; registry rows
 		// are keyed `${tenant}:${kind}:${slug}`. Accept both.
 		const legacy = this.taxonomyItems.get(`${tenant}:${id}`)
-		if (legacy) return legacy
+		if (isPlainRecord(legacy)) return legacy
 		for (const item of this.taxonomyItems.values()) {
-			if (item.tenantId === tenant && item.id === id) return item
+			if (
+				isPlainRecord(item) &&
+				item.tenantId === tenant &&
+				item.id === id
+			) {
+				return item
+			}
 		}
 		return undefined
 	}
@@ -716,7 +758,13 @@ export class ManageProducts {
 	): Map<string, ProductTaxonomyItem> {
 		const map = new Map<string, ProductTaxonomyItem>()
 		for (const item of this.taxonomyItems.values()) {
-			if (item.tenantId === tenant && item.kind === "categories") {
+			if (
+				isPlainRecord(item) &&
+				item.tenantId === tenant &&
+				item.kind === "categories" &&
+				typeof item.slug === "string" &&
+				item.slug
+			) {
 				map.set(item.slug, item)
 			}
 		}
@@ -764,8 +812,14 @@ export class ManageProducts {
 		if (isSeedOrDemoProduct(product)) reasons.push("seed-demo")
 		const categories = this.categoryBySlugMap(tenant)
 		const refs = [
-			...(product.categoryId ? [product.categoryId] : []),
-			...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
+			...(typeof product.categoryId === "string" && product.categoryId
+				? [product.categoryId]
+				: []),
+			...stringList(
+				isPlainRecord(product.storefront)
+					? product.storefront.categoryIds
+					: undefined,
+			),
 		]
 		const hasTechCategory = refs.some((ref) => {
 			const category =
@@ -778,7 +832,9 @@ export class ManageProducts {
 		if (!hasTechCategory) reasons.push("non-tech-category")
 		if (
 			variants !== undefined &&
-			!variants.some((variant) => isPublicVariant(variant))
+			!(Array.isArray(variants) ? variants : []).some((variant) =>
+				isPublicVariant(variant),
+			)
 		) {
 			reasons.push("no-sellable-variant")
 		}
@@ -787,27 +843,102 @@ export class ManageProducts {
 			eligible,
 			reasons,
 			publicPath:
-				eligible && product.slug
+				eligible && typeof product.slug === "string" && product.slug
 					? `/mer-tech/${product.slug}`
 					: undefined,
 		}
 	}
 
+	/**
+	 * Attach truthful public visibility without ever failing the
+	 * read/write that carries it. If the variant load fails, the
+	 * fallback is fail-closed and explicit: visibility is computed
+	 * with NO variants, so `no-sellable-variant` is always present
+	 * and `eligible` is false — the editor shows "not public"
+	 * instead of a 500 banner or a guessed live permalink. The
+	 * failure is logged; the next successful load recomputes it.
+	 */
 	private async withPublicVisibility(
 		tenantId: string,
 		product: ProductRecord,
 	): Promise<ProductRecord> {
-		const variants = await this.products.listVariants(
-			tenantId,
-			product.id,
-		)
-		return {
-			...product,
-			publicVisibility: this.publicVisibility(
+		let variants: ProductVariant[] = []
+		try {
+			const loaded = await this.products.listVariants(
 				tenantId,
-				product,
-				variants,
-			),
+				product.id,
+			)
+			variants = Array.isArray(loaded) ? loaded : []
+		} catch (error) {
+			catalogLogger.error(
+				"public visibility variant load failed; reporting no-sellable-variant",
+				{
+					tenantId,
+					productId: product.id,
+					error:
+						error instanceof Error ? error.message : String(error),
+				},
+			)
+		}
+		try {
+			return {
+				...product,
+				publicVisibility: this.publicVisibility(
+					tenantId,
+					product,
+					variants,
+				),
+			}
+		} catch (error) {
+			catalogLogger.error("public visibility computation failed", {
+				tenantId,
+				productId: product.id,
+				error: error instanceof Error ? error.message : String(error),
+			})
+			return {
+				...product,
+				publicVisibility: {
+					eligible: false,
+					reasons: ["no-sellable-variant"],
+				},
+			}
+		}
+	}
+
+	/**
+	 * Post-write tail for create/update: the record is already saved,
+	 * so SEO projection sync and visibility decoration must never
+	 * turn a successful save into a 500 (the editor would show an
+	 * error banner for a change that actually persisted, and a retry
+	 * could duplicate/conflict). Failures are logged and the saved
+	 * record is returned as-is.
+	 */
+	private async afterProductWrite(
+		tenantId: string,
+		record: ProductRecord,
+	): Promise<ProductRecord> {
+		try {
+			await this.syncSeoProjection(tenantId, record)
+		} catch (error) {
+			catalogLogger.error("SEO projection sync failed after save", {
+				tenantId,
+				productId: record.id,
+				error: error instanceof Error ? error.message : String(error),
+			})
+		}
+		try {
+			return await this.withPublicVisibility(tenantId, record)
+		} catch (error) {
+			catalogLogger.error(
+				"public visibility decoration failed after save",
+				{
+					tenantId,
+					productId: record.id,
+					error:
+						error instanceof Error ? error.message : String(error),
+				},
+			)
+			return record
 		}
 	}
 
@@ -816,10 +947,22 @@ export class ManageProducts {
 			this.taxonomyKey(item.tenantId, item.kind, item.slug),
 			item,
 		)
-		if (item.kind === "categories") {
-			this.taxonomySync?.upsertCategory(item.tenantId, item)
-		} else if (item.kind === "tags") {
-			this.taxonomySync?.upsertTag(item.tenantId, item)
+		// The product-seo mirror is derived data: a legacy row there
+		// (or a sync failure) must never break bootstrap/reads/writes
+		// in the catalog, which is the source of truth.
+		try {
+			if (item.kind === "categories") {
+				this.taxonomySync?.upsertCategory(item.tenantId, item)
+			} else if (item.kind === "tags") {
+				this.taxonomySync?.upsertTag(item.tenantId, item)
+			}
+		} catch (error) {
+			catalogLogger.error("taxonomy sync failed", {
+				tenantId: item.tenantId,
+				kind: item.kind,
+				slug: item.slug,
+				error: error instanceof Error ? error.message : String(error),
+			})
 		}
 		return item
 	}
@@ -838,46 +981,95 @@ export class ManageProducts {
 		let existing = 0
 		const byKind: Record<string, number> = {}
 		// Import legacy product-seo taxonomy (UUID -> slug mapping).
+		// Legacy rows can be null or carry non-string slug/name/id:
+		// skip anything unusable instead of letting one bad row throw
+		// out of bootstrap and 500 every catalog read for the tenant.
 		if (this.taxonomySync) {
-			for (const row of this.taxonomySync.listCategories(tenant)) {
-				if (!this.findTaxonomyBySlug(tenant, "categories", row.slug)) {
-					const parent = row.parentId
-						? this.taxonomySync.categoryById(tenant, row.parentId)
-						: undefined
-					const now = Date.now()
-					this.taxonomyItems.set(
-						this.taxonomyKey(tenant, "categories", row.slug),
-						{
-							id: row.id,
-							tenantId: tenant,
-							kind: "categories",
-							name: row.name,
-							slug: row.slug,
-							parentId: row.parentId,
-							parentSlug: parent?.slug,
-							pillar: bootstrapPillarOf(row.slug),
-							createdAt: now,
-							updatedAt: now,
-						},
-					)
+			try {
+				const legacyCategories = this.taxonomySync.listCategories(tenant)
+				for (const row of Array.isArray(legacyCategories)
+					? legacyCategories
+					: []) {
+					if (
+						!isPlainRecord(row) ||
+						typeof row.slug !== "string" ||
+						!row.slug.trim() ||
+						typeof row.id !== "string" ||
+						!row.id
+					) {
+						continue
+					}
+					if (!this.findTaxonomyBySlug(tenant, "categories", row.slug)) {
+						const parentId =
+							typeof row.parentId === "string" && row.parentId
+								? row.parentId
+								: undefined
+						const parent = parentId
+							? this.taxonomySync.categoryById(tenant, parentId)
+							: undefined
+						const now = Date.now()
+						this.taxonomyItems.set(
+							this.taxonomyKey(tenant, "categories", row.slug),
+							{
+								id: row.id,
+								tenantId: tenant,
+								kind: "categories",
+								name:
+									typeof row.name === "string" && row.name
+										? row.name
+										: row.slug,
+								slug: row.slug,
+								parentId,
+								parentSlug:
+									isPlainRecord(parent) &&
+									typeof parent.slug === "string"
+										? parent.slug
+										: undefined,
+								pillar: bootstrapPillarOf(row.slug),
+								createdAt: now,
+								updatedAt: now,
+							},
+						)
+					}
 				}
-			}
-			for (const row of this.taxonomySync.listTags(tenant)) {
-				if (!this.findTaxonomyBySlug(tenant, "tags", row.slug)) {
-					const now = Date.now()
-					this.taxonomyItems.set(
-						this.taxonomyKey(tenant, "tags", row.slug),
-						{
-							id: row.id,
-							tenantId: tenant,
-							kind: "tags",
-							name: row.name,
-							slug: row.slug,
-							createdAt: now,
-							updatedAt: now,
-						},
-					)
+				const legacyTags = this.taxonomySync.listTags(tenant)
+				for (const row of Array.isArray(legacyTags) ? legacyTags : []) {
+					if (
+						!isPlainRecord(row) ||
+						typeof row.slug !== "string" ||
+						!row.slug.trim() ||
+						typeof row.id !== "string" ||
+						!row.id
+					) {
+						continue
+					}
+					if (!this.findTaxonomyBySlug(tenant, "tags", row.slug)) {
+						const now = Date.now()
+						this.taxonomyItems.set(
+							this.taxonomyKey(tenant, "tags", row.slug),
+							{
+								id: row.id,
+								tenantId: tenant,
+								kind: "tags",
+								name:
+									typeof row.name === "string" && row.name
+										? row.name
+										: row.slug,
+								slug: row.slug,
+								createdAt: now,
+								updatedAt: now,
+							},
+						)
+					}
 				}
+			} catch (error) {
+				// Bootstrap vocabulary below still ensures the registry;
+				// a broken legacy import must not block the tenant.
+				catalogLogger.error("legacy taxonomy import failed", {
+					tenantId: tenant,
+					error:
+						error instanceof Error ? error.message : String(error),
+				})
 			}
 		}
 		let sortOrder = 0
@@ -1052,7 +1244,10 @@ export class ManageProducts {
 			id: taxonomyItemId(tenant, kind, slug),
 			tenantId: tenant,
 			kind,
-			name: options.name?.trim() || titleizeSlug(slug),
+			name:
+				(typeof options.name === "string"
+					? options.name.trim()
+					: "") || titleizeSlug(slug),
 			slug,
 			parentId: parent?.id,
 			parentSlug,
@@ -1066,7 +1261,11 @@ export class ManageProducts {
 	categorySubtreeSlugs(tenantId: string, slug: string): string[] {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const categories = [...this.taxonomyItems.values()].filter(
-			(item) => item.tenantId === tenant && item.kind === "categories",
+			(item) =>
+				isPlainRecord(item) &&
+				item.tenantId === tenant &&
+				item.kind === "categories" &&
+				typeof item.slug === "string",
 		)
 		const result = [slug]
 		for (let index = 0; index < result.length; index += 1) {
@@ -1142,36 +1341,50 @@ export class ManageProducts {
 			}
 		}
 		pushCategory(input.categoryId)
-		for (const ref of storefront?.categoryIds ?? []) pushCategory(ref)
-		if (storefront && categorySlugs.length > 0) {
-			storefront.categoryIds = categorySlugs
+		// Legacy stored profiles can carry scalar/object ref lists:
+		// stringList reads those as absent instead of iterating
+		// characters (scalar categoryIds) or throwing on .map
+		// (scalar tagIds). Client patches are asserted before here,
+		// so this tolerance only ever heals stored legacy shapes.
+		for (const ref of stringList(storefront?.categoryIds)) {
+			pushCategory(ref)
 		}
-		if (storefront?.tagIds) {
-			storefront.tagIds = [
-				...new Set(
-					storefront.tagIds.map(
-						(ref) =>
-							this.resolveTaxonomyRef(tenant, "tags", ref).slug,
-					),
-				),
-			]
+		if (storefront) {
+			storefront.categoryIds =
+				categorySlugs.length > 0
+					? categorySlugs
+					: Array.isArray(storefront.categoryIds)
+						? []
+						: undefined
+			storefront.tagIds = Array.isArray(storefront.tagIds)
+				? [
+						...new Set(
+							stringList(storefront.tagIds).map(
+								(ref) =>
+									this.resolveTaxonomyRef(tenant, "tags", ref)
+										.slug,
+							),
+						),
+					]
+				: undefined
 		}
 		const idRefs = (
 			kind: ProductTaxonomyKind,
 			refs: string[] | undefined,
-		): string[] | undefined =>
-			refs === undefined
-				? undefined
-				: [
-						...new Set(
-							refs.map(
-								(ref) =>
-									this.resolveTaxonomyRef(tenant, kind, ref, {
-										autoRegister: false,
-									}).id,
-							),
-						),
-					]
+		): string[] | undefined => {
+			if (!Array.isArray(refs)) return undefined
+			const clean = stringList(refs)
+			return [
+				...new Set(
+					clean.map(
+						(ref) =>
+							this.resolveTaxonomyRef(tenant, kind, ref, {
+								autoRegister: false,
+							}).id,
+					),
+				),
+			]
+		}
 		if (storefront) {
 			storefront.collectionIds = idRefs(
 				"collections",
@@ -1179,8 +1392,23 @@ export class ManageProducts {
 			)
 			storefront.labelIds = idRefs("labels", storefront.labelIds)
 			storefront.taxIds = idRefs("taxes", storefront.taxIds)
+			// Self-heal the remaining ref lists on write so a legacy
+			// scalar/object shape is not persisted back verbatim.
+			for (const field of [
+				"optionIds",
+				"galleryImages",
+				"relatedProductIds",
+				"upSellProductIds",
+				"crossSellProductIds",
+			] as const) {
+				storefront[field] = Array.isArray(storefront[field])
+					? stringList(storefront[field])
+					: undefined
+			}
 		}
-		for (const key of Object.keys(input.attributeValues ?? {})) {
+		for (const key of Object.keys(
+			isPlainRecord(input.attributeValues) ? input.attributeValues : {},
+		)) {
 			const slug = slugifyProductName(key)
 			if (slug && !this.findTaxonomyBySlug(tenant, "attributes", slug)) {
 				const now = Date.now()
@@ -1385,13 +1613,19 @@ export class ManageProducts {
 			)
 			const skus = rows.flatMap((row) =>
 				(variantsByProduct.get(row.id) ?? [])
-					.filter((variant) => variant.status === "active")
+					.filter(
+						(variant) =>
+							isPlainRecord(variant) &&
+							variant.status === "active" &&
+							typeof variant.sku === "string",
+					)
 					.map((variant) => variant.sku),
 			)
 			const stock = await this.stockQuantities(tenantId, skus)
 			return rows.map((row) => {
 				const variants = (variantsByProduct.get(row.id) ?? []).filter(
-					(variant) => variant.status === "active",
+					(variant) =>
+						isPlainRecord(variant) && variant.status === "active",
 				)
 				const prices = variants.map((variant) => variant.price)
 				const known =
@@ -1842,8 +2076,7 @@ export class ManageProducts {
 			slug,
 			storefront,
 		})
-		await this.syncSeoProjection(tenantId, created)
-		return this.withPublicVisibility(tenantId, created)
+		return this.afterProductWrite(tenantId, created)
 	}
 
 	async update(
@@ -1852,6 +2085,11 @@ export class ManageProducts {
 		patch: { sku?: string; name?: string } & ProductMasterDataInput,
 	): Promise<ProductRecord> {
 		const product = await this.requireProduct(tenantId, productId)
+		if (product.attributeValues !== undefined) {
+			product.attributeValues = coerceStringAttributeMap(
+				product.attributeValues,
+			)
+		}
 		if (patch.name !== undefined)
 			product.name = assertNonEmptyString(patch.name, "name")
 			if (product.name.length > 150) throw new ApiError("INVALID_NAME", "name must be at most 150 characters", 400)
@@ -1962,7 +2200,9 @@ export class ManageProducts {
 			const asserted =
 				patch.storefront !== undefined
 					? assertStorefront(patch.storefront)
-					: product.storefront
+					: isPlainRecord(product.storefront)
+						? product.storefront
+						: undefined
 			const canonical = this.canonicalizeProductRefs(tenantId, {
 				brandId:
 					patch.brandId !== undefined
@@ -1970,17 +2210,23 @@ export class ManageProducts {
 						: patch.brandName !== undefined &&
 							  (typeof patch.brandName !== "string" || !patch.brandName.trim())
 							? ""
-							: product.brandId,
+							: typeof product.brandId === "string"
+								? product.brandId
+								: undefined,
 				brandName:
 					patch.brandName !== undefined
 						? patch.brandName
-						: product.brandName,
+						: typeof product.brandName === "string"
+							? product.brandName
+							: undefined,
 				categoryId:
 					patch.categoryId !== undefined
 						? patch.categoryId
 						: patch.storefront !== undefined
 							? undefined
-							: product.categoryId,
+							: typeof product.categoryId === "string"
+								? product.categoryId
+								: undefined,
 				attributeValues: product.attributeValues,
 				storefront: asserted,
 			})
@@ -1995,8 +2241,7 @@ export class ManageProducts {
 			product.storefront = canonical.storefront
 		}
 		const updated = await this.products.update(product)
-		await this.syncSeoProjection(tenantId, updated)
-		return this.withPublicVisibility(tenantId, updated)
+		return this.afterProductWrite(tenantId, updated)
 	}
 
 	/** Soft delete: the record stays, flagged closed, and leaves list defaults. */
@@ -2004,7 +2249,16 @@ export class ManageProducts {
 		const product = await this.requireProduct(tenantId, productId)
 		product.status = "closed"
 		const updated = await this.products.update(product)
-		await this.syncSeoProjection(tenantId, updated)
+		// Already saved: projection sync must not 500 the close.
+		try {
+			await this.syncSeoProjection(tenantId, updated)
+		} catch (error) {
+			catalogLogger.error("SEO projection sync failed after close", {
+				tenantId,
+				productId: updated.id,
+				error: error instanceof Error ? error.message : String(error),
+			})
+		}
 		return updated
 	}
 
@@ -3842,7 +4096,9 @@ export class ManageProducts {
 		exceptProductId?: string,
 	): Promise<string> {
 		const base =
-			slugifyProductName(name) || slugifyProductName(sku) || "san-pham"
+			slugifyProductName(typeof name === "string" ? name : "") ||
+			slugifyProductName(typeof sku === "string" ? sku : "") ||
+			"san-pham"
 		let candidate = base
 		for (let suffix = 2; ; suffix += 1) {
 			const clash = await this.findProductBySlug(tenantId, candidate)
@@ -3869,8 +4125,9 @@ export class ManageProducts {
 		product: ProductRecord,
 	): Promise<void> {
 		if (!this.seoProjection) return
-		const tenant = this.tenantKey(tenantId)
+		let tenant = ""
 		try {
+			tenant = this.tenantKey(tenantId)
 			if (!isExplicitlyPublished(product)) {
 				this.seoProjection.syncProduct(tenant, null, product.id)
 				return
@@ -3899,8 +4156,15 @@ export class ManageProducts {
 			const categoryIds = [
 				...new Set(
 					[
-						...(product.categoryId ? [product.categoryId] : []),
-						...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
+						...(typeof product.categoryId === "string" &&
+						product.categoryId
+							? [product.categoryId]
+							: []),
+						...stringList(
+							isPlainRecord(product.storefront)
+								? product.storefront.categoryIds
+								: undefined,
+						),
 					]
 						.map(
 							(slug) =>
@@ -3913,7 +4177,11 @@ export class ManageProducts {
 						.filter((id): id is string => id !== undefined),
 				),
 			]
-			const tagIds = (product.storefront?.tagIds ?? [])
+			const tagIds = stringList(
+				isPlainRecord(product.storefront)
+					? product.storefront.tagIds
+					: undefined,
+			)
 				.map(
 					(slug) => this.findTaxonomyBySlug(tenant, "tags", slug)?.id,
 				)
@@ -3937,12 +4205,14 @@ export class ManageProducts {
 									},
 								]
 							: []),
-						...(product.storefront?.galleryImages ?? []).map(
-							(url) => ({
-								url,
-								alt: product.name,
-							}),
-						),
+						...stringList(
+							isPlainRecord(product.storefront)
+								? product.storefront.galleryImages
+								: undefined,
+						).map((url) => ({
+							url,
+							alt: product.name,
+						})),
 					],
 					brand: product.brandName,
 					gtin: cheapest.barcode ?? product.barcode,
@@ -4018,6 +4288,7 @@ export class ManageProducts {
 		sku: string,
 	): Promise<boolean> {
 		this.ensureBootstrapped(tenantId)
+		if (typeof sku !== "string" || !sku.trim()) return false
 		const variant = await this.products.findVariantBySku(
 			tenantId,
 			sku.trim().toUpperCase(),
@@ -4038,7 +4309,8 @@ export class ManageProducts {
 		// Bare product SKU: only a combo carries its own price.
 		return (
 			product.productType === "combo" &&
-			product.comboSpec !== undefined &&
+			isPlainRecord(product.comboSpec) &&
+			typeof product.comboSpec.price === "number" &&
 			product.comboSpec.price > 0
 		)
 	}
@@ -4050,6 +4322,7 @@ export class ManageProducts {
 	): { approvedCount: number; average: number | null } {
 		const approved = [...this.productReviews.values()].filter(
 			(review) =>
+				isPlainRecord(review) &&
 				review.tenantId === tenant &&
 				review.productId === productId &&
 				review.status === "approved",
@@ -4061,7 +4334,7 @@ export class ManageProducts {
 					? null
 					: Math.round(
 							(approved.reduce(
-								(sum, review) => sum + review.rating,
+								(sum, review) => sum + legacyRating(review.rating),
 								0,
 							) /
 								approved.length) *
@@ -4134,9 +4407,9 @@ export class ManageProducts {
 		profile: ProductStorefront | undefined,
 		selfProductId?: string,
 	): Promise<void> {
-		if (!profile) return
+		if (!profile || typeof profile !== "object" || Array.isArray(profile)) return
 		const tenant = this.tenantKey(tenantId)
-		for (const optionId of profile.optionIds ?? []) {
+		for (const optionId of stringList(profile.optionIds)) {
 			if (!this.globalOptions.has(`${tenant}:${optionId}`)) {
 				throw new ApiError(
 					"OPTION_NOT_FOUND",
@@ -4146,7 +4419,7 @@ export class ManageProducts {
 				)
 			}
 		}
-		for (const slug of profile.categoryIds ?? []) {
+		for (const slug of stringList(profile.categoryIds)) {
 			if (!this.findTaxonomyBySlug(tenant, "categories", slug)) {
 				throw new ApiError(
 					"CATEGORY_NOT_FOUND",
@@ -4156,7 +4429,7 @@ export class ManageProducts {
 				)
 			}
 		}
-		for (const slug of profile.tagIds ?? []) {
+		for (const slug of stringList(profile.tagIds)) {
 			if (!this.findTaxonomyBySlug(tenant, "tags", slug)) {
 				throw new ApiError(
 					"TAG_NOT_FOUND",
@@ -4172,7 +4445,7 @@ export class ManageProducts {
 			["taxes", profile.taxIds],
 		]
 		for (const [kind, ids] of taxonomyChecks) {
-			for (const id of ids ?? []) {
+			for (const id of stringList(ids)) {
 				const item = this.findTaxonomyById(tenant, id)
 				if (!item || item.kind !== kind) {
 					throw new ApiError(
@@ -4190,7 +4463,7 @@ export class ManageProducts {
 			["crossSellProductIds", profile.crossSellProductIds],
 		]
 		for (const [field, ids] of linkChecks) {
-			for (const id of ids ?? []) {
+			for (const id of stringList(ids)) {
 				if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
 					throw new ApiError("INVALID_PRODUCT_LINK", `storefront.${field} must contain product UUIDs`, 400, { field, id })
 				}
@@ -4410,8 +4683,14 @@ export class ManageProducts {
 	listGlobalOptions(tenantId: string): GlobalProductOption[] {
 		const tenant = this.tenantKey(tenantId)
 		return [...this.globalOptions.values()]
-			.filter((option) => option.tenantId === tenant)
-			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+			.filter(
+				(option) => isPlainRecord(option) && option.tenantId === tenant,
+			)
+			.sort(
+				(a, b) =>
+					legacyTimestamp(b.createdAt) - legacyTimestamp(a.createdAt) ||
+					(legacyId(a.id) < legacyId(b.id) ? 1 : -1),
+			)
 	}
 
 	createGlobalOption(
@@ -4439,7 +4718,7 @@ export class ManageProducts {
 	): GlobalProductOption {
 		const tenant = this.tenantKey(tenantId)
 		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
-		if (!existing) {
+		if (!isPlainRecord(existing)) {
 			throw new ApiError(
 				"OPTION_NOT_FOUND",
 				"Global option not found",
@@ -4467,7 +4746,7 @@ export class ManageProducts {
 	): Promise<GlobalProductOption> {
 		const tenant = this.tenantKey(tenantId)
 		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
-		if (!existing) {
+		if (!isPlainRecord(existing)) {
 			throw new ApiError(
 				"OPTION_NOT_FOUND",
 				"Global option not found",
@@ -4488,18 +4767,33 @@ export class ManageProducts {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const kind = assertTaxonomyKind(kindInput)
 		const items = [...this.taxonomyItems.values()].filter(
-			(item) => item.tenantId === tenant && item.kind === kind,
+			(item) =>
+				isPlainRecord(item) &&
+				item.tenantId === tenant &&
+				item.kind === kind,
 		)
 		if (kind === "categories") {
 			// Tree order: parents before children, siblings by
 			// sortOrder then name — the admin renders depth from
 			// parentSlug, the storefront filters by slug.
-			const bySlug = new Map(items.map((item) => [item.slug, item]))
+			const bySlug = new Map(
+				items
+					.filter(
+						(item) => typeof item.slug === "string" && item.slug,
+					)
+					.map((item) => [item.slug, item]),
+			)
 			const depth = (item: ProductTaxonomyItem): number => {
 				let level = 0
 				let current: ProductTaxonomyItem | undefined = item
 				const seen = new Set<string>()
-				while (current?.parentSlug && !seen.has(current.slug)) {
+				while (
+					current &&
+					typeof current.parentSlug === "string" &&
+					current.parentSlug &&
+					typeof current.slug === "string" &&
+					!seen.has(current.slug)
+				) {
 					seen.add(current.slug)
 					current = bySlug.get(current.parentSlug)
 					level += 1
@@ -4509,14 +4803,14 @@ export class ManageProducts {
 			return items.sort(
 				(a, b) =>
 					depth(a) - depth(b) ||
-					(a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) ||
-					(a.name ?? a.slug ?? "").localeCompare(b.name ?? b.slug ?? ""),
+					legacySortOrder(a.sortOrder) - legacySortOrder(b.sortOrder) ||
+					legacyRowLabel(a).localeCompare(legacyRowLabel(b)),
 			)
 		}
 		return items.sort(
 			(a, b) =>
-				(a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) ||
-				(a.name ?? a.slug ?? "").localeCompare(b.name ?? b.slug ?? ""),
+				legacySortOrder(a.sortOrder) - legacySortOrder(b.sortOrder) ||
+				legacyRowLabel(a).localeCompare(legacyRowLabel(b)),
 		)
 	}
 
@@ -4529,8 +4823,10 @@ export class ManageProducts {
 		const kind = assertTaxonomyKind(kindInput)
 		const items = this.listTaxonomyItems(tenant, kind)
 		const counts = new Map<string, number>()
-		const bump = (key: string | undefined) => {
-			if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
+		const bump = (key: unknown) => {
+			if (typeof key === "string" && key) {
+				counts.set(key, (counts.get(key) ?? 0) + 1)
+			}
 		}
 		let page = 1
 		for (;;) {
@@ -4539,11 +4835,20 @@ export class ManageProducts {
 				{},
 				{ page, pageSize: 200 },
 			)
-			for (const product of result.items) {
+			for (const product of Array.isArray(result.items)
+				? result.items
+				: []) {
+				if (!isPlainRecord(product)) continue
+				const profile = isPlainRecord(product.storefront)
+					? product.storefront
+					: undefined
 				if (kind === "categories") {
 					const slugs = new Set([
-						...(product.categoryId ? [product.categoryId] : []),
-						...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
+						...(typeof product.categoryId === "string" &&
+						product.categoryId
+							? [product.categoryId]
+							: []),
+						...stringList(profile?.categoryIds),
 					])
 					// Count descendants toward ancestors too.
 					for (const slug of slugs) {
@@ -4552,29 +4857,34 @@ export class ManageProducts {
 						while (current && !seen.has(current)) {
 							seen.add(current)
 							bump(current)
-							current = this.findTaxonomyBySlug(
+							const parentSlug: unknown = this.findTaxonomyBySlug(
 								tenant,
 								"categories",
 								current,
 							)?.parentSlug
+							current =
+								typeof parentSlug === "string" && parentSlug
+									? parentSlug
+									: undefined
 						}
 					}
 				} else if (kind === "brands") {
 					bump(product.brandId)
 				} else if (kind === "tags") {
-					for (const slug of Array.isArray(product.storefront?.tagIds) ? product.storefront.tagIds : [])
-						bump(slug)
+					for (const slug of stringList(profile?.tagIds)) bump(slug)
 				} else if (kind === "collections") {
-					for (const id of Array.isArray(product.storefront?.collectionIds) ? product.storefront.collectionIds : [])
-						bump(id)
+					for (const id of stringList(profile?.collectionIds)) bump(id)
 				} else if (kind === "labels") {
-					for (const id of Array.isArray(product.storefront?.labelIds) ? product.storefront.labelIds : [])
-						bump(id)
+					for (const id of stringList(profile?.labelIds)) bump(id)
 				} else if (kind === "taxes") {
-					for (const id of product.storefront?.taxIds ?? []) bump(id)
+					// Legacy scalar/object taxIds previously iterated
+					// characters or threw "not iterable".
+					for (const id of stringList(profile?.taxIds)) bump(id)
 				} else if (kind === "attributes") {
 					for (const key of Object.keys(
-						product.attributeValues ?? {},
+						isPlainRecord(product.attributeValues)
+							? product.attributeValues
+							: {},
 					)) {
 						bump(slugifyProductName(key))
 					}
@@ -4591,8 +4901,8 @@ export class ManageProducts {
 						kind === "brands" ||
 						kind === "tags" ||
 						kind === "attributes"
-						? item.slug
-						: item.id,
+						? legacyId(item.slug)
+						: legacyId(item.id),
 				) ?? 0,
 		}))
 	}
@@ -4741,6 +5051,7 @@ export class ManageProducts {
 			// Children follow a renamed/reparented category.
 			for (const item of this.taxonomyItems.values()) {
 				if (
+					isPlainRecord(item) &&
 					item.tenantId === tenant &&
 					item.kind === "categories" &&
 					item.parentSlug === oldSlug
@@ -4835,11 +5146,22 @@ export class ManageProducts {
 		this.taxonomyItems.delete(this.taxonomyKey(tenant, kind, existing.slug))
 		this.taxonomyItems.delete(`${tenant}:${existing.id}`)
 		if (kind === "categories") {
-			this.taxonomySync?.deleteCategory(tenant, existing.id)
+			try {
+				this.taxonomySync?.deleteCategory(tenant, existing.id)
+			} catch (error) {
+				catalogLogger.error("taxonomy sync delete failed", {
+					tenantId: tenant,
+					kind,
+					slug: existing.slug,
+					error:
+						error instanceof Error ? error.message : String(error),
+				})
+			}
 			// No orphans: children move up to the deleted category's
 			// parent (or root), products move to that parent too.
 			for (const item of this.taxonomyItems.values()) {
 				if (
+					isPlainRecord(item) &&
 					item.tenantId === tenant &&
 					item.kind === "categories" &&
 					item.parentSlug === existing.slug
@@ -4855,7 +5177,17 @@ export class ManageProducts {
 				existing.parentSlug,
 			)
 		} else if (kind === "tags") {
-			this.taxonomySync?.deleteTag(tenant, existing.id)
+			try {
+				this.taxonomySync?.deleteTag(tenant, existing.id)
+			} catch (error) {
+				catalogLogger.error("taxonomy sync delete failed", {
+					tenantId: tenant,
+					kind,
+					slug: existing.slug,
+					error:
+						error instanceof Error ? error.message : String(error),
+				})
+			}
 			await this.stripStorefrontReference(
 				tenantId,
 				"tagIds",
@@ -4969,6 +5301,7 @@ export class ManageProducts {
 	): void {
 		for (const item of this.taxonomyItems.values()) {
 			if (
+				isPlainRecord(item) &&
 				item.tenantId === tenant &&
 				item.kind === kind &&
 				item.slug === slug &&
@@ -5079,6 +5412,7 @@ export class ManageProducts {
 		if (keyHash) {
 			const replay = [...this.productReviews.values()].find(
 				(review) =>
+					isPlainRecord(review) &&
 					review.tenantId === tenant &&
 					review.idempotencyKeyHash === keyHash,
 			)
@@ -5096,6 +5430,7 @@ export class ManageProducts {
 		if (options.orderId) {
 			const duplicate = [...this.productReviews.values()].some(
 				(review) =>
+					isPlainRecord(review) &&
 					review.tenantId === tenant &&
 					review.productId === productId &&
 					review.orderId === options.orderId &&
@@ -5352,7 +5687,7 @@ export class ManageProducts {
 		>
 	> {
 		const tenant = this.tenantKey(tenantId)
-		if (filter.productId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(filter.productId)) {
+		if (filter.productId !== undefined && (typeof filter.productId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(filter.productId))) {
 			throw new ApiError("INVALID_PRODUCT_ID", "productId must be a UUID", 400)
 		}
 		if (
@@ -5368,7 +5703,9 @@ export class ManageProducts {
 			)
 		}
 		const matched = [...this.productReviews.values()]
-			.filter((review) => review.tenantId === tenant)
+			.filter(
+				(review) => isPlainRecord(review) && review.tenantId === tenant,
+			)
 			.filter(
 				(review) =>
 					filter.productId === undefined ||
@@ -5387,14 +5724,27 @@ export class ManageProducts {
 					review.content,
 				),
 			)
-			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+			.sort(
+				(a, b) =>
+					legacyTimestamp(b.createdAt) - legacyTimestamp(a.createdAt) ||
+					(legacyId(a.id) < legacyId(b.id) ? 1 : -1),
+			)
 		const query = parsePageQuery({
 			page: filter.page,
 			pageSize: filter.pageSize,
 		})
 		const start = (query.page - 1) * query.pageSize
 		const pageRows = matched.slice(start, start + query.pageSize)
-		const productIds = [...new Set(pageRows.map((r) => r.productId))]
+		const productIds = [
+			...new Set(
+				pageRows
+					.map((r) => r.productId)
+					.filter(
+						(id): id is string =>
+							typeof id === "string" && id.length > 0,
+					),
+			),
+		]
 		const products = await Promise.all(productIds.map((id) => this.products.getById(tenantId, id).catch(() => undefined)))
 		const byId = new Map(productIds.map((id, i) => [id, products[i]]))
 		const enriched = pageRows.map((review) => ({ ...review, productName: byId.get(review.productId)?.name, productSku: byId.get(review.productId)?.sku }))
@@ -5409,7 +5759,7 @@ export class ManageProducts {
 	): ProductReview {
 		const tenant = this.tenantKey(tenantId)
 		const review = this.productReviews.get(`${tenant}:${reviewId}`)
-		if (!review) {
+		if (!isPlainRecord(review)) {
 			throw new ApiError("REVIEW_NOT_FOUND", "Review not found", 404)
 		}
 		if (patch?.status !== undefined) {
@@ -5447,7 +5797,7 @@ export class ManageProducts {
 	deleteReview(tenantId: string, reviewId: string): ProductReview {
 		const tenant = this.tenantKey(tenantId)
 		const review = this.productReviews.get(`${tenant}:${reviewId}`)
-		if (!review) {
+		if (!isPlainRecord(review)) {
 			throw new ApiError("REVIEW_NOT_FOUND", "Review not found", 404)
 		}
 		this.productReviews.delete(`${tenant}:${reviewId}`)
@@ -5463,7 +5813,9 @@ export class ManageProducts {
 		const tenant = this.tenantKey(tenantId)
 		const reviews = [...this.productReviews.values()].filter(
 			(review) =>
-				review.tenantId === tenant && review.productId === productId,
+				isPlainRecord(review) &&
+				review.tenantId === tenant &&
+				review.productId === productId,
 		)
 		const approved = reviews.filter(
 			(review) => review.status === "approved",
@@ -5479,7 +5831,7 @@ export class ManageProducts {
 					? null
 					: Math.round(
 							(approved.reduce(
-								(sum, review) => sum + review.rating,
+								(sum, review) => sum + legacyRating(review.rating),
 								0,
 							) /
 								approved.length) *
@@ -5526,11 +5878,16 @@ export class ManageProducts {
 		const approved = [...this.productReviews.values()]
 			.filter(
 				(review) =>
+					isPlainRecord(review) &&
 					review.tenantId === tenant &&
 					review.productId === productId &&
 					review.status === "approved",
 			)
-			.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+			.sort(
+				(a, b) =>
+					legacyTimestamp(b.createdAt) - legacyTimestamp(a.createdAt) ||
+					(legacyId(a.id) < legacyId(b.id) ? 1 : -1),
+			)
 		const distribution: Record<"1" | "2" | "3" | "4" | "5", number> = {
 			"1": 0,
 			"2": 0,
@@ -5539,8 +5896,8 @@ export class ManageProducts {
 			"5": 0,
 		}
 		for (const review of approved) {
-			distribution[String(review.rating) as keyof typeof distribution] +=
-				1
+			const bucket = String(legacyRating(review.rating)) as keyof typeof distribution
+			if (bucket in distribution) distribution[bucket] += 1
 		}
 		const page = parsePageQuery(pageInput)
 		const result = paginate(
@@ -5571,7 +5928,7 @@ export class ManageProducts {
 						? null
 						: Math.round(
 								(approved.reduce(
-									(sum, review) => sum + review.rating,
+									(sum, review) => sum + legacyRating(review.rating),
 									0,
 								) /
 									approved.length) *

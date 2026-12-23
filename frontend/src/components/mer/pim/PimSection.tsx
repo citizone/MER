@@ -59,8 +59,10 @@ import {
   type PublishPreview,
 } from "@/lib/mer/pim";
 import type { PageResult } from "@/lib/mer/api";
+import { settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -544,6 +546,10 @@ const ProfilesView = () => {
   const [cpTitle, setCpTitle] = useState("");
   const [cpShort, setCpShort] = useState("");
   const [versions, setVersions] = useState<ProfileVersion[]>([]);
+  // Related panels of the open profile (version history, channel
+  // profile): their failure is scoped to the detail card, never a
+  // page-wide banner over the profile list/form.
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [rejecting, setRejecting] = useState<ProductProfile | null>(null);
 
   const load = useCallback(async () => {
@@ -600,24 +606,58 @@ const ProfilesView = () => {
     }
   };
 
+  const loadVersions = async (p: ProductProfile) => {
+    setPanelErrors(prev => {
+      const { versions: _versions, ...rest } = prev;
+      return rest;
+    });
+    const { errors } = await settlePanelLoads([
+      {
+        key: "versions",
+        load: () => listProfileVersions(orgId, p.id),
+        apply: setVersions,
+      },
+    ]);
+    if (errors.versions) {
+      setPanelErrors(prev => ({
+        ...prev,
+        versions: errText(
+          errors.versions,
+          t("mer.pim.couldNotLoadVersionHistory")
+        ),
+      }));
+    }
+  };
+
   const openDetail = async (p: ProductProfile) => {
     setSelected(p);
     setEffective(null);
     setVersions([]);
-    try {
-      setVersions(await listProfileVersions(orgId, p.id));
-    } catch (e) {
-      setError(errText(e, t("mer.pim.couldNotLoadVersionHistory")));
-    }
+    setPanelErrors({});
+    await loadVersions(p);
   };
 
   const loadChannel = async () => {
     if (!selected) return;
-    setError(null);
-    try {
-      setEffective(await getChannelProfile(orgId, selected.id, channel));
-    } catch (e) {
-      setError(errText(e, t("mer.pim.couldNotLoadTheChannelProfile")));
+    setPanelErrors(prev => {
+      const { channel: _channel, ...rest } = prev;
+      return rest;
+    });
+    const { errors } = await settlePanelLoads([
+      {
+        key: "channel",
+        load: () => getChannelProfile(orgId, selected.id, channel),
+        apply: setEffective,
+      },
+    ]);
+    if (errors.channel) {
+      setPanelErrors(prev => ({
+        ...prev,
+        channel: errText(
+          errors.channel,
+          t("mer.pim.couldNotLoadTheChannelProfile")
+        ),
+      }));
     }
   };
 
@@ -815,7 +855,7 @@ const ProfilesView = () => {
               <Col md={3}>
                 <FormGroup className="mb-0">
                   <Label>{t("mer.pim.channel")}</Label>
-                  <Input value={channel} onChange={e => setChannel(e.target.value)} placeholder="shopee / lazada / website…" />
+                  <Input value={channel} onChange={e => { setChannel(e.target.value); setPanelErrors(prev => { const { channel: _channel, ...rest } = prev; return rest; }); }} placeholder="shopee / lazada / website…" />
                 </FormGroup>
               </Col>
               <Col md={2} className="d-flex align-items-end">
@@ -843,6 +883,10 @@ const ProfilesView = () => {
                 </Button>
               </Col>
             </Row>
+            <PanelErrorNotice
+              error={panelErrors.channel ?? null}
+              onRetry={() => void loadChannel()}
+            />
             {effective && (
               <div className="mb-3">
                 <p className="mb-1">
@@ -861,6 +905,10 @@ const ProfilesView = () => {
               </div>
             )}
             <h6>{t("mer.pim.versionHistory")}</h6>
+            <PanelErrorNotice
+              error={panelErrors.versions ?? null}
+              onRetry={() => void loadVersions(selected)}
+            />
             <Table responsive className="align-middle mb-0">
               <thead>
                 <tr>
@@ -879,7 +927,7 @@ const ProfilesView = () => {
                     <td>{fmtTime(v.createdAt)}</td>
                   </tr>
                 ))}
-                {versions.length === 0 && (
+                {versions.length === 0 && !panelErrors.versions && (
                   <tr>
                     <td colSpan={4} className="text-muted">
                       

@@ -21,6 +21,7 @@ import { enumLabel } from "@/lib/mer/systemLabels";
 import BreadCrumb from "@/components/Common/BreadCrumb";
 import { matchesSearch, normalizeSearchText } from "@/lib/mer/text";
 import FinanceDashboard from "./FinanceDashboard";
+import { settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -38,6 +39,7 @@ import {
 } from "@/components/mer/shared/CrudToast";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   errText,
   fmtNum,
   fmtTime,
@@ -748,6 +750,7 @@ const PaymentsView = () => {
   const [directionFilter, setDirectionFilter] = useState("");
   const [detail, setDetail] = useState<FinancePayment | null>(null);
   const [detailDocs, setDetailDocs] = useState<FinanceDocument[]>([]);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -778,19 +781,34 @@ const PaymentsView = () => {
   );
 
   const openDetail = async (payment: FinancePayment) => {
+    setError(null);
     setDetail(payment);
     setDetailDocs([]);
+    setPanelErrors({});
+    let fresh: FinancePayment;
     try {
-      const fresh = await getPayment(orgId, payment.id);
+      // The payment is the primary record: its reload failure keeps
+      // the page-wide error.
+      fresh = await getPayment(orgId, payment.id);
       setDetail(fresh);
-      const docs = await Promise.all(
-        fresh.allocations.map(a =>
-          getDocument(orgId, a.documentId).catch(() => null)
-        )
-      );
-      setDetailDocs(docs.filter((d): d is FinanceDocument => d !== null));
     } catch (e) {
       setError(errText(e));
+      return;
+    }
+    // Allocated documents are a related panel: one failing document
+    // must not hide the payment or silently drop its row details.
+    const docs: FinanceDocument[] = [];
+    const { errors } = await settlePanelLoads(
+      fresh.allocations.map((a, i) => ({
+        key: `document-${i}`,
+        load: () => getDocument(orgId, a.documentId),
+        apply: (doc: FinanceDocument) => docs.push(doc),
+      }))
+    );
+    setDetailDocs(docs);
+    const firstError = Object.values(errors)[0];
+    if (firstError) {
+      setPanelErrors({ documents: errText(firstError) });
     }
   };
 
@@ -918,6 +936,10 @@ const PaymentsView = () => {
                 {detail.reference ? ` · ${detail.reference}` : ""}
               </p>
               <h6>{t("mer.finance.allocatedToDocuments")}</h6>
+              <PanelErrorNotice
+                error={panelErrors.documents ?? null}
+                onRetry={() => void openDetail(detail)}
+              />
               <div className="table-responsive">
                 <Table className="align-middle mb-0" hover>
                   <thead className="table-light text-muted">

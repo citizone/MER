@@ -19,6 +19,7 @@ import BreadCrumb from "@/components/Common/BreadCrumb";
 import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   errText,
   fmtNum,
   fmtTime,
@@ -42,6 +43,7 @@ import {
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
 import { BudgetVarianceChart, ForecastChart } from "./BiCharts";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   KPI_KINDS,
   addBudgetLine,
@@ -190,6 +192,7 @@ function BudgetsView() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<BudgetWithLines | null>(null);
   const [variance, setVariance] = useState<BudgetVariance | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
   const [deleting, setDeleting] = useState<Budget | null>(null);
   const [addingLine, setAddingLine] = useState(false);
@@ -215,12 +218,40 @@ function BudgetsView() {
 
   const open = async (budget: Budget) => {
     setError(null);
-    try {
-      setSelected(await getBudget(orgId, budget.id));
-      setVariance(await getBudgetVariance(orgId, budget.id));
-    } catch (e) {
-      setError(errText(e, t("mer.bi.couldNotOpenBudgetDetail")));
+    setPanelErrors({});
+    // The budget is the primary record (its failure keeps the
+    // page-wide error); variance is a related panel, so its failure
+    // is scoped to the detail card. Capture locally first so a
+    // failed primary never shows another budget's variance.
+    let fresh: BudgetWithLines | null = null;
+    let freshVariance: BudgetVariance | null = null;
+    const { errors } = await settlePanelLoads([
+      {
+        key: "budget",
+        load: () => getBudget(orgId, budget.id),
+        apply: (value: BudgetWithLines) => {
+          fresh = value;
+        },
+      },
+      {
+        key: "variance",
+        load: () => getBudgetVariance(orgId, budget.id),
+        apply: (value: BudgetVariance) => {
+          freshVariance = value;
+        },
+      },
+    ]);
+    const texts = panelErrorTexts(errors, e =>
+      errText(e, t("mer.bi.couldNotOpenBudgetDetail"))
+    );
+    if (texts.budget || !fresh) {
+      setError(texts.budget ?? t("mer.bi.couldNotOpenBudgetDetail"));
+      return;
     }
+    setSelected(fresh);
+    setVariance(freshVariance);
+    const { budget: _budget, ...rest } = texts;
+    setPanelErrors(rest);
   };
 
   const fields: CrudField[] = [
@@ -422,6 +453,7 @@ function BudgetsView() {
                 onClick={() => {
                   setSelected(null);
                   setVariance(null);
+                  setPanelErrors({});
                 }}
               >
                 {t("mer.bi.close")}
@@ -429,6 +461,10 @@ function BudgetsView() {
             </div>
           </CardHeader>
           <CardBody>
+            <PanelErrorNotice
+              error={panelErrors.variance ?? null}
+              onRetry={() => void open(selected)}
+            />
             {variance && variance.lines.length > 0 && (
               <BudgetVarianceChart
                 variance={variance}

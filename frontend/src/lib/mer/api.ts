@@ -12,6 +12,18 @@ import {
   normalizePageParams,
   serializeApiParams,
 } from "./apiParams";
+import {
+  safeApiMethod,
+  templateApiPath,
+  withApiErrorDiagnostic,
+} from "./apiError";
+
+export {
+  apiErrorDiagnostic,
+  isTransientApiError,
+  retryOnceOnTransient,
+  templateApiPath,
+} from "./apiError";
 
 export {
   cleanApiParams,
@@ -44,6 +56,14 @@ export interface MerApiErrorShape {
   message: string;
   details?: unknown;
   correlationId?: string;
+  /** HTTP method of the failed request (diagnostics only). */
+  method?: string;
+  /**
+   * Templated request path for diagnostics, e.g.
+   * /orgs/:orgId/products/:id — real ids/tokens are stripped in the
+   * MerApiError constructor, so callers may pass the raw path.
+   */
+  path?: string;
 }
 
 export class MerApiError extends Error implements MerApiErrorShape {
@@ -51,6 +71,8 @@ export class MerApiError extends Error implements MerApiErrorShape {
   code: string;
   details?: unknown;
   correlationId?: string;
+  method?: string;
+  path?: string;
 
   constructor(status: number, shape: MerApiErrorShape) {
     super(shape.message);
@@ -59,6 +81,8 @@ export class MerApiError extends Error implements MerApiErrorShape {
     this.code = shape.code;
     this.details = shape.details;
     this.correlationId = shape.correlationId;
+    this.method = safeApiMethod(shape.method);
+    this.path = templateApiPath(shape.path);
   }
 }
 
@@ -109,11 +133,19 @@ const VIETNAMESE_TEXT =
 export function userFacingErrorText(e: unknown, fallback?: string): string {
   const key = userFacingErrorKey(e);
   if (key) {
-    return i18n.isInitialized
+    const text = i18n.isInitialized
       ? i18n.t(key)
       : key === "mer.error.network"
         ? "Could not connect to the MER server."
         : "Something went wrong, please try again.";
+    // Server/network failures carry a safe diagnostic suffix
+    // (HTTP status · method · templated path · code) so a banner or
+    // panel warning identifies WHICH call failed — primary load,
+    // save, or a related panel — without exposing real ids/tokens.
+    return withApiErrorDiagnostic(
+      text,
+      e as { status?: number; code?: string; method?: string; path?: string }
+    );
   }
   const message = (e as { message?: string } | null)?.message ?? "";
   const english = i18n.language?.startsWith("en") ?? false;
@@ -330,12 +362,18 @@ merApi.interceptors.response.use(
   (error: AxiosError<any>) => {
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
-    const shape: MerApiErrorShape = body?.error ?? {
-      code: status ? `HTTP_${status}` : "NETWORK_ERROR",
-      message:
-        body?.message ||
-        error.message ||
-        "Could not connect to the MER server.",
+    const shape: MerApiErrorShape = {
+      ...(body?.error ?? {
+        code: status ? `HTTP_${status}` : "NETWORK_ERROR",
+        message:
+          body?.message ||
+          error.message ||
+          "Could not connect to the MER server.",
+      }),
+      // Diagnostics: which call failed. The constructor templates
+      // the path (org/product ids, query, tokens never survive).
+      method: error.config?.method,
+      path: error.config?.url,
     };
     if (
       status === 401 &&
