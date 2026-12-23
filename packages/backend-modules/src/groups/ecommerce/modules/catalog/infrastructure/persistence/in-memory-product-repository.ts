@@ -6,9 +6,18 @@ import type {
 	ProductListFilter,
 	ProductRepository,
 } from "../../application/product-repository"
+import {
+	isPlainRecord,
+	stringList,
+} from "../../application/public-catalog-policy"
 
 function cloneVariant(variant: ProductVariant): ProductVariant {
-	return { ...variant, attributes: { ...variant.attributes } }
+	return {
+		...variant,
+		attributes: isPlainRecord(variant.attributes)
+			? { ...variant.attributes }
+			: {},
+	}
 }
 
 function cloneRecord(record: ProductRecord): ProductRecord {
@@ -19,29 +28,46 @@ function cloneRecord(record: ProductRecord): ProductRecord {
 					JSON.stringify(record.storefront),
 				) as ProductRecord["storefront"])
 			: undefined,
-		attributeValues: record.attributeValues
+		// Legacy shapes (prodedit2-2312): cloning a stored record
+		// must not throw on scalar slots/components or a non-object
+		// attribute map — the PG repository parse guards the same
+		// shapes, this double mirrors it for tests/dev.
+		attributeValues: isPlainRecord(record.attributeValues)
 			? { ...record.attributeValues }
 			: undefined,
-		buildSpec: record.buildSpec
+		buildSpec: isPlainRecord(record.buildSpec)
 			? {
 					...record.buildSpec,
-					slots: record.buildSpec.slots.map((slot) => ({
-						...slot,
-						componentSkus: [...slot.componentSkus],
-					})),
-					rules: record.buildSpec.rules.map((rule) => ({ ...rule })),
+					slots: (Array.isArray(record.buildSpec.slots)
+						? record.buildSpec.slots
+						: []
+					).map((slot) =>
+						isPlainRecord(slot)
+							? {
+									...slot,
+									componentSkus: stringList(slot.componentSkus),
+								}
+							: slot,
+					),
+					rules: (Array.isArray(record.buildSpec.rules)
+						? record.buildSpec.rules
+						: []
+					).map((rule) => (isPlainRecord(rule) ? { ...rule } : rule)),
 				}
 			: undefined,
-		unitConversions: record.unitConversions
-			? record.unitConversions.map((conversion) => ({ ...conversion }))
+		unitConversions: Array.isArray(record.unitConversions)
+			? record.unitConversions.map((conversion) =>
+					isPlainRecord(conversion) ? { ...conversion } : conversion,
+				)
 			: undefined,
-		comboSpec: record.comboSpec
+		comboSpec: isPlainRecord(record.comboSpec)
 			? {
 					...record.comboSpec,
-					components: record.comboSpec.components.map(
-						(component) => ({
-							...component,
-						}),
+					components: (Array.isArray(record.comboSpec.components)
+						? record.comboSpec.components
+						: []
+					).map((component) =>
+						isPlainRecord(component) ? { ...component } : component,
 					),
 				}
 			: undefined,
@@ -77,15 +103,19 @@ export class InMemoryProductRepository implements ProductRepository {
 			.filter((record) =>
 				hasRef(categoryRefs, [
 					record.categoryId,
-					...(record.storefront?.categoryIds ?? []),
+					...stringList(
+						isPlainRecord(record.storefront)
+							? record.storefront.categoryIds
+							: undefined,
+					),
 				]),
 			)
 			.filter((record) => hasRef(brandRefs, [record.brandId, record.brandName]))
-			.filter((record) => hasRef(tagRefs, record.storefront?.tagIds ?? []))
+			.filter((record) => hasRef(tagRefs, stringList(isPlainRecord(record.storefront) ? record.storefront.tagIds : undefined)))
 			.filter((record) =>
-				hasRef(collectionRefs, record.storefront?.collectionIds ?? []),
+				hasRef(collectionRefs, stringList(isPlainRecord(record.storefront) ? record.storefront.collectionIds : undefined)),
 			)
-			.filter((record) => hasRef(labelRefs, record.storefront?.labelIds ?? []))
+			.filter((record) => hasRef(labelRefs, stringList(isPlainRecord(record.storefront) ? record.storefront.labelIds : undefined)))
 			.filter(
 				(record) =>
 					filter.condition === undefined ||

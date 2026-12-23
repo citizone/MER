@@ -17,7 +17,8 @@ import { EntityHistory } from "@/components/mer/shared/EntityHistory";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
 import { useTranslation } from "react-i18next";
 import { normalizeLegacySystemText } from "@/lib/mer/systemLabels";
-import { ErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, RelatedActions, SuccessNotice, errText } from "@/components/mer/shared";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -190,6 +191,7 @@ export function OrdersListScreen() {
   const [paymentStatus, setPaymentStatus] = useState("");
   const [detail, setDetail] = useState<CommerceOrder | null>(null);
   const [transactions, setTransactions] = useState<CommerceTransaction[]>([]);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [action, setAction] = useState<OrderAction>(null);
   const [returnTarget, setReturnTarget] = useState<ReturnRequest | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -225,18 +227,43 @@ export function OrdersListScreen() {
 
   const openDetail = useCallback(
     async (order: CommerceOrder) => {
-      try {
-        const [fresh, txns] = await Promise.all([
-          getOrder(orgId, order.id),
-          listOrderTransactions(orgId, order.id).catch(
-            () => [] as CommerceTransaction[]
-          ),
-        ]);
-        setDetail(fresh);
-        setTransactions(txns);
-      } catch (e) {
-        setError(errText(e, t("mer.commerce.loadFailed")));
+      setError(null);
+      setPanelErrors({});
+      // The order is the primary record (its failure keeps the
+      // page-wide error and the detail does not open); transactions
+      // are a related panel, so their failure is shown inside the
+      // transaction card instead of a fake empty list. Results are
+      // captured locally first so a failed primary never leaves
+      // another order's transactions under the open detail.
+      let fresh: CommerceOrder | null = null;
+      let txns: CommerceTransaction[] = [];
+      const { errors } = await settlePanelLoads([
+        {
+          key: "order",
+          load: () => getOrder(orgId, order.id),
+          apply: (value: CommerceOrder) => {
+            fresh = value;
+          },
+        },
+        {
+          key: "transactions",
+          load: () => listOrderTransactions(orgId, order.id),
+          apply: (value: CommerceTransaction[]) => {
+            txns = value;
+          },
+        },
+      ]);
+      const texts = panelErrorTexts(errors, e =>
+        errText(e, t("mer.commerce.loadFailed"))
+      );
+      if (texts.order || !fresh) {
+        setError(texts.order ?? t("mer.commerce.loadFailed"));
+        return;
       }
+      setDetail(fresh);
+      setTransactions(txns);
+      const { order: _order, ...rest } = texts;
+      setPanelErrors(rest);
     },
     [orgId, t]
   );
@@ -875,7 +902,11 @@ export function OrdersListScreen() {
                         <h6 className="mb-3">
                           {t("mer.commerce.txn.listTitle")}
                         </h6>
-                        {transactions.length === 0 && (
+                        <PanelErrorNotice
+                          error={panelErrors.transactions ?? null}
+                          onRetry={() => void openDetail(detail)}
+                        />
+                        {transactions.length === 0 && !panelErrors.transactions && (
                           <p className="text-muted fs-13 mb-0">
                             {t("mer.adminOps.relatedEmpty")}
                           </p>

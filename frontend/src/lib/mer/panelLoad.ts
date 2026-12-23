@@ -56,3 +56,43 @@ export function panelErrorTexts(
     Object.entries(errors).map(([key, error]) => [key, toText(error)])
   );
 }
+
+/**
+ * Merge one settle round into the panel-error map: panels attempted
+ * in this round that succeeded have their stale error cleared (a
+ * successful retry must not leave the old warning on screen), panels
+ * that failed get their fresh error text, and panels not attempted
+ * keep whatever they had.
+ */
+export function mergePanelErrorTexts(
+  previous: Record<string, string>,
+  attemptedKeys: readonly string[],
+  result: PanelLoadResult,
+  toText: (error: unknown) => string
+): Record<string, string> {
+  const next = { ...previous };
+  for (const key of attemptedKeys) {
+    if (key in result.errors) {
+      next[key] = toText(result.errors[key]);
+    } else {
+      delete next[key];
+    }
+  }
+  return next;
+}
+
+/** Set (or clear, with null) one panel's error text immutably. */
+export function withPanelError(
+  previous: Record<string, string>,
+  key: string,
+  message: string | null
+): Record<string, string> {
+  if (message === null) {
+    if (!(key in previous)) return previous;
+    const next = { ...previous };
+    delete next[key];
+    return next;
+  }
+  if (previous[key] === message) return previous;
+  return { ...previous, [key]: message };
+}

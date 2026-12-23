@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -28,6 +28,7 @@ import { notifySuccess } from "@/components/mer/shared/CrudToast";
 import {
   ErrorNotice,
   OrgSiteHeader,
+  PanelErrorNotice,
   RelatedActions,
   WriteButton,
   errText,
@@ -159,13 +160,13 @@ function Section({
         <h5 className="card-title mb-0">{title}</h5>
       </CardHeader>
       <CardBody>
-        {error ? (
-          <Alert color="warning" className="py-2 fs-13 mb-0">
+        {error && (
+          <Alert color="warning" className="py-2 fs-13">
             {error}
           </Alert>
-        ) : (
-          children
         )}
+        {/* Partial failure still shows the data that did load. */}
+        {children}
       </CardBody>
     </Card>
   );
@@ -211,6 +212,12 @@ export default function ProductDetailPage({
   const [related, setRelated] = useState<RelatedData>(emptyRelated);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Refresh failure after the page already loaded (e.g. reload
+  // after variant CRUD): warning only, page and data stay.
+  const [reloadWarning, setReloadWarning] = useState<string | null>(null);
+  const productRef = useRef<ProductRecord | null>(null);
+  const relatedRef = useRef<RelatedData>(emptyRelated());
+  const variantsRef = useRef<ProductVariant[]>([]);
   const [busy, setBusy] = useState(false);
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(
     null
@@ -222,18 +229,40 @@ export default function ProductDetailPage({
 
   const load = useCallback(async () => {
     if (!orgId) return;
-    setLoading(true);
-    setError(null);
+    // Reload after variant CRUD (or any refresh) with the page
+    // already on screen: keep the page and its data; a failure is a
+    // warning, never a whole-page error/spinner swap. Only the
+    // first load may replace the page.
+    const keepExisting = productRef.current?.id === productId;
+    if (!keepExisting) {
+      setLoading(true);
+      setError(null);
+    }
+    setReloadWarning(null);
     try {
       const record = await getProduct(orgId, productId);
+      productRef.current = record;
       setProduct(record);
-      const next = emptyRelated();
-      let variantItems: ProductVariant[] = [];
+      // Seed from the data already on screen so a related panel
+      // that fails on refresh keeps its previous rows + warning
+      // instead of blanking.
+      const prev = relatedRef.current;
+      const next: RelatedData = keepExisting
+        ? {
+            ...prev,
+            taxonomy: { ...prev.taxonomy },
+            errors: {},
+          }
+        : emptyRelated();
+      let variantItems: ProductVariant[] = keepExisting
+        ? variantsRef.current
+        : [];
       try {
         variantItems = (await listVariants(orgId, productId, 1, 200)).items;
       } catch (e) {
         next.errors.variants = errText(e);
       }
+      variantsRef.current = variantItems;
       setVariants(variantItems);
       const variantPage = { items: variantItems };
 
@@ -378,9 +407,14 @@ export default function ProductDetailPage({
           }
         ),
       ]);
+      relatedRef.current = next;
       setRelated(next);
     } catch (e) {
-      setError(errText(e));
+      if (keepExisting) {
+        setReloadWarning(errText(e));
+      } else {
+        setError(errText(e));
+      }
     } finally {
       setLoading(false);
     }
@@ -475,13 +509,15 @@ export default function ProductDetailPage({
 
   const confirmDelete = async () => {
     setBusy(true);
-    setError(null);
+    setReloadWarning(null);
     try {
       await deleteProduct(orgId, product.id);
       notifySuccess(t("mer.catalog.productClosed"));
       onDeleted();
     } catch (e) {
-      setError(errText(e));
+      // Action failure: warn on the loaded page, never replace it
+      // with the first-load error screen.
+      setReloadWarning(errText(e));
       setBusy(false);
     }
   };
@@ -597,6 +633,10 @@ export default function ProductDetailPage({
         ]}
       />
       <ErrorNotice error={error} />
+      <PanelErrorNotice
+        error={reloadWarning}
+        onRetry={() => void load()}
+      />
 
       {mode === "delete" && (
         <Alert color="danger">

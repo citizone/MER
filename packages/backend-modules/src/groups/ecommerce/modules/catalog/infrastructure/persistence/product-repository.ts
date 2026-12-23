@@ -6,18 +6,29 @@ import {
 } from "@mer/backend-platform"
 import type { createDatabase } from "@mer/backend-platform"
 import type {
+	BuildCompatibilityRule,
+	BuildSlot,
 	BuildSpec,
+	ComboComponent,
 	ComboSpec,
 	ProductRecord,
+	ProductSeo,
 	ProductStorefront,
 	ProductType,
 	ProductVariant,
 	UnitConversion,
+	VariationAttribute,
 } from "../../domain/product"
+import { PRODUCT_TYPES } from "../../domain/product"
 import type {
 	ProductListFilter,
 	ProductRepository,
 } from "../../application/product-repository"
+import {
+	coerceStringAttributeMap,
+	isPlainRecord,
+	stringList,
+} from "../../application/public-catalog-policy"
 
 interface ProductRow {
 	id: string
@@ -64,150 +75,337 @@ interface VariantRow {
 	updated_at: string | Date | null
 }
 
-/** jsonb comes back parsed from pg, but tolerate a raw string too. */
-function parseJsonObject(
-	value: Record<string, string> | string | null,
-): Record<string, string> {
-	if (value === null || value === undefined) return {}
-	if (typeof value === "string") {
-		try {
-			const parsed: unknown = JSON.parse(value)
-			return parsed && typeof parsed === "object"
-				? (parsed as Record<string, string>)
-				: {}
-		} catch {
-			return {}
-		}
+/**
+ * Legacy jsonb tolerance (prodedit2-2312). jsonb comes back parsed
+ * from pg, but older seed/import rows nest wrong types inside it:
+ * numeric/boolean/object attribute values, scalar tagIds, gallery
+ * entries that are objects, build/combo specs with scalar slots.
+ * Casting those verbatim into the domain record made downstream
+ * `.trim()`/`.map()`/spread throw TypeError — the admin product
+ * GET/PATCH 500 banner on seed rows. Every parse below is total:
+ * known fields are coerced to their domain shape or dropped to
+ * undefined, never passed through mistyped and never thrown on.
+ * Unknown storefront keys are preserved (read→update round-trips
+ * must not erase fields this build does not know yet).
+ */
+
+/** jsonb document: tolerate a raw JSON string as well as parsed. */
+function parseJsonValue(value: unknown): unknown {
+	if (typeof value !== "string") return value
+	try {
+		return JSON.parse(value) as unknown
+	} catch {
+		return undefined
 	}
-	return value
 }
 
-/** GAP-16: the build spec is a jsonb document; tolerate a raw string too. */
-function parseBuildSpec(
-	value: BuildSpec | string | null,
-): BuildSpec | undefined {
-	if (value === null || value === undefined) return undefined
-	if (typeof value === "string") {
-		try {
-			const parsed: unknown = JSON.parse(value)
-			return parsed && typeof parsed === "object"
-				? (parsed as BuildSpec)
-				: undefined
-		} catch {
-			return undefined
-		}
-	}
-	return value
+function optionalString(value: unknown): string | undefined {
+	return typeof value === "string" && value !== "" ? value : undefined
 }
 
-/** PIM-01/02 (migration 006): the unit-conversion list and the combo spec are jsonb documents too. */
-function parseJsonArray<T>(value: T[] | string | null): T[] | undefined {
-	if (value === null || value === undefined) return undefined
-	if (typeof value === "string") {
-		try {
-			const parsed: unknown = JSON.parse(value)
-			return Array.isArray(parsed) ? (parsed as T[]) : undefined
-		} catch {
-			return undefined
-		}
+/** Finite number from a number or numeric string, else undefined. */
+function optionalNumber(value: unknown): number | undefined {
+	if (typeof value === "number") {
+		return Number.isFinite(value) ? value : undefined
 	}
-	return value
+	if (typeof value === "string" && value.trim() !== "") {
+		const parsed = Number(value)
+		return Number.isFinite(parsed) ? parsed : undefined
+	}
+	return undefined
 }
 
-function parseComboSpec(
-	value: ComboSpec | string | null,
-): ComboSpec | undefined {
-	if (value === null || value === undefined) return undefined
-	if (typeof value === "string") {
-		try {
-			const parsed: unknown = JSON.parse(value)
-			return parsed && typeof parsed === "object"
-				? (parsed as ComboSpec)
-				: undefined
-		} catch {
-			return undefined
+/**
+ * Nested string-list field (categoryIds/tagIds/galleryImages/...):
+ * an array keeps only its string entries; a scalar/object legacy
+ * value reads as absent (undefined) instead of iterating characters
+ * or throwing "not iterable" downstream.
+ */
+function optionalStringList(value: unknown): string[] | undefined {
+	return Array.isArray(value) ? stringList(value) : undefined
+}
+
+/** attribute_values / variant attributes -> Record<string, string>. */
+function parseAttributeMap(value: unknown): Record<string, string> {
+	return coerceStringAttributeMap(parseJsonValue(value))
+}
+
+function parseBuildSlot(value: unknown): BuildSlot | undefined {
+	if (!isPlainRecord(value)) return undefined
+	const key = optionalString(value.key)
+	const label = optionalString(value.label)
+	if (!key || !label) return undefined
+	return {
+		key,
+		label,
+		required: value.required === true,
+		componentSkus: stringList(value.componentSkus),
+	}
+}
+
+function parseBuildRule(value: unknown): BuildCompatibilityRule | undefined {
+	if (!isPlainRecord(value)) return undefined
+	const id = optionalString(value.id)
+	if (!id) return undefined
+	if (value.kind === "attribute-match" || value.kind === "attribute-includes") {
+		const slotA = optionalString(value.slotA)
+		const slotB = optionalString(value.slotB)
+		const attribute = optionalString(value.attribute)
+		return slotA && slotB && attribute
+			? { id, kind: value.kind, slotA, slotB, attribute }
+			: undefined
+	}
+	if (value.kind === "power-budget") {
+		const capacityAttribute = optionalString(value.capacityAttribute)
+		const drawAttribute = optionalString(value.drawAttribute)
+		const psuSlot = optionalString(value.psuSlot)
+		const reserveWatts = optionalNumber(value.reserveWatts)
+		return capacityAttribute && drawAttribute && psuSlot &&
+			reserveWatts !== undefined
+			? {
+					id,
+					kind: "power-budget",
+					capacityAttribute,
+					drawAttribute,
+					psuSlot,
+					reserveWatts,
+				}
+			: undefined
+	}
+	return undefined
+}
+
+/** GAP-16: the build spec is a jsonb document; guard its whole shape. */
+function parseBuildSpec(value: unknown): BuildSpec | undefined {
+	const parsed = parseJsonValue(value)
+	if (!isPlainRecord(parsed)) return undefined
+	const assemblyFee = optionalNumber(parsed.assemblyFee)
+	// Scalar/missing slots or a mistyped fee: the spec cannot be
+	// trusted to price a build, so it reads as absent (fail-closed)
+	// instead of crashing slot iteration in the editor/evaluator.
+	if (assemblyFee === undefined || !Array.isArray(parsed.slots)) {
+		return undefined
+	}
+	return {
+		assemblyFee,
+		slots: parsed.slots
+			.map(parseBuildSlot)
+			.filter((slot): slot is BuildSlot => slot !== undefined),
+		rules: Array.isArray(parsed.rules)
+			? parsed.rules
+					.map(parseBuildRule)
+					.filter(
+						(rule): rule is BuildCompatibilityRule =>
+							rule !== undefined,
+					)
+			: [],
+	}
+}
+
+/** PIM-01: unit conversions are a jsonb list of {unit, factor}. */
+function parseUnitConversions(
+	value: unknown,
+): UnitConversion[] | undefined {
+	const parsed = parseJsonValue(value)
+	if (!Array.isArray(parsed)) return undefined
+	const conversions: UnitConversion[] = []
+	for (const entry of parsed) {
+		if (!isPlainRecord(entry)) continue
+		const unit = optionalString(entry.unit)
+		const factor = optionalNumber(entry.factor)
+		if (unit && factor !== undefined) conversions.push({ unit, factor })
+	}
+	return conversions
+}
+
+/** PIM-02: the combo spec is a jsonb document; guard its whole shape. */
+function parseComboSpec(value: unknown): ComboSpec | undefined {
+	const parsed = parseJsonValue(value)
+	if (!isPlainRecord(parsed)) return undefined
+	const price = optionalNumber(parsed.price)
+	if (price === undefined || !Array.isArray(parsed.components)) {
+		return undefined
+	}
+	const components: ComboComponent[] = []
+	for (const entry of parsed.components) {
+		if (!isPlainRecord(entry)) continue
+		const sku = optionalString(entry.sku)
+		const quantity = optionalNumber(entry.quantity)
+		if (sku && quantity !== undefined && quantity > 0) {
+			components.push({ sku, quantity })
 		}
 	}
-	return value
+	return {
+		components,
+		price,
+		effectiveFrom: optionalNumber(parsed.effectiveFrom),
+		effectiveTo: optionalNumber(parsed.effectiveTo),
+		version: optionalNumber(parsed.version) ?? 1,
+	}
+}
+
+function parseStorefrontSeo(value: unknown): ProductSeo | undefined {
+	if (!isPlainRecord(value)) return undefined
+	return {
+		title: optionalString(value.title),
+		description: optionalString(value.description),
+		image: optionalString(value.image),
+		index: typeof value.index === "boolean" ? value.index : undefined,
+	}
+}
+
+function parseVariationAttributes(
+	value: unknown,
+): VariationAttribute[] | undefined {
+	if (!Array.isArray(value)) return undefined
+	const attributes: VariationAttribute[] = []
+	for (const entry of value) {
+		if (!isPlainRecord(entry)) continue
+		const name = optionalString(entry.name)
+		if (name && Array.isArray(entry.values)) {
+			attributes.push({ name, values: stringList(entry.values) })
+		}
+	}
+	return attributes
 }
 
 /** STOREFRONT-01: the presentation profile is a jsonb document too. */
-function parseStorefront(
-	value: ProductStorefront | string | null,
-): ProductStorefront | undefined {
-	if (value === null || value === undefined) return undefined
-	if (typeof value === "string") {
-		try {
-			const parsed: unknown = JSON.parse(value)
-			return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-				? (parsed as ProductStorefront)
+function parseStorefront(value: unknown): ProductStorefront | undefined {
+	const parsed = parseJsonValue(value)
+	if (!isPlainRecord(parsed)) return undefined
+	// Start from the stored document so unknown keys survive the
+	// round-trip, then overwrite every known field with its guarded
+	// shape (undefined = absent; JSON.stringify drops it on write).
+	const storefront: Record<string, unknown> = { ...parsed }
+	storefront.publishStatus =
+		parsed.publishStatus === "published" ||
+		parsed.publishStatus === "draft" ||
+		parsed.publishStatus === "pending"
+			? parsed.publishStatus
+			: undefined
+	storefront.description =
+		typeof parsed.description === "string" ? parsed.description : undefined
+	storefront.content =
+		typeof parsed.content === "string" ? parsed.content : undefined
+	storefront.isFeatured =
+		parsed.isFeatured === true || parsed.isFeatured === "true"
+			? true
+			: parsed.isFeatured === false || parsed.isFeatured === "false"
+				? false
 				: undefined
-		} catch {
-			return undefined
-		}
+	storefront.isNewUntil = optionalNumber(parsed.isNewUntil)
+	for (const field of [
+		"categoryIds",
+		"collectionIds",
+		"labelIds",
+		"tagIds",
+		"taxIds",
+		"optionIds",
+		"galleryImages",
+		"relatedProductIds",
+		"upSellProductIds",
+		"crossSellProductIds",
+	] as const) {
+		storefront[field] = optionalStringList(parsed[field])
 	}
-	return typeof value === "object" && !Array.isArray(value) ? value : undefined
+	storefront.featuredImage = optionalString(parsed.featuredImage)
+	storefront.faqs = Array.isArray(parsed.faqs)
+		? parsed.faqs.flatMap((faq) =>
+				isPlainRecord(faq) &&
+				typeof faq.question === "string" &&
+				typeof faq.answer === "string"
+					? [{ question: faq.question, answer: faq.answer }]
+					: [],
+			)
+		: undefined
+	storefront.seo = parseStorefrontSeo(parsed.seo)
+	storefront.variationAttributes = parseVariationAttributes(
+		parsed.variationAttributes,
+	)
+	return storefront as ProductStorefront
 }
 
 function toRecord(row: ProductRow): ProductRecord {
+	const raw = (isPlainRecord(row) ? row : {}) as Record<string, unknown>
 	return {
-		id: row.id,
-		tenantId: row.tenant_id,
-		sku: row.sku,
-		name: row.name,
-		status: row.status,
-		brandId: row.brand_id ?? undefined,
-		brandName: row.brand_name ?? undefined,
-		categoryId: row.category_id ?? undefined,
-		attributeValues: parseJsonObject(row.attribute_values),
-		condition: row.condition ?? undefined,
-		grading: row.grading ?? undefined,
-		warrantyMonths:
-			row.warranty_months === null
-				? undefined
-				: Number(row.warranty_months),
-		productType:
-			row.product_type === null
-				? undefined
-				: (row.product_type as ProductType),
-		buildSpec: parseBuildSpec(row.build_spec),
-		barcode: row.barcode ?? undefined,
-		baseUnit: row.base_unit ?? undefined,
-		unitConversions: parseJsonArray<UnitConversion>(row.unit_conversions),
-		comboSpec: parseComboSpec(row.combo_spec),
-		slug: row.slug ?? undefined,
-		storefront: parseStorefront(row.storefront),
-		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
-		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
+		id: typeof raw.id === "string" ? raw.id : String(raw.id ?? ""),
+		tenantId:
+			typeof raw.tenant_id === "string"
+				? raw.tenant_id
+				: String(raw.tenant_id ?? ""),
+		sku: typeof raw.sku === "string" ? raw.sku : String(raw.sku ?? ""),
+		name: typeof raw.name === "string" ? raw.name : String(raw.name ?? ""),
+		status: raw.status === "closed" ? "closed" : "active",
+		brandId: optionalString(raw.brand_id),
+		brandName: optionalString(raw.brand_name),
+		categoryId: optionalString(raw.category_id),
+		attributeValues: parseAttributeMap(raw.attribute_values),
+		condition:
+			raw.condition === "used" || raw.condition === "new"
+				? raw.condition
+				: undefined,
+		grading:
+			raw.grading === "A" || raw.grading === "B" ||
+			raw.grading === "C" || raw.grading === "D"
+				? raw.grading
+				: undefined,
+		warrantyMonths: optionalNumber(raw.warranty_months),
+		productType: PRODUCT_TYPES.includes(raw.product_type as ProductType)
+			? (raw.product_type as ProductType)
+			: undefined,
+		buildSpec: parseBuildSpec(raw.build_spec),
+		barcode: optionalString(raw.barcode),
+		baseUnit: optionalString(raw.base_unit),
+		unitConversions: parseUnitConversions(raw.unit_conversions),
+		comboSpec: parseComboSpec(raw.combo_spec),
+		slug: optionalString(raw.slug),
+		storefront: parseStorefront(raw.storefront),
+		createdAt: raw.created_at
+			? new Date(raw.created_at as string).getTime()
+			: undefined,
+		updatedAt: raw.updated_at
+			? new Date(raw.updated_at as string).getTime()
+			: undefined,
 	}
 }
 
 function toVariant(row: VariantRow): ProductVariant {
+	const raw = (isPlainRecord(row) ? row : {}) as Record<string, unknown>
 	return {
-		id: row.id,
-		tenantId: row.tenant_id,
-		productId: row.product_id,
-		sku: row.sku,
-		attributes: parseJsonObject(row.attributes),
-		price: Number(row.price),
-		compareAtPrice:
-			row.compare_at_price === null
-				? undefined
-				: Number(row.compare_at_price),
-		status: row.status,
-		condition: row.condition ?? undefined,
-		grading: row.grading ?? undefined,
-		warrantyMonths:
-			row.warranty_months === null
-				? undefined
-				: Number(row.warranty_months),
-		barcode: row.barcode ?? undefined,
-		image: row.image ?? undefined,
-		weightGrams:
-			row.weight_grams === null ? undefined : Number(row.weight_grams),
-		isDefault: row.is_default === true ? true : undefined,
-		createdAt: row.created_at ? new Date(row.created_at).getTime() : undefined,
-		updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
+		id: typeof raw.id === "string" ? raw.id : String(raw.id ?? ""),
+		tenantId:
+			typeof raw.tenant_id === "string"
+				? raw.tenant_id
+				: String(raw.tenant_id ?? ""),
+		productId:
+			typeof raw.product_id === "string"
+				? raw.product_id
+				: String(raw.product_id ?? ""),
+		sku: typeof raw.sku === "string" ? raw.sku : String(raw.sku ?? ""),
+		attributes: parseAttributeMap(raw.attributes),
+		price: optionalNumber(raw.price) ?? 0,
+		compareAtPrice: optionalNumber(raw.compare_at_price),
+		status: raw.status === "closed" ? "closed" : "active",
+		condition:
+			raw.condition === "used" || raw.condition === "new"
+				? raw.condition
+				: undefined,
+		grading:
+			raw.grading === "A" || raw.grading === "B" ||
+			raw.grading === "C" || raw.grading === "D"
+				? raw.grading
+				: undefined,
+		warrantyMonths: optionalNumber(raw.warranty_months),
+		barcode: optionalString(raw.barcode),
+		image: optionalString(raw.image),
+		weightGrams: optionalNumber(raw.weight_grams),
+		isDefault: raw.is_default === true ? true : undefined,
+		createdAt: raw.created_at
+			? new Date(raw.created_at as string).getTime()
+			: undefined,
+		updatedAt: raw.updated_at
+			? new Date(raw.updated_at as string).getTime()
+			: undefined,
 	}
 }
 
@@ -314,7 +512,7 @@ export function productRepository(
 				[...params, query.pageSize, offset],
 			)
 			return paginate(
-				rows.map(toRecord),
+				(Array.isArray(rows) ? rows : []).filter(isPlainRecord).map(toRecord),
 				Number(totalRows[0]?.count ?? 0),
 				query,
 			)
@@ -325,7 +523,7 @@ export function productRepository(
 				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND id = $2`,
 				[tenantId, productId],
 			)
-			return rows[0] ? toRecord(rows[0]) : undefined
+			return isPlainRecord(rows?.[0]) ? toRecord(rows[0]) : undefined
 		},
 
 		async findBySku(tenantId, sku) {
@@ -333,7 +531,7 @@ export function productRepository(
 				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND sku = $2`,
 				[tenantId, sku],
 			)
-			return rows[0] ? toRecord(rows[0]) : undefined
+			return isPlainRecord(rows?.[0]) ? toRecord(rows[0]) : undefined
 		},
 
 		async findBySlug(tenantId, slug) {
@@ -341,7 +539,7 @@ export function productRepository(
 				`SELECT ${PRODUCT_COLUMNS} FROM catalog_products WHERE lower(tenant_id::text) = lower($1) AND slug = $2`,
 				[tenantId, slug],
 			)
-			return rows[0] ? toRecord(rows[0]) : undefined
+			return isPlainRecord(rows?.[0]) ? toRecord(rows[0]) : undefined
 		},
 
 		async create(record) {
@@ -372,7 +570,8 @@ export function productRepository(
 					record.storefront ? JSON.stringify(record.storefront) : null,
 				],
 			)
-			return toRecord(rows[0]!)
+			if (!isPlainRecord(rows?.[0])) throw new Error(`Product insert returned no row: ${record.id}`)
+			return toRecord(rows[0])
 		},
 
 		async update(record) {
@@ -412,7 +611,7 @@ export function productRepository(
 				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND product_id = $2 ORDER BY created_at DESC, id DESC`,
 				[tenantId, productId],
 			)
-			return rows.map(toVariant)
+			return (Array.isArray(rows) ? rows : []).filter(isPlainRecord).map(toVariant)
 		},
 
 		async listVariantsForProducts(tenantId, productIds) {
@@ -425,7 +624,8 @@ export function productRepository(
 					`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND product_id = ANY($2::uuid[]) ORDER BY created_at DESC, id DESC`,
 					[tenantId, chunk],
 				)
-				for (const row of rows) {
+				for (const row of Array.isArray(rows) ? rows : []) {
+					if (!isPlainRecord(row)) continue
 					const variant = toVariant(row)
 					const list = grouped.get(variant.productId) ?? []
 					list.push(variant)
@@ -440,7 +640,7 @@ export function productRepository(
 				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND id = $2`,
 				[tenantId, variantId],
 			)
-			return rows[0] ? toVariant(rows[0]) : undefined
+			return isPlainRecord(rows?.[0]) ? toVariant(rows[0]) : undefined
 		},
 
 		async findVariantBySku(tenantId, sku) {
@@ -448,7 +648,7 @@ export function productRepository(
 				`SELECT ${VARIANT_COLUMNS} FROM catalog_product_variants WHERE lower(tenant_id::text) = lower($1) AND sku = $2`,
 				[tenantId, sku],
 			)
-			return rows[0] ? toVariant(rows[0]) : undefined
+			return isPlainRecord(rows?.[0]) ? toVariant(rows[0]) : undefined
 		},
 
 		async createVariant(record) {
@@ -472,7 +672,8 @@ export function productRepository(
 					record.isDefault === true,
 				],
 			)
-			return toVariant(rows[0]!)
+			if (!isPlainRecord(rows?.[0])) throw new Error(`Variant insert returned no row: ${record.id}`)
+			return toVariant(rows[0])
 		},
 
 		async updateVariant(record) {

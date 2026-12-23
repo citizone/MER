@@ -24,6 +24,14 @@ import { CATALOG_BOOTSTRAP_TAXONOMY } from "./catalog-taxonomy"
  *  tree + not seed/demo-flagged + at least one active, priced,
  *  non-expired variant. Admin reads are untouched: demo/seed data
  *  stays fully visible in its own organisation's admin.
+ *
+ * Legacy-shape rule (prodedit2-2312): stored jsonb/snapshot rows can
+ * carry nested wrong types — numeric/object attribute values, boolean
+ * demo flags, scalar tagIds, non-string sku/name/stockState. Every
+ * predicate here is total over `unknown` shapes: it never throws on a
+ * legacy row (a TypeError here 500s the admin product GET/PATCH,
+ * which is how the seed editor banner survived the first fix), and
+ * anything unrecognisable fails closed (not public / not sellable).
  */
 
 /** Bootstrap MER Tech category slugs (root + six + children). */
@@ -48,13 +56,66 @@ const SEED_SKU_PATTERN = new RegExp(
 	"i",
 )
 
-function normalizedKey(key: string): string {
-	return key.toLowerCase().replace(/[^a-z0-9]/g, "")
+/** Plain-object check for legacy jsonb/snapshot rows (arrays excluded). */
+export function isPlainRecord(
+	value: unknown,
+): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function truthyFlag(value: string | undefined): boolean {
-	if (value === undefined) return false
+/** String view of a legacy value: non-strings read as absent. */
+function asString(value: unknown): string {
+	return typeof value === "string" ? value : ""
+}
+
+/** String entries of a legacy list; a scalar/non-array reads as empty. */
+export function stringList(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((entry): entry is string => typeof entry === "string")
+		: []
+}
+
+function normalizedKey(key: unknown): string {
+	return asString(key).toLowerCase().replace(/[^a-z0-9]/g, "")
+}
+
+/**
+ * Demo/seed flag in any legacy encoding: boolean true, number 1 and
+ * the string spellings all count (fail-closed); anything else —
+ * nested objects, arrays, null — is simply not a flag, never a throw.
+ */
+function truthyFlag(value: unknown): boolean {
+	if (value === true || value === 1) return true
+	if (typeof value !== "string") return false
 	return ["true", "1", "yes"].includes(value.trim().toLowerCase())
+}
+
+/**
+ * Coerce a legacy attribute map to the domain shape
+ * Record<string, string>: string values kept, finite number/boolean
+ * values stringified (so `demo: true` stays detectable as "true" and
+ * `costPrice: 500000` stays a value), null/nested object/array values
+ * dropped. A non-object map (array, scalar, null) reads as empty.
+ * Shared by the repository parse and the write-side self-heal so a
+ * legacy row is normalised identically on every path.
+ */
+export function coerceStringAttributeMap(
+	value: unknown,
+): Record<string, string> {
+	const result: Record<string, string> = {}
+	if (!isPlainRecord(value)) return result
+	for (const [key, entry] of Object.entries(value)) {
+		if (typeof entry === "string") {
+			result[key] = entry
+		} else if (typeof entry === "boolean") {
+			result[key] = String(entry)
+		} else if (typeof entry === "number" && Number.isFinite(entry)) {
+			result[key] = String(entry)
+		}
+		// null / nested object / array: dropped, never stringified
+		// into "[object Object]" noise on admin or public surfaces.
+	}
+	return result
 }
 
 /**
@@ -96,8 +157,9 @@ const INTERNAL_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set([
 	"adminnote",
 ])
 
-export function isInternalAttributeKey(key: string): boolean {
+export function isInternalAttributeKey(key: unknown): boolean {
 	const folded = normalizedKey(key)
+	if (!folded) return false
 	if (INTERNAL_ATTRIBUTE_KEYS.has(folded)) return true
 	// Seed provenance stamps: seedSource, seedPriceBasis, ...
 	if (folded.startsWith("seed")) return true
@@ -110,9 +172,15 @@ export function sanitizePublicAttributes(
 	attributes: Record<string, string> | undefined,
 	extraDrop: readonly string[] = [],
 ): Record<string, string> {
-	const drop = new Set(extraDrop.map(normalizedKey))
+	const drop = new Set(
+		(Array.isArray(extraDrop) ? extraDrop : []).map(normalizedKey),
+	)
 	const result: Record<string, string> = {}
-	for (const [key, value] of Object.entries(attributes ?? {})) {
+	// Legacy values are coerced/dropped first so a nested object can
+	// never reach a public payload verbatim.
+	for (const [key, value] of Object.entries(
+		coerceStringAttributeMap(attributes),
+	)) {
 		if (isInternalAttributeKey(key) || drop.has(normalizedKey(key))) {
 			continue
 		}
@@ -123,10 +191,17 @@ export function sanitizePublicAttributes(
 
 /** Seed/demo markers on the product record itself. */
 export function isSeedOrDemoProduct(product: ProductRecord): boolean {
-	if (SEED_SKU_PATTERN.test(product.sku.trim())) return true
-	const name = product.name.trim()
+	// An unrecognisable record is never public (fail-closed).
+	if (!isPlainRecord(product)) return true
+	// SKU is the identity seed detection keys on: a missing/non-string
+	// SKU cannot be verified as a real product, so it fails closed.
+	const sku = asString(product.sku).trim()
+	if (!sku || SEED_SKU_PATTERN.test(sku)) return true
+	const name = asString(product.name).trim()
 	if (/^\[demo\]/i.test(name) || /\(seed\)\s*$/i.test(name)) return true
-	const attributes = product.attributeValues ?? {}
+	const attributes = isPlainRecord(product.attributeValues)
+		? product.attributeValues
+		: {}
 	for (const [key, value] of Object.entries(attributes)) {
 		const folded = normalizedKey(key)
 		if (
@@ -140,6 +215,7 @@ export function isSeedOrDemoProduct(product: ProductRecord): boolean {
 		if (folded.startsWith("seed")) return true
 		if (
 			folded === "tags" &&
+			typeof value === "string" &&
 			value
 				.split(",")
 				.some((tag) => tag.trim().toLowerCase() === "demo-nganh-hang")
@@ -147,7 +223,16 @@ export function isSeedOrDemoProduct(product: ProductRecord): boolean {
 			return true
 		}
 	}
-	const tagIds = product.storefront?.tagIds ?? []
+	const storefront = isPlainRecord(product.storefront)
+		? product.storefront
+		: undefined
+	// Legacy scalar tagIds ("demo") counts as that one tag here: the
+	// gate fails closed even before the repository parse drops it.
+	const tagIds = Array.isArray(storefront?.tagIds)
+		? stringList(storefront.tagIds)
+		: typeof storefront?.tagIds === "string"
+			? [storefront.tagIds]
+			: []
 	if (
 		tagIds.some((tag) =>
 			["demo-nganh-hang", "demo", "seed"].includes(tag.trim().toLowerCase()),
@@ -155,32 +240,41 @@ export function isSeedOrDemoProduct(product: ProductRecord): boolean {
 	) {
 		return true
 	}
-	const copy = `${product.storefront?.description ?? ""} ${product.storefront?.content ?? ""}`
+	const copy = `${asString(storefront?.description)} ${asString(storefront?.content)}`
 	if (/dữ liệu demo|du lieu demo/i.test(copy)) return true
 	return false
 }
 
 export function isSeedOrDemoVariant(variant: ProductVariant): boolean {
-	if (SEED_SKU_PATTERN.test(variant.sku.trim())) return true
-	return truthyFlag(variant.attributes?.demo) ||
-		truthyFlag(variant.attributes?.isDemo) ||
-		truthyFlag(variant.attributes?.seed)
+	if (!isPlainRecord(variant)) return true
+	const sku = asString(variant.sku).trim()
+	if (!sku || SEED_SKU_PATTERN.test(sku)) return true
+	const attributes = isPlainRecord(variant.attributes)
+		? variant.attributes
+		: {}
+	return truthyFlag(attributes.demo) ||
+		truthyFlag(attributes.isDemo) ||
+		truthyFlag(attributes.seed)
 }
 
 /** Raw internal stock states that must never be sold publicly. */
 export function isExpiredOrDamagedVariant(
 	variant: ProductVariant,
 ): boolean {
-	const state = (variant.attributes?.stockState ?? "")
-		.trim()
-		.toLowerCase()
+	if (!isPlainRecord(variant)) return false
+	const attributes = isPlainRecord(variant.attributes)
+		? variant.attributes
+		: {}
+	const state = asString(attributes.stockState).trim().toLowerCase()
 	return state === "expired" || state === "damaged"
 }
 
 /** A variant a customer may actually buy: active, priced, sellable. */
 export function isPublicVariant(variant: ProductVariant): boolean {
+	if (!isPlainRecord(variant)) return false
 	return (
 		variant.status === "active" &&
+		typeof variant.price === "number" &&
 		Number.isFinite(variant.price) &&
 		variant.price > 0 &&
 		!isSeedOrDemoVariant(variant) &&
@@ -195,9 +289,13 @@ export function isPublicVariant(variant: ProductVariant): boolean {
  * explicit publish, so they can never leak by default again.
  */
 export function isExplicitlyPublished(product: ProductRecord): boolean {
+	if (!isPlainRecord(product)) return false
+	const storefront = isPlainRecord(product.storefront)
+		? product.storefront
+		: undefined
 	return (
 		product.status === "active" &&
-		product.storefront?.publishStatus === "published" &&
+		storefront?.publishStatus === "published" &&
 		!isSeedOrDemoProduct(product)
 	)
 }
@@ -214,19 +312,20 @@ export function isMerTechCategory(
 	category: ProductTaxonomyItem | undefined,
 	bySlug: ReadonlyMap<string, ProductTaxonomyItem>,
 ): boolean {
-	let current = category
+	let current: unknown = category
 	const seen = new Set<string>()
-	while (current && !seen.has(current.slug)) {
-		seen.add(current.slug)
-		if (current.slug === "mer-tech") return true
-		if (MER_TECH_BOOTSTRAP_CATEGORY_SLUGS.has(current.slug)) return true
+	while (isPlainRecord(current)) {
+		const slug = asString(current.slug)
+		if (!slug || seen.has(slug)) break
+		seen.add(slug)
+		if (slug === "mer-tech") return true
+		if (MER_TECH_BOOTSTRAP_CATEGORY_SLUGS.has(slug)) return true
 		if (current.pillar === "tech") return true
 		if (current.pillar === "market" || current.pillar === "platform") {
 			return false
 		}
-		current = current.parentSlug
-			? bySlug.get(current.parentSlug)
-			: undefined
+		const parentSlug = asString(current.parentSlug)
+		current = parentSlug ? bySlug?.get(parentSlug) : undefined
 	}
 	return false
 }
@@ -243,15 +342,20 @@ export function isMerTechPublicProduct(
 	bySlug: ReadonlyMap<string, ProductTaxonomyItem>,
 ): boolean {
 	if (!isExplicitlyPublished(product)) return false
+	const storefront = isPlainRecord(product.storefront)
+		? product.storefront
+		: undefined
 	const refs = [
-		...(product.categoryId ? [product.categoryId] : []),
-		...(product.storefront?.categoryIds ?? []),
+		...(typeof product.categoryId === "string" && product.categoryId
+			? [product.categoryId]
+			: []),
+		...stringList(storefront?.categoryIds),
 	]
 	if (refs.length === 0) return false
 	let hasTech = false
 	for (const ref of refs) {
 		const category = resolveCategory(ref)
-		if (!category) {
+		if (!isPlainRecord(category)) {
 			// Unresolvable legacy ref: only a known Tech slug counts.
 			if (MER_TECH_BOOTSTRAP_CATEGORY_SLUGS.has(ref.trim().toLowerCase())) {
 				hasTech = true

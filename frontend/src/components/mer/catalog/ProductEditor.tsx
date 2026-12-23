@@ -30,7 +30,6 @@ import {
   PanelErrorNotice,
   RelatedActions,
   SuccessNotice,
-  TaxonomyErrorAlert,
   WriteButton,
   errText,
   fmtNum,
@@ -43,7 +42,13 @@ import SeoBox, { type SeoValue } from "@/components/mer/shared/SeoBox";
 import ReviewsModeration, { Stars } from "./ReviewsModeration";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { matchesSearch } from "@/lib/mer/text";
-import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
+import {
+  mergePanelErrorTexts,
+  settlePanelLoads,
+  withPanelError,
+  type PanelLoadJob,
+} from "@/lib/mer/panelLoad";
+import { retryOnceOnTransient } from "@/lib/mer/apiError";
 import {
   createGlobalOption,
   createProduct,
@@ -466,6 +471,13 @@ export default function ProductEditor({
   onDelete,
 }: ProductEditorProps) {
   const { t } = useTranslation();
+  // The load effect must not rerun when react-i18next hands back a
+  // new `t` identity (language resources finishing loading): that
+  // reran the primary GET and a transient 5xx on the rerun replaced
+  // a correctly loaded draft form with a red page banner. Read the
+  // translator through a ref inside effects instead.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [form, setForm] = useState<EditorForm>(emptyForm);
   const [product, setProduct] = useState<ProductRecord | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
@@ -478,9 +490,7 @@ export default function ProductEditor({
   const [categories, setCategories] = useState<ProductTaxonomyItem[]>([]);
   const [categoryDepths, setCategoryDepths] = useState<Record<string, number>>({});
   const [tags, setTags] = useState<ProductTaxonomyItem[]>([]);
-  const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
   const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
-  const [reloadTick, setReloadTick] = useState(0);
   const [brands, setBrands] = useState<string[]>([]);
   const [options, setOptions] = useState<GlobalProductOption[]>([]);
   const [collections, setCollections] = useState<ProductTaxonomyItem[]>([]);
@@ -491,6 +501,24 @@ export default function ProductEditor({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const initialFormRef = useRef<string>(JSON.stringify(emptyForm()));
+  // Id of the product whose form is already on screen. Once set, a
+  // primary-load failure (rerun/retry) is a panel warning that keeps
+  // the form — never the red page banner, never a spinner swap.
+  const loadedProductIdRef = useRef<string | null>(null);
+  const variantsRef = useRef<ProductVariant[]>([]);
+  variantsRef.current = variants;
+  // Per-panel load generation: a slow earlier load must not
+  // overwrite a later retry's result (or resurrect its error).
+  const panelGenRef = useRef<Record<string, number>>({});
+
+  const setPanelError = useCallback((key: string, message: string | null) => {
+    setPanelErrors(prev => withPanelError(prev, key, message));
+  }, []);
+  /** onError handler scoped to one panel (variations/options/...). */
+  const panelErrorHandler = useCallback(
+    (key: string) => (message: string | null) => setPanelError(key, message),
+    [setPanelError]
+  );
 
   const patch = useCallback((partial: Partial<EditorForm>) => {
     setForm(prev => ({ ...prev, ...partial }));
@@ -573,123 +601,173 @@ export default function ProductEditor({
     async (id: string) => {
       // Product is the critical path; variants are a related panel.
       // A variants 5xx must not hide a loaded/saved product behind a
-      // page-wide banner.
+      // page-wide banner. On variants failure keep the rows already
+      // on screen instead of blanking the panel.
       const record = await getProduct(orgId, id);
-      let variantRows: ProductVariant[] = [];
       try {
-        variantRows = (await listVariants(orgId, id, 1, 200)).items;
-        setPanelErrors(prev => {
-          const next = { ...prev };
-          delete next.variants;
-          return next;
-        });
+        const variantRows = (await listVariants(orgId, id, 1, 200)).items;
+        setPanelError("variants", null);
+        applyProduct(record, variantRows);
       } catch (e) {
-        setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
+        setPanelError("variants", errText(e));
+        if (loadedProductIdRef.current === record.id) {
+          // Form already on screen: keep it (and the variant rows)
+          // exactly as-is, only refresh the product record.
+          setProduct(record);
+        } else {
+          applyProduct(record, variantsRef.current);
+        }
       }
-      applyProduct(record, variantRows);
+      loadedProductIdRef.current = record.id;
+      setPanelError("product", null);
       return record;
     },
-    [orgId, applyProduct]
+    [orgId, applyProduct, setPanelError]
+  );
+
+  /** Reload only the variants panel; failure stays in that panel. */
+  const reloadVariants = useCallback(
+    async (id: string) => {
+      try {
+        const variantRows = (await listVariants(orgId, id, 1, 200)).items;
+        setVariants(variantRows);
+        setPanelError("variants", null);
+      } catch (e) {
+        setPanelError("variants", errText(e));
+      }
+    },
+    [orgId, setPanelError]
+  );
+
+  /**
+   * Related-panel load jobs (taxonomy + global options). Each panel
+   * settles independently; retrying one panel reruns only its job,
+   * and a successful retry clears that panel's stale error.
+   */
+  const panelJobs = useCallback((): PanelLoadJob[] => {
+    const taxonomyJob = (
+      kind: ProductTaxonomyKind,
+      apply: (rows: ProductTaxonomyItem[]) => void
+    ): PanelLoadJob => ({
+      key: kind,
+      load: () => listTaxonomyItems(orgId, kind),
+      apply: rows => apply(rows as ProductTaxonomyItem[]),
+    });
+    return [
+      taxonomyJob("categories", categoryRows => {
+        const bySlug = new Map(categoryRows.map(row => [row.slug, row]));
+        const depths: Record<string, number> = {};
+        for (const row of categoryRows) {
+          let depth = 0;
+          let current: ProductTaxonomyItem | undefined = row;
+          const seen = new Set<string>();
+          while (current?.parentSlug && !seen.has(current.slug)) {
+            seen.add(current.slug);
+            depth += 1;
+            current = bySlug.get(current.parentSlug);
+          }
+          depths[row.slug] = depth;
+        }
+        setCategories(categoryRows);
+        setCategoryDepths(depths);
+      }),
+      taxonomyJob("tags", rows => setTags(rows)),
+      taxonomyJob("brands", rows => setBrands(rows.map(row => row.name))),
+      {
+        key: "options",
+        load: () => listGlobalOptions(orgId),
+        apply: rows => setOptions(rows as GlobalProductOption[]),
+      },
+      taxonomyJob("collections", rows => setCollections(rows)),
+      taxonomyJob("labels", rows => setLabels(rows)),
+      taxonomyJob("taxes", rows => setTaxes(rows)),
+    ];
+  }, [orgId]);
+
+  /** Run all related panels, or only the named one (panel retry). */
+  const loadPanels = useCallback(
+    async (onlyKey?: string) => {
+      const generations = new Map<string, number>();
+      const jobs = panelJobs()
+        .filter(job => !onlyKey || job.key === onlyKey)
+        .map(job => {
+          const generation = (panelGenRef.current[job.key] ?? 0) + 1;
+          panelGenRef.current[job.key] = generation;
+          generations.set(job.key, generation);
+          return {
+            ...job,
+            apply: (value: unknown) => {
+              if (panelGenRef.current[job.key] === generation) {
+                job.apply(value);
+              }
+            },
+          };
+        });
+      const result = await settlePanelLoads(jobs);
+      const currentKeys = jobs
+        .map(job => job.key)
+        .filter(key => panelGenRef.current[key] === generations.get(key));
+      if (currentKeys.length === 0) return;
+      setPanelErrors(prev =>
+        mergePanelErrorTexts(prev, currentKeys, result, errText)
+      );
+    },
+    [panelJobs]
+  );
+
+  /** Retry exactly the panel that failed — never the whole page. */
+  const retryPanel = useCallback(
+    (key: string) => {
+      if (key === "variants") {
+        const id = loadedProductIdRef.current ?? productId;
+        if (id) void reloadVariants(id);
+        return;
+      }
+      if (key === "product") {
+        const id = loadedProductIdRef.current ?? productId;
+        if (!id) return;
+        void reloadProduct(id).catch(e =>
+          setPanelError("product", errText(e))
+        );
+        return;
+      }
+      void loadPanels(key);
+    },
+    [loadPanels, productId, reloadProduct, reloadVariants, setPanelError]
   );
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      setLoading(true);
+      const alreadyLoaded =
+        productId !== null && loadedProductIdRef.current === productId;
+      // A rerun with the form already on screen keeps the form: no
+      // spinner swap, and a primary failure below becomes a panel
+      // warning instead of the red banner.
+      if (!alreadyLoaded) setLoading(true);
       setError(null);
       // Related panels settle independently and never block the
       // product form: one taxonomy/options endpoint returning 5xx
       // shows its own panel warning, the rest of the page works.
-      const taxonomyLoad = settlePanelLoads([
-        {
-          key: "categories",
-          load: () => listTaxonomyItems(orgId, "categories"),
-          apply: rows => {
-            const categoryRows = rows as ProductTaxonomyItem[];
-            const bySlug = new Map(categoryRows.map(row => [row.slug, row]));
-            const depths: Record<string, number> = {};
-            for (const row of categoryRows) {
-              let depth = 0;
-              let current: ProductTaxonomyItem | undefined = row;
-              const seen = new Set<string>();
-              while (current?.parentSlug && !seen.has(current.slug)) {
-                seen.add(current.slug);
-                depth += 1;
-                current = bySlug.get(current.parentSlug);
-              }
-              depths[row.slug] = depth;
-            }
-            if (!cancelled) {
-              setCategories(categoryRows);
-              setCategoryDepths(depths);
-            }
-          },
-        },
-        {
-          key: "tags",
-          load: () => listTaxonomyItems(orgId, "tags"),
-          apply: rows => {
-            if (!cancelled) setTags(rows as ProductTaxonomyItem[]);
-          },
-        },
-        {
-          key: "brands",
-          load: () => listTaxonomyItems(orgId, "brands"),
-          apply: rows => {
-            if (!cancelled) {
-              setBrands(
-                (rows as ProductTaxonomyItem[]).map(row => row.name)
-              );
-            }
-          },
-        },
-        {
-          key: "options",
-          load: () => listGlobalOptions(orgId),
-          apply: rows => {
-            if (!cancelled) setOptions(rows as GlobalProductOption[]);
-          },
-        },
-        {
-          key: "collections",
-          load: () => listTaxonomyItems(orgId, "collections"),
-          apply: rows => {
-            if (!cancelled) setCollections(rows as ProductTaxonomyItem[]);
-          },
-        },
-        {
-          key: "labels",
-          load: () => listTaxonomyItems(orgId, "labels"),
-          apply: rows => {
-            if (!cancelled) setLabels(rows as ProductTaxonomyItem[]);
-          },
-        },
-        {
-          key: "taxes",
-          load: () => listTaxonomyItems(orgId, "taxes"),
-          apply: rows => {
-            if (!cancelled) setTaxes(rows as ProductTaxonomyItem[]);
-          },
-        },
-      ]).then(result => {
-        if (!cancelled) {
-          setPanelErrors(prev => ({
-            ...prev,
-            ...panelErrorTexts(result.errors, errText),
-          }));
-          setTaxonomyError(null);
-        }
-      });
+      const panelsLoad = loadPanels();
       try {
         if (productId) {
-          await reloadProduct(productId);
+          // First load: one retry on 5xx/network before any banner —
+          // a single transient blip must not fail the whole editor.
+          if (alreadyLoaded) {
+            await reloadProduct(productId);
+          } else {
+            await retryOnceOnTransient(() => reloadProduct(productId));
+          }
           if (!cancelled) {
             setRating(
               await getRatingSummary(orgId, productId).catch(() => null)
             );
           }
         } else if (duplicateFromId) {
-          const record = await getProduct(orgId, duplicateFromId);
+          const record = await retryOnceOnTransient(() =>
+            getProduct(orgId, duplicateFromId)
+          );
           const variantRows = await listVariants(
             orgId,
             duplicateFromId,
@@ -698,12 +776,7 @@ export default function ProductEditor({
           )
             .then(page => page.items)
             .catch(e => {
-              if (!cancelled) {
-                setPanelErrors(prev => ({
-                  ...prev,
-                  variants: errText(e),
-                }));
-              }
+              if (!cancelled) setPanelError("variants", errText(e));
               return [] as ProductVariant[];
             });
           if (cancelled) return;
@@ -713,7 +786,7 @@ export default function ProductEditor({
             variantRows.find(variant => variant.status === "active");
           const nextForm: EditorForm = {
             ...base,
-            name: `${base.name} ${t("mer.catalog.copySuffix")}`,
+            name: `${base.name} ${tRef.current("mer.catalog.copySuffix")}`,
             slug: `${base.slug || slugifyName(base.name)}-copy`,
             slugTouched: true,
             sku: "",
@@ -736,27 +809,47 @@ export default function ProductEditor({
           };
           setProduct(null);
           setVariants([]);
+          loadedProductIdRef.current = null;
           initialFormRef.current = JSON.stringify(nextForm);
           setForm(nextForm);
         } else {
           setProduct(null);
           setVariants([]);
+          loadedProductIdRef.current = null;
           initialFormRef.current = JSON.stringify(emptyForm());
           setForm(emptyForm());
         }
       } catch (e) {
-        // Only the primary product load reaches the page banner.
-        if (!cancelled) setError(errText(e));
+        if (cancelled) return;
+        if (alreadyLoaded) {
+          // The draft form is already loaded and editable; a failed
+          // refresh is a warning, not a page-wide server error.
+          setPanelError("product", errText(e));
+        } else {
+          // Only the primary product load reaches the page banner.
+          setError(errText(e));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
-      await taxonomyLoad;
+      await panelsLoad;
     };
     void load();
     return () => {
       cancelled = true;
     };
-  }, [orgId, productId, duplicateFromId, reloadProduct, reloadTick, applyProduct, t]);
+    // No `t` dep (see tRef): translator identity changes must not
+    // rerun the primary load. Panel retries go through retryPanel,
+    // not an effect rerun.
+  }, [
+    orgId,
+    productId,
+    duplicateFromId,
+    reloadProduct,
+    applyProduct,
+    loadPanels,
+    setPanelError,
+  ]);
 
   const permalinkSlug = form.slugTouched
     ? slugifyName(form.slug)
@@ -904,7 +997,7 @@ export default function ProductEditor({
             });
           }
         } catch (e) {
-          setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
+          setPanelError("variants", errText(e));
         }
       }
       try {
@@ -912,7 +1005,10 @@ export default function ProductEditor({
         setNotice(t("mer.productEditor.saved"));
         return fresh;
       } catch (e) {
-        setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
+        // Save succeeded; only the refresh GET failed. Keep the
+        // form, warn in the product panel — not a red banner.
+        setPanelError("product", errText(e));
+        loadedProductIdRef.current = saved.id;
         setProduct(saved);
         setNotice(t("mer.productEditor.saved"));
         return saved;
@@ -987,6 +1083,8 @@ export default function ProductEditor({
     }
   };
 
+  // Quick-add failures belong to that taxonomy panel, never the
+  // page banner; success clears the panel's stale error.
   const taxonomyQuickAdd =
     (kind: ProductTaxonomyKind, setter: typeof setCollections, field: keyof EditorForm) =>
     async (name: string) => {
@@ -997,8 +1095,9 @@ export default function ProductEditor({
         });
         setter(prev => [created, ...prev]);
         toggleIn(field)(created.id);
+        setPanelError(kind, null);
       } catch (e) {
-        setError(errText(e));
+        setPanelError(kind, errText(e));
       }
     };
 
@@ -1144,12 +1243,11 @@ export default function ProductEditor({
           </a>
         ))}
       </div>
-      <TaxonomyErrorAlert
-        error={taxonomyError}
-        orgId={orgId}
-        onRetry={() => setReloadTick(tick => tick + 1)}
-      />
       <ErrorNotice error={error} />
+      <PanelErrorNotice
+        error={panelErrors.product ?? null}
+        onRetry={() => retryPanel("product")}
+      />
       <SuccessNotice message={notice} />
       <Row>
         <Col xl={8}>
@@ -1428,7 +1526,7 @@ export default function ProductEditor({
             </Row>
           </EditorCard>
 
-          <PanelErrorNotice error={panelErrors.variants ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+          <PanelErrorNotice error={panelErrors.variants ?? null} onRetry={() => retryPanel("variants")} />
           <VariationsPanel
             orgId={orgId}
             product={product}
@@ -1439,13 +1537,13 @@ export default function ProductEditor({
             }
             defaultPrice={form.price}
             onChanged={async () => {
-              if (product) await reloadProduct(product.id);
+              if (product) await reloadVariants(product.id);
             }}
-            onError={setError}
+            onError={panelErrorHandler("variants")}
             onNotice={setNotice}
           />
 
-          <PanelErrorNotice error={panelErrors.options ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+          <PanelErrorNotice error={panelErrors.options ?? null} onRetry={() => retryPanel("options")} />
           <OptionsPanel
             orgId={orgId}
             options={options}
@@ -1455,7 +1553,7 @@ export default function ProductEditor({
               setOptions(prev => [option, ...prev]);
               toggleIn("optionIds")(option.id);
             }}
-            onError={setError}
+            onError={panelErrorHandler("options")}
           />
 
           <EditorCard id="pe-related" title={t("mer.productEditor.relatedProducts")}>
@@ -1781,7 +1879,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.categories")}>
-            <PanelErrorNotice error={panelErrors.categories ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.categories ?? null} onRetry={() => retryPanel("categories")} />
             <CheckList
               items={[
                 ...categories.map(category => ({
@@ -1810,15 +1908,16 @@ export default function ProductEditor({
                   );
                   setCategories(prev => [...prev, created]);
                   toggleIn("categoryIds")(created.slug);
+                  setPanelError("categories", null);
                 } catch (e) {
-                  setError(errText(e));
+                  setPanelError("categories", errText(e));
                 }
               }}
             />
           </EditorCard>
 
           <EditorCard title={t("mer.catalog.brand")}>
-            <PanelErrorNotice error={panelErrors.brands ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.brands ?? null} onRetry={() => retryPanel("brands")} />
             <Input
               value={form.brandName}
               onChange={e => patch({ brandName: e.target.value })}
@@ -1833,7 +1932,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.collections")}>
-            <PanelErrorNotice error={panelErrors.collections ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.collections ?? null} onRetry={() => retryPanel("collections")} />
             <CheckList
               items={collections.map(item => ({
                 id: item.id,
@@ -1856,7 +1955,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.labels")}>
-            <PanelErrorNotice error={panelErrors.labels ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.labels ?? null} onRetry={() => retryPanel("labels")} />
             <CheckList
               items={labels.map(item => ({ id: item.id, label: item.name }))}
               selected={form.labelIds}
@@ -1885,7 +1984,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.tags")}>
-            <PanelErrorNotice error={panelErrors.tags ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.tags ?? null} onRetry={() => retryPanel("tags")} />
             <CheckList
               items={[
                 ...tags.map(tag => ({ id: tag.slug, label: tag.name })),
@@ -1909,15 +2008,16 @@ export default function ProductEditor({
                   });
                   setTags(prev => [...prev, created]);
                   toggleIn("tagIds")(created.slug);
+                  setPanelError("tags", null);
                 } catch (e) {
-                  setError(errText(e));
+                  setPanelError("tags", errText(e));
                 }
               }}
             />
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.taxes")}>
-            <PanelErrorNotice error={panelErrors.taxes ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
+            <PanelErrorNotice error={panelErrors.taxes ?? null} onRetry={() => retryPanel("taxes")} />
             <CheckList
               items={taxes.map(item => ({
                 id: item.id,
