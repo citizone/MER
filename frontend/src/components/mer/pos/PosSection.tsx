@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +60,7 @@ import {
   type UpsellSuggestion,
 } from "@/lib/mer/pos";
 import {
-  ErrorNotice,
+  ErrorNotice, PanelErrorNotice,
   errText,
   fmtNum,
   fmtTime,
@@ -760,6 +761,7 @@ function OrdersSection() {
   const [exchanges, setExchanges] = useState<PosExchange[]>([]);
   const [display, setDisplay] = useState<OrderDisplayState | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   const load = useCallback(() => {
     setLoading(true);
@@ -780,21 +782,16 @@ function OrdersSection() {
     (orderId: string) => {
       setSelectedId(orderId);
       setDetailError(null);
-      Promise.all([
-        getReceipt(orgId, orderId),
-        listOrderReturns(orgId, orderId),
-        listOrderExchanges(orgId, orderId),
-        getDisplayState(orgId, orderId),
-      ])
-        .then(([r, ret, exc, disp]) => {
-          setReceipt(r);
-          setReturns(ret);
-          setExchanges(exc);
-          setDisplay(disp);
-        })
-        .catch(e =>
-          setDetailError(errText(e, t("mer.pos.couldNotLoadOrderDetail")))
-        );
+      void settlePanelLoads([
+        { key: "receipt", load: () => getReceipt(orgId, orderId), apply: setReceipt },
+        { key: "returns", load: () => listOrderReturns(orgId, orderId), apply: setReturns },
+        { key: "exchanges", load: () => listOrderExchanges(orgId, orderId), apply: setExchanges },
+        { key: "display", load: () => getDisplayState(orgId, orderId), apply: setDisplay },
+      ]).then(({errors}) => {
+        const texts = panelErrorTexts(errors, e => errText(e, t("mer.pos.couldNotLoadOrderDetail")));
+        if (texts.receipt) setDetailError(texts.receipt);
+        const {receipt: _r, ...rest} = texts; setPanelErrors(rest);
+      });
     },
     [orgId, t]
   );
@@ -1102,7 +1099,7 @@ function OrdersSection() {
                 </React.Fragment>
               )}
             </div>
-            <ErrorNotice error={detailError} />
+            <ErrorNotice error={detailError} />{Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}
             {receipt && (
               <React.Fragment>
                 <Row className="mb-3">

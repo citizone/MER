@@ -77,6 +77,7 @@ import {
   type ProductVariant,
   type SkuGenerationRule,
 } from "@/lib/mer/catalog";
+import { settlePanelLoads } from "@/lib/mer/panelLoad";
 import ProductEditor from "./ProductEditor";
 import ProductDetailPage, { PRODUCT_LIST_PATH } from "./ProductDetailPage";
 import { parseEntitySegments } from "@/components/mer/shared/EntityPage";
@@ -225,8 +226,14 @@ const ProductsView = ({
   });
   const [comboAvail, setComboAvail] = useState<ComboAvailability | null>(null);
 
+  const isEntityDetail =
+    entity !== null &&
+    entity.mode !== "bulk" &&
+    entity.mode !== "import" &&
+    entity.mode !== "export" &&
+    entity.mode !== "history";
   const load = useCallback(async () => {
-    if (!orgId) return;
+    if (!orgId || isEntityDetail) return;
     setError(null);
     try {
       setPage(
@@ -253,34 +260,38 @@ const ProductsView = ({
     } catch (e) {
       setError(errText(e));
     }
-  }, [orgId, q, pageNum, filters]);
+  }, [orgId, q, pageNum, filters, isEntityDetail]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const loadTaxonomyOptions = useCallback(async () => {
-    if (!orgId) return;
+    if (!orgId || isEntityDetail) return;
     setTaxonomyError(null);
-    try {
-      const kinds: ProductTaxonomyKind[] = [
-        "categories",
-        "brands",
-        "collections",
-        "labels",
-        "tags",
-      ];
-      const rows = await Promise.all(
-        kinds.map(kind => listTaxonomyItems(orgId, kind))
-      );
-      setTaxonomyOptions(
-        Object.fromEntries(kinds.map((kind, index) => [kind, rows[index]]))
-      );
-    } catch (e) {
-      // Never swallow into an empty filter list: show reason + retry.
-      setTaxonomyError(errText(e));
-    }
-  }, [orgId]);
+    const kinds: ProductTaxonomyKind[] = [
+      "categories",
+      "brands",
+      "collections",
+      "labels",
+      "tags",
+    ];
+    // Each filter list settles independently; one failing kind does
+    // not empty the other filters.
+    const result = await settlePanelLoads(
+      kinds.map(kind => ({
+        key: kind,
+        load: () => listTaxonomyItems(orgId, kind),
+        apply: rows =>
+          setTaxonomyOptions(prev => ({
+            ...prev,
+            [kind]: rows as ProductTaxonomyItem[],
+          })),
+      }))
+    );
+    const firstError = Object.values(result.errors)[0];
+    if (firstError) setTaxonomyError(errText(firstError));
+  }, [orgId, isEntityDetail]);
 
   useEffect(() => {
     void loadTaxonomyOptions();
@@ -655,7 +666,7 @@ const ProductsView = ({
                   <div className="text-muted fs-12">
                     {p.brandName ?? ""}
                     {p.categoryId && ` · ${p.categoryId}`}
-                    {p.slug && ` · /mer-tech/${p.slug}`}
+                    {p.publicVisibility?.eligible && p.publicVisibility.publicPath && ` · ${p.publicVisibility.publicPath}`}
                     {p.condition === "used" &&
                       t("mer.catalog.usedGoods") +
                         (p.grading
@@ -768,10 +779,10 @@ const ProductsView = ({
                       ? t("mer.catalog.pending")
                       : t("mer.catalog.draft")}
                 </StatusBadge>
-                {p.publishStatus === "published" && p.slug && (
+                {p.publicVisibility?.eligible && p.publicVisibility.publicPath && (
                   <a
                     className="fs-12"
-                    href={`https://mercms.shop/mer-tech/${p.slug}`}
+                    href={`https://mercms.shop${p.publicVisibility.publicPath}`}
                     target="_blank"
                     rel="noreferrer"
                   >

@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import { useTranslation } from "react-i18next";
 import { normalizeLegacySystemText } from "@/lib/mer/systemLabels";
@@ -16,7 +17,7 @@ import {
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
-import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
   addVersion,
   createDocument,
@@ -148,6 +149,7 @@ const DocumentsView = () => {
   const [stepRole, setStepRole] = useState("");
   const [stepApprover, setStepApprover] = useState("");
   const [steps, setSteps] = useState<{ role?: string; approverId?: string }[]>([]);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   const filtered = useMemo(
     () =>
@@ -164,22 +166,17 @@ const DocumentsView = () => {
     setSelected(d);
     setSteps([]);
     setNewContent("");
-    try {
-      const [vs, ss] = await Promise.all([
-        listVersions(orgId, d.id),
-        listSignatures(orgId, d.id),
-      ]);
-      setVersions(newestFirst(vs));
-      setSignatures(newestFirst(ss.map(s => ({ ...s, createdAt: s.signedAt }))));
-    } catch (e) {
-      notifyError(e, t("mer.documents.couldNotLoadDocumentDetail"));
-    }
+    const {errors} = await settlePanelLoads([
+      { key: "versions", load: () => listVersions(orgId, d.id), apply: vs => setVersions(newestFirst(vs)) },
+      { key: "signatures", load: () => listSignatures(orgId, d.id), apply: (ss: SignatureRecord[]) => setSignatures(newestFirst(ss.map(x => ({ ...x, createdAt: x.signedAt })))) },
+    ]);
+    setPanelErrors(panelErrorTexts(errors, e => errText(e, t("mer.documents.couldNotLoadDocumentDetail"))));
   };
 
   return (
     <React.Fragment>
       <CrudToastContainer />
-      <ErrorNotice error={error} />
+      <ErrorNotice error={error} />{Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}
       <Dashboard docs={docs} total={total} workflows={workflows} />
       <CrudDataTable
         title={t("mer.documents.documents")}

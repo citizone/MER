@@ -146,7 +146,7 @@ function parseStorefront(
 			return undefined
 		}
 	}
-	return value
+	return typeof value === "object" && !Array.isArray(value) ? value : undefined
 }
 
 function toRecord(row: ProductRow): ProductRecord {
@@ -246,7 +246,7 @@ export function productRepository(
 				if (!values || values.length === 0) return
 				params.push(JSON.stringify(values))
 				clauses.push(
-					`EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(storefront->'${field}', '[]'::jsonb)) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x))`,
+					`EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(storefront->'${field}') = 'array' THEN storefront->'${field}' ELSE '[]'::jsonb END) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x))`,
 				)
 			}
 			if (filter.categoryRefs && filter.categoryRefs.length > 0) {
@@ -254,7 +254,7 @@ export function productRepository(
 				const at = params.length
 				params.push(JSON.stringify(filter.categoryRefs))
 				clauses.push(
-					`(lower(COALESCE(category_id, '')) = ANY($${at}::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(storefront->'categoryIds', '[]'::jsonb)) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x)))`,
+					`(lower(COALESCE(category_id, '')) = ANY($${at}::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(storefront->'categoryIds') = 'array' THEN storefront->'categoryIds' ELSE '[]'::jsonb END) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x)))`,
 				)
 			}
 			if (filter.brandRefs && filter.brandRefs.length > 0) {
@@ -273,7 +273,7 @@ export function productRepository(
 			if (filter.publishStatus) {
 				params.push(filter.publishStatus)
 				clauses.push(
-					`COALESCE(storefront->>'publishStatus', 'published') = $${params.length}`,
+					`COALESCE(storefront->>'publishStatus', 'draft') = $${params.length}`,
 				)
 			}
 			if (filter.explicitPublishStatus) {
@@ -287,7 +287,7 @@ export function productRepository(
 			if (filter.featured !== undefined) {
 				params.push(filter.featured)
 				clauses.push(
-					`COALESCE((storefront->>'isFeatured')::boolean, false) = $${params.length}`,
+					`(CASE WHEN storefront->>'isFeatured' IN ('true','false') THEN (storefront->>'isFeatured')::boolean ELSE false END) = $${params.length}`,
 				)
 			}
 			const needle = normalizeSearchText(filter.search)

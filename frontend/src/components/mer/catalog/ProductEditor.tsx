@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
   OrgSiteHeader,
+  PanelErrorNotice,
   RelatedActions,
   SuccessNotice,
   TaxonomyErrorAlert,
@@ -42,6 +43,7 @@ import SeoBox, { type SeoValue } from "@/components/mer/shared/SeoBox";
 import ReviewsModeration, { Stars } from "./ReviewsModeration";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { matchesSearch } from "@/lib/mer/text";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   createGlobalOption,
   createProduct,
@@ -477,6 +479,7 @@ export default function ProductEditor({
   const [categoryDepths, setCategoryDepths] = useState<Record<string, number>>({});
   const [tags, setTags] = useState<ProductTaxonomyItem[]>([]);
   const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [reloadTick, setReloadTick] = useState(0);
   const [brands, setBrands] = useState<string[]>([]);
   const [options, setOptions] = useState<GlobalProductOption[]>([]);
@@ -539,7 +542,7 @@ export default function ProductEditor({
             : "",
         description: profile.description ?? "",
         content: profile.content ?? "",
-        publishStatus: profile.publishStatus ?? "published",
+        publishStatus: profile.publishStatus ?? "draft",
         isFeatured: profile.isFeatured === true,
         isNewUntil: toDateInput(profile.isNewUntil),
         categoryIds:
@@ -568,11 +571,22 @@ export default function ProductEditor({
 
   const reloadProduct = useCallback(
     async (id: string) => {
-      const [record, variantPage] = await Promise.all([
-        getProduct(orgId, id),
-        listVariants(orgId, id, 1, 200),
-      ]);
-      applyProduct(record, variantPage.items);
+      // Product is the critical path; variants are a related panel.
+      // A variants 5xx must not hide a loaded/saved product behind a
+      // page-wide banner.
+      const record = await getProduct(orgId, id);
+      let variantRows: ProductVariant[] = [];
+      try {
+        variantRows = (await listVariants(orgId, id, 1, 200)).items;
+        setPanelErrors(prev => {
+          const next = { ...prev };
+          delete next.variants;
+          return next;
+        });
+      } catch (e) {
+        setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
+      }
+      applyProduct(record, variantRows);
       return record;
     },
     [orgId, applyProduct]
@@ -582,66 +596,121 @@ export default function ProductEditor({
     let cancelled = false;
     const load = async () => {
       setLoading(true);
-      try {
-        const [
-          categoryRows,
-          tagRows,
-          brandRows,
-          optionRows,
-          collectionRows,
-          labelRows,
-          taxRows,
-        ] = await Promise.all([
-          listTaxonomyItems(orgId, "categories"),
-          listTaxonomyItems(orgId, "tags"),
-          listTaxonomyItems(orgId, "brands"),
-          listGlobalOptions(orgId),
-          listTaxonomyItems(orgId, "collections"),
-          listTaxonomyItems(orgId, "labels"),
-          listTaxonomyItems(orgId, "taxes"),
-        ]);
-        if (cancelled) return;
-        const bySlug = new Map(categoryRows.map(row => [row.slug, row]));
-        const depths: Record<string, number> = {};
-        for (const row of categoryRows) {
-          let depth = 0;
-          let current: ProductTaxonomyItem | undefined = row;
-          const seen = new Set<string>();
-          while (current?.parentSlug && !seen.has(current.slug)) {
-            seen.add(current.slug);
-            depth += 1;
-            current = bySlug.get(current.parentSlug);
-          }
-          depths[row.slug] = depth;
+      setError(null);
+      // Related panels settle independently and never block the
+      // product form: one taxonomy/options endpoint returning 5xx
+      // shows its own panel warning, the rest of the page works.
+      const taxonomyLoad = settlePanelLoads([
+        {
+          key: "categories",
+          load: () => listTaxonomyItems(orgId, "categories"),
+          apply: rows => {
+            const categoryRows = rows as ProductTaxonomyItem[];
+            const bySlug = new Map(categoryRows.map(row => [row.slug, row]));
+            const depths: Record<string, number> = {};
+            for (const row of categoryRows) {
+              let depth = 0;
+              let current: ProductTaxonomyItem | undefined = row;
+              const seen = new Set<string>();
+              while (current?.parentSlug && !seen.has(current.slug)) {
+                seen.add(current.slug);
+                depth += 1;
+                current = bySlug.get(current.parentSlug);
+              }
+              depths[row.slug] = depth;
+            }
+            if (!cancelled) {
+              setCategories(categoryRows);
+              setCategoryDepths(depths);
+            }
+          },
+        },
+        {
+          key: "tags",
+          load: () => listTaxonomyItems(orgId, "tags"),
+          apply: rows => {
+            if (!cancelled) setTags(rows as ProductTaxonomyItem[]);
+          },
+        },
+        {
+          key: "brands",
+          load: () => listTaxonomyItems(orgId, "brands"),
+          apply: rows => {
+            if (!cancelled) {
+              setBrands(
+                (rows as ProductTaxonomyItem[]).map(row => row.name)
+              );
+            }
+          },
+        },
+        {
+          key: "options",
+          load: () => listGlobalOptions(orgId),
+          apply: rows => {
+            if (!cancelled) setOptions(rows as GlobalProductOption[]);
+          },
+        },
+        {
+          key: "collections",
+          load: () => listTaxonomyItems(orgId, "collections"),
+          apply: rows => {
+            if (!cancelled) setCollections(rows as ProductTaxonomyItem[]);
+          },
+        },
+        {
+          key: "labels",
+          load: () => listTaxonomyItems(orgId, "labels"),
+          apply: rows => {
+            if (!cancelled) setLabels(rows as ProductTaxonomyItem[]);
+          },
+        },
+        {
+          key: "taxes",
+          load: () => listTaxonomyItems(orgId, "taxes"),
+          apply: rows => {
+            if (!cancelled) setTaxes(rows as ProductTaxonomyItem[]);
+          },
+        },
+      ]).then(result => {
+        if (!cancelled) {
+          setPanelErrors(prev => ({
+            ...prev,
+            ...panelErrorTexts(result.errors, errText),
+          }));
+          setTaxonomyError(null);
         }
-        setCategories(categoryRows);
-        setCategoryDepths(depths);
-        setTags(tagRows);
-        setBrands(brandRows.map(row => row.name));
-        setOptions(optionRows);
-        setCollections(collectionRows);
-        setLabels(labelRows);
-        setTaxes(taxRows);
-        setTaxonomyError(null);
+      });
+      try {
         if (productId) {
           await reloadProduct(productId);
           if (!cancelled) {
-            setRating(await getRatingSummary(orgId, productId).catch(() => null));
+            setRating(
+              await getRatingSummary(orgId, productId).catch(() => null)
+            );
           }
         } else if (duplicateFromId) {
-          // Duplicate page: copy fields into a new, unsaved product.
-          // Clear identity fields (SKU/barcode) and suffix slug/name so
-          // saving never collides with the source; variants are not
-          // copied (only the default price is carried over).
-          const [record, variantPage] = await Promise.all([
-            getProduct(orgId, duplicateFromId),
-            listVariants(orgId, duplicateFromId, 1, 200),
-          ]);
+          const record = await getProduct(orgId, duplicateFromId);
+          const variantRows = await listVariants(
+            orgId,
+            duplicateFromId,
+            1,
+            200
+          )
+            .then(page => page.items)
+            .catch(e => {
+              if (!cancelled) {
+                setPanelErrors(prev => ({
+                  ...prev,
+                  variants: errText(e),
+                }));
+              }
+              return [] as ProductVariant[];
+            });
           if (cancelled) return;
-          const base = applyProduct(record, variantPage.items);
+          const base = applyProduct(record, variantRows);
           const defaultVariant =
-            variantPage.items.find(variant => variant.isDefault) ??
-            variantPage.items.find(variant => variant.status === "active");
+            variantRows.find(variant => variant.isDefault) ??
+            variantRows.find(variant => variant.status === "active");
           const nextForm: EditorForm = {
             ...base,
             name: `${base.name} ${t("mer.catalog.copySuffix")}`,
@@ -675,15 +744,13 @@ export default function ProductEditor({
           initialFormRef.current = JSON.stringify(emptyForm());
           setForm(emptyForm());
         }
-        if (!cancelled) setError(null);
       } catch (e) {
-        if (!cancelled) {
-          setTaxonomyError(errText(e));
-          setError(errText(e));
-        }
+        // Only the primary product load reaches the page banner.
+        if (!cancelled) setError(errText(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
+      await taxonomyLoad;
     };
     void load();
     return () => {
@@ -801,35 +868,55 @@ export default function ProductEditor({
             ...body,
             sku: body.sku as string,
           });
-      // Simple-product price lives on the default variant.
+      // Simple-product price lives on the default variant. The
+      // product write already succeeded: a variant/reload failure is
+      // a panel error, never a page-wide "server error" that makes
+      // the user think nothing saved (and retry into duplicates).
       const price = form.price.trim() === "" ? null : Number(form.price);
       if (price !== null && variants.length <= 1) {
-        const compareAtPrice =
-          form.compareAtPrice.trim() === ""
-            ? undefined
-            : Number(form.compareAtPrice);
-        const existing =
-          variants.find(variant => variant.isDefault) ??
-          variants.find(variant => variant.status === "active");
-        if (existing) {
-          await updateVariant(orgId, saved.id, existing.id, {
-            price,
-            compareAtPrice,
-            isDefault: true,
-          });
-        } else {
-          await createVariant(orgId, saved.id, {
-            sku: undefined as unknown as string,
-            attributes: {},
-            price,
-            compareAtPrice,
-            isDefault: true,
-          });
+        try {
+          const compareAtPrice =
+            form.compareAtPrice.trim() === ""
+              ? undefined
+              : Number(form.compareAtPrice);
+          let knownVariants = variants;
+          if (knownVariants.length === 0) {
+            knownVariants = (
+              await listVariants(orgId, saved.id, 1, 200)
+            ).items;
+          }
+          const existing =
+            knownVariants.find(variant => variant.isDefault) ??
+            knownVariants.find(variant => variant.status === "active");
+          if (existing) {
+            await updateVariant(orgId, saved.id, existing.id, {
+              price,
+              compareAtPrice,
+              isDefault: true,
+            });
+          } else {
+            await createVariant(orgId, saved.id, {
+              sku: undefined as unknown as string,
+              attributes: {},
+              price,
+              compareAtPrice,
+              isDefault: true,
+            });
+          }
+        } catch (e) {
+          setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
         }
       }
-      const fresh = await reloadProduct(saved.id);
-      setNotice(t("mer.productEditor.saved"));
-      return fresh;
+      try {
+        const fresh = await reloadProduct(saved.id);
+        setNotice(t("mer.productEditor.saved"));
+        return fresh;
+      } catch (e) {
+        setPanelErrors(prev => ({ ...prev, variants: errText(e) }));
+        setProduct(saved);
+        setNotice(t("mer.productEditor.saved"));
+        return saved;
+      }
     } catch (e) {
       setError(errText(e));
       return null;
@@ -975,6 +1062,20 @@ export default function ProductEditor({
         </WriteButton>
       </div>
       <OrgSiteHeader orgId={orgId} />
+      {product?.publicVisibility && (
+        <Alert
+          color={product.publicVisibility.eligible ? "success" : "warning"}
+          className="py-2 fs-13"
+        >
+          {product.publicVisibility.eligible
+            ? t("mer.productEditor.publicEligible")
+            : `${t("mer.productEditor.publicBlocked")}: ${product.publicVisibility.reasons
+                .map(reason =>
+                  t(`mer.productEditor.publicReason.${reason}`)
+                )
+                .join(", ")}`}
+        </Alert>
+      )}
       {duplicateFromId && isNewProduct && (
         <Alert color="info" className="py-2 fs-13">
           {t("mer.catalog.duplicateNotice")}
@@ -1016,7 +1117,7 @@ export default function ProductEditor({
               href: `/modules/catalog/products/${product.id}`,
               icon: "ri-star-line",
             },
-            ...(form.publishStatus === "published" && permalinkSlug
+            ...(product.publicVisibility?.eligible && permalinkSlug
               ? [
                   {
                     label: t("mer.catalog.viewOnWeb"),
@@ -1086,10 +1187,16 @@ export default function ProductEditor({
                 <span className="text-muted fs-13">/</span>
               </div>
               <div className="text-muted fs-12 mt-1">
-                {t("mer.productEditor.permalinkPreview")}:{" "}
-                <span className="font-monospace">
-                  /mer-tech/{permalinkSlug || "…"}/
-                </span>
+                {product?.publicVisibility?.eligible ? (
+                  <>
+                    {t("mer.productEditor.permalinkPreview")}:{" "}
+                    <span className="font-monospace">
+                      {product.publicVisibility.publicPath}/
+                    </span>
+                  </>
+                ) : (
+                  t("mer.productEditor.publicBlocked")
+                )}
               </div>
             </FormGroup>
           </EditorCard>
@@ -1321,6 +1428,7 @@ export default function ProductEditor({
             </Row>
           </EditorCard>
 
+          <PanelErrorNotice error={panelErrors.variants ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
           <VariationsPanel
             orgId={orgId}
             product={product}
@@ -1337,6 +1445,7 @@ export default function ProductEditor({
             onNotice={setNotice}
           />
 
+          <PanelErrorNotice error={panelErrors.options ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
           <OptionsPanel
             orgId={orgId}
             options={options}
@@ -1672,6 +1781,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.categories")}>
+            <PanelErrorNotice error={panelErrors.categories ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <CheckList
               items={[
                 ...categories.map(category => ({
@@ -1708,6 +1818,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.catalog.brand")}>
+            <PanelErrorNotice error={panelErrors.brands ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <Input
               value={form.brandName}
               onChange={e => patch({ brandName: e.target.value })}
@@ -1722,6 +1833,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.collections")}>
+            <PanelErrorNotice error={panelErrors.collections ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <CheckList
               items={collections.map(item => ({
                 id: item.id,
@@ -1744,6 +1856,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.labels")}>
+            <PanelErrorNotice error={panelErrors.labels ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <CheckList
               items={labels.map(item => ({ id: item.id, label: item.name }))}
               selected={form.labelIds}
@@ -1772,6 +1885,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.tags")}>
+            <PanelErrorNotice error={panelErrors.tags ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <CheckList
               items={[
                 ...tags.map(tag => ({ id: tag.slug, label: tag.name })),
@@ -1803,6 +1917,7 @@ export default function ProductEditor({
           </EditorCard>
 
           <EditorCard title={t("mer.productEditor.taxes")}>
+            <PanelErrorNotice error={panelErrors.taxes ?? null} onRetry={() => setReloadTick(tick => tick + 1)} />
             <CheckList
               items={taxes.map(item => ({
                 id: item.id,

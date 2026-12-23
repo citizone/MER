@@ -34,7 +34,19 @@ export const MER_TECH_BOOTSTRAP_CATEGORY_SLUGS: ReadonlySet<string> =
 		).map((entry) => entry.slug),
 	)
 
-const SEED_SKU_PATTERN = /^(MER-DEMO-|SEED-|MER-REAL-)/i
+const CORE_SEED_SKU_PREFIXES = [
+	"DT","DI","PK","LT","MH","PC","TV","TL","MG","DH","GD","NC","AT","DH2",
+	"TP","BK","DL","DU","SU","CS","MB","TT","TH","SK","VP","TC","MP","MK",
+	"NT","NN","FB","FD","BDS","DV","SC","XE","XD","TTN","RDT","RLT","RTB",
+	"RPK","RGD",
+] as const
+// Core demo generator SKUs (MER-MB-0380 etc.) are seed rows even though
+// older seed data did not stamp attributes. Exact generator namespace
+// only: MER-<known prefix>-<4 digits> (+ optional variant suffix).
+const SEED_SKU_PATTERN = new RegExp(
+	`^(MER-DEMO-|SEED-|MER-REAL-|MER-(?:${CORE_SEED_SKU_PREFIXES.join("|")})-\\d{4}(?:-[A-Z0-9]+)?$)`,
+	"i",
+)
 
 function normalizedKey(key: string): string {
 	return key.toLowerCase().replace(/[^a-z0-9]/g, "")

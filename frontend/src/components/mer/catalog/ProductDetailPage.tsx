@@ -225,14 +225,18 @@ export default function ProductDetailPage({
     setLoading(true);
     setError(null);
     try {
-      const [record, variantPage] = await Promise.all([
-        getProduct(orgId, productId),
-        listVariants(orgId, productId, 1, 200),
-      ]);
+      const record = await getProduct(orgId, productId);
       setProduct(record);
-      setVariants(variantPage.items);
-
       const next = emptyRelated();
+      let variantItems: ProductVariant[] = [];
+      try {
+        variantItems = (await listVariants(orgId, productId, 1, 200)).items;
+      } catch (e) {
+        next.errors.variants = errText(e);
+      }
+      setVariants(variantItems);
+      const variantPage = { items: variantItems };
+
       const settle = async <T,>(
         key: string,
         fn: () => Promise<T>,
@@ -292,9 +296,11 @@ export default function ProductDetailPage({
         settle(
           "inventory",
           async () => {
-            const perSku = await Promise.all(
-              skus.map(sku => listBalances(orgId, { sku }).catch(() => []))
-            );
+            const settled = await Promise.allSettled(skus.map(sku => listBalances(orgId, { sku })));
+            const failed = settled.find(r => r.status === "rejected") as PromiseRejectedResult | undefined;
+            const perSku = settled.map(r => r.status === "fulfilled" ? r.value : []);
+            if (failed && perSku.every(rows => rows.length === 0)) throw failed.reason;
+            if (failed) next.errors.inventory = errText(failed.reason);
             const seen = new Set<string>();
             return perSku.flat().filter(row => {
               const key = `${row.warehouseId}:${row.sku}`;
@@ -307,35 +313,12 @@ export default function ProductDetailPage({
             next.balances = rows;
           }
         ),
-        settle(
-          "promotions",
-          async () => {
-            const [promos, flashes] = await Promise.all([
-              listPromotions(orgId),
-              listFlashSales(orgId),
-            ]);
-            const refs = new Set([
-              record.id,
-              record.categoryId ?? "",
-              record.brandId ?? "",
-              ...variantPage.items.map(v => v.id),
-              ...(record.storefront?.categoryIds ?? []),
-            ]);
-            return {
-              promos: promos.filter(
-                p =>
-                  !p.scope ||
-                  p.scope.type === "all" ||
-                  p.scope.refs.some(ref => refs.has(ref))
-              ),
-              flashes: flashes.filter(f => f.productId === record.id),
-            };
-          },
-          ({ promos, flashes }) => {
-            next.promotions = promos;
-            next.flashSales = flashes;
-          }
-        ),
+        settle("promotions", async () => {
+            const promos = await listPromotions(orgId);
+            const refs = new Set([record.id, record.categoryId ?? "", record.brandId ?? "", ...variantPage.items.map(v => v.id), ...(record.storefront?.categoryIds ?? [])]);
+            return promos.filter(p => !p.scope || p.scope.type === "all" || p.scope.refs.some(ref => refs.has(ref)));
+          }, rows => { next.promotions = rows; }),
+        settle("flashSales", async () => (await listFlashSales(orgId)).filter(f => f.productId === record.id), rows => { next.flashSales = rows; }),
         settle(
           "orders",
           async () => {
@@ -379,9 +362,11 @@ export default function ProductDetailPage({
         settle(
           "linked",
           async () => {
-            const found = await Promise.all(
-              linkedIds.map(id => getProduct(orgId, id).catch(() => null))
-            );
+            const settled = await Promise.allSettled(linkedIds.map(id => getProduct(orgId, id)));
+            const failed = settled.find(r => r.status === "rejected") as PromiseRejectedResult | undefined;
+            const found = settled.map(r => r.status === "fulfilled" ? r.value : null);
+            if (failed && found.every(v => !v)) throw failed.reason;
+            if (failed) next.errors.linked = errText(failed.reason);
             return Object.fromEntries(
               found
                 .filter(Boolean)
@@ -558,6 +543,20 @@ export default function ProductDetailPage({
         )}
       </div>
       <OrgSiteHeader orgId={orgId} />
+      {product.publicVisibility && (
+        <Alert
+          color={product.publicVisibility.eligible ? "success" : "warning"}
+          className="py-2 fs-13"
+        >
+          {product.publicVisibility.eligible
+            ? t("mer.productEditor.publicEligible")
+            : `${t("mer.productEditor.publicBlocked")}: ${product.publicVisibility.reasons
+                .map(reason =>
+                  t(`mer.productEditor.publicReason.${reason}`)
+                )
+                .join(", ")}`}
+        </Alert>
+      )}
       <RelatedActions
         actions={[
           {
@@ -585,11 +584,11 @@ export default function ProductDetailPage({
             href: "/modules/audit-activity/audit-logs",
             icon: "ri-history-line",
           },
-          ...(profile.publishStatus === "published" && product.slug
+          ...(product.publicVisibility?.eligible && product.slug
             ? [
                 {
                   label: t("mer.catalog.viewOnWeb"),
-                  href: `https://mercms.shop/mer-tech/${product.slug}`,
+                  href: `https://mercms.shop${product.publicVisibility?.publicPath ?? ""}`,
                   icon: "ri-external-link-line",
                   external: true,
                 },
@@ -672,7 +671,7 @@ export default function ProductDetailPage({
             </InfoRow>
             <InfoRow label={t("mer.catalog.product")}>{product.name}</InfoRow>
             <InfoRow label="Slug">
-              {product.slug ? `/mer-tech/${product.slug}` : "—"}
+              {product.publicVisibility?.eligible ? product.publicVisibility.publicPath : product.slug ?? "—"}
             </InfoRow>
             <InfoRow label={t("mer.catalog.brand")}>
               {product.brandName ??
@@ -735,7 +734,7 @@ export default function ProductDetailPage({
               <span className="font-monospace">{product.barcode ?? "—"}</span>
             </InfoRow>
             <InfoRow label={t("mer.catalog.filterPublish")}>
-              {profile.publishStatus ?? product.publishStatus ?? "—"}
+              {profile.publishStatus ?? product.publishStatus ?? "draft"}
             </InfoRow>
             <InfoRow label={t("mer.productEditor.createdAt")}>
               {fmtTime(product.createdAt)}
@@ -763,7 +762,7 @@ export default function ProductDetailPage({
             )}
           </Section>
 
-          <Section title={`${t("mer.catalog.variants")} (${variants.length})`}>
+          <Section title={`${t("mer.catalog.variants")} (${variants.length})`} error={related.errors.variants}>
             {variants.length === 0 ? (
               <p className="text-muted fs-13">
                 {t("mer.catalog.noVariantsYet")}
@@ -999,7 +998,7 @@ export default function ProductDetailPage({
         <Col xl={4}>
           <Section
             title={t("mer.catalog.promotions")}
-            error={related.errors.promotions}
+            error={related.errors.promotions ?? related.errors.flashSales}
           >
             {related.promotions.length === 0 &&
             related.flashSales.length === 0 ? (

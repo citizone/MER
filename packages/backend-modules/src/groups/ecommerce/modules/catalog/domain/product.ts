@@ -147,6 +147,26 @@ export const PRODUCT_CONDITIONS: ProductCondition[] = ["new", "used"]
 
 export const USED_GRADES: UsedGrade[] = ["A", "B", "C", "D"]
 
+export type ProductPublicVisibilityReason =
+	| "closed"
+	| "not-published"
+	| "seed-demo"
+	| "non-tech-category"
+	| "no-sellable-variant"
+
+/**
+ * Computed MER Tech public visibility for admin reads (never stored):
+ * explicit publishStatus alone does not mean public — seed/demo rows
+ * and non-Tech categories stay off the public site, and the editor
+ * must say so instead of showing a live permalink that 404s.
+ */
+export interface ProductPublicVisibility {
+	eligible: boolean
+	reasons: ProductPublicVisibilityReason[]
+	/** Public path, present only when eligible. */
+	publicPath?: string
+}
+
 /** Full catalog record as stored per tenant (ARCH-18 CRUD surface). */
 export interface ProductRecord {
 	id: string
@@ -202,6 +222,8 @@ export interface ProductRecord {
 	 */
 	slug?: string
 	storefront?: ProductStorefront
+	/** Computed on admin reads; absent on stored/public records. */
+	publicVisibility?: ProductPublicVisibility
 	createdAt?: number
 	updatedAt?: number
 }

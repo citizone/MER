@@ -34,6 +34,7 @@ import type {
 	GlobalProductOption,
 	ProductCondition,
 	ProductRatingSummary,
+	ProductPublicVisibility,
 	ProductRecord,
 	ProductReview,
 	PublicCatalogProduct,
@@ -86,6 +87,7 @@ import {
 	isMerTechCategory,
 	isMerTechPublicProduct,
 	isPublicVariant,
+	isSeedOrDemoProduct,
 	sanitizePublicAttributes,
 } from "./public-catalog-policy"
 
@@ -267,11 +269,13 @@ function assertConditionFields(
 	}
 	if (
 		input.warrantyMonths !== undefined &&
-		(!Number.isInteger(input.warrantyMonths) || input.warrantyMonths < 0)
+		(!Number.isInteger(input.warrantyMonths) ||
+			input.warrantyMonths < 0 ||
+			input.warrantyMonths > 600)
 	) {
 		throw new ApiError(
 			"INVALID_WARRANTY_MONTHS",
-			"warrantyMonths must be a non-negative integer",
+			"warrantyMonths must be an integer between 0 and 600",
 			400,
 		)
 	}
@@ -311,11 +315,13 @@ function assertVariantStorefront(input: VariantStorefrontInput): {
 } {
 	if (
 		input.weightGrams !== undefined &&
-		(!Number.isInteger(input.weightGrams) || input.weightGrams < 0)
+		(!Number.isInteger(input.weightGrams) ||
+			input.weightGrams < 0 ||
+			input.weightGrams > 2_147_483_647)
 	) {
 		throw new ApiError(
 			"INVALID_WEIGHT",
-			"weightGrams must be a non-negative integer",
+			"weightGrams must be an integer between 0 and 2147483647",
 			400,
 		)
 	}
@@ -737,6 +743,74 @@ export class ManageProducts {
 		)
 	}
 
+	/**
+	 * Truthful MER Tech visibility for admin reads. Explicit
+	 * publishStatus is only one gate: seed/demo rows, non-Tech
+	 * categories and products without a sellable variant are not
+	 * public, and the editor/detail must show that (with reasons)
+	 * instead of a live-looking permalink that returns 404.
+	 */
+	publicVisibility(
+		tenantId: string,
+		product: ProductRecord,
+		variants?: readonly ProductVariant[],
+	): ProductPublicVisibility {
+		const tenant = this.ensureBootstrapped(tenantId)
+		const reasons: ProductPublicVisibility["reasons"] = []
+		if (product.status !== "active") reasons.push("closed")
+		if (product.storefront?.publishStatus !== "published") {
+			reasons.push("not-published")
+		}
+		if (isSeedOrDemoProduct(product)) reasons.push("seed-demo")
+		const categories = this.categoryBySlugMap(tenant)
+		const refs = [
+			...(product.categoryId ? [product.categoryId] : []),
+			...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
+		]
+		const hasTechCategory = refs.some((ref) => {
+			const category =
+				this.findTaxonomyBySlug(tenant, "categories", ref) ??
+				this.findTaxonomyById(tenant, ref)
+			return category
+				? isMerTechCategory(category, categories)
+				: false
+		})
+		if (!hasTechCategory) reasons.push("non-tech-category")
+		if (
+			variants !== undefined &&
+			!variants.some((variant) => isPublicVariant(variant))
+		) {
+			reasons.push("no-sellable-variant")
+		}
+		const eligible = reasons.length === 0
+		return {
+			eligible,
+			reasons,
+			publicPath:
+				eligible && product.slug
+					? `/mer-tech/${product.slug}`
+					: undefined,
+		}
+	}
+
+	private async withPublicVisibility(
+		tenantId: string,
+		product: ProductRecord,
+	): Promise<ProductRecord> {
+		const variants = await this.products.listVariants(
+			tenantId,
+			product.id,
+		)
+		return {
+			...product,
+			publicVisibility: this.publicVisibility(
+				tenantId,
+				product,
+				variants,
+			),
+		}
+	}
+
 	private putTaxonomyItem(item: ProductTaxonomyItem): ProductTaxonomyItem {
 		this.taxonomyItems.set(
 			this.taxonomyKey(item.tenantId, item.kind, item.slug),
@@ -1043,22 +1117,25 @@ export class ManageProducts {
 		storefront?: ProductStorefront
 	} {
 		const tenant = this.ensureBootstrapped(tenantId)
+		for (const [field, value] of [["brandId", input.brandId], ["brandName", input.brandName], ["categoryId", input.categoryId]] as const) {
+			if (value !== undefined && typeof value !== "string") throw new ApiError("INVALID_PRODUCT", `${field} must be a string`, 400)
+		}
 		let brandId: string | undefined
 		let brandName: string | undefined
-		const brandRef = input.brandId?.trim() || input.brandName?.trim()
+		const brandRef = (typeof input.brandId === "string" ? input.brandId.trim() : "") || (typeof input.brandName === "string" ? input.brandName.trim() : "")
 		if (brandRef) {
 			const brand = this.resolveTaxonomyRef(tenant, "brands", brandRef, {
-				name: input.brandName?.trim() || undefined,
+				name: typeof input.brandName === "string" ? input.brandName.trim() || undefined : undefined,
 			})
 			brandId = brand.slug
-			brandName = input.brandName?.trim() || brand.name
+			brandName = (typeof input.brandName === "string" ? input.brandName.trim() : "") || brand.name
 		}
 		const storefront = input.storefront
 			? { ...input.storefront }
 			: undefined
 		const categorySlugs: string[] = []
 		const pushCategory = (ref?: string) => {
-			if (!ref?.trim()) return
+			if (typeof ref !== "string" || !ref.trim()) return
 			const category = this.resolveTaxonomyRef(tenant, "categories", ref)
 			if (!categorySlugs.includes(category.slug)) {
 				categorySlugs.push(category.slug)
@@ -1367,6 +1444,11 @@ export class ManageProducts {
 					// legacy rows); the admin badge must say so truthfully
 					// instead of claiming "published" (2026-12-21 leak).
 					publishStatus: row.storefront?.publishStatus ?? "draft",
+					publicVisibility: this.publicVisibility(
+						tenantId,
+						row,
+						variantsByProduct.get(row.id) ?? [],
+					),
 				}
 			})
 		}
@@ -1652,7 +1734,10 @@ export class ManageProducts {
 	}
 
 	async get(tenantId: string, productId: string): Promise<ProductRecord> {
-		return this.requireProduct(tenantId, productId)
+		return this.withPublicVisibility(
+			tenantId,
+			await this.requireProduct(tenantId, productId),
+		)
 	}
 
 	/**
@@ -1686,6 +1771,7 @@ export class ManageProducts {
 					})
 				: normalizeSku(assertNonEmptyString(input.sku, "sku"))
 		const name = assertNonEmptyString(input.name, "name")
+		if (name.length > 150) throw new ApiError("INVALID_NAME", "name must be at most 150 characters", 400)
 		if (await this.products.findBySku(tenantId, sku)) {
 			throw new ApiError(
 				"PRODUCT_SKU_TAKEN",
@@ -1757,7 +1843,7 @@ export class ManageProducts {
 			storefront,
 		})
 		await this.syncSeoProjection(tenantId, created)
-		return created
+		return this.withPublicVisibility(tenantId, created)
 	}
 
 	async update(
@@ -1768,6 +1854,7 @@ export class ManageProducts {
 		const product = await this.requireProduct(tenantId, productId)
 		if (patch.name !== undefined)
 			product.name = assertNonEmptyString(patch.name, "name")
+			if (product.name.length > 150) throw new ApiError("INVALID_NAME", "name must be at most 150 characters", 400)
 		if (patch.sku !== undefined) {
 			const sku = normalizeSku(assertNonEmptyString(patch.sku, "sku"))
 			if (sku !== product.sku) {
@@ -1852,7 +1939,7 @@ export class ManageProducts {
 		}
 		if (patch.slug !== undefined) {
 			product.slug =
-				patch.slug.trim() === ""
+				(typeof patch.slug !== "string" ? (() => { throw new ApiError("INVALID_SLUG", "slug must be a string", 400) })() : patch.slug.trim() === "")
 					? await this.deriveFreeSlug(
 							tenantId,
 							product.name,
@@ -1881,7 +1968,7 @@ export class ManageProducts {
 					patch.brandId !== undefined
 						? patch.brandId
 						: patch.brandName !== undefined &&
-							  !patch.brandName.trim()
+							  (typeof patch.brandName !== "string" || !patch.brandName.trim())
 							? ""
 							: product.brandId,
 				brandName:
@@ -1909,7 +1996,7 @@ export class ManageProducts {
 		}
 		const updated = await this.products.update(product)
 		await this.syncSeoProjection(tenantId, updated)
-		return updated
+		return this.withPublicVisibility(tenantId, updated)
 	}
 
 	/** Soft delete: the record stays, flagged closed, and leaves list defaults. */
@@ -1984,6 +2071,9 @@ export class ManageProducts {
 			input.barcode,
 		)
 		const variantStorefront = assertVariantStorefront(input)
+		if (variantStorefront.isDefault) {
+			await this.clearOtherDefaultVariants(tenantId, productId, "")
+		}
 		const created = await this.products.createVariant({
 			id: randomUUID(),
 			tenantId,
@@ -2111,14 +2201,10 @@ export class ManageProducts {
 			if (patch.isDefault !== undefined)
 				variant.isDefault = variantStorefront.isDefault
 		}
-		const updated = await this.products.updateVariant(variant)
-		if (updated.isDefault) {
-			await this.clearOtherDefaultVariants(
-				tenantId,
-				productId,
-				updated.id,
-			)
+		if (variant.isDefault) {
+			await this.clearOtherDefaultVariants(tenantId, productId, variant.id)
 		}
+		const updated = await this.products.updateVariant(variant)
 		await this.syncSeoProjection(
 			tenantId,
 			await this.requireProduct(tenantId, productId),
@@ -3096,7 +3182,7 @@ export class ManageProducts {
 		if (sort === "name-asc" || sort === "name-desc") {
 			const direction = sort === "name-asc" ? 1 : -1
 			return (
-				a.name.localeCompare(b.name) * direction ||
+				(a.name ?? a.slug ?? "").localeCompare(b.name ?? b.slug ?? "") * direction ||
 				a.slug.localeCompare(b.slug)
 			)
 		}
@@ -3814,7 +3900,7 @@ export class ManageProducts {
 				...new Set(
 					[
 						...(product.categoryId ? [product.categoryId] : []),
-						...(product.storefront?.categoryIds ?? []),
+						...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
 					]
 						.map(
 							(slug) =>
@@ -4105,6 +4191,9 @@ export class ManageProducts {
 		]
 		for (const [field, ids] of linkChecks) {
 			for (const id of ids ?? []) {
+				if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+					throw new ApiError("INVALID_PRODUCT_LINK", `storefront.${field} must contain product UUIDs`, 400, { field, id })
+				}
 				if (selfProductId !== undefined && id === selfProductId) {
 					throw new ApiError(
 						"INVALID_PRODUCT_LINK",
@@ -4421,13 +4510,13 @@ export class ManageProducts {
 				(a, b) =>
 					depth(a) - depth(b) ||
 					(a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) ||
-					a.name.localeCompare(b.name),
+					(a.name ?? a.slug ?? "").localeCompare(b.name ?? b.slug ?? ""),
 			)
 		}
 		return items.sort(
 			(a, b) =>
 				(a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) ||
-				a.name.localeCompare(b.name),
+				(a.name ?? a.slug ?? "").localeCompare(b.name ?? b.slug ?? ""),
 		)
 	}
 
@@ -4454,7 +4543,7 @@ export class ManageProducts {
 				if (kind === "categories") {
 					const slugs = new Set([
 						...(product.categoryId ? [product.categoryId] : []),
-						...(product.storefront?.categoryIds ?? []),
+						...(Array.isArray(product.storefront?.categoryIds) ? product.storefront.categoryIds : []),
 					])
 					// Count descendants toward ancestors too.
 					for (const slug of slugs) {
@@ -4473,13 +4562,13 @@ export class ManageProducts {
 				} else if (kind === "brands") {
 					bump(product.brandId)
 				} else if (kind === "tags") {
-					for (const slug of product.storefront?.tagIds ?? [])
+					for (const slug of Array.isArray(product.storefront?.tagIds) ? product.storefront.tagIds : [])
 						bump(slug)
 				} else if (kind === "collections") {
-					for (const id of product.storefront?.collectionIds ?? [])
+					for (const id of Array.isArray(product.storefront?.collectionIds) ? product.storefront.collectionIds : [])
 						bump(id)
 				} else if (kind === "labels") {
-					for (const id of product.storefront?.labelIds ?? [])
+					for (const id of Array.isArray(product.storefront?.labelIds) ? product.storefront.labelIds : [])
 						bump(id)
 				} else if (kind === "taxes") {
 					for (const id of product.storefront?.taxIds ?? []) bump(id)
@@ -5263,6 +5352,9 @@ export class ManageProducts {
 		>
 	> {
 		const tenant = this.tenantKey(tenantId)
+		if (filter.productId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(filter.productId)) {
+			throw new ApiError("INVALID_PRODUCT_ID", "productId must be a UUID", 400)
+		}
 		if (
 			filter.status !== undefined &&
 			!PRODUCT_REVIEW_STATUSES.includes(
@@ -5302,18 +5394,10 @@ export class ManageProducts {
 		})
 		const start = (query.page - 1) * query.pageSize
 		const pageRows = matched.slice(start, start + query.pageSize)
-		const enriched = []
-		for (const review of pageRows) {
-			const product = await this.products.getById(
-				tenantId,
-				review.productId,
-			)
-			enriched.push({
-				...review,
-				productName: product?.name,
-				productSku: product?.sku,
-			})
-		}
+		const productIds = [...new Set(pageRows.map((r) => r.productId))]
+		const products = await Promise.all(productIds.map((id) => this.products.getById(tenantId, id).catch(() => undefined)))
+		const byId = new Map(productIds.map((id, i) => [id, products[i]]))
+		const enriched = pageRows.map((review) => ({ ...review, productName: byId.get(review.productId)?.name, productSku: byId.get(review.productId)?.sku }))
 		return paginate(enriched, matched.length, query)
 	}
 

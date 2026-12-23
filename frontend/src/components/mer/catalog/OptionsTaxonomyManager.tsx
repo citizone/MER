@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
   OrgSiteHeader,
+  PanelErrorNotice,
   SuccessNotice,
   TaxonomyErrorAlert,
   WriteButton,
@@ -25,6 +26,7 @@ import {
   fmtVnd,
 } from "@/components/mer/shared";
 import { matchesSearch } from "@/lib/mer/text";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import {
   createGlobalOption,
@@ -124,6 +126,7 @@ export default function OptionsTaxonomyManager({
     taxes: [],
   });
   const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -155,25 +158,27 @@ export default function OptionsTaxonomyManager({
   const load = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
-    try {
-      const [optionRows, ...kindRows] = await Promise.all([
-        listGlobalOptions(orgId),
-        ...TAXONOMY_KINDS.map(kind => listTaxonomyItems(orgId, kind)),
-      ]);
-      setOptions(optionRows);
-      setTaxonomy(
-        Object.fromEntries(
-          TAXONOMY_KINDS.map((kind, index) => [kind, kindRows[index]])
-        ) as Record<ProductTaxonomyKind, ProductTaxonomyItem[]>
-      );
-      setError(null);
-      setTaxonomyError(null);
-    } catch (e) {
-      // Taxonomy failure is shown with reason + retry, never as empty.
-      setTaxonomyError(errText(e));
-    } finally {
-      setLoading(false);
-    }
+    // Each kind settles independently: one failing taxonomy endpoint
+    // must not blank the other six or the options panel.
+    const result = await settlePanelLoads([
+      {
+        key: "options",
+        load: () => listGlobalOptions(orgId),
+        apply: rows => setOptions(rows as GlobalProductOption[]),
+      },
+      ...TAXONOMY_KINDS.map(kind => ({
+        key: kind,
+        load: () => listTaxonomyItems(orgId, kind, { counts: true }),
+        apply: (rows: unknown) =>
+          setTaxonomy(prev => ({
+            ...prev,
+            [kind]: rows as ProductTaxonomyItem[],
+          })),
+      })),
+    ]);
+    setPanelErrors(panelErrorTexts(result.errors, errText));
+    setTaxonomyError(null);
+    setLoading(false);
   }, [orgId]);
 
   useEffect(() => {
@@ -485,6 +490,13 @@ export default function OptionsTaxonomyManager({
         orgId={orgId}
         onRetry={() => void load()}
       />
+      {Object.entries(panelErrors).map(([key, message]) => (
+        <PanelErrorNotice
+          key={key}
+          error={`${key === "options" ? t("mer.productEditor.globalOptions") : kindTitle(key as ProductTaxonomyKind)}: ${message}`}
+          onRetry={() => void load()}
+        />
+      ))}
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
       <Input

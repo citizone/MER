@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -32,7 +33,7 @@ import {
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
-import { ErrorNotice, errText, fmtTime } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, errText, fmtTime } from "@/components/mer/shared";
 import {
   createCheckIn,
   createDecision,
@@ -586,6 +587,7 @@ const KeyResultsView = ({
   const [detail, setDetail] = useState<KeyResult | null>(null);
   const [checkIns, setCheckIns] = useState<OkrCheckIn[]>([]);
   const [initiativeFormOpen, setInitiativeFormOpen] = useState(false);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -608,19 +610,13 @@ const KeyResultsView = ({
     setLoading(true);
     setError(null);
     try {
-      const [krs, inits] = await Promise.all([
-        listKeyResults(orgId, selected.id),
-        listInitiatives(orgId, selected.id),
+      const {errors} = await settlePanelLoads([
+        { key: "keyResults", load: () => listKeyResults(orgId, selected.id), apply: setItems },
+        { key: "initiatives", load: () => listInitiatives(orgId, selected.id), apply: setInitiatives },
       ]);
-      setItems(krs);
-      setInitiatives(inits);
-    } catch (e) {
-      setError(
-        errText(
-          e,
-          t("mer.okr.couldNotLoadKeyResults")
-        )
-      );
+      const texts = panelErrorTexts(errors, e => errText(e, t("mer.okr.couldNotLoadKeyResults")));
+      if (texts.keyResults) setError(texts.keyResults);
+      const {keyResults: _k, ...rest} = texts; setPanelErrors(rest);
     } finally {
       setLoading(false);
     }
@@ -750,6 +746,7 @@ const KeyResultsView = ({
   return (
     <React.Fragment>
       <ErrorNotice error={error} />
+      {Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}
       <CrudDataTable
         title={
           selected

@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import { useTranslation } from "react-i18next";
 import { enumLabel } from "@/lib/mer/systemLabels";
@@ -9,7 +10,7 @@ import BreadCrumb from "@/components/Common/BreadCrumb";
 import { CrudDataTable, CrudRowActions } from "@/components/mer/shared/CrudDataTable";
 import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
 import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
-import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
   assetsOrgId, checkDue, completeTicket, createAsset, createJournalProposal,
   createSchedule, createTicket, getDepreciation, idleAssets,
@@ -123,6 +124,7 @@ const AssetsView = () => {
   const [qrPayload, setQrPayload] = useState("");
   const [proposals, setProposals] = useState<DepreciationJournalProposal[]>([]);
   const [idle, setIdle] = useState<IdleAsset[]>([]);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
   const filtered = assets.filter(a => (!status || a.status === status) &&
     matchesSearch(search, a.code, a.name, a.category, a.location));
 
@@ -138,17 +140,16 @@ const AssetsView = () => {
 
   const openDetail = async (a: Asset) => {
     setSelected(a); setDepreciation(null); setLifecycle(null);
-    try {
-      const [d, lc] = await Promise.all([
-        getDepreciation(orgId, a.id), lifecycleCost(orgId, a.id),
-      ]);
-      setDepreciation(d); setLifecycle(lc);
-    } catch (e) { notifyError(e, t("mer.assets.couldNotLoadAssetDetail")); }
+    const {errors} = await settlePanelLoads([
+      { key: "depreciation", load: () => getDepreciation(orgId, a.id), apply: setDepreciation },
+      { key: "lifecycle", load: () => lifecycleCost(orgId, a.id), apply: setLifecycle },
+    ]);
+    setPanelErrors(panelErrorTexts(errors, e => errText(e, t("mer.assets.couldNotLoadAssetDetail"))));
   };
 
   return (
     <React.Fragment>
-      <CrudToastContainer /><ErrorNotice error={error} />
+      <CrudToastContainer /><ErrorNotice error={error} />{Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}
       <Dashboard data={data} />
       <Card><CardBody>
         <h5 className="card-title mb-3">{t("mer.assets.lookUpAssetByQrCode")}</h5>
