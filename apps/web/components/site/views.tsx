@@ -54,15 +54,12 @@ import {
 import { tagBySlug, tagsFor } from "./tags";
 import {
 	ActiveFilters,
-	CompareTray,
 	FavoriteButton,
 	LoadMoreBar,
 	ReadingProgress,
 	RecentlyViewed,
 	SearchBox,
 	ShareButtons,
-	TagChips,
-	TagFilterRow,
 	Toc,
 	ViewToggle,
 	useLoadMore,
@@ -70,6 +67,8 @@ import {
 	useViewMode,
 	type Suggestion,
 } from "./explorer";
+import { TagChips, TagFilterRow } from "./tag-chips";
+import { CompareTray } from "./compare-tray";
 import {
 	ArticleCard,
 	CategoryCard,
@@ -85,6 +84,7 @@ import {
 	ZALO_URL,
 } from "./ui";
 import ContactForm, { type ContactPrefill } from "./ContactForm";
+import { NotFoundView } from "./not-found-view";
 import {
 	CategoryPillar,
 	JourneyStrip,
@@ -98,6 +98,10 @@ import {
 	relatedPlan,
 } from "./related-articles";
 import { DemoEnterButton } from "./demo-enter";
+import {
+	articlePageHref,
+	articlePageRange,
+} from "./article-pagination";
 import { CONTACT_EMAIL } from "./SiteShell";
 
 const categoryBySlug = (slug: string) =>
@@ -1422,7 +1426,14 @@ export function ExampleDetailView({ slug }: { slug: string }) {
 
 /* ---------------- Articles ---------------- */
 
-export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
+export function ArticlesView({
+	categorySlug,
+	page = 1,
+}: {
+	categorySlug?: string;
+	/** Crawlable pagination page (1 = the listing itself). */
+	page?: number;
+}) {
 	const { t, pick, language } = useLanguage();
 	const [query, setQuery] = useState("");
 	const [tag, setTag] = useState("");
@@ -1451,19 +1462,35 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 				? pick(a.title).localeCompare(pick(b.title), language)
 				: b.date.localeCompare(a.date),
 	);
-	// Unfiltered grid view leads with a featured block (1 large +
-	// 4 compact rows, per the redesign sample); those five are then
-	// excluded from the grid below so nothing repeats on the page.
-	const showFeatured = !query && !tag && view === "grid" && articles.length > 5;
-	const featuredArticles = showFeatured ? articles.slice(0, 5) : [];
-	const gridArticles = showFeatured ? articles.slice(5) : articles;
+	// Unfiltered newest-first browsing uses real pagination URLs
+	// (/bai-viet/trang/2, category .../trang/2) so every article is
+	// linked from a listing page in SSR HTML; the old load-more
+	// button hid all but the first screen from crawlers. Search /
+	// tag / re-sort stay client-side with load-more over the
+	// filtered set. Page 1 leads with a featured block (1 large +
+	// 4 compact rows, per the redesign sample) inside its slice.
+	const paginated = !query && !tag && sort === "newest";
+	const range = articlePageRange(articles.length, page);
+	const pageArticles = paginated
+		? articles.slice(range.start, range.end)
+		: articles;
+	const showFeatured =
+		paginated && range.page === 1 && view === "grid" && articles.length > 5;
+	const featuredArticles = showFeatured ? pageArticles.slice(0, 5) : [];
+	const gridArticles = showFeatured ? pageArticles.slice(5) : pageArticles;
 	const {
-		visible: visibleArticles,
+		visible: loadMoreArticlesVisible,
 		hasMore: articlesHasMore,
 		loadMore: loadMoreArticles,
 		shown: articlesShown,
 		total: articlesTotal,
 	} = useLoadMore(gridArticles);
+	const visibleArticles = paginated
+		? gridArticles
+		: loadMoreArticlesVisible;
+	const paginationBase = categorySlug
+		? `/bai-viet/danh-muc/${categorySlug}`
+		: "/bai-viet";
 	return (
 		<div className={site.darkPage}>
 			<JsonLd
@@ -1673,12 +1700,68 @@ export function ArticlesView({ categorySlug }: { categorySlug?: string }) {
 							))}
 						</div>
 					)}
-					<LoadMoreBar
-						shown={articlesShown}
-						total={articlesTotal}
-						hasMore={articlesHasMore}
-						onLoadMore={loadMoreArticles}
-					/>
+					{paginated ? (
+						range.totalPages > 1 ? (
+							<nav
+								className={site.pagination}
+								aria-label={t("mer.landing.paginationLabel")}
+							>
+								<span role="status">
+									{t("mer.landing.showingCount", {
+										v0: range.end,
+										v1: articles.length,
+									})}
+								</span>
+								{range.page > 1 ? (
+									<Link
+										href={articlePageHref(paginationBase, range.page - 1)}
+										rel="prev"
+									>
+										← {t("mer.landing.prevPage")}
+									</Link>
+								) : null}
+								{Array.from(
+									{ length: range.totalPages },
+									(_, index) => index + 1,
+								).map((pageNumber) =>
+									pageNumber === range.page ? (
+										<span
+											key={pageNumber}
+											aria-current="page"
+											className={site.paginationCurrent}
+										>
+											{pageNumber}
+										</span>
+									) : (
+										<Link
+											key={pageNumber}
+											href={articlePageHref(paginationBase, pageNumber)}
+											aria-label={t("mer.landing.pageNumber", {
+												v0: pageNumber,
+											})}
+										>
+											{pageNumber}
+										</Link>
+									),
+								)}
+								{range.page < range.totalPages ? (
+									<Link
+										href={articlePageHref(paginationBase, range.page + 1)}
+										rel="next"
+									>
+										{t("mer.landing.nextPage")} →
+									</Link>
+								) : null}
+							</nav>
+						) : null
+					) : (
+						<LoadMoreBar
+							shown={articlesShown}
+							total={articlesTotal}
+							hasMore={articlesHasMore}
+							onLoadMore={loadMoreArticles}
+						/>
+					)}
 				</div>
 			</section>
 			<CtaBand />
@@ -2123,50 +2206,3 @@ export function ContactView() {
 }
 
 /* ---------------- 404 ---------------- */
-
-export function NotFoundView() {
-	const { t } = useLanguage();
-	return (
-		<section className={`${styles.container} ${site.notFound}`}>
-			<div className={site.code}>404</div>
-			<h1>{t("mer.landing.notFoundTitle")}</h1>
-			<p>{t("mer.landing.notFoundText")}</p>
-			<div
-				className={site.heroActions}
-				style={{ justifyContent: "center" }}
-			>
-				<Link href="/" className={styles.btnGold}>
-					{t("mer.landing.navHome")}
-				</Link>
-				<DemoEnterButton className={styles.btnBrown}>
-					{t("mer.landing.heroCtaDemo")}
-				</DemoEnterButton>
-				<Link href="/bang-gia" className={styles.btnBrown}>
-					{t("mer.landing.navPricing")}
-				</Link>
-				<a
-					href={ZALO_URL}
-					target="_blank"
-					rel="noopener noreferrer"
-					className={styles.btnBrown}
-				>
-					{t("mer.landing.contactZalo")}
-				</a>
-			</div>
-			<div
-				className={site.heroActions}
-				style={{ justifyContent: "center" }}
-			>
-				<Link href="/giai-phap" className={styles.btnBrown}>
-					{t("mer.landing.navPacks")}
-				</Link>
-				<Link href="/san-pham" className={styles.btnBrown}>
-					{t("mer.landing.navProducts")}
-				</Link>
-				<Link href="/bai-viet" className={styles.btnBrown}>
-					{t("mer.landing.navArticles")}
-				</Link>
-			</div>
-		</section>
-	);
-}

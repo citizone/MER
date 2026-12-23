@@ -1614,3 +1614,10 @@ div.contactChannels > a:nth-child(3) { color: #5a3418; }
   .megaMobileCta a:last-child { background: rgba(232,196,118,.18); color: #f7ead2; }
   .megaNav { left: 0; right: 0; width: 100%; box-sizing: border-box; z-index: 65; }
 }
+
+/* Crawlable article pagination (/bai-viet/trang/N): real anchors,
+   current page marked, wraps on mobile. */
+.pagination { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 34px; color: #e8d9bd; font-weight: 650; }
+.pagination a { color: #f3d894; text-decoration: none; border: 1px solid rgba(243,216,148,.45); border-radius: 999px; padding: 8px 14px; min-width: 44px; text-align: center; }
+.pagination a:hover, .pagination a:focus-visible { background: #d6a94f; color: #2a1706; }
+.paginationCurrent { background: #d6a94f; color: #2a1706; border-radius: 999px; padding: 8px 14px; min-width: 44px; text-align: center; }

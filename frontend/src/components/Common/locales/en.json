@@ -9435,6 +9435,7 @@
   "mer.merPlatform.coverPickerHelp": "Pick an image uploaded under Images, or leave this empty and paste a cover URL below.",
   "mer.merPlatform.coverPickerNone": "— Do not pick from the library —",
   "mer.merPlatform.category": "Category",
+  "mer.merPlatform.categorySlug": "Category slug (category page)",
   "mer.merPlatform.tags": "Tags",
   "mer.merPlatform.tagsHelp": "Separate tags with commas, e.g. erp, retail, inventory",
   "mer.merPlatform.submissionKindEstimate": "Cost estimate",

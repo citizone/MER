@@ -47,7 +47,6 @@ import { TAGS, tagBySlug, tagsFor } from "./tags";
 import { guideImage, lookupImage, policyImage } from "./images";
 import {
 	ActiveFilters,
-	CompareTray,
 	FavoriteButton,
 	Highlight,
 	LoadMoreBar,
@@ -55,8 +54,6 @@ import {
 	RecentlyViewed,
 	SearchBox,
 	ShareButtons,
-	TagChips,
-	TagFilterRow,
 	Toc,
 	ViewToggle,
 	useFavorites,
@@ -65,6 +62,8 @@ import {
 	useViewMode,
 	type Suggestion,
 } from "./explorer";
+import { TagChips, TagFilterRow } from "./tag-chips";
+import { CompareTray } from "./compare-tray";
 import {
 	ArticleCard,
 	CategoryCard,
@@ -76,7 +75,7 @@ import {
 	ProductRow,
 	SectionHead,
 } from "./ui";
-import { NotFoundView } from "./views";
+import { NotFoundView } from "./not-found-view";
 
 const guideCategoryName = (slug: string, language: "vi" | "en") =>
 	GUIDE_CATEGORIES.find((category) => category.slug === slug)?.name[

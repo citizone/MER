@@ -18,7 +18,7 @@ import React, { useEffect, useRef, useState } from "react";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { useLanguage } from "./language";
-import { CATEGORIES } from "./content";
+import { NAV_CATEGORIES as CATEGORIES } from "./nav-data";
 import { CONTACT_EMAIL } from "./SiteShell";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
 import {

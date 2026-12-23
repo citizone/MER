@@ -1,7 +1,11 @@
 // Hệ chủ đề (tags) song ngữ cho toàn site MER Platform.
 // Tag gắn cho module, ngành nghề, ví dụ, bài viết, hướng dẫn và chính
 // sách; dùng để lọc tại trang danh sách và sinh trang /tags/[slug].
-import { ARTICLES, type Localized } from "./content";
+// PERF-2312: article->tags map is generated into article-tags.ts
+// (scripts/generate-nav-data.ts) so importing TAGS/tagsFor in a
+// client component no longer pulls the full ARTICLES corpus.
+import type { Localized } from "./content";
+import { ARTICLE_TAG_MAP } from "./article-tags";
 
 export interface SiteTag {
 	slug: string;
@@ -143,7 +147,7 @@ const CATEGORY_TAGS: Record<string, string[]> = {
 	"sach-van-phong-pham": ["pos-ban-hang", "kho-ton-kho", "da-kenh"],
 };
 
-const ARTICLE_TAGS: Record<string, string[]> = {
+export const ARTICLE_TAGS_BASE: Record<string, string[]> = {
 	"backend-chac-website-nhanh-nghia-la-gi": ["nen-tang-core", "website-figma"],
 	"vi-sao-mer-khong-dung-wordpress": ["website-figma", "nen-tang-core"],
 	"core-pack-nganh-dung-website-khong-xay-lai-admin": ["nen-tang-core"],
@@ -160,7 +164,7 @@ const ARTICLE_TAGS: Record<string, string[]> = {
 	"dien-may-bao-hanh-seri-tra-gop": ["dien-may", "bao-hanh-ho-tro"],
 };
 
-const PAIN_CATEGORY_TAGS: Record<string, string[]> = {
+export const PAIN_CATEGORY_TAGS: Record<string, string[]> = {
 	"giai-quyet-noi-lo-khach-hang": ["noi-lo-khach-hang", "khach-hang-crm"],
 	"xu-huong-2026-2027": ["xu-huong-2026-2027", "crm-erp"],
 	"crm-erp-doanh-nghiep": ["crm-erp", "khach-hang-crm", "bao-cao"],
@@ -171,17 +175,6 @@ const PAIN_CATEGORY_TAGS: Record<string, string[]> = {
 	"chon-team-dev-tranh-bay-gia-re": ["tranh-bay-gia-re", "website-figma"],
 	"bao-mat-du-lieu-doanh-nghiep": ["bao-mat-du-lieu", "nhan-su-phan-quyen"],
 };
-
-for (const article of ARTICLES) {
-	if (!article.tagSlugs && !PAIN_CATEGORY_TAGS[article.categorySlug]) continue;
-	const known = new Set(TAGS.map((entry) => entry.slug));
-	ARTICLE_TAGS[article.slug] = [
-		...new Set([
-			...(PAIN_CATEGORY_TAGS[article.categorySlug] ?? []),
-			...(article.tagSlugs ?? []).filter((slug) => known.has(slug)),
-		]),
-	];
-}
 
 const GUIDE_CATEGORY_TAGS: Record<string, string[]> = {
 	"bat-dau": ["nen-tang-core", "song-ngu"],
@@ -244,7 +237,7 @@ export function tagsFor(
 		case "example":
 			return CATEGORY_TAGS[categorySlug ?? ""] ?? ["nen-tang-core"];
 		case "article":
-			return ARTICLE_TAGS[slug] ?? ["nen-tang-core"];
+			return ARTICLE_TAG_MAP[slug] ?? ["nen-tang-core"];
 		case "guide":
 			return GUIDE_CATEGORY_TAGS[categorySlug ?? ""] ?? ["nen-tang-core"];
 		case "policy":

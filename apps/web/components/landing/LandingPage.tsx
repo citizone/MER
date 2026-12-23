@@ -25,7 +25,7 @@ import type { LandingKey } from "./locales";
 import styles from "./landing.module.css";
 import { useLanguage } from "../site/language";
 import ContactForm, { type ContactPrefill } from "../site/ContactForm";
-import { ARTICLES as SITE_ARTICLES } from "../site/content";
+import { HOME_ARTICLES } from "../site/nav-data";
 import { RecentlyViewed } from "../site/explorer";
 import {
 	BeforeAfter,
@@ -792,10 +792,7 @@ const LandingPage = ({
 						{t("mer.landing.articlesTitle")}
 					</h2>
 					<div className={styles.articleList}>
-						{[...SITE_ARTICLES]
-							.sort((a, b) => b.date.localeCompare(a.date))
-							.slice(0, 4)
-							.map((article) => (
+						{HOME_ARTICLES.map((article) => (
 							<article
 								key={article.slug}
 								className={styles.articleRow}

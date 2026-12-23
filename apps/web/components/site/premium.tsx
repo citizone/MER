@@ -22,7 +22,7 @@ import Link from "next/link";
 import styles from "../landing/landing.module.css";
 import premium from "./premium.module.css";
 import { normalizeSearchText, useLanguage, type LandingKey } from "./language";
-import { PROJECTS } from "./projects";
+import { PROJECT_MARQUEE_NAMES } from "./nav-data";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
 import {
 	submissionErrorMessage,
@@ -149,7 +149,7 @@ const MARQUEE_EXTRA = [
 export function ProjectMarquee() {
 	const { t, pick } = useLanguage();
 	const items = [
-		...PROJECTS.slice(0, 18).map((project) => pick(project.name)),
+		...PROJECT_MARQUEE_NAMES.map((name) => pick(name)),
 		...MARQUEE_EXTRA,
 	];
 	const row = (hidden: boolean) => (

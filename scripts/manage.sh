@@ -178,7 +178,7 @@ container_state() {
 # sai máy/sai tên — bắt xác nhận thay vì tự tạo DB rỗng che mất.
 ensure_external_volumes() {
     local vol
-    for vol in mer-cms_mer-nginx-signal mer-cms_mer-letsencrypt mer-cms_mer-certbot-www; do
+    for vol in mer-cms_mer-nginx-signal mer-cms_mer-letsencrypt mer-cms_mer-certbot-www mer-cms_mer-nginx-cache; do
         if ! docker volume inspect "$vol" >/dev/null 2>&1; then
             warn "Volume external $vol chưa tồn tại — tạo mới (rỗng)."
             docker volume create "$vol" >/dev/null || die "Không tạo được volume $vol"
@@ -473,7 +473,7 @@ cmd_status() {
         warn "  Thư mục uploads chưa tồn tại: $UPLOADS_DIR"
     fi
     local vol mp sz
-    for vol in mer-cms_mer-db mer-cms_mer-letsencrypt mer-cms_mer-certbot-www mer-cms_mer-nginx-signal mer-cms_mer-pgadmin; do
+    for vol in mer-cms_mer-db mer-cms_mer-letsencrypt mer-cms_mer-certbot-www mer-cms_mer-nginx-signal mer-cms_mer-nginx-cache mer-cms_mer-pgadmin; do
         mp="$(docker volume inspect --format '{{.Mountpoint}}' "$vol" 2>/dev/null || true)"
         if [[ -n "$mp" ]]; then
             sz="$(du -sh "$mp" 2>/dev/null | cut -f1 || echo 'n/a (cần root)')"
@@ -617,6 +617,47 @@ apply_services() {
     fi
 }
 
+# IndexNow: sau deploy/update thành công, tự submit toàn bộ URL trong
+# sitemap (trang vừa đổi do bản deploy này) thay vì chờ chạy tay —
+# Ahrefs từng báo "Changed pages not submitted to IndexNow" vì bước
+# thủ công bị quên. --soft: IndexNow lỗi/chậm KHÔNG BAO GIỜ làm hỏng
+# deploy đã xong. Tắt hẳn: MER_INDEXNOW_ENABLED=0 trong .env (cùng
+# công tắc với hook tự động trong api khi publish/sửa/xoá nội dung).
+submit_indexnow_soft() {
+    local enabled="${MER_INDEXNOW_ENABLED:-$(env_get MER_INDEXNOW_ENABLED)}"
+    if [[ "$enabled" == "0" ]]; then
+        info "IndexNow: tắt (MER_INDEXNOW_ENABLED=0) — bỏ qua submit sau deploy."
+        return 0
+    fi
+    if [[ ! -f scripts/indexnow-submit.mjs ]]; then
+        warn "IndexNow: không thấy scripts/indexnow-submit.mjs — bỏ qua (không ảnh hưởng deploy)."
+        return 0
+    fi
+    info ">> IndexNow: submit URL sitemap sau deploy (soft, lỗi không chặn deploy)..."
+    # Retry ngắn hơn mặc định của script để không kéo dài update:
+    # hook trong api + lần update sau sẽ submit lại nếu lần này hụt.
+    local retries="${MER_INDEXNOW_RETRIES:-$(env_get MER_INDEXNOW_RETRIES)}"
+    local delay="${MER_INDEXNOW_RETRY_DELAY_MS:-$(env_get MER_INDEXNOW_RETRY_DELAY_MS)}"
+    local key="${MER_INDEXNOW_KEY:-$(env_get MER_INDEXNOW_KEY)}"
+    local host="${MER_INDEXNOW_HOST:-$(env_get MER_INDEXNOW_HOST)}"
+    if command -v node >/dev/null 2>&1; then
+        MER_INDEXNOW_ENABLED="$enabled" MER_INDEXNOW_KEY="$key" MER_INDEXNOW_HOST="$host" \
+        MER_INDEXNOW_RETRIES="${retries:-1}" MER_INDEXNOW_RETRY_DELAY_MS="${delay:-5000}" \
+            node scripts/indexnow-submit.mjs --soft || true
+    else
+        # Host VPS có thể không có node: chạy script qua stdin trong
+        # container api (đã healthy ở bước này) thay vì bỏ qua.
+        dc exec -T \
+            -e MER_INDEXNOW_ENABLED="$enabled" -e MER_INDEXNOW_KEY="$key" -e MER_INDEXNOW_HOST="$host" \
+            -e MER_INDEXNOW_RETRIES="${retries:-1}" \
+            -e MER_INDEXNOW_RETRY_DELAY_MS="${delay:-5000}" \
+            api node --input-type=module - --soft \
+            < scripts/indexnow-submit.mjs || \
+            warn "IndexNow: submit qua container api không chạy được — bỏ qua, deploy vẫn hoàn tất. Chạy tay khi rảnh: node scripts/indexnow-submit.mjs --soft"
+    fi
+    return 0
+}
+
 cmd_deploy() {
     sect "DEPLOY toàn diện — MER (mer-cms)"
     preflight
@@ -631,6 +672,7 @@ cmd_deploy() {
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
+    submit_indexnow_soft
     ok "DEPLOY HOÀN TẤT."
 }
 
@@ -649,6 +691,7 @@ cmd_update() {
         # Cập nhật riêng 1 dịch vụ KHÔNG ghi marker deploy toàn hệ thống:
         # các dịch vụ còn lại có thể vẫn đang chạy bản code cũ hơn HEAD.
         info "Cập nhật riêng dịch vụ $target xong — không ghi marker deploy toàn hệ thống."
+        submit_indexnow_soft
         ok "UPDATE HOÀN TẤT."
         return 0
     fi
@@ -667,6 +710,7 @@ cmd_update() {
         up_or_die "hội tụ toàn bộ stack" dc up -d
         wait_healthy 240 || true
         health_or_die "Kiểm tra sức khoẻ thất bại."
+        submit_indexnow_soft
         ok "Đã ở bản mới nhất."
         return 0
     fi
@@ -710,6 +754,7 @@ cmd_update() {
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
+    submit_indexnow_soft
     ok "UPDATE HOÀN TẤT."
 }
 

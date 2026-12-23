@@ -6,6 +6,7 @@ import { ARTICLE_CATEGORIES, ARTICLES } from "../../../components/site/content";
 import {
 	fetchMerPlatformContent,
 	publishedArticles,
+	resolveArticleCategorySlug,
 	type MerPlatformArticle,
 } from "../../../components/site/mer-platform";
 import { TAGS } from "../../../components/site/tags";
@@ -58,7 +59,9 @@ export async function generateMetadata({
 				apiArticle.date || article?.updatedDate || article?.date || undefined,
 			section: ARTICLE_CATEGORIES.find(
 				(item) =>
-					item.slug === (apiArticle.categorySlug || article?.categorySlug),
+					item.slug ===
+					(resolveArticleCategorySlug(apiArticle, ARTICLE_CATEGORIES) ||
+						article?.categorySlug),
 			)?.name.vi,
 			image: apiArticle.coverImageUrl || article?.image,
 			imageAlt: apiArticle.title,
@@ -100,6 +103,7 @@ export default async function ArticlePage({
 			slug={slug}
 			staticDetail={hasStatic ? <ArticleDetailView slug={slug} /> : null}
 			initialArticle={apiArticle}
+			initialArticles={publishedArticles(content, "vi")}
 		/>
 	);
 }

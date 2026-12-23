@@ -105,11 +105,16 @@ server {
   ssl_session_timeout 1d;
   ssl_session_tickets off;
 
-  # Security headers (HSTS only on HTTPS, by design).
+  # Security headers (HSTS only on HTTPS, by design); apps/web
+  # repeats the document-level ones in next.config so direct/local
+  # serving is covered too. X-Cache-Status exposes the PERF-2312 proxy cache state so a
+  # deploy can be verified from outside (HIT/STALE expected on
+  # repeat public GETs) instead of guessing from TTFB alone.
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "SAMEORIGIN" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Cache-Status $upstream_cache_status always;
 
   client_max_body_size 25m;
 
@@ -151,10 +156,185 @@ server {
   # See docs/data-safety.md.
   location /uploads/ {
     alias /var/www/uploads/;
-    expires 7d;
-    add_header Cache-Control "public, immutable";
+    # One Cache-Control only: the old `expires 7d` + add_header pair
+    # emitted two conflicting headers. add_header in a location drops
+    # the server-level set, so the security headers repeat here.
+    add_header Cache-Control "public, max-age=604800, immutable";
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
-    try_files $uri =404;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      try_files $uri =404;
+  }
+
+  # PERF-2312: public apex GETs are served from the nginx proxy
+  # cache (see nginx.conf) instead of paying a Next upstream hop —
+  # and its per-hit gzip — on every request. Only GET/HEAD are
+  # cached (proxy_cache_methods default), credential-shaped
+  # requests bypass, and the cache key carries the RSC/encoding
+  # variants Next varies on. Freshness mirrors the app's own ISR:
+  # documents revalidate in the background after 60s (the same
+  # s-maxage Next already sent), so a publish is visible within a
+  # minute and no visitor waits for regeneration; hashed static
+  # assets and artwork keep long TTLs. Stale is served on upstream
+  # errors, so a web-container restart no longer blanks the site.
+  location /_next/static/ {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 30d;
+    proxy_cache_valid 404 1m;
+  }
+
+  location /images/ {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 7d;
+    proxy_cache_valid 404 1m;
+  }
+
+  # Browsers and crawlers ask for /favicon.ico; the app only has
+  # the generated /icon route, so the old answer was a ~39KB HTML
+  # 404. Serve the real icon internally (no redirect hop for
+  # Ahrefs to flag) and cache it like other artwork.
+  location = /favicon.ico {
+    # set must precede rewrite: `rewrite ... break` stops the
+    # remaining rewrite-phase directives, including the set below.
+    set $mer_web_upstream http://web:3000;
+    rewrite ^ /icon break;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 7d;
+  }
+
+  # Generated share cards / icons / manifest: deterministic per
+  # URL, expensive to render (OG image), safe to cache for a week.
+  location ~ ^/(og|icon|apple-icon|manifest\.webmanifest)$ {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 7d;
+    proxy_cache_valid 404 1m;
+  }
+
+  # Crawler entry points: sitemap generation fans out to the API;
+  # cache it briefly with background refresh so crawls never wait
+  # on it, robots for an hour.
+  location = /sitemap.xml {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 10m;
+  }
+  location = /robots.txt {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 1h;
   }
 
   location / {
@@ -167,9 +347,22 @@ server {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
-    proxy_read_timeout 60s;
+    proxy_cache mer_cache;
+    proxy_cache_key "$scheme$request_method$host$request_uri|$mer_ae|$mer_rsc|$http_next_router_prefetch|$http_next_router_segment_prefetch|$http_next_router_state_tree";
+    proxy_cache_bypass $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_no_cache $mer_cache_bypass_cookie $mer_cache_bypass_auth $mer_cache_bypass_upgrade $mer_cache_bypass_preview;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 5s;
+    proxy_cache_background_update on;
+    proxy_cache_use_stale updating error timeout invalid_header
+                          http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_valid 200 60s;
+    proxy_cache_valid 301 308 1d;
+    proxy_cache_valid 404 1m;
   }
 }
 

@@ -73,6 +73,7 @@ import {
 import { DATABASE, createDatabase } from "@mer/backend-platform";
 import { ApiErrorFilter } from "./api-error.filter";
 import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
+import { IndexNowInterceptor } from "./indexnow.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
 import { DemoAdminBootstrapService } from "./bootstrap/demo-admin-bootstrap.service";
 import { MerPlatformBootstrapService } from "./bootstrap/mer-platform-bootstrap.service";
@@ -163,6 +164,13 @@ class DatabaseModule {}
 		{ provide: APP_GUARD, useClass: SessionGuard },
 		{ provide: APP_FILTER, useClass: ApiErrorFilter },
 		{ provide: APP_INTERCEPTOR, useClass: ActorIdentityInterceptor },
+		// IndexNow auto-submission on public-content mutations
+		// (fire-and-forget; MER_INDEXNOW_ENABLED=0 disables). Factory
+		// so Nest never tries to inject the submitter/config params.
+		{
+			provide: APP_INTERCEPTOR,
+			useFactory: () => new IndexNowInterceptor(),
+		},
 		FirstRunBootstrapService,
 		// After first-run: the real organisation must exist before
 		// the public demo org is ensured (see demo bootstrap docs).

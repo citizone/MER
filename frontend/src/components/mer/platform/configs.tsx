@@ -1793,6 +1793,12 @@ const merPlatformItemFields = (withKind: boolean): PlatformField[] => {
     dataText("articleCategory", "mer.merPlatform.category", ["article"], {
       valueFrom: "data.category",
     }),
+    // Slug of the /bai-viet/danh-muc/<slug> hub this article belongs
+    // to (e.g. van-hanh); without it the article cannot be linked
+    // from its category page and ends up orphaned in the sitemap.
+    dataText("categorySlug", "mer.merPlatform.categorySlug", ["article"], {
+      placeholder: "van-hanh",
+    }),
     dataText("authorLabel", "mer.merPlatform.authorLabel", ["article"]),
     // project
     dataText("clientLabel", "mer.merPlatform.clientLabel", ["project"]),
@@ -2045,6 +2051,7 @@ const merPlatformItemBody = (
       break;
     case "article":
       setText("articleCategory", "category");
+      setText("categorySlug");
       setText("authorLabel");
       setImage("coverPicker", "coverImageUrl");
       setTags();

@@ -954,7 +954,7 @@ export class MerPlatformService {
 		itemId: string,
 		input: MerPlatformItemInput,
 		options: MerPlatformCallOptions = {},
-	): MerPlatformItem {
+	): MerPlatformItem & { previousSlug?: string } {
 		const tenant = this.tenant(tenantId);
 		const existing = this.getItem(tenant, itemId);
 		const validator = new FieldValidator();
@@ -988,14 +988,25 @@ export class MerPlatformService {
 			slug: next.slug,
 			locale: next.locale,
 		});
-		return next;
+		// IndexNow hook: a renamed published slug leaves a dead public
+		// URL behind — surface it so the API layer can submit the old
+		// URL for removal alongside the new one.
+		return existing.status === "published" && existing.slug !== next.slug
+			? { ...next, previousSlug: existing.slug }
+			: next;
 	}
 
 	deleteItem(
 		tenantId: string,
 		itemId: string,
 		options: MerPlatformCallOptions = {},
-	): { deleted: true; id: string } {
+	): {
+		deleted: true;
+		id: string;
+		kind: MerPlatformItemKind;
+		slug: string;
+		status: MerPlatformItemStatus;
+	} {
 		const tenant = this.tenant(tenantId);
 		const existing = this.getItem(tenant, itemId);
 		this.store.deleteItem(tenant, existing.id);
@@ -1004,7 +1015,15 @@ export class MerPlatformService {
 			slug: existing.slug,
 			locale: existing.locale,
 		});
-		return { deleted: true, id: existing.id };
+		// kind/slug/status ride along so the IndexNow hook can submit
+		// the removed public URL (the record itself is already gone).
+		return {
+			deleted: true,
+			id: existing.id,
+			kind: existing.kind,
+			slug: existing.slug,
+			status: existing.status,
+		};
 	}
 
 	transitionItem(
@@ -1189,20 +1208,41 @@ export class MerPlatformService {
 				// admin is never overwritten, and every other data key
 				// (category, author, tags, custom fields) is preserved.
 				const legacyCovers = LEGACY_ARTICLE_COVERS[String(seed.slug)];
-				const seedCover = (seed.data as Record<string, unknown> | undefined)?.coverImageUrl;
+				const seedData = seed.data as Record<string, unknown> | undefined;
+				const seedCover = seedData?.coverImageUrl;
 				const currentCover = existing.data?.coverImageUrl;
-				if (
+				const coverRepair =
 					seed.kind === "article" &&
 					legacyCovers &&
 					typeof seedCover === "string" &&
 					typeof currentCover === "string" &&
 					legacyCovers.includes(currentCover) &&
-					currentCover !== seedCover
-				) {
+					currentCover !== seedCover;
+				// Category repair: shipped articles carried only a
+				// free-text category ("Kinh nghiệm vận hành"), which
+				// never matches a /bai-viet/danh-muc/<slug> page, so no
+				// category hub linked them. Backfill the seed's
+				// categorySlug when the record has none; an admin-set
+				// categorySlug is never overwritten.
+				const seedCategorySlug = seedData?.categorySlug;
+				const categoryRepair =
+					seed.kind === "article" &&
+					typeof seedCategorySlug === "string" &&
+					seedCategorySlug.length > 0 &&
+					!(typeof existing.data?.categorySlug === "string" && existing.data.categorySlug);
+				if (coverRepair || categoryRepair) {
 					this.updateItem(
 						tenant,
 						existing.id,
-						{ data: { ...existing.data, coverImageUrl: seedCover } },
+						{
+							data: {
+								...existing.data,
+								...(coverRepair ? { coverImageUrl: seedCover } : {}),
+								...(categoryRepair
+									? { categorySlug: seedCategorySlug }
+									: {}),
+							},
+						},
 						{ ...options, emitSideEffects: false },
 					);
 					repaired += 1;
@@ -4629,12 +4669,12 @@ function seedItems(): SeedItem[] {
 			items.push({
 				kind: "article", slug, locale: "vi", title: titleVi, summary: summaryVi,
 				body: bodyVi, sortOrder: index + 1,
-				data: { category: "Kinh nghiệm vận hành", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "vận hành", "website"] },
+				data: { category: "Kinh nghiệm vận hành", categorySlug: "van-hanh", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "vận hành", "website"] },
 			});
 			items.push({
 				kind: "article", slug, locale: "en", title: titleEn, summary: summaryEn,
 				body: bodyEn, sortOrder: index + 1,
-				data: { category: "Operations notes", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "operations", "website"] },
+				data: { category: "Operations notes", categorySlug: "van-hanh", coverImageUrl: cover, authorLabel: "MER Team", tags: ["MER Platform", "operations", "website"] },
 			});
 		},
 	);

@@ -12,10 +12,13 @@ import { usePathname } from "next/navigation";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { LanguageProvider, useLanguage } from "./language";
-import { CATEGORIES, PAIN_CATEGORIES } from "./content";
-import { PRODUCTS } from "./products";
-import { PROJECTS } from "./projects";
-import { POLICIES } from "./policies";
+import {
+	NAV_CATEGORIES,
+	NAV_PAIN_CATEGORIES,
+	NAV_POLICIES,
+	NAV_PRODUCT_GROUPS,
+	NAV_PROJECTS,
+} from "./nav-data";
 import { BackToTop, CommandPalette, PaletteButton } from "./explorer";
 import { MESSENGER_URL, ZALO_URL } from "./ui";
 import { ChatAssistant } from "./premium";
@@ -126,7 +129,7 @@ function Header() {
 
 	const industryLinks = (slugs: string[]): MenuLink[] =>
 		slugs.flatMap((slug) => {
-			const category = CATEGORIES.find((item) => item.slug === slug);
+			const category = NAV_CATEGORIES.find((item) => item.slug === slug);
 			return category ? [{ href: `/giai-phap/${slug}`, label: pick(category.name) }] : [];
 		});
 	// Six top-level items, ordered by the three MER pillars so a first
@@ -359,7 +362,7 @@ function Footer() {
 	const { t, pick, language } = useLanguage();
 	const year = new Date().getFullYear();
 	const groupName = (letter: string) => {
-		const sample = PRODUCTS.find((product) => product.groupEn.toLowerCase().startsWith(`group ${letter} `));
+		const sample = NAV_PRODUCT_GROUPS.find((group) => group.letter === letter);
 		return language === "vi" ? sample?.groupVi : sample?.groupEn;
 	};
 	return (
@@ -376,7 +379,7 @@ function Footer() {
 				<nav aria-label={t("mer.landing.navPacks")}>
 					<h2>{t("mer.landing.navPacks")}</h2>
 					<ul>
-						{CATEGORIES.slice(0, 8).map((category) => (
+						{NAV_CATEGORIES.slice(0, 8).map((category) => (
 							<li key={category.slug}><Link href={`/giai-phap/${category.slug}`}>{pick(category.name)}</Link></li>
 						))}
 						<li><Link href="/giai-phap">{t("mer.landing.menuAllSolutions")}</Link></li>
@@ -418,7 +421,7 @@ function Footer() {
 						<li><Link href="/du-an?loai=app">{t("mer.landing.menuProjectsApp")}</Link></li>
 						<li><Link href="/du-an?loai=figma">{t("mer.landing.menuProjectsFigma")}</Link></li>
 						{FEATURED_PROJECT_SLUGS.map((slug) => {
-							const project = PROJECTS.find((item) => item.slug === slug);
+							const project = NAV_PROJECTS.find((item) => item.slug === slug);
 							return project ? <li key={slug}><Link href={`/du-an/${slug}`}>{pick(project.name)}</Link></li> : null;
 						})}
 						<li><Link href="/du-an">{t("mer.landing.menuAllProjects")}</Link></li>
@@ -428,7 +431,7 @@ function Footer() {
 				<nav aria-label={t("mer.landing.footerContent")}>
 					<h2>{t("mer.landing.footerContent")}</h2>
 					<ul>
-						{PAIN_CATEGORIES.slice(0, 6).map((category) => (
+						{NAV_PAIN_CATEGORIES.map((category) => (
 							<li key={category.slug}><Link href={`/bai-viet/danh-muc/${category.slug}`}>{pick(category.name)}</Link></li>
 						))}
 						<li><Link href="/bai-viet">{t("mer.landing.menuAllArticles")}</Link></li>
@@ -446,7 +449,7 @@ function Footer() {
 						<li><Link href="/gia-tri">{t("mer.landing.navValue")}</Link></li>
 						<li><Link href="/dat-lich-tu-van">{t("mer.landing.navBooking")}</Link></li>
 						<li><Link href="/lien-he">{t("mer.landing.navContact")}</Link></li>
-						{POLICIES.slice(0, 3).map((policy) => (
+						{NAV_POLICIES.map((policy) => (
 							<li key={policy.slug}><Link href={`/chinh-sach/${policy.slug}`}>{pick(policy.name)}</Link></li>
 						))}
 						<li><Link href="/chinh-sach">{t("mer.landing.footerPolicies")}</Link></li>

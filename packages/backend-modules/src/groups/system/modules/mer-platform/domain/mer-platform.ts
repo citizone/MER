@@ -114,7 +114,7 @@ export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
 	Record<MerPlatformItemKind, readonly string[]>
 > = {
 	page: ["heroImageUrl", "ctaLabel", "ctaHref"],
-	article: ["category", "coverImageUrl", "authorLabel", "tags"],
+	article: ["category", "categorySlug", "coverImageUrl", "authorLabel", "tags"],
 	project: ["clientLabel", "industry", "coverImageUrl", "liveUrl", "year"],
 	"pricing-plan": [
 		"priceLabel",

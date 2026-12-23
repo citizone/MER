@@ -19,6 +19,11 @@ const ALLOWLIST = [
 	// site (categories, products, examples, articles); UI strings
 	// still live in the landing dictionary above.
 	"apps/web/components/site/content.ts",
+	// Generated slim nav/tag data derived from the bilingual
+	// content sets above (generate-nav-data.ts); same { vi, en }
+	// pairs, kept out of the initial JS corpus.
+	"apps/web/components/site/nav-data.ts",
+	"apps/web/components/site/article-tags.ts",
 	"apps/web/components/site/products.ts",
 	"apps/web/components/site/guides.ts",
 	"apps/web/components/site/policies.ts",

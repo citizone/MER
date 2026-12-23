@@ -43,8 +43,8 @@ import {
 	CompareButton,
 	FavoriteButton,
 	Highlight,
-	TagChips,
 } from "./explorer";
+import { TagChips } from "./tag-chips";
 
 /** Hero visuals for the generic listing pages. */
 const PAGE_IMAGES: Record<string, SiteImage> = {

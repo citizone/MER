@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { NotFoundView } from "../components/site/views";
+import { NotFoundView } from "../components/site/not-found-view";
 import { landingText } from "../components/landing/locales";
 
 export const metadata: Metadata = {
