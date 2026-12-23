@@ -487,6 +487,114 @@ export function publishedArticles(
 	);
 }
 
+export interface ArticleCategoryRef {
+	slug: string;
+	name: { vi: string; en: string };
+}
+
+/** Diacritic/case/space-insensitive key, so the accented label,
+ *  its unaccented form and a hyphenated variant compare equal. */
+function categoryKey(value: string): string {
+	return value
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/\u0111/g, "d")
+		.replace(/\u0110/g, "D")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Legacy/free-text category labels admins (and the shipped seed)
+ * used before categorySlug existed, mapped to the real article
+ * category they belong to. Without this the seeded articles carried
+ * a free-text operations label, which never
+ * equals a category slug, so no category page ever linked them.
+ */
+const ARTICLE_CATEGORY_ALIASES: Record<string, string> = {
+	"kinh-nghiem-van-hanh": "van-hanh",
+	"operations-notes": "van-hanh",
+	"van-hanh-website": "van-hanh",
+};
+
+/**
+ * Resolve an API article's category to a real ARTICLE_CATEGORIES
+ * slug: exact slug, then vi/en category name (diacritic-insensitive),
+ * then the legacy alias map. Returns "" when the admin value names
+ * no known category — callers then link the article from the main
+ * listing + related strips only, never from a wrong category page.
+ */
+export function resolveArticleCategorySlug(
+	article: Pick<MerPlatformArticle, "categorySlug">,
+	categories: readonly ArticleCategoryRef[],
+): string {
+	const key = categoryKey(article.categorySlug);
+	if (!key) return "";
+	const known = new Set(categories.map((category) => category.slug));
+	if (known.has(key)) return key;
+	for (const category of categories) {
+		if (
+			categoryKey(category.name.vi) === key ||
+			categoryKey(category.name.en) === key
+		)
+			return category.slug;
+	}
+	const alias = ARTICLE_CATEGORY_ALIASES[key];
+	return alias && known.has(alias) ? alias : "";
+}
+
+/**
+ * Related API articles for one article page: same resolved category
+ * first, then the newest others, excluding the article itself and
+ * any slug already covered by the static catalogue (those URLs are
+ * already linked from the static listing/related plan; repeating
+ * them here would duplicate cards, not add coverage). Deterministic:
+ * input order is publishedArticles' newest-first sort.
+ */
+export function relatedManagedArticles(
+	articles: readonly MerPlatformArticle[],
+	currentSlug: string,
+	categories: readonly ArticleCategoryRef[],
+	options: {
+		count?: number;
+		excludeSlugs?: ReadonlySet<string>;
+		/** Category of the page doing the linking when it is not itself
+		 *  an API article (static article pages). */
+		currentCategorySlug?: string;
+		/** Deterministic rotation seed (the linking page's slug) so
+		 *  many pages linking "the newest" spread across the pool
+		 *  instead of every page linking the same three. */
+		rotateSeed?: string;
+	} = {},
+): MerPlatformArticle[] {
+	const count = options.count ?? 3;
+	const current = articles.find((article) => article.slug === currentSlug);
+	const currentCategory =
+		options.currentCategorySlug ||
+		(current ? resolveArticleCategorySlug(current, categories) : "");
+	const pool = articles.filter(
+		(article) =>
+			article.slug !== currentSlug &&
+			!options.excludeSlugs?.has(article.slug),
+	);
+	const sameCategory = currentCategory
+		? pool.filter(
+				(article) =>
+					resolveArticleCategorySlug(article, categories) ===
+					currentCategory,
+			)
+		: [];
+	const rest = pool.filter((article) => !sameCategory.includes(article));
+	const ordered = [...sameCategory, ...rest];
+	if (!options.rotateSeed || ordered.length <= count) return ordered.slice(0, count);
+	let hash = 0;
+	for (const char of options.rotateSeed)
+		hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+	const start = hash % ordered.length;
+	return [...ordered.slice(start), ...ordered.slice(0, start)].slice(0, count);
+}
+
 /**
  * Merge published API articles over static articles by slug: an API
  * article with a static slug replaces that entry's position (the API
@@ -514,4 +622,41 @@ export function mergePublishedArticles<T extends { slug: string }>(
 		});
 	}
 	return merged;
+}
+
+/**
+ * API articles to surface on a static article page: only the ones
+ * in the same category (related reading, not a sitewide latest
+ * widget diluting every page), rotated by the page slug so pages
+ * in a large category spread across the pool. Articles whose
+ * category does not resolve to any hub are the exception — they
+ * have no category page linking them, so they surface here until
+ * an admin sets a real categorySlug.
+ */
+export function managedArticlesForStaticPage(
+	articles: readonly MerPlatformArticle[],
+	staticSlug: string,
+	staticCategorySlug: string,
+	categories: readonly ArticleCategoryRef[],
+	options: { count?: number; excludeSlugs?: ReadonlySet<string> } = {},
+): MerPlatformArticle[] {
+	const pool = articles.filter(
+		(article) => !options.excludeSlugs?.has(article.slug),
+	);
+	const sameCategory = pool.filter(
+		(article) =>
+			resolveArticleCategorySlug(article, categories) ===
+			staticCategorySlug,
+	);
+	const unresolved = pool.filter(
+		(article) => resolveArticleCategorySlug(article, categories) === "",
+	);
+	const ordered = sameCategory.length > 0 ? sameCategory : unresolved;
+	const count = options.count ?? 3;
+	if (ordered.length <= count) return ordered;
+	let hash = 0;
+	for (const char of staticSlug)
+		hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+	const start = hash % ordered.length;
+	return [...ordered.slice(start), ...ordered.slice(0, start)].slice(0, count);
 }

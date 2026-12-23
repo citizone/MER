@@ -29,6 +29,12 @@ const playfairDisplay = Playfair_Display({
 	weight: ["700", "800", "900"],
 	display: "swap",
 	variable: "--font-playfair",
+	// PERF-2312: next/font preloads EVERY weight x subset file.
+	// Be Vietnam Pro (body/LCP text) keeps its preloads; Playfair
+	// is display-only headings with display:swap, so its ~47KB of
+	// preloads no longer compete with CSS/hero on first paint —
+	// the browser still fetches it as soon as a heading renders.
+	preload: false,
 });
 
 /**

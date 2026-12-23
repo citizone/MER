@@ -9435,6 +9435,7 @@
   "mer.merPlatform.coverPickerHelp": "Chọn ảnh đã tải lên ở mục Hình ảnh, hoặc để trống và dán URL ảnh bìa ở ô dưới.",
   "mer.merPlatform.coverPickerNone": "— Không chọn từ thư viện —",
   "mer.merPlatform.category": "Chuyên mục",
+  "mer.merPlatform.categorySlug": "Mã chuyên mục (slug trang danh mục)",
   "mer.merPlatform.tags": "Thẻ (tags)",
   "mer.merPlatform.tagsHelp": "Nhiều thẻ cách nhau bằng dấu phẩy, ví dụ: erp, bán lẻ, kho",
   "mer.merPlatform.submissionKindEstimate": "Ước tính chi phí",

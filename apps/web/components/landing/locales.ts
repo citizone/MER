@@ -360,6 +360,10 @@ export const landingText = {
 		"mer.landing.allArticles": "Tất cả bài viết",
 		"mer.landing.readingTime": "{{v0}} phút đọc",
 		"mer.landing.relatedArticles": "Bài viết liên quan",
+		"mer.landing.paginationLabel": "Phân trang bài viết",
+		"mer.landing.prevPage": "Trang trước",
+		"mer.landing.nextPage": "Trang sau",
+		"mer.landing.pageNumber": "Trang {{v0}}",
 		"mer.landing.backToArticles": "Về danh sách bài viết",
 		"mer.landing.searchArticles":
 			"Tìm bài viết... ví dụ: figma, thanh toán, kho vận",
@@ -1247,6 +1251,10 @@ export const landingText = {
 		"mer.landing.allArticles": "All articles",
 		"mer.landing.readingTime": "{{v0}} min read",
 		"mer.landing.relatedArticles": "Related articles",
+		"mer.landing.paginationLabel": "Article pagination",
+		"mer.landing.prevPage": "Previous page",
+		"mer.landing.nextPage": "Next page",
+		"mer.landing.pageNumber": "Page {{v0}}",
 		"mer.landing.backToArticles": "Back to all articles",
 		"mer.landing.searchArticles":
 			"Search articles... e.g. figma, payments, warehouse",

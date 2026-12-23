@@ -51,6 +51,30 @@ export default {
         ];
     },
     transpilePackages: ["@mer/api-client", "@mer/i18n", "@mer/ui"],
+    webpack(config) {
+        // PERF-2312: isolate the bilingual content corpus (articles,
+        // guides, products, policies, module articles, pain/industry
+        // sets) into its own chunk. Webpack's default splitting
+        // merged it into the shared chunk that also carries the
+        // locale dictionary + shell, so EVERY page — home included —
+        // downloaded ~1MB of article/product text it never renders.
+        // With a dedicated cache group, only routes that actually
+        // import the corpus (listing/detail views, the lazy command
+        // palette) load it; the shell/home stay slim.
+        config.optimization = config.optimization || {};
+        config.optimization.splitChunks = config.optimization.splitChunks || {};
+        config.optimization.splitChunks.cacheGroups = {
+            ...(config.optimization.splitChunks.cacheGroups || {}),
+            merCorpus: {
+                test: /[\\/]components[\\/]site[\\/](content|guides|products|policies|module-articles|pain-articles-\d+|industry-content-[abc])\.ts$/,
+                name: "mer-corpus",
+                chunks: "all",
+                priority: 30,
+                enforce: true,
+            },
+        };
+        return config;
+    },
     // One canonical URL shape: no trailing slash (Next 308-redirects
     // /bang-gia/ -> /bang-gia), matching canonicals and the sitemap.
     trailingSlash: false,

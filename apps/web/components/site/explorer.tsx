@@ -20,14 +20,8 @@ import { useRouter } from "next/navigation";
 import styles from "../landing/landing.module.css";
 import site from "./site.module.css";
 import { matchesSearch, normalizeSearchText, useLanguage } from "./language";
-import { ARTICLES, CATEGORIES, EXAMPLES } from "./content";
-import { GUIDES } from "./guides";
-import { POLICIES } from "./policies";
-import { PROJECTS } from "./projects";
-import { landingText } from "../landing/locales";
-import { MODULE_ARTICLES } from "./module-articles";
-import { PRODUCTS } from "./products";
-import { TAGS, tagBySlug, tagsFor, type TaggedKind } from "./tags";
+import type { PaletteItem } from "./palette-index";
+import type { TaggedKind } from "./tags";
 
 /* ---------------- View mode (list / grid) ---------------- */
 
@@ -261,86 +255,6 @@ export function SearchBox({
 }
 
 /* ---------------- Tags ---------------- */
-
-export function TagChips({
-	kind,
-	slug,
-	categorySlug,
-	onPick,
-	activeTag,
-}: {
-	kind: TaggedKind;
-	slug: string;
-	categorySlug?: string;
-	onPick?: (tagSlug: string) => void;
-	activeTag?: string;
-}) {
-	const { pick } = useLanguage();
-	const slugs = tagsFor(kind, slug, categorySlug);
-	return (
-		<ul className={site.tagRow}>
-			{slugs.map((tagSlug) => {
-				const def = tagBySlug(tagSlug);
-				if (!def) return null;
-				const label = `#${pick(def.name)}`;
-				return (
-					<li key={tagSlug}>
-						{onPick ? (
-							<button
-								type="button"
-								className={`${site.tagChip} ${activeTag === tagSlug ? site.tagActive : ""}`}
-								aria-pressed={activeTag === tagSlug}
-								onClick={() => onPick(tagSlug)}
-							>
-								{label}
-							</button>
-						) : (
-							<Link
-								href={`/tags/${tagSlug}`}
-								className={site.tagChip}
-							>
-								{label}
-							</Link>
-						)}
-					</li>
-				);
-			})}
-		</ul>
-	);
-}
-
-export function TagFilterRow({
-	activeTag,
-	onPick,
-	available,
-}: {
-	activeTag: string;
-	onPick: (tagSlug: string) => void;
-	available?: string[];
-}) {
-	const { pick, t } = useLanguage();
-	const defs = available
-		? TAGS.filter((def) => available.includes(def.slug))
-		: TAGS;
-	return (
-		<ul className={site.tagRow} aria-label={t("mer.landing.navTags")}>
-			{defs.map((def) => (
-				<li key={def.slug}>
-					<button
-						type="button"
-						className={`${site.tagChip} ${activeTag === def.slug ? site.tagActive : ""}`}
-						aria-pressed={activeTag === def.slug}
-						onClick={() =>
-							onPick(activeTag === def.slug ? "" : def.slug)
-						}
-					>
-						#{pick(def.name)}
-					</button>
-				</li>
-			))}
-		</ul>
-	);
-}
 
 export function ActiveFilters({
 	filters,
@@ -583,7 +497,7 @@ export function readCompare(): string[] {
 	}
 }
 
-function writeCompare(slugs: string[]) {
+export function writeCompare(slugs: string[]) {
 	window.sessionStorage.setItem(COMPARE_KEY, JSON.stringify(slugs));
 	window.dispatchEvent(new Event(COMPARE_EVENT));
 }
@@ -620,185 +534,6 @@ export function CompareButton({ slug }: { slug: string }) {
 			{active ? "✓ " : "+ "}
 			{t("mer.landing.compare")}
 		</button>
-	);
-}
-
-export function CompareTray() {
-	const { t, pick, language } = useLanguage();
-	const slugs = useCompare();
-	const [open, setOpen] = useState(false);
-	if (slugs.length === 0) return null;
-	const products = slugs
-		.map((slug) => PRODUCTS.find((product) => product.slug === slug))
-		.filter(Boolean);
-	return (
-		<div className={site.compareTray}>
-			<div className={site.compareBar}>
-				<strong>
-					{t("mer.landing.compareTitle")} ({products.length}/3)
-				</strong>
-				<span className={site.compareNames}>
-					{products
-						.map((product) =>
-							language === "vi"
-								? product!.nameVi
-								: product!.nameEn,
-						)
-						.join(" · ")}
-				</span>
-				<button
-					type="button"
-					className={styles.btnGold}
-					aria-expanded={open}
-					onClick={() => setOpen((value) => !value)}
-				>
-					{t(
-						open
-							? "mer.landing.compareClose"
-							: "mer.landing.compareOpen",
-					)}
-				</button>
-				<button
-					type="button"
-					className={site.clearBtn}
-					onClick={() => {
-						writeCompare([]);
-						setOpen(false);
-					}}
-				>
-					{t("mer.landing.compareClear")}
-				</button>
-			</div>
-			{open ? (
-				<div className={site.compareTableWrap}>
-					<table className={site.compareTable}>
-						<thead>
-							<tr>
-								<th scope="col">{t("mer.landing.compare")}</th>
-								{products.map((product) => (
-									<th key={product!.slug} scope="col">
-										<Link
-											href={`/san-pham/${product!.slug}`}
-										>
-											{language === "vi"
-												? product!.nameVi
-												: product!.nameEn}
-										</Link>
-										<button
-											type="button"
-											className={site.clearBtn}
-											aria-label={t(
-												"mer.landing.compareRemove",
-											)}
-											onClick={() =>
-												writeCompare(
-													slugs.filter(
-														(entry) =>
-															entry !==
-															product!.slug,
-													),
-												)
-											}
-										>
-											×
-										</button>
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<th scope="row">
-									{t("mer.landing.infoGroup")}
-								</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										{language === "vi"
-											? product!.groupVi
-											: product!.groupEn}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">
-									{t("mer.landing.infoTier")}
-								</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										{product!.tier === "core"
-											? t("mer.landing.tierCore")
-											: product!.tier === "industry"
-												? t("mer.landing.tierIndustry")
-												: t("mer.landing.tierExtended")}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">
-									{t("mer.landing.infoRoutes")}
-								</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										{product!.routes}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">
-									{t("mer.landing.featuresTitle")}
-								</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										<ul>
-											{(language === "vi"
-												? product!.featuresVi
-												: product!.featuresEn
-											).map((feature) => (
-												<li key={feature}>{feature}</li>
-											))}
-										</ul>
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">
-									{t("mer.landing.navPacks")}
-								</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										{product!.categories
-											.map(
-												(slug) =>
-													CATEGORIES.find(
-														(category) =>
-															category.slug ===
-															slug,
-													)?.name,
-											)
-											.filter(Boolean)
-											.map((name) => pick(name!))
-											.join(", ")}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{t("mer.landing.talkNow")}</th>
-								{products.map((product) => (
-									<td key={product!.slug}>
-										<Link
-											href={`/lien-he?san-pham=${product!.slug}`}
-											className={styles.btnBrown}
-										>
-											{t("mer.landing.talkNow")}
-										</Link>
-									</td>
-								))}
-							</tr>
-						</tbody>
-					</table>
-				</div>
-			) : null}
-		</div>
 	);
 }
 
@@ -952,120 +687,6 @@ export function BackToTop() {
 
 /* ---------------- Command palette (Ctrl/Cmd+K) ---------------- */
 
-interface PaletteItem {
-	href: string;
-	titleVi: string;
-	titleEn: string;
-	kind: TaggedKind;
-	haystack: string;
-}
-
-function buildIndex(): PaletteItem[] {
-	const items: PaletteItem[] = [];
-	for (const product of PRODUCTS)
-		items.push({
-			href: `/san-pham/${product.slug}`,
-			titleVi: product.nameVi,
-			titleEn: product.nameEn,
-			kind: "product",
-			haystack: `${product.nameVi} ${product.nameEn} ${product.descVi} ${product.descEn} ${product.slug}`,
-		});
-	for (const category of CATEGORIES)
-		items.push({
-			href: `/giai-phap/${category.slug}`,
-			titleVi: category.name.vi,
-			titleEn: category.name.en,
-			kind: "category",
-			haystack: `${category.name.vi} ${category.name.en} ${category.tagline.vi} ${category.tagline.en}`,
-		});
-	for (const example of EXAMPLES)
-		items.push({
-			href: `/vi-du/${example.slug}`,
-			titleVi: example.name.vi,
-			titleEn: example.name.en,
-			kind: "example",
-			haystack: `${example.name.vi} ${example.name.en} ${example.summary.vi} ${example.summary.en}`,
-		});
-	for (const article of ARTICLES)
-		items.push({
-			href: `/bai-viet/${article.slug}`,
-			titleVi: article.title.vi,
-			titleEn: article.title.en,
-			kind: "article",
-			haystack: `${article.title.vi} ${article.title.en} ${article.excerpt.vi} ${article.excerpt.en}`,
-		});
-	for (const guide of GUIDES)
-		items.push({
-			href: `/huong-dan/${guide.slug}`,
-			titleVi: guide.title.vi,
-			titleEn: guide.title.en,
-			kind: "guide",
-			haystack: `${guide.title.vi} ${guide.title.en} ${guide.excerpt.vi} ${guide.excerpt.en}`,
-		});
-	for (const project of PROJECTS)
-		items.push({
-			href: `/du-an/${project.slug}`,
-			titleVi: project.name.vi,
-			titleEn: project.name.en,
-			kind: "project",
-			haystack: `${project.name.vi} ${project.name.en} ${project.summary.vi} ${project.summary.en} ${project.type.vi} ${project.type.en}`,
-		});
-	for (const article of MODULE_ARTICLES)
-		items.push({
-			href: `/bai-viet/module/${article.slug}`,
-			titleVi: article.title.vi,
-			titleEn: article.title.en,
-			kind: "article",
-			haystack: `${article.title.vi} ${article.title.en} ${article.description.vi}`,
-		});
-	items.push(
-		{
-			href: "/uoc-tinh-chi-phi",
-			titleVi: landingText.vi["mer.landing.estimatorSeoTitle"],
-			titleEn: landingText.en["mer.landing.estimatorSeoTitle"],
-			kind: "guide",
-			haystack: "uoc tinh chi phi bao gia ngan sach estimate cost price budget",
-		},
-		{
-			href: "/bang-gia",
-			titleVi: landingText.vi["mer.landing.pricingPaletteTitle"],
-			titleEn: landingText.en["mer.landing.pricingPaletteTitle"],
-			kind: "guide",
-			haystack: "bang gia bao gia goi starter business platform erp chi phi pricing packages cost",
-		},
-		{
-			href: "/thu-vien-hinh-anh",
-			titleVi: landingText.vi["mer.landing.galleryPaletteTitle"],
-			titleEn: landingText.en["mer.landing.galleryPaletteTitle"],
-			kind: "guide",
-			haystack: "thu vien hinh anh gallery minh hoa crm erp dashboard image library",
-		},
-		{
-			href: "/dat-lich-tu-van",
-			titleVi: landingText.vi["mer.landing.bookingSeoTitle"],
-			titleEn: landingText.en["mer.landing.bookingSeoTitle"],
-			kind: "guide",
-			haystack: "dat lich tu van hen gap sai gon booking consultation",
-		},
-	);
-	items.push({
-		href: "/portfolio",
-		titleVi: "Leader team dev MER",
-		titleEn: "MER dev team leader",
-		kind: "project",
-		haystack: "portfolio leader team dev mer tech lead",
-	});
-	for (const policy of POLICIES)
-		items.push({
-			href: `/chinh-sach/${policy.slug}`,
-			titleVi: policy.name.vi,
-			titleEn: policy.name.en,
-			kind: "policy",
-			haystack: `${policy.name.vi} ${policy.name.en} ${policy.summary.vi} ${policy.summary.en}`,
-		});
-	return items;
-}
-
 const KIND_KEY: Record<TaggedKind, string> = {
 	product: "mer.landing.typeModule",
 	category: "mer.landing.typeCategory",
@@ -1083,7 +704,21 @@ export function CommandPalette() {
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
-	const index = useMemo(buildIndex, []);
+	// PERF-2312: the search corpus is a lazy chunk, loaded on first
+	// open (PaletteButton hover/focus prefetches it). Until it
+	// arrives the palette shows an empty list for a beat instead of
+	// blocking every page's first load with the full content set.
+	const [index, setIndex] = useState<PaletteItem[]>([]);
+	useEffect(() => {
+		if (!open || index.length > 0) return;
+		let cancelled = false;
+		void import("./palette-index").then((mod) => {
+			if (!cancelled) setIndex(mod.buildIndex());
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [open, index.length]);
 	const results = useMemo(() => {
 		if (!query.trim()) {
 			const hot = ["/bang-gia", "/uoc-tinh-chi-phi", "/dat-lich-tu-van", "/portfolio", "/du-an/wifiprovn"];
@@ -1257,6 +892,12 @@ export function PaletteButton() {
 			className={site.paletteBtn}
 			aria-label={t("mer.landing.searchSite")}
 			title={t("mer.landing.searchSite")}
+			onPointerEnter={() => {
+				void import("./palette-index");
+			}}
+			onFocus={() => {
+				void import("./palette-index");
+			}}
 			onClick={() =>
 				window.dispatchEvent(new Event("mer-open-palette"))
 			}

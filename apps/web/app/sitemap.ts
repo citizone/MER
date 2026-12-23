@@ -36,7 +36,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	// P0-3MANG: dynamic slugs from the live backends (catalog tech
 	// products, CMS food items/articles, approved classifieds). The
 	// fetch is total — API empty/down still returns the full static
-	// sitemap below, never an error.
+	// sitemap below, never an error. Article slugs come from the
+	// same published CMS source the /bai-viet listing, category
+	// pages and related strips server-render from
+	// (fetchMerPlatformContent + publishedArticles), so a URL only
+	// enters this sitemap once those pages link to it — the old
+	// client-only listing left API articles orphaned here.
 	const dynamic = await fetchSitemapSlugs();
 	// A dynamic slug that collides with a static sibling route
 	// advertises THAT page instead of the product/dish/article:
@@ -48,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		tech: new Set(["gio-hang", "thanh-toan", "tra-cuu-don", "yeu-thich", "so-sanh"]),
 		food: new Set(["tra-cuu-don"]),
 		classified: new Set(),
-		articles: new Set(["module", "danh-muc"]),
+		articles: new Set(["module", "danh-muc", "trang"]),
 	};
 	const dynamicEntries = [
 		...dynamic.tech

@@ -7,7 +7,10 @@
  * the same key at https://mercms.shop/<key>.txt, which lives in
  * apps/web/public/<key>.txt — keep the two in sync when rotating.
  *
- * Usage (run on the VPS after a deploy that changed public pages):
+ * Automation: manage.sh deploy/update runs this with --soft after
+ * a successful deploy, and the api auto-submits the changed URL on
+ * every admin publish/update/delete (apps/api/src/indexnow.ts).
+ * Manual use stays available for backfills:
  *   node scripts/indexnow-submit.mjs                # every sitemap URL
  *   node scripts/indexnow-submit.mjs /bang-gia /san-pham/pos-sales
  *   node scripts/indexnow-submit.mjs --dry-run      # print, do not POST
@@ -26,7 +29,11 @@
  * MER_INDEXNOW_RETRY_DELAY_MS tune the retry loop;
  * MER_INDEXNOW_ENDPOINT overrides the API URL (tests).
  */
-const HOST = "mercms.shop";
+const HOST = (process.env.MER_INDEXNOW_HOST || "mercms.shop")
+	.trim()
+	.toLowerCase()
+	.replace(/^https?:\/\//, "")
+	.split(/[/?#:]/)[0];
 const KEY = process.env.MER_INDEXNOW_KEY || "5451f28b0abe3ed33e065fa25e4adcbc";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -106,9 +113,24 @@ async function main() {
 	const urlList = paths.length
 		? paths.map((path) => (path.startsWith("http") ? path : `https://${HOST}${path}`))
 		: await sitemapUrls();
-	const unique = [...new Set(urlList)].filter(
-		(url) => url.startsWith(`https://${HOST}/`) || url === `https://${HOST}`,
-	);
+	// Only valid public https URLs on this host: no query/hash
+	// variants (canonical is the clean page), no credentials, no
+	// foreign hosts — same gate as the api auto-submit hook.
+	const unique = [...new Set(urlList)].filter((url) => {
+		try {
+			const parsed = new URL(url);
+			return (
+				parsed.protocol === "https:" &&
+				parsed.hostname === HOST &&
+				!parsed.username &&
+				!parsed.password &&
+				!parsed.search &&
+				!parsed.hash
+			);
+		} catch {
+			return false;
+		}
+	});
 	console.log(`IndexNow: ${unique.length} URL(s) for ${HOST}`);
 	if (dryRun) {
 		for (const url of unique) console.log(`  ${url}`);
