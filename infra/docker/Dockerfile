@@ -73,27 +73,44 @@ RUN --mount=type=cache,target=/root/.cache/mer-tsc \
       --tsBuildInfoFile /root/.cache/mer-tsc/tsconfig.build.tsbuildinfo
 # Cache mount keeps the @mer/web Next build cache across rebuilds, so a
 # source-only change recompiles only what changed instead of cold-building.
+# ISR/prerender regeneration at runtime rewrites files under
+# .next/server/app (index.html/.meta/.rsc per route) plus .next/cache,
+# so the whole .next tree must belong to the runtime `node` user —
+# chowning only .next/cache left server/app root-owned and every ISR
+# revalidation died with EACCES (2026-12-23 VPS log, once a minute).
+# The chown runs in the SAME layer as the build: a later chown layer
+# would copy-up the entire .next tree and bloat every image. The cache
+# mount is pruned out (its contents never enter the image; the runtime
+# stage re-creates that one directory node-owned). No volume is mounted
+# over .next, so upgrading from an old root-owned image cannot carry a
+# stale root-owned cache forward — the new image is self-contained and
+# the container still never runs as root.
 RUN --mount=type=cache,target=/srv/apps/web/.next/cache \
     NODE_OPTIONS=--max-old-space-size=3072 \
-    pnpm --filter @mer/web build
+    pnpm --filter @mer/web build \
+ && find apps/web/.next -path apps/web/.next/cache -prune \
+      -o -exec chown node:node {} +
 
 # Backend runtime: deps + sources, no compile step, no whole-tree copy.
 FROM deps AS runtime-api
 ENV NODE_ENV=production
 # Never run as root (ARCH-11).
 USER node
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+HEALTHCHECK --interval=15s --timeout=10s --start-period=60s --retries=12 \
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3001/api/v1/health', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["pnpm", "dev:api"]
 
 # Storefront runtime: the build stage itself (sources + node_modules +
 # .next), again with no whole-tree copy layer.
 FROM build AS runtime-web
 ENV NODE_ENV=production
-# next start writes its runtime cache here; the rest stays root-owned
-# and read-only for the node user.
-RUN mkdir -p apps/web/.next/cache && chown node:node apps/web/.next/cache
+# .next (incl. server/app prerender output) is already node-owned from
+# the build layer above; only the cache-mount directory needs creating
+# here because the mount masked it during the build. Everything outside
+# .next stays root-owned and read-only for the node user.
+RUN mkdir -p apps/web/.next/cache apps/web/.next/server/app \
+ && chown node:node apps/web/.next/cache apps/web/.next/server/app
 USER node
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+HEALTHCHECK --interval=15s --timeout=10s --start-period=60s --retries=12 \
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["pnpm", "--filter", "@mer/web", "start"]

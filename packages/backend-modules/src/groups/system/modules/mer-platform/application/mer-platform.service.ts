@@ -53,6 +53,7 @@ import {
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
 import type { MerPlatformStore } from "./mer-platform-store";
+import { PublicContentCache } from "./public-content-cache";
 import {
 	sanitizeHistoryParams,
 	toHistoryView,
@@ -246,6 +247,16 @@ export interface MerPlatformServiceDeps {
 		windowMs?: number;
 		maxPerIpPhone?: number;
 		maxPerIp?: number;
+	};
+	/**
+	 * Public content cache windows (see public-content-cache.ts):
+	 * fresh TTL + stale-while-revalidate. Admin writes invalidate
+	 * immediately, so these only bound staleness for writes that
+	 * bypass this service. Defaults: 30s fresh + 120s stale.
+	 */
+	publicContentCache?: {
+		ttlMs?: number;
+		staleMs?: number;
 	};
 }
 
@@ -454,6 +465,19 @@ const SUBMISSION_FIELDS = [
 ];
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+/**
+ * Deep-freeze a computed public payload before it enters the cache:
+ * the same object is handed to every concurrent caller, so a stray
+ * mutation must never poison later responses. Serialization and
+ * read-only derivation (items/seo) are unaffected.
+ */
+function deepFreeze<T>(value: T, seen = new Set<object>()): T {
+	if (!value || typeof value !== "object" || seen.has(value)) return value;
+	seen.add(value);
+	for (const entry of Object.values(value)) deepFreeze(entry, seen);
+	return Object.freeze(value);
+}
+
 /** Stable JSON (sorted keys) so replay fingerprints ignore key order. */
 function stableStringify(value: unknown): string {
 	if (Array.isArray(value))
@@ -597,11 +621,31 @@ export class MerPlatformService {
 	private techCommerceFacade?: MerTechCommerceFacade;
 	/** DASHFIX-2212: coalesce concurrent tech-product migrations per tenant. */
 	private readonly migrationInFlight = new Map<string, Promise<unknown>>();
+	/**
+	 * Public content cache (TTL + stale-while-revalidate + in-flight
+	 * dedupe): an ISR revalidation burst of ~13 concurrent /content
+	 * requests used to queue 13 synchronous computes on the event
+	 * loop (2.1–3.2s each in the nginx log); now the burst shares
+	 * one compute and repeats are memory hits. Every admin write
+	 * that can change the public payload invalidates it below.
+	 */
+	private readonly publicContentCache: PublicContentCache<MerPlatformPublicContent>;
 
 	constructor(
 		private readonly store: MerPlatformStore,
 		private readonly deps: MerPlatformServiceDeps = {},
-	) {}
+	) {
+		this.publicContentCache = new PublicContentCache({
+			ttlMs: deps.publicContentCache?.ttlMs,
+			staleMs: deps.publicContentCache?.staleMs,
+			now: deps.now,
+		});
+	}
+
+	/** Admin edited content/settings: next public read recomputes. */
+	private invalidatePublicContent(): void {
+		this.publicContentCache.invalidate();
+	}
 
 	/**
 	 * TECH-P0-2112: public MER Tech commerce (server cart, checkout,
@@ -816,6 +860,7 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.saveSettings(next);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "settings.updated", "settings", tenant, {
 			siteKey: merged.siteKey,
 		});
@@ -849,6 +894,7 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.saveSettings(next);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "settings.published", "settings", tenant, {
 			version: next.publishedVersion,
 			siteKey: next.draft.siteKey,
@@ -872,6 +918,7 @@ export class MerPlatformService {
 			updatedAt: Date.now(),
 		};
 		this.store.saveSettings(next);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "settings.unpublished", "settings", tenant, {
 			siteKey: next.draft.siteKey,
 		});
@@ -905,6 +952,7 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.insertItem(item);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "item.created", "item", item.id, {
 			kind: item.kind,
 			slug: item.slug,
@@ -983,6 +1031,7 @@ export class MerPlatformService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateItem(next);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "item.updated", "item", next.id, {
 			kind: next.kind,
 			slug: next.slug,
@@ -1010,6 +1059,7 @@ export class MerPlatformService {
 		const tenant = this.tenant(tenantId);
 		const existing = this.getItem(tenant, itemId);
 		this.store.deleteItem(tenant, existing.id);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "item.deleted", "item", existing.id, {
 			kind: existing.kind,
 			slug: existing.slug,
@@ -1059,6 +1109,7 @@ export class MerPlatformService {
 			updatedAt: now,
 		};
 		this.store.updateItem(next);
+		this.invalidatePublicContent();
 		this.record(tenant, options, "item.transitioned", "item", next.id, {
 			kind: next.kind,
 			slug: next.slug,
@@ -1378,6 +1429,7 @@ export class MerPlatformService {
 				updatedAt: now,
 			});
 		}
+		this.invalidatePublicContent();
 		this.record(
 			to,
 			options,
@@ -2363,31 +2415,114 @@ export class MerPlatformService {
 		return item.data.seed === true || item.data.demo === true;
 	}
 
+	/**
+	 * Cache key for one public content variant, or null when the
+	 * request must bypass the cache and fail in compute exactly as
+	 * before (malformed site key / unknown locale — errors are
+	 * never cached and their precedence stays unchanged). Only
+	 * siteKey × {all, vi, en} variants can ever be stored.
+	 */
+	private publicContentCacheKey(
+		siteKey: string,
+		locale?: string,
+	): string | null {
+		const key = typeof siteKey === "string" ? siteKey.trim().toLowerCase() : "";
+		if (!MER_PLATFORM_SITE_KEY_PATTERN.test(key)) return null;
+		if (locale !== undefined && locale !== "" && locale !== "vi" && locale !== "en") {
+			return null;
+		}
+		return `${key}|${locale ?? ""}`;
+	}
+
+	/**
+	 * Published content for a site key. Served from the in-memory
+	 * cache (fresh hit = no compute; stale hit = stale value + one
+	 * background refresh; admin writes invalidate immediately).
+	 * The returned payload is deep-frozen and shared between
+	 * callers — treat it as read-only.
+	 */
 	publicContent(siteKey: string, locale?: string): MerPlatformPublicContent {
-		const tenant = this.resolvePublishedTenant(siteKey);
-		const settings = this.store.getSettings(tenant)!;
-		const published = settings.published!;
+		const cacheKey = this.publicContentCacheKey(siteKey, locale);
+		if (!cacheKey) return this.computePublicContent(siteKey, locale);
+		return this.publicContentCache.getSync(cacheKey, () =>
+			this.computePublicContent(siteKey, locale),
+		);
+	}
+
+	/**
+	 * HTTP-surface variant: concurrent cache misses (the web ISR
+	 * revalidation burst) coalesce onto ONE compute instead of
+	 * queueing one synchronous compute per request.
+	 */
+	async publicContentAsync(
+		siteKey: string,
+		locale?: string,
+	): Promise<MerPlatformPublicContent> {
+		const cacheKey = this.publicContentCacheKey(siteKey, locale);
+		if (!cacheKey) return this.computePublicContent(siteKey, locale);
+		return this.publicContentCache.getAsync(cacheKey, () =>
+			this.computePublicContent(siteKey, locale),
+		);
+	}
+
+	private computePublicContent(
+		siteKey: string,
+		locale?: string,
+	): MerPlatformPublicContent {
+		const key = typeof siteKey === "string" ? siteKey.trim().toLowerCase() : "";
+		if (!MER_PLATFORM_SITE_KEY_PATTERN.test(key)) {
+			throw new ApiError("MER_PLATFORM_SITE_NOT_FOUND", "Published site not found", 404, { siteKey: key });
+		}
+		// One pass, cloning only the published document — the old
+		// path cloned the full settings (draft + published) twice
+		// (resolve + read) and every item incl. drafts/archived.
+		const site = this.store.findPublishedSite?.(key);
+		let tenant: string;
+		let published: MerPlatformSettingsDocument;
+		let publishedVersion: number;
+		let publishedAt: number | undefined;
+		if (site) {
+			tenant = site.tenantId;
+			published = site.published;
+			publishedVersion = site.publishedVersion;
+			publishedAt = site.publishedAt;
+		} else if (this.store.findPublishedSite) {
+			throw new ApiError("MER_PLATFORM_SITE_NOT_FOUND", "Published site not found", 404, { siteKey: key });
+		} else {
+			tenant = this.resolvePublishedTenant(siteKey);
+			const settings = this.store.getSettings(tenant)!;
+			published = settings.published!;
+			publishedVersion = settings.publishedVersion;
+			publishedAt = settings.publishedAt;
+		}
 		const wantedLocale = this.publicLocale(locale);
+		const rows = this.store.listPublishedItems
+			? this.store.listPublishedItems(tenant, wantedLocale)
+			: this.store
+					.listItems(tenant)
+					.filter(
+						(item) =>
+							item.status === "published" &&
+							(!wantedLocale || item.locale === wantedLocale),
+					);
 		const items = {} as Record<MerPlatformItemKind, MerPlatformItem[]>;
 		for (const kind of MER_PLATFORM_ITEM_KINDS) items[kind] = [];
-		for (const item of this.store.listItems(tenant)) {
-			if (item.status !== "published") continue;
+		for (const item of rows) {
 			if (this.isSeedCommerceItem(item)) continue;
-			if (wantedLocale && item.locale !== wantedLocale) continue;
 			items[item.kind].push(this.publicItem(item));
 		}
 		for (const kind of MER_PLATFORM_ITEM_KINDS) {
 			items[kind].sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug));
 		}
-		return {
+		return deepFreeze({
 			siteKey: published.siteKey,
 			domain: published.domain,
 			siteName: published.siteName,
-			version: settings.publishedVersion,
-			publishedAt: settings.publishedAt,
+			version: publishedVersion,
+			publishedAt,
 			settings: published,
 			items,
-		};
+		});
 	}
 
 	publicItems(siteKey: string, kind: string, locale?: string): MerPlatformItem[] {
@@ -2395,6 +2530,18 @@ export class MerPlatformService {
 			throw new ApiError("MER_PLATFORM_KIND_NOT_FOUND", `Unknown content kind: ${kind}`, 404, { kind });
 		}
 		return this.publicContent(siteKey, locale).items[kind as MerPlatformItemKind];
+	}
+
+	async publicItemsAsync(
+		siteKey: string,
+		kind: string,
+		locale?: string,
+	): Promise<MerPlatformItem[]> {
+		if (!MER_PLATFORM_ITEM_KINDS.includes(kind as MerPlatformItemKind)) {
+			throw new ApiError("MER_PLATFORM_KIND_NOT_FOUND", `Unknown content kind: ${kind}`, 404, { kind });
+		}
+		const content = await this.publicContentAsync(siteKey, locale);
+		return content.items[kind as MerPlatformItemKind];
 	}
 
 	/** Public composer options: industry packs, scales, modules, packages. */
@@ -2437,7 +2584,23 @@ export class MerPlatformService {
 	}
 
 	publicSeo(siteKey: string, path?: string, locale?: string): Record<string, unknown> {
-		const content = this.publicContent(siteKey, locale);
+		return this.seoFromContent(this.publicContent(siteKey, locale), path, locale);
+	}
+
+	async publicSeoAsync(
+		siteKey: string,
+		path?: string,
+		locale?: string,
+	): Promise<Record<string, unknown>> {
+		const content = await this.publicContentAsync(siteKey, locale);
+		return this.seoFromContent(content, path, locale);
+	}
+
+	private seoFromContent(
+		content: MerPlatformPublicContent,
+		path?: string,
+		locale?: string,
+	): Record<string, unknown> {
 		const wanted = (path ?? "/").trim() || "/";
 		const seoItem = content.items.seo.find(
 			(item) => String(item.data.path ?? "") === wanted,
@@ -4090,6 +4253,7 @@ export class MerPlatformService {
 			};
 		}
 		this.store.saveSettings(created);
+		this.invalidatePublicContent();
 		return created;
 	}
 

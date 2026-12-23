@@ -44,18 +44,27 @@ ENV NEXT_PUBLIC_MER_API_URL=${NEXT_PUBLIC_MER_API_URL} \
 COPY . .
 # Cache mount keeps the Next build cache across rebuilds (source-only
 # changes then recompile incrementally instead of cold-building).
-RUN --mount=type=cache,target=/app/.next/cache npm run build
+# Same ISR/prerender ownership rule as the storefront image
+# (infra/docker/Dockerfile): next start rewrites .next/server/app
+# prerender files at runtime, so .next must belong to the runtime
+# `node` user, chowned in the build layer itself to avoid a copy-up
+# layer duplicating the tree. No volume over .next: an upgrade never
+# inherits a root-owned cache from the old image.
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build \
+ && find .next -path .next/cache -prune -o -exec chown node:node {} +
 
 FROM build AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     HEALTHCHECK_URL=http://127.0.0.1:3000/login
-# next start writes its runtime cache here; the rest stays root-owned
-# and read-only for the node user.
-RUN mkdir -p .next/cache && chown node:node .next/cache
+# .next is already node-owned from the build layer; only the
+# cache-mount directory needs creating here (the mount masked it).
+RUN mkdir -p .next/cache .next/server/app \
+ && chown node:node .next/cache .next/server/app
 # Never run as root.
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+HEALTHCHECK --interval=15s --timeout=10s --start-period=90s --retries=12 \
+  CMD node -e "fetch(process.env.HEALTHCHECK_URL || 'http://127.0.0.1:3000/login', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
 CMD ["npm", "run", "start"]

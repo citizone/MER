@@ -165,12 +165,16 @@ services:
       # The app serves at the root of its host (no basePath), so the
       # login page is /login.
       HEALTHCHECK_URL: "http://127.0.0.1:3000/login"
+    # Same cold-start window rationale as web in compose.yaml: the
+    # Velzon /login first render under the 0.5 CPU cap can exceed a
+    # 5s probe, and nginx depends_on frontend service_healthy — one
+    # unhealthy verdict fails the whole stack up. ~4.5-minute window.
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 10s
-      timeout: 5s
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login', { signal: AbortSignal.timeout(8000) }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 10s
       retries: 12
-      start_period: 60s
+      start_period: 90s
     logging: *default-logging
     networks: [mer-net]
     deploy:

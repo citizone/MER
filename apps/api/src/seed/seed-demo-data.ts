@@ -88,7 +88,12 @@ import {
  * (provisioning request key, company/warehouse/department/position/
  * employee code, product/variant SKU, customer phone, seed movement
  * reference, POS clientOrderId, omnichannel externalOrderId), so
- * re-running creates nothing twice.
+ * re-running creates nothing twice. A POS seed key already taken
+ * by a different payload (org seeded with another profile — small
+ * and large generate different baskets per seed-rich-* key — or a
+ * real order) is skipped untouched rather than failing checkout
+ * with IDEMPOTENCY_CONFLICT; matching orders replay on their
+ * original shift and are re-dated to the trailing 90 days.
  *
  * Safety, mirroring database/reset.ts:
  *   DATABASE_URL                     target database (required)
@@ -300,6 +305,66 @@ export function deterministicSeedOrgId(slug: string): string {
 		`${variant}${hash.slice(17, 20)}`,
 		hash.slice(20, 32),
 	].join("-");
+}
+
+/**
+ * Would PosCheckoutService accept this payload as a replay of the
+ * existing order carrying the same clientOrderId? Mirrors the
+ * checkout dedupe comparison (basket, unit prices, warehouse,
+ * customer) with one deliberate omission: shiftId. The seed shift
+ * is recreated whenever the previous one was closed, and a shift
+ * change alone must not turn a seed re-run into an
+ * IDEMPOTENCY_CONFLICT — replaying with the existing order's own
+ * shiftId returns it as duplicated before any shift validation.
+ *
+ * A genuine payload mismatch happens when the org was seeded with
+ * a different profile (small vs large generate different baskets
+ * for the same seed-rich-* key) or the key was taken by a real
+ * order. The seed then skips that order untouched instead of
+ * failing the whole run or rewriting someone else's order.
+ */
+function seedPosOrderMatchesPayload(
+	existing: NonNullable<
+		ReturnType<PosSalesService["findOrderByClientOrderId"]>
+	>,
+	payload: {
+		warehouseId: string;
+		customerId?: string;
+		lines: { sku: string; quantity: number; unitPrice: number }[];
+	},
+): boolean {
+	if (payload.warehouseId !== existing.warehouseId) return false;
+	if (
+		payload.customerId !== undefined &&
+		payload.customerId !== existing.customerId
+	) {
+		return false;
+	}
+	const aggregate = (lines: { sku: string; quantity: number }[]) => {
+		const map = new Map<string, number>();
+		for (const line of lines) {
+			map.set(line.sku, (map.get(line.sku) ?? 0) + line.quantity);
+		}
+		return map;
+	};
+	const wanted = aggregate(payload.lines);
+	const stored = aggregate(existing.lines);
+	if (wanted.size !== stored.size) return false;
+	for (const [sku, quantity] of wanted) {
+		if (stored.get(sku) !== quantity) return false;
+	}
+	// Same price rule as checkout: combo lines store the catalog
+	// price, so a sent price only mismatches when it differs from
+	// every stored non-combo line for that SKU.
+	return !payload.lines.some(
+		(line) =>
+			!existing.lines.some(
+				(entry) =>
+					entry.sku === line.sku &&
+					(entry.unitPrice === line.unitPrice ||
+						entry.comboComponents !== undefined),
+			),
+	);
 }
 
 /** Phase progress logger: `[seed] phase …` start/done + elapsed. */
@@ -977,7 +1042,7 @@ async function seedIntoOrg(
 	);
 	// POS orders go through the real checkout orchestration.
 	let seedShiftId: string | undefined;
-	for (const order of data.orders.filter((o) => o.channel === "pos")) {
+	const ensureLegacyShift = (): string => {
 		if (!seedShiftId) {
 			const open = services.pos.listShifts(
 				orgId,
@@ -991,11 +1056,40 @@ async function seedIntoOrg(
 					openingCash: 0,
 				}).id;
 		}
+		return seedShiftId;
+	};
+	for (const order of data.orders.filter((o) => o.channel === "pos")) {
 		const warehouseId =
 			(order.storeId
 				? warehouseIdBySeedId.get(order.storeId)
 				: undefined) ?? firstWarehouseId;
 		if (!warehouseId) {
+			tally(summary, "skipped", "posOrders");
+			continue;
+		}
+		// Re-run reconcile: an existing order under this seed key
+		// with a different payload (other profile generation, real
+		// order) is left untouched instead of failing checkout with
+		// IDEMPOTENCY_CONFLICT; a matching one replays on its own
+		// shift even if that shift has since closed.
+		const existingPosOrder = services.pos.findOrderByClientOrderId(
+			orgId,
+			`seed:${order.id}`,
+		);
+		if (
+			existingPosOrder &&
+			!seedPosOrderMatchesPayload(existingPosOrder, {
+				warehouseId,
+				customerId: order.customerId
+					? customerIdBySeedId.get(order.customerId)
+					: undefined,
+				lines: order.items.map((item) => ({
+					sku: item.sku,
+					quantity: item.qty,
+					unitPrice: item.unitPrice,
+				})),
+			})
+		) {
 			tally(summary, "skipped", "posOrders");
 			continue;
 		}
@@ -1007,7 +1101,7 @@ async function seedIntoOrg(
 			`seed:${order.id}`,
 			() =>
 				services.checkout.checkout(orgId, {
-					shiftId: seedShiftId as string,
+					shiftId: existingPosOrder?.shiftId ?? ensureLegacyShift(),
 					warehouseId,
 					customerId: order.customerId
 						? customerIdBySeedId.get(order.customerId)
@@ -2472,6 +2566,17 @@ async function seedRichDataset(
 				)
 			: [],
 	);
+	// Existing POS orders by seed clientOrderId, preloaded once:
+	// re-runs reconcile against them (see seedPosOrderMatchesPayload)
+	// instead of dying on IDEMPOTENCY_CONFLICT when the org was
+	// seeded with another profile or the seed shift was recreated.
+	const existingPosOrderByClientId = new Map(
+		paginateAll((page) =>
+			services.pos.listOrders(orgId, {}, { page, pageSize: 200 }),
+		)
+			.filter((order) => order.clientOrderId !== undefined)
+			.map((order) => [order.clientOrderId as string, order] as const),
+	);
 	const existingB2bClientOrderIds = new Set<string>(
 		services.b2b
 			? paginateAll((page) =>
@@ -2574,57 +2679,81 @@ let ordersSinceCheckpoint = 0;
 		const customerId = customerIdByKey.get(order.customerKey);
 		const warehouseId = warehouseIdByCode.get(order.warehouseCode);
 		if (!customerId || !warehouseId) continue;
+		let posPayloadConflict = false;
 		if (order.channel === "pos") {
-			const result = await withSeedStockTopUp(
-				services,
-				summary,
-				orgId,
-				warehouseId,
-				order.key,
-				() =>
-					services.checkout.checkout(orgId, {
-						shiftId: ensureShift(),
-						warehouseId,
-						customerId,
-						lines: order.lines.map((line) => ({
-							sku: line.sku,
-							quantity: line.quantity,
-							unitPrice: line.unitPrice,
-							discountAmount: line.discountAmount,
-						})),
-						paymentMethod:
-							order.paymentMethod === "cod" ||
-							order.paymentMethod === "credit"
-								? "cash"
-								: order.paymentMethod,
-						vatRate: 0,
-						clientOrderId: order.key,
-						actorId: SEED_ACTOR,
-					}),
-			);
-			stampSeedOrderEconomics(result.order as unknown as Record<string, unknown>, order);
-			tally(summary, result.duplicated ? "skipped" : "created", "richPosOrders");
-			if (order.returnLines.length > 0) {
-				const alreadyReturned = services.pos.returnedQuantities(
-					orgId,
-					result.order.id,
+			const existingPosOrder = existingPosOrderByClientId.get(order.key);
+			if (
+				existingPosOrder &&
+				!seedPosOrderMatchesPayload(existingPosOrder, {
+					warehouseId,
+					customerId,
+					lines: order.lines,
+				})
+			) {
+				// Same seed key, different payload (org seeded with
+				// another profile, or a real order took the key):
+				// leave the existing order untouched and keep
+				// seeding — never fail the run, never duplicate.
+				posPayloadConflict = true;
+				tally(summary, "skipped", "richPosOrders");
+				tallyState(
+					summary,
+					"richPosOrderConflicts",
+					"skipped-different-payload",
 				);
-				const pendingReturn = order.returnLines
-					.map((line) => ({
-						sku: line.sku,
-						quantity: line.quantity - (alreadyReturned.get(line.sku) ?? 0),
-					}))
-					.filter((line) => line.quantity > 0);
-				if (pendingReturn.length > 0) {
-					await services.checkout.processReturn(orgId, {
-						orderId: result.order.id,
-						lines: pendingReturn,
-						reason: "Khách đổi/trả hàng theo chính sách MER (seed)",
-						actorId: SEED_ACTOR,
-					});
-					tally(summary, "created", "richPosReturns");
-				} else {
-					tally(summary, "skipped", "richPosReturns");
+			} else {
+				const result = await withSeedStockTopUp(
+					services,
+					summary,
+					orgId,
+					warehouseId,
+					order.key,
+					() =>
+						services.checkout.checkout(orgId, {
+							shiftId: existingPosOrder?.shiftId ?? ensureShift(),
+							warehouseId,
+							customerId,
+							lines: order.lines.map((line) => ({
+								sku: line.sku,
+								quantity: line.quantity,
+								unitPrice: line.unitPrice,
+								discountAmount: line.discountAmount,
+							})),
+							paymentMethod:
+								order.paymentMethod === "cod" ||
+								order.paymentMethod === "credit"
+									? "cash"
+									: order.paymentMethod,
+							vatRate: 0,
+							clientOrderId: order.key,
+							actorId: SEED_ACTOR,
+						}),
+				);
+				stampSeedOrderEconomics(result.order as unknown as Record<string, unknown>, order);
+				existingPosOrderByClientId.set(order.key, result.order);
+				tally(summary, result.duplicated ? "skipped" : "created", "richPosOrders");
+				if (order.returnLines.length > 0) {
+					const alreadyReturned = services.pos.returnedQuantities(
+						orgId,
+						result.order.id,
+					);
+					const pendingReturn = order.returnLines
+						.map((line) => ({
+							sku: line.sku,
+							quantity: line.quantity - (alreadyReturned.get(line.sku) ?? 0),
+						}))
+						.filter((line) => line.quantity > 0);
+					if (pendingReturn.length > 0) {
+						await services.checkout.processReturn(orgId, {
+							orderId: result.order.id,
+							lines: pendingReturn,
+							reason: "Khách đổi/trả hàng theo chính sách MER (seed)",
+							actorId: SEED_ACTOR,
+						});
+						tally(summary, "created", "richPosReturns");
+					} else {
+						tally(summary, "skipped", "richPosReturns");
+					}
 				}
 			}
 		} else if (order.channel === "web" || order.channel === "marketplace") {
@@ -2818,7 +2947,11 @@ let ordersSinceCheckpoint = 0;
 			}
 		}
 		// Voucher redemption / campaign usage (idempotent by order ref).
-		if (services.marketing && orderRecognizesRevenue(order)) {
+		if (
+			!posPayloadConflict &&
+			services.marketing &&
+			orderRecognizesRevenue(order)
+		) {
 			if (order.voucherCode && order.discountTotal > 0) {
 				if (!redeemedOrderRefs.has(order.key)) {
 					redeemedOrderRefs.add(order.key);
