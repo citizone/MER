@@ -201,6 +201,19 @@ export interface ProductRatingSummary {
   average: number | null;
 }
 
+export type ProductPublicVisibilityReason =
+  | "closed"
+  | "not-published"
+  | "seed-demo"
+  | "non-tech-category"
+  | "no-sellable-variant";
+
+export interface ProductPublicVisibility {
+  eligible: boolean;
+  reasons: ProductPublicVisibilityReason[];
+  publicPath?: string;
+}
+
 export interface ProductRecord {
   id: string;
   tenantId: string;
@@ -234,6 +247,7 @@ export interface ProductRecord {
   categorySlug?: string;
   brandSlug?: string;
   publishStatus?: string;
+  publicVisibility?: ProductPublicVisibility;
 }
 
 export interface ProductVariant {
@@ -727,9 +741,15 @@ export async function bootstrapCatalog(orgId: string): Promise<{
 
 export async function listTaxonomyItems(
   orgId: string,
-  kind: ProductTaxonomyKind
+  kind: ProductTaxonomyKind,
+  options: { counts?: boolean } = {}
 ): Promise<ProductTaxonomyItem[]> {
-  const data: any = await merGet<any>(`${base(orgId)}/taxonomies/${encodeURIComponent(kind)}`);
+  // Counts are opt-in: they scan the whole catalog server-side and
+  // only the taxonomy manager displays them.
+  const data: any = await merGet<any>(
+    `${base(orgId)}/taxonomies/${encodeURIComponent(kind)}`,
+    options.counts ? { params: { counts: "1" } } : undefined
+  );
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
 

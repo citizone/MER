@@ -32,12 +32,14 @@ import {
 import {
   ErrorNotice,
   Pager,
+  PanelErrorNotice,
   SuccessNotice,
   errText,
   fmtTime,
   useOrgId,
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   acceptInvite,
   activateAccount,
@@ -128,6 +130,7 @@ const AccountsView = () => {
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roleSel, setRoleSel] = useState<RoleName>("staff");
@@ -167,18 +170,33 @@ const AccountsView = () => {
   const openDetail = async (account: AccountView) => {
     setSelected(account);
     setError(null);
-    try {
-      const [detail, sess, eff] = await Promise.all([
-        getAccount(orgId, account.id),
-        listSessions(orgId, account.id),
-        getEffectivePermissions(orgId, account.id),
-      ]);
-      setSelected(detail);
-      setSessions(sess);
-      setPermissions(eff.permissions ?? []);
-    } catch (e) {
-      setError(errText(e, t("mer.users.couldNotLoadAccountDetails")));
-    }
+    // Sessions/permissions are related panels: their failure must
+    // not hide the account detail behind a page-wide banner.
+    const result = await settlePanelLoads([
+      {
+        key: "detail",
+        load: () => getAccount(orgId, account.id),
+        apply: detail => setSelected(detail as AccountView),
+      },
+      {
+        key: "sessions",
+        load: () => listSessions(orgId, account.id),
+        apply: sess => setSessions(sess as AccountSession[]),
+      },
+      {
+        key: "permissions",
+        load: () => getEffectivePermissions(orgId, account.id),
+        apply: eff =>
+          setPermissions(
+            (eff as { permissions?: string[] }).permissions ?? []
+          ),
+      },
+    ]);
+    const texts = panelErrorTexts(result.errors, e =>
+      errText(e, t("mer.users.couldNotLoadAccountDetails"))
+    );
+    setPanelErrors(texts);
+    if (texts.detail) setError(texts.detail);
   };
 
   const act = async (label: string, run: () => Promise<unknown>) => {
@@ -201,6 +219,11 @@ const AccountsView = () => {
     <React.Fragment>
       <CrudToastContainer />
       <ErrorNotice error={error} />
+      {Object.entries(panelErrors)
+        .filter(([key]) => key !== "detail")
+        .map(([key, message]) => (
+          <PanelErrorNotice key={key} error={message} />
+        ))}
       <SuccessNotice message={success} />
       <Row>
         <Col xl={selected ? 7 : 12}>

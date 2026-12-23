@@ -375,9 +375,17 @@ export class ProductsController {
 	async listTaxonomy(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("kind") kind: string,
+		@Query("counts") counts?: string,
 	) {
+		// Counts scan every product of the tenant; only the taxonomy
+		// manager displays them. Editor/detail/picker lists stay
+		// lightweight so opening a product never fans out into
+		// full-catalog scans that can time out under load.
 		return {
-			data: await this.products.listTaxonomyItemsWithCounts(orgId, kind),
+			data:
+				counts === "1" || counts === "true"
+					? await this.products.listTaxonomyItemsWithCounts(orgId, kind)
+					: this.products.listTaxonomyItems(orgId, kind),
 		}
 	}
 

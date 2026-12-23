@@ -41,6 +41,7 @@ import {
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
 import type { PageResult } from "@/lib/mer/api";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   adjustPoints,
   assignSegment,
@@ -87,6 +88,7 @@ import {
 } from "@/lib/mer/crm";
 import {
   ErrorNotice,
+  PanelErrorNotice,
   Pager,
   SuccessNotice,
   errText,
@@ -152,25 +154,21 @@ function CustomerDetail({ customerId }: { customerId: string }) {
   const [adjReason, setAdjReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   const loadCore = useCallback(() => {
     setError(null);
-    Promise.all([
-      getCustomer(orgId, customerId),
-      getBenefits(orgId, customerId),
-      getClv(orgId, customerId),
-      getPointsBalance(orgId, customerId),
-    ])
-      .then(([c, b, v, p]) => {
-        setCustomer(c);
-        setBenefits(b);
-        setClv(v);
-        setPoints(p);
-      })
-      .catch(e =>
-        setError(errText(e, t("mer.crm.couldNotLoadCustomerDetails")))
-      );
-  }, [orgId, customerId]);
+    void settlePanelLoads([
+      { key: "customer", load: () => getCustomer(orgId, customerId), apply: setCustomer },
+      { key: "benefits", load: () => getBenefits(orgId, customerId), apply: setBenefits },
+      { key: "clv", load: () => getClv(orgId, customerId), apply: setClv },
+      { key: "points", load: () => getPointsBalance(orgId, customerId), apply: setPoints },
+    ]).then(({errors}) => {
+      const texts = panelErrorTexts(errors, e => errText(e, t("mer.crm.couldNotLoadCustomerDetails")));
+      if (texts.customer) setError(texts.customer);
+      const {customer: _c, ...rest} = texts; setPanelErrors(rest);
+    });
+  }, [orgId, customerId, t]);
 
   useEffect(loadCore, [loadCore]);
 
@@ -228,6 +226,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
     <React.Fragment>
       <SuccessNotice message={notice} />
       <ErrorNotice error={error} />
+      {Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} onRetry={loadCore} />)}
       <Row className="g-3 mb-3">
         <Col lg={4} className="d-flex">
           <Card className="h-100 w-100 mb-0">
@@ -1595,24 +1594,21 @@ function ChainsSection() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   const lookup = useCallback(() => {
     if (!chainId) return;
     setError(null);
-    Promise.all([
-      getChain(orgId, chainId),
-      getChainSettlement(orgId, chainId),
-      listChainTransfers(orgId, chainId, page, 10),
-    ])
-      .then(([c, s, t]) => {
-        setConfig(c);
-        setSettlement(s);
-        setTransfers(t);
-      })
-      .catch(e =>
-        setError(errText(e, t("mer.crm.chainNotFoundOrTheOrganisationIs")))
-      );
-  }, [orgId, chainId, page]);
+    void settlePanelLoads([
+      { key: "chain", load: () => getChain(orgId, chainId), apply: setConfig },
+      { key: "settlement", load: () => getChainSettlement(orgId, chainId), apply: setSettlement },
+      { key: "transfers", load: () => listChainTransfers(orgId, chainId, page, 10), apply: setTransfers },
+    ]).then(({errors}) => {
+      const texts = panelErrorTexts(errors, e => errText(e, t("mer.crm.chainNotFoundOrTheOrganisationIs")));
+      if (texts.chain) setError(texts.chain);
+      const {chain: _c, ...rest} = texts; setPanelErrors(rest);
+    });
+  }, [orgId, chainId, page, t]);
 
   useEffect(() => {
     if (config) lookup();

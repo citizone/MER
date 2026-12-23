@@ -20,6 +20,7 @@ import { EntityPage } from "@/components/mer/shared/EntityPage";
 import {
   ErrorNotice,
   Pager,
+  PanelErrorNotice,
   SuccessNotice,
   errText,
   fmtTime,
@@ -36,6 +37,7 @@ import {
 } from "@/components/mer/catalog/ProductEditor";
 import { slugifyName } from "@/lib/mer/catalog";
 import { matchesSearch } from "@/lib/mer/text";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 import {
   blogOrgId,
   createBlogCategory,
@@ -362,6 +364,7 @@ function PostEditor({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [mediaTarget, setMediaTarget] = useState<MediaTarget>(null);
 
@@ -400,27 +403,49 @@ function PostEditor({
     let cancelled = false;
     const load = async () => {
       setLoading(true);
+      const relatedLoad = settlePanelLoads([
+        {
+          key: "types",
+          load: () => listContentTypes(orgId),
+          apply: rows => {
+            if (cancelled) return;
+            const typeRows = rows as ContentType[];
+            setTypes(typeRows);
+            if (!entryId && typeRows.length > 0) {
+              setTypeCode(typeRows[0].code);
+            }
+          },
+        },
+        {
+          key: "categories",
+          load: () => listBlogCategories(orgId),
+          apply: rows => {
+            if (!cancelled) setCategories(rows as BlogCategory[]);
+          },
+        },
+        {
+          key: "tags",
+          load: () => listBlogTags(orgId),
+          apply: rows => {
+            if (!cancelled) setTags(rows as BlogTag[]);
+          },
+        },
+      ]).then(result => {
+        if (!cancelled) {
+          setPanelErrors(panelErrorTexts(result.errors, errText));
+        }
+      });
       try {
-        const [typeRows, categoryRows, tagRows] = await Promise.all([
-          listContentTypes(orgId),
-          listBlogCategories(orgId).catch(() => []),
-          listBlogTags(orgId).catch(() => []),
-        ]);
-        if (cancelled) return;
-        setTypes(typeRows);
-        setCategories(categoryRows);
-        setTags(tagRows);
         if (entryId) {
           applyEntry(await getBlogEntry(orgId, entryId));
-        } else if (typeRows.length > 0) {
-          setTypeCode(typeRows[0].code);
         }
-        setError(null);
+        if (!cancelled) setError(null);
       } catch (e) {
         if (!cancelled) setError(errText(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
+      await relatedLoad;
     };
     void load();
     return () => {
@@ -569,6 +594,9 @@ function PostEditor({
         </Button>
       </div>
       <ErrorNotice error={error} />
+      {Object.entries(panelErrors).map(([key, message]) => (
+        <PanelErrorNotice key={key} error={message} />
+      ))}
       <SuccessNotice message={notice} />
       {entry && !editable && (
         <Alert color="warning" className="py-2">

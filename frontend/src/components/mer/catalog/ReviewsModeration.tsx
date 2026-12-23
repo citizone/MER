@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import {
   ErrorNotice,
   Pager,
+  PanelErrorNotice,
   SuccessNotice,
   errText,
   fmtTime,
@@ -58,6 +59,7 @@ export default function ReviewsModeration({
   const [pageNum, setPageNum] = useState(1);
   const [status, setStatus] = useState<string>("");
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export default function ReviewsModeration({
           {
             productId,
             status: (status || undefined) as ProductReviewStatus | undefined,
-            q: q.trim().replace(/\s+/g, " ") || undefined,
+            q: debouncedQ.trim().replace(/\s+/g, " ") || undefined,
           },
           pageNum,
           20
@@ -85,7 +87,12 @@ export default function ReviewsModeration({
     } catch (e) {
       setError(errText(e));
     }
-  }, [orgId, productId, status, q, pageNum]);
+  }, [orgId, productId, status, debouncedQ, pageNum]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   useEffect(() => {
     void load();
@@ -107,7 +114,7 @@ export default function ReviewsModeration({
 
   return (
     <div>
-      <ErrorNotice error={error} />
+      <PanelErrorNotice error={error} onRetry={() => void load()} />
       <SuccessNotice message={notice} />
       <Row className="g-2 mb-3">
         <Col md={6}>

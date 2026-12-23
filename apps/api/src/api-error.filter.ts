@@ -221,6 +221,9 @@ function mapUnknown(exception: unknown): MappedError {
 			message: "The JSON body is invalid",
 		};
 	}
+	const pgCode = (exception as { code?: unknown } | null)?.code;
+	if (pgCode === "23505") return { status: 409, code: "CONFLICT", message: STATUS_MESSAGES[409] as string };
+	if (pgCode === "22P02" || pgCode === "22001" || pgCode === "22003" || pgCode === "23502" || pgCode === "23514") return { status: 400, code: "VALIDATION_FAILED", message: STATUS_MESSAGES[400] as string };
 	return {
 		status: 500,
 		code: "INTERNAL_ERROR",

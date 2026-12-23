@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -10,7 +11,7 @@ import BreadCrumb from "@/components/Common/BreadCrumb";
 import { CrudDataTable, CrudRowActions } from "@/components/mer/shared/CrudDataTable";
 import { CrudFormModal } from "@/components/mer/shared/CrudFormModal";
 import { CrudToastContainer, notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
-import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
   completeMilestone, completeProject, createMilestone, createProject,
   createProjectTemplate, createTask, getProjectForecast,
@@ -139,19 +140,20 @@ const ProjectsView = () => {
   const [milestoneName, setMilestoneName] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
   const filtered = projects.filter(p => (!status || p.status === status) &&
     matchesSearch(search, p.code, p.name, p.description));
 
   const openDetail = async (p: Project) => {
     setSelected(p);
     setReport(null); setForecast(null); setProfit(null);
-    try {
-      const [ms, rep, fc, pf] = await Promise.all([
-        listMilestones(orgId, p.id), getProjectReport(orgId, p.id),
-        getProjectForecast(orgId, p.id), getProjectProfitability(orgId, p.id),
-      ]);
-      setMilestones(newestFirst(ms)); setReport(rep); setForecast(fc); setProfit(pf);
-    } catch (e) { notifyError(e, t("mer.projects.couldNotLoadProjectDetail")); }
+    const {errors} = await settlePanelLoads([
+      { key: "milestones", load: () => listMilestones(orgId, p.id), apply: ms => setMilestones(newestFirst(ms)) },
+      { key: "report", load: () => getProjectReport(orgId, p.id), apply: setReport },
+      { key: "forecast", load: () => getProjectForecast(orgId, p.id), apply: setForecast },
+      { key: "profit", load: () => getProjectProfitability(orgId, p.id), apply: setProfit },
+    ]);
+    setPanelErrors(panelErrorTexts(errors, e => errText(e, t("mer.projects.couldNotLoadProjectDetail"))));
   };
 
   const fields = (isEdit: boolean) => [
@@ -184,7 +186,7 @@ const ProjectsView = () => {
 
   return (
     <React.Fragment>
-      <CrudToastContainer /><ErrorNotice error={error} />
+      <CrudToastContainer /><ErrorNotice error={error} />{Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}
       <Dashboard data={data} />
       <CrudDataTable
         title={t("mer.projects.projects")} loading={loading} rows={filtered}

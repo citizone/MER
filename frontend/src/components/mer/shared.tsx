@@ -44,6 +44,38 @@ export function ErrorNotice({ error }: { error: string | null }) {
   );
 }
 
+/**
+ * Error scoped to one related panel of a detail/edit page. A failed
+ * related module must never become a page-wide banner: the primary
+ * record stays visible and editable, only this panel shows the
+ * failure with its own retry.
+ */
+export function PanelErrorNotice({
+  error,
+  onRetry,
+}: {
+  error: string | null;
+  onRetry?: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!error) return null;
+  return (
+    <Alert color="warning" className="py-2">
+      <div className="d-flex align-items-center gap-2 flex-wrap">
+        <span className="flex-grow-1 fs-13">
+          <strong>{t("mer.shared.panelLoadFailed")}</strong> {error}
+        </span>
+        {onRetry && (
+          <Button size="sm" color="light" onClick={onRetry}>
+            <i className="ri-refresh-line align-bottom me-1" aria-hidden="true" />
+            {t("mer.common.retry")}
+          </Button>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
 export function SuccessNotice({ message }: { message: string | null }) {
   if (!message) return null;
   return (

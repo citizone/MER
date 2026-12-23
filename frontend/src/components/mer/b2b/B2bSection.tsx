@@ -1,4 +1,5 @@
 "use client";
+import { panelErrorTexts, settlePanelLoads } from "@/lib/mer/panelLoad";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ import {
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
-import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
+import { ErrorNotice, PanelErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
 import {
   acceptQuotation,
   b2bOrgId,
@@ -928,22 +929,17 @@ const DealerView = () => {
   const [search, setSearch] = useState("");
   const [qty, setQty] = useState<Record<string, string>>({});
   const [termsOpen, setTermsOpen] = useState(false);
+  const [panelErrors, setPanelErrors] = useState<Record<string,string>>({});
 
   const lookup = async () => {
     const code = customerCode.trim();
     if (!code) return;
-    try {
-      const [cat, ord, cr] = await Promise.all([
-        getDealerCatalog(orgId, code),
-        listDealerOrders(orgId, code, 1, 50),
-        getCreditSummary(orgId, code),
-      ]);
-      setCatalog(cat);
-      setDealerOrders(newestFirst(ord.items));
-      setCredit(cr);
-    } catch (e) {
-      notifyError(e, t("mer.b2b.couldNotLookUpTheDealer"));
-    }
+    const {errors} = await settlePanelLoads([
+      { key: "catalog", load: () => getDealerCatalog(orgId, code), apply: setCatalog },
+      { key: "orders", load: () => listDealerOrders(orgId, code, 1, 50), apply: ord => setDealerOrders(newestFirst(ord.items)) },
+      { key: "credit", load: () => getCreditSummary(orgId, code), apply: setCredit },
+    ]);
+    setPanelErrors(panelErrorTexts(errors, e => errText(e, t("mer.b2b.couldNotLookUpTheDealer"))));
   };
   const filteredCatalog = catalog.filter(c => matchesSearch(search, c.sku));
   const sourceLabel = (s: string) =>
@@ -960,7 +956,7 @@ const DealerView = () => {
       <Dashboard data={data} />
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">{t("mer.b2b.dealerPortal")}</h5>
+          {Object.entries(panelErrors).map(([key,message]) => <PanelErrorNotice key={key} error={message} />)}<h5 className="card-title mb-3">{t("mer.b2b.dealerPortal")}</h5>
           <div className="d-flex gap-2 flex-wrap align-items-end">
             <div style={{ minWidth: "min(260px, 100%)" }}>
               <ValidatedInput
