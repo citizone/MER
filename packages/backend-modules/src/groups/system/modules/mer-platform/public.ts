@@ -25,7 +25,14 @@ export type {
 	MerPlatformSubmissionInput,
 } from "./application/mer-platform.service";
 export { InMemoryMerPlatformStore } from "./application/mer-platform-store";
-export type { MerPlatformStore } from "./application/mer-platform-store";
+export type {
+	MerPlatformPublishedSite,
+	MerPlatformStore,
+} from "./application/mer-platform-store";
+export {
+	PublicContentCache,
+	type PublicContentCacheOptions,
+} from "./application/public-content-cache";
 export {
 	MER_PLATFORM_CLASSIFIED_CATEGORIES,
 	MER_PLATFORM_CONDITIONS,

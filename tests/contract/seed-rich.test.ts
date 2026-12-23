@@ -768,3 +768,89 @@ test("rich seed: pre-existing barcode/slug collisions, run twice, no duplicates"
 		ordersAfterFirst,
 	);
 });
+
+test("rich seed: re-run after shift close + conflicting seed key, no error, no duplicates", async () => {
+	// vpslog-2312: auto-seed died with "clientOrderId was already
+	// used with a different payload". Two real triggers: the seed
+	// shift was closed/recreated between runs (shiftId is part of
+	// the checkout replay comparison), and the org was seeded with
+	// another profile (small vs large generate different baskets
+	// for the same seed-rich-* key). The re-run must reconcile:
+	// matching orders replay on their original shift, a conflicting
+	// key is skipped untouched, nothing is created twice.
+	const services = makeServices();
+	const first = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR,
+		log: false,
+	});
+	const orgId = first.orgId;
+	const ordersAfterFirst = services.pos.listOrders(
+		orgId,
+		{},
+		{ page: 1, pageSize: 1 },
+	).total;
+	assert.ok(ordersAfterFirst > 50);
+
+	// Close every open seed shift: the next run opens a fresh one.
+	const openShifts = services.pos.listShifts(
+		orgId,
+		{ status: "open" },
+		{ page: 1, pageSize: 200 },
+	).items;
+	assert.ok(openShifts.length > 0);
+	for (const shift of openShifts) {
+		services.pos.closeShift(orgId, shift.id, {});
+	}
+
+	// Simulate the other-profile payload under one seed key: mutate
+	// the stored basket so it no longer matches what this profile
+	// generates for that clientOrderId.
+	const dataset = generateSeedDataset("small", ANCHOR);
+	const posOrder = dataset.orders.find((order) => order.channel === "pos");
+	assert.ok(posOrder);
+	const stored = services.pos.findOrderByClientOrderId(orgId, posOrder.key);
+	assert.ok(stored);
+	const storedLine = stored.lines[0];
+	assert.ok(storedLine);
+	storedLine.quantity += 7;
+	const conflictCreatedAt = stored.createdAt;
+	const conflictQuantity = storedLine.quantity;
+
+	// Re-run 8 days later (auto-seed refresh window): re-dates the
+	// matching orders, skips the conflict, creates no POS orders.
+	const second = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR + 8 * DAY_MS,
+		log: false,
+	});
+	assert.equal(second.created.richPosOrders ?? 0, 0);
+	assert.equal(second.created.posOrders ?? 0, 0);
+	assert.equal(
+		second.countsByState?.richPosOrderConflicts?.[
+			"skipped-different-payload"
+		],
+		1,
+	);
+	assert.equal(
+		services.pos.listOrders(orgId, {}, { page: 1, pageSize: 1 }).total,
+		ordersAfterFirst,
+	);
+	// The conflicting order is untouched: same basket, not re-dated.
+	const after = services.pos.findOrderByClientOrderId(orgId, posOrder.key);
+	assert.ok(after);
+	assert.equal(after.lines[0]?.quantity, conflictQuantity);
+	assert.equal(after.createdAt, conflictCreatedAt);
+
+	// Third run, same conditions: still no error, still no dupes.
+	const third = await seedDemoData(services, LEGACY_DATA, {
+		profile: "small",
+		anchorMs: ANCHOR + 8 * DAY_MS,
+		log: false,
+	});
+	assert.equal(third.created.richPosOrders ?? 0, 0);
+	assert.equal(
+		services.pos.listOrders(orgId, {}, { page: 1, pageSize: 1 }).total,
+		ordersAfterFirst,
+	);
+});

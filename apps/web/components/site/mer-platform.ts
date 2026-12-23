@@ -346,6 +346,24 @@ export function merPlatformSiteKey(): string {
 }
 
 /**
+ * In-process dedupe for the default fetch: ISR revalidation renders
+ * many pages in the same Node process at once and each one asked
+ * for /content — the API log showed ~13 concurrent identical
+ * requests. Next's data cache (revalidate: 60 below) does not
+ * coalesce across simultaneous page regenerations, so concurrent
+ * callers here share one in-flight request and repeats inside a
+ * short 10s window reuse its result. Failures (null) are shared
+ * only while in flight, never memoised, so the next render retries
+ * the API instead of sticking to the fallback. Injected fetchImpl
+ * (tests) bypasses the memo entirely.
+ */
+const CONTENT_MEMO_TTL_MS = 10_000;
+const contentMemo = new Map<
+	string,
+	{ promise: Promise<MerPlatformPublicContent | null>; expiresAt: number }
+>();
+
+/**
  * Fetch published content; returns null on any failure so callers use
  * their built-in fallback. Short timeout: the public page must never
  * wait on the admin API.
@@ -353,6 +371,26 @@ export function merPlatformSiteKey(): string {
 export async function fetchMerPlatformContent(
 	locale?: MerPlatformLocale,
 	fetchImpl: typeof fetch = fetch,
+): Promise<MerPlatformPublicContent | null> {
+	if (fetchImpl !== fetch) return fetchMerPlatformContentOnce(locale, fetchImpl);
+	const key = `${merPlatformApiBase()}|${merPlatformSiteKey()}|${locale ?? ""}`;
+	const now = Date.now();
+	const hit = contentMemo.get(key);
+	if (hit && hit.expiresAt > now) return hit.promise;
+	const promise = fetchMerPlatformContentOnce(locale, fetchImpl);
+	const entry = { promise, expiresAt: now + CONTENT_MEMO_TTL_MS };
+	contentMemo.set(key, entry);
+	void promise.then((value) => {
+		if (value === null && contentMemo.get(key) === entry) {
+			contentMemo.delete(key);
+		}
+	});
+	return promise;
+}
+
+async function fetchMerPlatformContentOnce(
+	locale: MerPlatformLocale | undefined,
+	fetchImpl: typeof fetch,
 ): Promise<MerPlatformPublicContent | null> {
 	try {
 		const controller = new AbortController();

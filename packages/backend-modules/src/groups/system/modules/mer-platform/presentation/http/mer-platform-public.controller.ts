@@ -54,7 +54,10 @@ export class MerPlatformPublicController {
 		@Param("siteKey") siteKey: string,
 		@Query("locale") locale?: string,
 	) {
-		return { data: this.platform.publicContent(siteKey, locale) };
+		// Async variant: concurrent ISR revalidation misses coalesce
+		// onto one compute in the service cache (see
+		// public-content-cache.ts); response shape is unchanged.
+		return { data: await this.platform.publicContentAsync(siteKey, locale) };
 	}
 
 	@Get("items/:kind")
@@ -65,7 +68,7 @@ export class MerPlatformPublicController {
 		@Param("kind") kind: string,
 		@Query("locale") locale?: string,
 	) {
-		return { data: this.platform.publicItems(siteKey, kind, locale) };
+		return { data: await this.platform.publicItemsAsync(siteKey, kind, locale) };
 	}
 
 	@Post("submissions")
@@ -132,7 +135,7 @@ export class MerPlatformPublicController {
 		@Query("path") path?: string,
 		@Query("locale") locale?: string,
 	) {
-		return { data: this.platform.publicSeo(siteKey, path, locale) };
+		return { data: await this.platform.publicSeoAsync(siteKey, path, locale) };
 	}
 
 	private ip(req: PublicRequest): string {

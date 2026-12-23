@@ -5,8 +5,17 @@ import type {
 	MerPlatformItem,
 	MerPlatformMediaAsset,
 	MerPlatformSettings,
+	MerPlatformSettingsDocument,
 	MerPlatformSubmission,
 } from "../domain/mer-platform";
+
+/** Published settings snapshot for one site key (public read path). */
+export interface MerPlatformPublishedSite {
+	tenantId: string;
+	published: MerPlatformSettingsDocument;
+	publishedVersion: number;
+	publishedAt?: number;
+}
 
 /**
  * Storage contract for mer-platform. Everything is keyed by tenant
@@ -24,6 +33,21 @@ export interface MerPlatformStore {
 	saveSettings(settings: MerPlatformSettings): void;
 	/** Tenant that claimed a site key in draft or published settings. */
 	findTenantBySiteKey(siteKey: string): string | undefined;
+	/**
+	 * Optional fast path for the public content read: resolve a site
+	 * key to its published snapshot in one pass, cloning only the
+	 * published document (never the draft). Semantics must match
+	 * findTenantBySiteKey + getSettings: the first tenant claiming
+	 * the key in draft OR published wins, and the site resolves
+	 * only when that tenant's published document carries the key.
+	 */
+	findPublishedSite?(siteKey: string): MerPlatformPublishedSite | undefined;
+	/**
+	 * Optional fast path: published items only (optionally one
+	 * locale), filtered BEFORE cloning so drafts/archived/other-
+	 * locale bodies are never copied on the public read path.
+	 */
+	listPublishedItems?(tenantId: string, locale?: string): MerPlatformItem[];
 	insertItem(item: MerPlatformItem): void;
 	updateItem(item: MerPlatformItem): void;
 	deleteItem(tenantId: string, itemId: string): void;
@@ -99,6 +123,43 @@ export class InMemoryMerPlatformStore implements MerPlatformStore {
 			}
 		}
 		return undefined;
+	}
+
+	findPublishedSite(
+		siteKey: string,
+	): MerPlatformPublishedSite | undefined {
+		const key = siteKey.trim().toLowerCase();
+		for (const [tenantId, settings] of this.settings) {
+			if (
+				settings.draft.siteKey !== key &&
+				settings.published?.siteKey !== key
+			) {
+				continue;
+			}
+			// First claimant wins (same rule as findTenantBySiteKey);
+			// the public site exists only if ITS published document
+			// carries the key — a draft-only claim is a 404.
+			if (!settings.published || settings.published.siteKey !== key) {
+				return undefined;
+			}
+			return {
+				tenantId,
+				published: clone(settings.published),
+				publishedVersion: settings.publishedVersion,
+				publishedAt: settings.publishedAt,
+			};
+		}
+		return undefined;
+	}
+
+	listPublishedItems(tenantId: string, locale?: string): MerPlatformItem[] {
+		const rows: MerPlatformItem[] = [];
+		for (const item of this.items.get(tenantKey(tenantId))?.values() ?? []) {
+			if (item.status !== "published") continue;
+			if (locale && item.locale !== locale) continue;
+			rows.push(clone(item));
+		}
+		return rows;
 	}
 
 	insertItem(item: MerPlatformItem): void {

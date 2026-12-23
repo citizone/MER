@@ -452,13 +452,13 @@ export function productRepository(
 				const at = params.length
 				params.push(JSON.stringify(filter.categoryRefs))
 				clauses.push(
-					`(lower(COALESCE(category_id, '')) = ANY($${at}::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(storefront->'categoryIds') = 'array' THEN storefront->'categoryIds' ELSE '[]'::jsonb END) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x)))`,
+					`(lower(COALESCE(category_id::text, '')) = ANY($${at}::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(storefront->'categoryIds') = 'array' THEN storefront->'categoryIds' ELSE '[]'::jsonb END) AS ref WHERE lower(ref) IN (SELECT lower(x) FROM jsonb_array_elements_text($${params.length}::jsonb) AS x)))`,
 				)
 			}
 			if (filter.brandRefs && filter.brandRefs.length > 0) {
 				params.push(filter.brandRefs.map((v) => v.toLowerCase()))
 				clauses.push(
-					`(lower(COALESCE(brand_id, '')) = ANY($${params.length}::text[]) OR lower(COALESCE(brand_name, '')) = ANY($${params.length}::text[]))`,
+					`(lower(COALESCE(brand_id::text, '')) = ANY($${params.length}::text[]) OR lower(COALESCE(brand_name, '')) = ANY($${params.length}::text[]))`,
 				)
 			}
 			jsonbRefs("tagIds", filter.tagRefs)
@@ -725,7 +725,7 @@ export function productRepository(
 					product_created_at: string | Date | null
 				}[]
 			>(
-				`SELECT v.id, v.sku, v.product_id, v.created_at, p.created_at AS product_created_at FROM catalog_product_variants v JOIN catalog_products p ON p.id = v.product_id AND lower(p.tenant_id) = lower(v.tenant_id::text) WHERE lower(v.tenant_id::text) = lower($1) AND v.barcode = $2`,
+				`SELECT v.id, v.sku, v.product_id, v.created_at, p.created_at AS product_created_at FROM catalog_product_variants v JOIN catalog_products p ON p.id = v.product_id AND lower(p.tenant_id::text) = lower(v.tenant_id::text) WHERE lower(v.tenant_id::text) = lower($1) AND v.barcode = $2`,
 				[tenantId, barcode],
 			)
 			const at = (value: string | Date | null) =>

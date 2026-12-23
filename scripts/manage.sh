@@ -192,12 +192,52 @@ ensure_external_volumes() {
     fi
 }
 
+# Bảng trạng thái từng dịch vụ lõi (status/health/restart/exit/OOM).
+# In TRƯỚC log đuôi dài để dòng "dịch vụ nào fail" không bị chôn dưới
+# hàng trăm dòng log như các lần up fail 22-23/12.
+stack_state_summary() {
+    local svc line
+    for svc in "${CORE_SERVICES[@]}"; do
+        line="$(docker inspect --format '{{.State.Status}}{{if .State.Health}}/{{.State.Health.Status}}{{end}} RestartCount={{.RestartCount}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' "mer-cms-$svc" 2>/dev/null || true)"
+        printf '  %-10s %s\n' "$svc" "${line:-(chưa tạo container)}"
+    done
+}
+
+# migrate là one-shot: exited + ExitCode != 0 nghĩa là gate
+# service_completed_successfully của api/worker/web đã fail thật.
+# Trường hợp này KHÔNG retry up hội tụ (chạy lại seed nặng vô ích);
+# các gate còn lại (web/frontend unhealthy thoáng qua lúc cold start
+# làm nginx depends_on service_healthy fail) thì retry được.
+migrate_failed() {
+    local st="" ec=""
+    read -r st ec <<< "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' mer-cms-migrate 2>/dev/null || true)"
+    [[ "$st" == "exited" && -n "$ec" && "$ec" != "0" ]]
+}
+
+# Tóm tắt lỗi up từ output compose đã bắt lại: trích đúng dòng compose
+# nêu tên container/gate fail (dependency failed / is unhealthy /
+# exited with code...) thay vì để nó trôi qua rồi bị log chẩn đoán đè.
+up_failure_summary() {
+    local log="$1" hits=""
+    sect "Up fail — dịch vụ/gate nào fail (trích từ output compose)"
+    hits="$(grep -Ei 'dependency failed|is unhealthy|exited with code|failed to start|error response|permission denied|no such (file|container|volume|network)' "$log" 2>/dev/null | tail -n 15 || true)"
+    if [[ -n "$hits" ]]; then
+        printf '%s\n' "$hits" | sed 's/^/  /' >&2
+    else
+        warn "Output compose không có dòng lỗi nhận diện được — 15 dòng cuối:"
+        tail -n 15 "$log" 2>/dev/null | sed 's/^/  /' >&2 || true
+    fi
+    info "Trạng thái từng dịch vụ ngay sau khi up fail:"
+    stack_state_summary
+}
+
 # DEPLOY-FIX-2212: khi up/health fail phải tự in chẩn đoán giới hạn
 # (ps, log đuôi, health/restart/OOM của api, top/stats, trạng thái
 # chờ của Postgres) thay vì một dòng "Up stack thất bại" mù như
 # 22/12. Không in env, không in query text (chỉ state/wait/duration).
 dump_diagnostics() {
     sect "Chẩn đoán khi thất bại (giới hạn, không chứa bí mật)"
+    stack_state_summary
     dc ps -a || true
     local svc
     for svc in api migrate worker web frontend nginx; do
@@ -213,15 +253,68 @@ dump_diagnostics() {
       2>/dev/null || true
 }
 
-# Chạy một lệnh up; fail thì in chẩn đoán rồi mới die. Marker deploy
-# không được ghi ở đường fail nên lần update sau tự retry.
+# Chạy một lệnh up, bắt output để trích lỗi khi fail; fail thì in tóm
+# tắt nêu tên dịch vụ + chẩn đoán rồi mới die. Marker deploy không
+# được ghi ở đường fail nên lần update sau tự retry.
+#
+# UP_CONVERGE=1 (chỉ đặt cho up TOÀN BỘ stack): `compose up -d` fail
+# không đồng nghĩa stack hỏng — nginx depends_on api/web/frontend
+# service_healthy, nên một verdict unhealthy thoáng qua lúc cold
+# start (web render ISR / frontend /login chậm dưới CPU cap) làm cả
+# lệnh up trả non-zero dù api healthy, migrate ExitCode=0 và mọi
+# container sau đó tự hồi phục. Khi đó chờ healthy rồi up hội tụ lại
+# đúng 1 lần (up là idempotent: chỉ tạo/bật phần còn thiếu, vd nginx
+# chưa được start). Marker vẫn chỉ ghi sau health 2 lớp đạt ở caller
+# — retry này không ghi marker giả. Migrate fail thật thì không retry.
 up_or_die() {
     local label="$1"; shift
-    "$@" || { dump_diagnostics; die "Up thất bại: $label (chẩn đoán ở trên; marker deploy KHÔNG được ghi, chạy lại update sẽ retry)"; }
+    local converge="${UP_CONVERGE:-0}"; UP_CONVERGE=0
+    local max_attempts=1 attempt=1 log=""
+    [[ "$converge" == "1" ]] && max_attempts=2
+    log="$(mktemp "${TMPDIR:-/tmp}/mer-up.XXXXXX" 2>/dev/null || printf '/tmp/mer-up.%s' "$$")"
+    while (( attempt <= max_attempts )); do
+        if "$@" 2>&1 | tee "$log"; then
+            rm -f "$log"
+            (( attempt > 1 )) && ok "Up hội tụ thành công ở lần thử $attempt: $label"
+            return 0
+        fi
+        up_failure_summary "$log"
+        if (( attempt >= max_attempts )); then
+            break
+        fi
+        if migrate_failed; then
+            warn "migrate exited với ExitCode != 0 — gate service_completed_successfully fail thật, không retry up hội tụ."
+            break
+        fi
+        warn "Up lần $attempt fail nhưng migrate không fail — có thể là gate healthy thoáng qua lúc cold start. Chờ dịch vụ healthy (tối đa ${MER_UP_RETRY_WAIT_S:-180}s) rồi up hội tụ lại 1 lần..."
+        wait_healthy "${MER_UP_RETRY_WAIT_S:-180}" || true
+        info ">> Up hội tụ lại (lần $((attempt + 1))/$max_attempts): $label"
+        attempt=$((attempt + 1))
+    done
+    rm -f "$log"
+    dump_diagnostics
+    die "Up thất bại: $label (dịch vụ/gate fail + chẩn đoán ở trên; marker deploy KHÔNG được ghi, chạy lại update sẽ retry)"
 }
 
+# Health 2 lớp có retry ngắn: ngay sau up, nginx vừa reload/web vừa
+# ấm ISR có thể trả 502/000 vài giây dù stack khoẻ — một lần curl
+# fail không được kết luận update hỏng (và chặn marker) oan. Chỉ die
+# sau MER_HEALTH_ATTEMPTS lần (mặc định 3, cách nhau 10s) vẫn fail;
+# marker chỉ ghi khi một lần kiểm tra đạt trọn vẹn.
 health_or_die() {
-    cmd_health || { dump_diagnostics; die "$1"; }
+    local msg="$1" attempts="${MER_HEALTH_ATTEMPTS:-3}" delay="${MER_HEALTH_RETRY_S:-10}" i=1
+    while (( i <= attempts )); do
+        if cmd_health; then
+            return 0
+        fi
+        if (( i < attempts )); then
+            warn "Kiểm tra sức khoẻ lần $i/$attempts chưa đạt — chờ ${delay}s rồi kiểm tra lại (stack có thể đang ấm lên sau up)."
+            sleep "$delay"
+        fi
+        i=$((i + 1))
+    done
+    dump_diagnostics
+    die "$msg"
 }
 
 # --------------------------------------------------------------------------
@@ -371,27 +464,50 @@ services_for_changes() {
 
 is_buildable() { local s; for s in "${BUILDABLE_SERVICES[@]}"; do [[ "$s" == "$1" ]] && return 0; done; return 1; }
 
-# Chờ các dịch vụ lên trạng thái healthy (tối đa ~$1 giây), bỏ qua dịch vụ
-# không có healthcheck (db có, certbot/migrate không chờ).
+# Chờ các dịch vụ lõi khoẻ (tối đa ~$1 giây): db/api/web/frontend/
+# worker phải running/healthy, nginx/certbot (không healthcheck) chỉ
+# cần running. migrate là one-shot nên không chờ ở đây.
+#
+# KHÔNG bỏ cuộc ngay khi thấy unhealthy/restarting: verdict unhealthy
+# lúc cold start (probe render chậm dưới CPU cap) thường tự hồi phục
+# khi tải giảm/ISR ấm, và healthcheck vẫn tiếp tục chạy để lật lại
+# healthy. Bản cũ return ngay ở unhealthy đầu tiên rồi cmd_health
+# chạy tức thì -> kết luận update hỏng oan. Chỉ exited/dead bền vững
+# (3 lần poll liên tiếp) mới dừng sớm; hết giờ thì nêu rõ dịch vụ +
+# trạng thái chưa đạt. Container chưa tạo không chặn (stack từng
+# phần khi rebuild 1 dịch vụ) — up hội tụ toàn stack sẽ tạo phần thiếu.
 wait_healthy() {
-    local timeout_s="${1:-180}" waited=0 svc state pending
-    while (( waited < timeout_s )); do
-        pending=0
-        for svc in api web frontend db; do
+    local timeout_s="${1:-180}" poll_s="${MER_WAIT_HEALTHY_POLL_S:-5}"
+    local waited=0 svc state pending="" last_report="" dead_streak=0
+    while (( waited <= timeout_s )); do
+        pending=""
+        for svc in db api web frontend worker nginx certbot; do
             state="$(container_state "$svc")"
-            case "$state" in
-                running/healthy) : ;;
-                "") : ;;  # chưa tạo container -> không chặn (vd frontend chưa bật)
-                *unhealthy*|restarting*|exited*|dead*)
-                    warn "Dịch vụ $svc đang ở trạng thái $state — dừng chờ healthy ngay."
-                    return 1 ;;
-                *) pending=1 ;;
+            case "$svc:$state" in
+                *:running/healthy) : ;;
+                nginx:running|certbot:running) : ;;
+                *:) : ;;  # chưa tạo container -> không chặn
+                *) pending+="$svc=$state " ;;
             esac
         done
-        (( pending == 0 )) && return 0
-        sleep 5; waited=$((waited + 5))
+        [[ -z "$pending" ]] && return 0
+        if [[ "$pending" != "$last_report" ]]; then
+            info "Đang chờ healthy: ${pending}(tối đa ${timeout_s}s)"
+            last_report="$pending"
+        fi
+        if [[ "$pending" == *"=exited"* || "$pending" == *"=dead"* ]]; then
+            dead_streak=$((dead_streak + 1))
+            if (( dead_streak >= 3 )); then
+                warn "Dịch vụ exited/dead bền vững: ${pending}— dừng chờ healthy."
+                return 1
+            fi
+        else
+            dead_streak=0
+        fi
+        (( waited >= timeout_s )) && break
+        sleep "$poll_s"; waited=$((waited + poll_s))
     done
-    warn "Hết thời gian chờ healthy (${timeout_s}s) — xem chi tiết ở bước kiểm tra sức khoẻ."
+    warn "Hết thời gian chờ healthy (${timeout_s}s). Chưa đạt: ${pending}"
     return 1
 }
 
@@ -668,7 +784,7 @@ cmd_deploy() {
     info ">> Chạy migrate (one-shot)..."
     dc run --rm migrate || die "Migrate thất bại — dừng deploy."
     info ">> Up toàn bộ stack..."
-    up_or_die "toàn bộ stack" dc up -d
+    UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
@@ -707,7 +823,7 @@ cmd_update() {
         info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — bỏ qua build. Hội tụ trạng thái compose + kiểm tra sức khoẻ:"
         # DEPLOY-FIX-2212: marker khớp mà container down/unhealthy thì
         # update phải tự chữa (up hội tụ), không chỉ curl rồi die.
-        up_or_die "hội tụ toàn bộ stack" dc up -d
+        UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
         wait_healthy 240 || true
         health_or_die "Kiểm tra sức khoẻ thất bại."
         submit_indexnow_soft
@@ -730,10 +846,10 @@ cmd_update() {
             info ">> Compose thay đổi -> build + up toàn bộ stack."
             dc build || die "Build toàn cục thất bại."
             dc run --rm migrate || die "Migrate thất bại."
-            up_or_die "toàn bộ stack" dc up -d
+            UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
         elif [[ -z "$svcs" ]]; then
             info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
-            up_or_die "hội tụ toàn bộ stack" dc up -d
+            UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
         else
             info ">> Dịch vụ bị ảnh hưởng bởi phần code chưa deploy: $(printf '%s' "$svcs" | paste -sd' ' -)"
             apply_services "$svcs"
@@ -749,7 +865,7 @@ cmd_update() {
         info ">> Chạy migrate (one-shot)..."
         dc run --rm migrate || die "Migrate thất bại."
         info ">> Up toàn bộ stack..."
-        up_or_die "toàn bộ stack" dc up -d
+        UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
     fi
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
@@ -948,7 +1064,7 @@ cmd_up() {
     local svc="${1:-}"
     if [[ -z "$svc" ]]; then
         info ">> Up toàn bộ stack (profile docs/pgadmin không tự bật)..."
-        up_or_die "toàn bộ stack" dc up -d
+        UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
     else
         validate_service "$svc" || die "Dịch vụ không hợp lệ: $svc"
         up_or_die "$svc" svc_up "$svc"
