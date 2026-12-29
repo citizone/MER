@@ -79,5 +79,22 @@ export function useMerApi() {
         "Chưa gửi được đơn, vui lòng thử lại hoặc nhắn Zalo 093.878.8091." };
     }
   }
-  return { fetchProducts, fetchListings, trackOrder, submitOrder };
+  async function fetchProduct(slug: string) {
+    const row = await getData(`/catalog/products/${encodeURIComponent(slug)}`);
+    if (!row || !text(row.name)) return null;
+    return { slug: text(row.slug) || slug, name: text(row.name),
+      priceVnd: price(row.priceVnd), compareAtPriceVnd: price(row.compareAtPriceVnd),
+      coverUrl: text(row.coverUrl) || text(row.imageUrl),
+      description: text(row.description), stockStatus: text(row.stockStatus),
+      sku: text(row.sku), categorySlug: text(row.categorySlug) };
+  }
+  async function fetchListing(slug: string) {
+    const row = await getData(`/classifieds/listings/${encodeURIComponent(slug)}`);
+    if (!row || !(text(row.title) || text(row.name))) return null;
+    return { slug: text(row.slug) || slug, title: text(row.title) || text(row.name),
+      priceVnd: price(row.priceVnd ?? row.price),
+      coverUrl: text(row.coverUrl) || text(row.imageUrl),
+      description: text(row.description) };
+  }
+  return { fetchProducts, fetchListings, fetchProduct, fetchListing, trackOrder, submitOrder };
 }

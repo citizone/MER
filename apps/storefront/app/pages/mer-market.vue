@@ -11,7 +11,7 @@ const { data: listings } = await useAsyncData("mer-market-listings", fetchListin
   <div v-if="listings?.length" class="mer-grid">
     <article v-for="l in listings" :key="l.slug" class="mer-card">
       <img v-if="l.coverUrl" :src="l.coverUrl" :alt="l.title" class="mer-cover" loading="lazy">
-      <h2>{{ l.title }}</h2>
+      <h2><NuxtLink :to="'/mer-market/' + l.slug">{{ l.title }}</NuxtLink></h2>
       <p v-if="l.priceVnd" class="mer-price">{{ formatVnd(l.priceVnd) }}</p>
       <p v-else class="mer-muted">Liên hệ</p>
     </article>

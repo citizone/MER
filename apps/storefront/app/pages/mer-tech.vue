@@ -18,7 +18,7 @@ function addToCart(p: any) {
   <div v-if="products?.length" class="mer-grid">
     <article v-for="p in products" :key="p.slug" class="mer-card">
       <img v-if="p.coverUrl" :src="p.coverUrl" :alt="p.name" class="mer-cover" loading="lazy">
-      <h2>{{ p.name }}</h2>
+      <h2><NuxtLink :to="'/mer-tech/' + p.slug">{{ p.name }}</NuxtLink></h2>
       <p v-if="p.priceVnd" class="mer-price">{{ formatVnd(p.priceVnd) }}
         <s v-if="p.compareAtPriceVnd && p.compareAtPriceVnd > p.priceVnd" class="mer-muted">
           {{ formatVnd(p.compareAtPriceVnd) }}</s>
