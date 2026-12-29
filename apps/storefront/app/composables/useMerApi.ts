@@ -96,5 +96,19 @@ export function useMerApi() {
       coverUrl: text(row.coverUrl) || text(row.imageUrl),
       description: text(row.description) };
   }
-  return { fetchProducts, fetchListings, fetchProduct, fetchListing, trackOrder, submitOrder };
+  async function submitContact(input: { name: string; phone: string;
+    email?: string; subject: string; message: string }) {
+    try {
+      const res: any = await $fetch(`${root}/submissions`, {
+        method: "POST", timeout: 10000,
+        body: { kind: "contact", channel: "web", locale: "vi",
+          sourcePath: "/lien-he", website: "", ...input },
+      });
+      return { ok: true, id: text(res?.data?.id) || text(res?.id) };
+    } catch (e: any) {
+      return { ok: false, message: e?.data?.error?.message ||
+        "Chưa gửi được, vui lòng thử lại hoặc nhắn Zalo 093.878.8091." };
+    }
+  }
+  return { fetchProducts, fetchListings, fetchProduct, fetchListing, trackOrder, submitOrder, submitContact };
 }

@@ -13,7 +13,9 @@ const { count } = useCart();
       <NuxtLink to="/">Hệ thống Website</NuxtLink>
       <NuxtLink to="/mer-tech">MER Tech</NuxtLink>
       <NuxtLink to="/mer-market">MER Market</NuxtLink>
+      <NuxtLink to="/giai-phap">Giải pháp</NuxtLink>
       <NuxtLink to="/tra-cuu">Tra cứu đơn</NuxtLink>
+      <NuxtLink to="/lien-he">Liên hệ</NuxtLink>
       <NuxtLink to="/gio-hang">Giỏ hàng ({{ count }})</NuxtLink>
     </nav>
     <a v-if="settings.zalo" :href="settings.zalo" class="mer-hotline" target="_blank" rel="noopener">
