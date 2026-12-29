@@ -43,3 +43,5 @@ a { color: var(--mer-brown); }
 
 .mer-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; align-items: start; }
 .mer-detail-cover { width: 100%; border-radius: 20px; border: 1px solid var(--mer-border); background: #f3e3c2; }
+
+.mer-select { padding: 13px 18px; border: 1px solid var(--mer-border); border-radius: 999px; background: #fffdf8; color: var(--mer-espresso); font-size: 16px; }
