@@ -1,16 +1,48 @@
 <script setup lang="ts">
 useSeoMeta({ title: "Tra cứu đơn — MER Team" });
-const code = ref("");
+const { trackOrder } = useMerApi();
 const route = useRoute();
-if (route.query.q) code.value = String(route.query.q);
+const code = ref(String(route.query.q || ""));
+const phone = ref("");
+const loading = ref(false);
+const result = ref<any>(null);
+const error = ref("");
+async function search() {
+  if (!code.value.trim() || !phone.value.trim()) {
+    error.value = "Nhập mã đơn và số điện thoại đặt hàng.";
+    return;
+  }
+  loading.value = true; error.value = ""; result.value = null;
+  const res = await trackOrder(code.value, phone.value);
+  loading.value = false;
+  if (res.ok) result.value = res.order;
+  else error.value = res.message;
+}
 </script>
 
 <template>
-  <h1>Tra cứu đơn hang</h1>
-  <p class="mer-muted">Nhập mã đơn, mã khách hàng, số điện thoại hoặc email. Thông tin cá nhân được che một phần.</p>
-  <form class="mer-search" @submit.prevent>
-    <input v-model="code" placeholder="Ví dụ DH-20261229-ABC123" autocomplete="off">
-    <button class="mer-btn" type="submit">Tra cứu</button>
+  <h1>Tra cứu đơn hàng</h1>
+  <p class="mer-muted">Nhập mã đơn và số điện thoại đặt hàng để xem trạng thái, thanh toán và vận chuyển.</p>
+  <form class="mer-search" @submit.prevent="search">
+    <input v-model="code" placeholder="Mã đơn, ví dụ DH-20261229-ABC123" autocomplete="off">
+    <input v-model="phone" placeholder="Số điện thoại" inputmode="tel" autocomplete="tel">
+    <button class="mer-btn" type="submit" :disabled="loading">
+      {{ loading ? "Đang tra cứu..." : "Tra cứu" }}
+    </button>
   </form>
-  <p v-if="code" class="mer-muted">Mã tra cứu: {{ code }} — kết nối API tra cứu ở bước tiếp theo.</p>
+  <p v-if="error" class="mer-error">{{ error }}</p>
+  <div v-if="result" class="mer-card" style="margin-top:18px">
+    <h2>Đơn {{ result.code }}</h2>
+    <p>Trạng thái: <strong>{{ result.status }}</strong>
+      <span v-if="result.paymentStatus"> · Thanh toán: {{ result.paymentStatus }}</span>
+      <span v-if="result.trackingCode"> · Vận đơn: {{ result.trackingCode }}</span>
+    </p>
+    <div v-for="(item, i) in result.items || []" :key="i" class="mer-row">
+      <span>{{ item.name }} x{{ item.quantity }}</span>
+      <strong>{{ formatVnd(item.lineTotalVnd || 0) }}</strong>
+    </div>
+    <p v-if="result.totals?.grandTotalVnd" class="mer-row">
+      <span>Tổng thanh toán</span><strong>{{ formatVnd(result.totals.grandTotalVnd) }}</strong>
+    </p>
+  </div>
 </template>
