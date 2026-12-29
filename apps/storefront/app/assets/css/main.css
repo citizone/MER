@@ -1,0 +1,36 @@
+:root {
+  --mer-espresso: #2b1a12;
+  --mer-brown: #5a3a22;
+  --mer-gold: #c9922e;
+  --mer-cream: #faf3e7;
+  --mer-card: #fffdf8;
+  --mer-border: #eadfc9;
+  --mer-muted: #7a6a58;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--mer-cream); color: var(--mer-espresso); }
+a { color: var(--mer-brown); }
+.mer-header { position: sticky; top: 0; z-index: 20; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 14px 22px; background: var(--mer-espresso); color: #fff7ea; }
+.mer-header a { color: #fff7ea; text-decoration: none; }
+.mer-logo { display: flex; gap: 10px; align-items: center; font-weight: 800; font-size: 20px; }
+.mer-logo-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--mer-gold); color: var(--mer-espresso); }
+.mer-nav { display: flex; gap: 16px; flex-wrap: wrap; flex: 1; }
+.mer-hotline { background: var(--mer-gold); color: var(--mer-espresso) !important; padding: 9px 16px; border-radius: 999px; font-weight: 700; }
+.mer-announcement { margin: 0; padding: 8px 22px; background: #f3e3c2; text-align: center; }
+.mer-main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+.mer-hero { background: var(--mer-card); border: 1px solid var(--mer-border); border-radius: 24px; padding: 40px; margin-bottom: 22px; }
+.mer-hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.15; margin: 0 0 14px; }
+.mer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.mer-card { background: var(--mer-card); border: 1px solid var(--mer-border); border-radius: 20px; padding: 24px; }
+.mer-btn { display: inline-block; background: var(--mer-gold); color: var(--mer-espresso); padding: 12px 22px; border-radius: 999px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; margin-right: 10px; }
+.mer-btn-light { background: #fffdf8; border: 1px solid var(--mer-border); }
+.mer-muted { color: var(--mer-muted); }
+.mer-price { color: #b97f1e; font-weight: 800; font-size: 20px; }
+.mer-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--mer-border); }
+.mer-search { display: flex; gap: 10px; flex-wrap: wrap; }
+.mer-search input { flex: 1; min-width: 240px; padding: 13px 18px; border: 1px solid var(--mer-border); border-radius: 999px; background: #fffdf8; color: var(--mer-espresso); font-size: 16px; }
+.mer-footer { background: var(--mer-espresso); color: #f5e8d5; padding: 30px 22px; text-align: center; }
+.mer-footer a { color: #f5e8d5; margin: 0 8px; }
+.mer-floating { position: fixed; right: 16px; bottom: 16px; z-index: 30; display: flex; flex-direction: column; gap: 8px; }
+.mer-floating a { background: var(--mer-gold); color: var(--mer-espresso); text-decoration: none; font-weight: 700; font-size: 13px; padding: 10px 14px; border-radius: 999px; box-shadow: 0 8px 24px rgba(43, 26, 18, .25); text-align: center; }
+@media (max-width: 640px) { .mer-hero { padding: 24px; } .mer-nav { order: 3; width: 100%; } }
