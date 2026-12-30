@@ -48,7 +48,7 @@ if (!fileEnv.DATABASE_URL && !process.env.DATABASE_URL) {
 	console.error(
 		"[dev] .env.local is missing or has no DATABASE_URL.\n" +
 			"[dev] Copy .env.local.example to .env.local and fill in the dev-database password first\n" +
-			"[dev] (see docs/runbooks/local-dev-laptop.md).",
+			"[dev] (see template_admin/docs/runbooks/local-dev-laptop.md).",
 	);
 	process.exit(1);
 }

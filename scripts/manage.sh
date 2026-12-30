@@ -960,7 +960,7 @@ cmd_bootstrap() {
         info "       $0 rebuild frontend"
         info "  3) Mở https://admin.$DOMAIN/login và đăng nhập bằng BOOTSTRAP_ADMIN_EMAIL + mật khẩu đã đặt."
     else
-        warn "Không tách được org id từ log — nếu log báo tổ chức đã tồn tại, bootstrap không chạy lại; xem docs/runbooks/first-run-bootstrap.md."
+        warn "Không tách được org id từ log — nếu log báo tổ chức đã tồn tại, bootstrap không chạy lại; xem template_admin/docs/runbooks/first-run-bootstrap.md."
     fi
 }
 
