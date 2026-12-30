@@ -22,6 +22,11 @@ import type {
 	PaymentMethod,
 } from "../../../../../sales/modules/pos-sales/public";
 import { FNB_KITCHEN_PERMISSION } from "./permission";
+import {
+	CafeOperationsRepository,
+	type CafeIngredientInput,
+	type CafeRecipeLine,
+} from "../../infrastructure/cafe-operations-repository";
 
 interface OpenOrderBody {
 	tableId: string;
@@ -42,6 +47,8 @@ interface OpenOrderBody {
 export class FnbKitchenController {
 	constructor(
 		@Inject(FnbKitchenService) private readonly fnb: FnbKitchenService,
+		@Inject(CafeOperationsRepository)
+		private readonly cafe: CafeOperationsRepository,
 	) {}
 
 	@Post("areas")
@@ -326,6 +333,104 @@ export class FnbKitchenController {
 				from: from === undefined ? undefined : Number(from),
 				to: to === undefined ? undefined : Number(to),
 			}),
+		};
+	}
+
+	// Cafe operations on normalized Postgres tables (migration 016),
+	// replacing the Google Sheets prototype flow.
+	@Get("cafe/ingredients")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async listCafeIngredients(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: await this.cafe.listIngredients(orgId) };
+	}
+
+	@Post("cafe/ingredients")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async upsertCafeIngredient(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: CafeIngredientInput,
+	) {
+		return { data: await this.cafe.upsertIngredient(orgId, body) };
+	}
+
+	@Post("cafe/recipes")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async upsertCafeRecipe(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: CafeRecipeLine,
+	) {
+		return { data: await this.cafe.upsertRecipeLine(orgId, body) };
+	}
+
+	@Post("cafe/shifts")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async openCafeShift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { code: string; openedBy?: string; openingCashVnd?: number },
+	) {
+		return { data: await this.cafe.openShift(orgId, body) };
+	}
+
+	@Post("cafe/shifts/:code/close")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async closeCafeShift(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("code") code: string,
+		@Body() body: { actualCashVnd: number },
+	) {
+		return {
+			data: await this.cafe.closeShift(
+				orgId,
+				code,
+				body.actualCashVnd,
+			),
+		};
+	}
+
+	@Get("cafe/debts")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async listCafeDebts(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: await this.cafe.listDebts(orgId) };
+	}
+
+	@Get("cafe/reports/dish-cost")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async cafeDishCost(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	) {
+		return { data: await this.cafe.dishProfit(orgId) };
+	}
+
+	@Put("cafe/bank-settings")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
+	async saveCafeBankSettings(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body()
+		body: { bankBin: string; accountNumber: string; accountName: string },
+	) {
+		return { data: await this.cafe.saveBankSettings(orgId, body) };
+	}
+
+	@Get("cafe/vietqr")
+	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.read")
+	async cafeVietQr(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("amountVnd") amountVnd: string,
+		@Query("orderCode") orderCode: string,
+	) {
+		return {
+			data: {
+				url: await this.cafe.vietQrUrl(
+					orgId,
+					Number(amountVnd) || 0,
+					orderCode || "",
+				),
+			},
 		};
 	}
 }
