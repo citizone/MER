@@ -997,7 +997,9 @@ cmd_backup() {
         die "pg_dump thất bại — đã xoá file dở. Kiểm tra container db: $0 ps"
     fi
     [[ -s "$file" ]] || { rm -f "$file"; die "File sao lưu rỗng — coi như thất bại, đã xoá."; }
-    ok "Đã sao lưu: $file ($(du -h "$file" | cut -f1))"
+    gzip -t "$file" 2>/dev/null || { rm -f "$file"; die "File sao lưu hỏng (gzip -t lỗi) — đã xoá, không giữ bản hỏng."; }
+    ( cd "$BACKUP_DIR" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256" ) 2>/dev/null || true
+    ok "Đã sao lưu: $file ($(du -h "$file" | cut -f1), gzip OK, có .sha256)"
     # Xoay vòng: chỉ giữ $BACKUP_KEEP bản mới nhất theo mẫu tên của chính script
     local -a files=()
     mapfile -t files < <(ls -1t "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null || true)
@@ -1005,7 +1007,7 @@ cmd_backup() {
         local old
         for old in "${files[@]:BACKUP_KEEP}"; do
             info "  Xoá bản cũ quá hạn giữ: $old"
-            rm -f "$old"
+            rm -f "$old" "$old.sha256"
         done
     fi
     LAST_BACKUP_FILE="$file"
@@ -1037,6 +1039,55 @@ cmd_restore() {
     else
         die "Khôi phục LỖI giữa chừng — database có thể đang dở dang. Bản trước-khôi-phục: $LAST_BACKUP_FILE"
     fi
+}
+
+# Kiểm chứng bản sao lưu bằng cách khôi phục thử vào database tạm
+# mer_restore_test rồi xoá: backup chưa restore thử chưa tính là backup.
+# Không đụng database thật.
+cmd_backup_verify() {
+    local file="${1:-}"
+    require_docker
+    if [[ -z "$file" ]]; then
+        file="$(ls -1t "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null | head -1 || true)"
+    fi
+    [[ -n "$file" && -f "$file" ]] || die "backup-verify: không có file sao lưu. Chạy: $0 backup"
+    gzip -t "$file" 2>/dev/null || die "backup-verify: file hỏng (gzip -t lỗi): $file"
+    if [[ -f "$file.sha256" ]]; then
+        ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null ) \
+            || die "backup-verify: sha256 không khớp — file đã bị sửa/hỏng: $file"
+        ok "sha256 khớp."
+    fi
+    info ">> Khôi phục thử $file vào database tạm mer_restore_test..."
+    dc exec -T db psql -q -U "$PG_USER" -d postgres \
+        -c "DROP DATABASE IF EXISTS mer_restore_test" \
+        -c "CREATE DATABASE mer_restore_test" >/dev/null \
+        || die "backup-verify: không tạo được database tạm."
+    if gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d mer_restore_test >/dev/null 2>&1; then
+        local tables
+        tables="$(dc exec -T db psql -tA -U "$PG_USER" -d mer_restore_test \
+            -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'" 2>/dev/null || echo '?')"
+        dc exec -T db psql -q -U "$PG_USER" -d postgres \
+            -c "DROP DATABASE IF EXISTS mer_restore_test" >/dev/null || true
+        ok "Khôi phục thử THÀNH CÔNG: $tables bảng. Bản sao lưu dùng được."
+    else
+        dc exec -T db psql -q -U "$PG_USER" -d postgres \
+            -c "DROP DATABASE IF EXISTS mer_restore_test" >/dev/null || true
+        die "backup-verify: khôi phục thử THẤT BẠI — bản sao lưu không dùng được: $file"
+    fi
+}
+
+# Cài lịch sao lưu tự động hằng ngày 02:30 qua cron của user hiện tại.
+cmd_backup_schedule() {
+    local line="30 2 * * * cd $PROJECT_DIR && bash manage.sh backup >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup"
+    mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+    if crontab -l 2>/dev/null | grep -q "mer-backup"; then
+        ok "Lịch sao lưu tự động đã có trong crontab (02:30 hằng ngày)."
+    else
+        ( crontab -l 2>/dev/null; echo "$line" ) | crontab - \
+            || die "Không ghi được crontab."
+        ok "Đã cài lịch sao lưu tự động 02:30 hằng ngày. Log: $BACKUP_DIR/backup-cron.log"
+    fi
+    crontab -l 2>/dev/null | grep "mer-backup" || true
 }
 
 # --------------------------------------------------------------------------
@@ -1332,6 +1383,8 @@ main() {
         backup) cmd_backup ;;
         backups) cmd_backups ;;
         restore) cmd_restore "${1:-}" ;;
+        backup-verify) cmd_backup_verify "${1:-}" ;;
+        backup-schedule) cmd_backup_schedule ;;
         env-check) env_sanity 0; (( ENV_PROBLEMS == 0 )) || exit 1 ;;
         menu) cmd_menu ;;
         help|-h|--help) cmd_help ;;
