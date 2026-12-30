@@ -15,6 +15,7 @@ import {
 } from "reactstrap";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
 import BreadCrumb from "@/components/Common/BreadCrumb";
+import CafeDatabasePanel from "./CafeDatabasePanel";
 import {
   CrudDataTable,
   CrudRowActions,
@@ -1542,6 +1543,7 @@ const FnbSection = ({ section }: { section: string }) => {
         {section === "recipes" && <RecipesView />}
         {section === "areas" && <AreasView />}
         {section === "tables" && <TablesView />}
+        <CafeDatabasePanel />
       </div>
     </div>
   );
