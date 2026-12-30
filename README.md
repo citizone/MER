@@ -26,7 +26,7 @@ code: a pnpm + TypeScript monorepo with a NestJS-style modular backend.
   in `packages/backend-platform`; contracts, generated API client, UI and
   i18n live in the other `packages/*`.
 
-Documentation: **[docs/README.md](docs/README.md)**.
+Documentation: **[template_admin/docs/README.md](template_admin/docs/README.md)**.
 
 ## Option 1 — Run the full stack with Docker Compose
 
@@ -53,7 +53,7 @@ Migrations run before the API and worker start. Then provision TLS:
 
 Certificates renew automatically (certbot loop inside the stack signals
 Nginx to reload). Full walkthrough, including the renewal design:
-[docs/runbooks/deployment-docker-ssl.md](docs/runbooks/deployment-docker-ssl.md).
+[template_admin/docs/runbooks/deployment-docker-ssl.md](template_admin/docs/runbooks/deployment-docker-ssl.md).
 
 **Database admin (pgAdmin):** MER uses PostgreSQL, so the admin tool is
 pgAdmin (phpMyAdmin only supports MySQL/MariaDB). It is behind the
@@ -107,12 +107,12 @@ pnpm dev
 Demo data (no frontend mock mode — the admin always calls the real
 API): `pnpm db:seed:local` seeds `seed-data/*.json` into a demo org
 in the database through the domain services; module data persists in
-Postgres across restarts. See `docs/runbooks/database-seed.md`.
+Postgres across restarts. See `template_admin/docs/runbooks/database-seed.md`.
 
 Laptop mode can never touch production data: the `mer_dev` role owns
 only the `mer_dev` database and is locked out of production by both
 privileges and `pg_hba.conf`. Full walkthrough (including the one-time
-VPS setup): [docs/runbooks/local-dev-laptop.md](docs/runbooks/local-dev-laptop.md).
+VPS setup): [template_admin/docs/runbooks/local-dev-laptop.md](template_admin/docs/runbooks/local-dev-laptop.md).
 
 ## Everyday commands
 
@@ -138,4 +138,4 @@ Code formatting is uniform across the repo: **one indentation level is
 | `database/` | migrations (transactional, advisory-locked) |
 | `infra/` | Nginx config, pgAdmin seed, SSL scripts |
 | `tests/` | contract tests + e2e smoke scripts |
-| `docs/` | runbooks and core documentation — start at [docs/README.md](docs/README.md) |
+| `template_admin/docs/` | runbooks and core documentation — start at [template_admin/docs/README.md](template_admin/docs/README.md) |

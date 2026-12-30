@@ -34,7 +34,7 @@ without grepping the whole tree.
   from that inventory (`frontend/scripts/generate-module-menus.mjs`).
 - Deploy/update on the VPS with `bash manage.sh update` (builds only
   changed services); avoid `--no-cache` and `docker builder prune`.
-- Admin UI principles are binding: see `docs/admin-ui-principles.md`
+- Admin UI principles are binding: see `template_admin/docs/admin-ui-principles.md`
   (Velzon views from template_admin, per-module dashboard + list +
   detail-page CRUD + settings, auto-search, newest-first, inline
   validation, no API details shown in admin, no docs in menus,
