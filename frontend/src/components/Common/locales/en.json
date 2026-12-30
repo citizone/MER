@@ -11033,5 +11033,20 @@
   "mer.system.auditDomain.media": "Media",
   "mer.system.auditDomain.food_order": "Food order",
   "mer.system.auditDomain.delivery_zone": "Delivery zone",
-  "mer.platform.distribution": "Distribution by group"
+  "mer.platform.distribution": "Distribution by group",
+  "mer.fnb.cafeIngredients": "Cafe ingredients (database)",
+  "mer.fnb.cafeCode": "Code",
+  "mer.fnb.cafeStock": "Stock",
+  "mer.fnb.cafeUnitCost": "Unit cost",
+  "mer.fnb.cafeNoIngredients": "No real ingredients yet. Add ingredients for recipes and automatic stock deduction.",
+  "mer.fnb.cafeUnit": "Unit",
+  "mer.fnb.cafeAdd": "Add",
+  "mer.fnb.cafeIngredientSaved": "Ingredient saved",
+  "mer.fnb.cafeDebts": "Outstanding debts",
+  "mer.fnb.cafeNoDebts": "No open debts.",
+  "mer.fnb.cafeBank": "VietQR receiving bank",
+  "mer.fnb.cafeAccountNumber": "Account number",
+  "mer.fnb.cafeAccountName": "Account holder",
+  "mer.fnb.cafeSave": "Save",
+  "mer.fnb.cafeBankSaved": "VietQR bank saved"
 }

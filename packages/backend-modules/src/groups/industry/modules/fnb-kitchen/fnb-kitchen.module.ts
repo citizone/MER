@@ -1,5 +1,9 @@
 import { Module } from "@nestjs/common";
-import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
+import {
+	AuditStore,
+	DATABASE,
+	registerPersistentStore,
+} from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { SharedOutboxModule } from "../../../../shared/shared-outbox.module";
 import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
@@ -14,6 +18,10 @@ import { CustomerCrmService } from "../../../sales/modules/customer-crm/applicat
 import { InMemoryFnbKitchenStore } from "./application/fnb-kitchen-store";
 import { FnbKitchenService } from "./application/fnb-kitchen.service";
 import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller";
+import {
+	CafeOperationsRepository,
+	type CafeDatabase,
+} from "./infrastructure/cafe-operations-repository";
 
 /**
  * F&B / kitchen (FNB). Imports POS (the order of record for every
@@ -33,6 +41,12 @@ import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller
 	],
 	controllers: [FnbKitchenController],
 	providers: [
+		{
+			provide: CafeOperationsRepository,
+			inject: [DATABASE],
+			useFactory: (db: CafeDatabase) =>
+				new CafeOperationsRepository(db),
+		},
 		{
 			provide: InMemoryFnbKitchenStore,
 			useFactory: () =>
@@ -71,6 +85,6 @@ import { FnbKitchenController } from "./presentation/http/fnb-kitchen.controller
 				}),
 		},
 	],
-	exports: [FnbKitchenService, InMemoryFnbKitchenStore],
+	exports: [FnbKitchenService, InMemoryFnbKitchenStore, CafeOperationsRepository],
 })
 export class FnbKitchenModule {}

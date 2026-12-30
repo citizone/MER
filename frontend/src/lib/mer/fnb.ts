@@ -226,3 +226,108 @@ export const completeTicket = (orgId: string, ticketId: string) =>
   ticketAction(orgId, ticketId, "complete", "served");
 export const cancelTicket = (orgId: string, ticketId: string) =>
   ticketAction(orgId, ticketId, "cancel", "cancelled");
+
+// ── Cafe operations on normalized Postgres tables (migration 016) ──
+// Ingredients, recipes, shifts, cashbook debts and VietQR settings
+// live in cafe_* tables; the admin reads/writes them through these
+// endpoints instead of any spreadsheet.
+
+export interface CafeIngredient {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  stock_quantity: string;
+  min_stock: string;
+  unit_cost_vnd: string;
+  supplier_name: string;
+  status: string;
+}
+
+export interface CafeDebt {
+  id: string;
+  party_type: "customer" | "supplier";
+  party_name: string;
+  party_phone: string;
+  reference_code: string;
+  total_vnd: string;
+  paid_vnd: string;
+  remaining_vnd: string;
+  status: string;
+}
+
+export async function listCafeIngredients(
+  orgId: string,
+): Promise<CafeIngredient[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/cafe/ingredients`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function upsertCafeIngredient(
+  orgId: string,
+  body: {
+    code: string;
+    name: string;
+    unit: string;
+    stockQuantity?: number;
+    minStock?: number;
+    unitCostVnd?: number;
+    supplierName?: string;
+  },
+): Promise<CafeIngredient> {
+  return merPost<CafeIngredient>(`${base(orgId)}/cafe/ingredients`, body);
+}
+
+export async function upsertCafeRecipeLine(
+  orgId: string,
+  body: {
+    dishSku: string;
+    dishName?: string;
+    ingredientCode: string;
+    quantityPerDish: number;
+    unit: string;
+  },
+): Promise<unknown> {
+  return merPost(`${base(orgId)}/cafe/recipes`, body);
+}
+
+export async function openCafeShift(
+  orgId: string,
+  body: { code: string; openedBy?: string; openingCashVnd?: number },
+): Promise<unknown> {
+  return merPost(`${base(orgId)}/cafe/shifts`, body);
+}
+
+export async function closeCafeShift(
+  orgId: string,
+  code: string,
+  actualCashVnd: number,
+): Promise<unknown> {
+  return merPost(
+    `${base(orgId)}/cafe/shifts/${encodeURIComponent(code)}/close`,
+    { actualCashVnd },
+  );
+}
+
+export async function listCafeDebts(orgId: string): Promise<CafeDebt[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/cafe/debts`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
+export async function saveCafeBankSettings(
+  orgId: string,
+  body: { bankBin: string; accountNumber: string; accountName: string },
+): Promise<unknown> {
+  return merPut(`${base(orgId)}/cafe/bank-settings`, body);
+}
+
+export async function cafeVietQrUrl(
+  orgId: string,
+  amountVnd: number,
+  orderCode: string,
+): Promise<string | null> {
+  const data: any = await merGet<any>(`${base(orgId)}/cafe/vietqr`, {
+    params: { amountVnd, orderCode },
+  });
+  return data?.url ?? null;
+}

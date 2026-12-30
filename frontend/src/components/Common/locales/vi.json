@@ -11033,5 +11033,20 @@
   "mer.system.auditDomain.media": "Hình ảnh",
   "mer.system.auditDomain.food_order": "Đơn món",
   "mer.system.auditDomain.delivery_zone": "Khu vực giao",
-  "mer.platform.distribution": "Phân bổ theo nhóm"
+  "mer.platform.distribution": "Phân bổ theo nhóm",
+  "mer.fnb.cafeIngredients": "Nguyên liệu quán (database)",
+  "mer.fnb.cafeCode": "Mã",
+  "mer.fnb.cafeStock": "Tồn kho",
+  "mer.fnb.cafeUnitCost": "Giá vốn/đơn vị",
+  "mer.fnb.cafeNoIngredients": "Chưa có nguyên liệu thật. Thêm nguyên liệu để định lượng và trừ kho tự động.",
+  "mer.fnb.cafeUnit": "Đơn vị",
+  "mer.fnb.cafeAdd": "Thêm",
+  "mer.fnb.cafeIngredientSaved": "Đã lưu nguyên liệu",
+  "mer.fnb.cafeDebts": "Công nợ còn lại",
+  "mer.fnb.cafeNoDebts": "Không có công nợ đang mở.",
+  "mer.fnb.cafeBank": "Ngân hàng nhận VietQR",
+  "mer.fnb.cafeAccountNumber": "Số tài khoản",
+  "mer.fnb.cafeAccountName": "Tên chủ tài khoản",
+  "mer.fnb.cafeSave": "Lưu",
+  "mer.fnb.cafeBankSaved": "Đã lưu ngân hàng VietQR"
 }
