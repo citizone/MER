@@ -28,3 +28,8 @@ graphify-out/
 # Local agent/tooling state on a developer or VPS checkout.
 .agents/
 settings.json
+
+# menu.sh local stack + backup toàn diện (chứa .env secret trong bản backup)
+/uploads/
+/backups/
+.env.before-restore-*
