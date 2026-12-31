@@ -68,11 +68,23 @@ ask_env() {
     esac
 }
 
+is_wsl() {
+    [[ "${MER_FORCE_WSL:-0}" == "1" ]] && return 0
+    [[ -n "${WSL_DISTRO_NAME:-}" ]] && return 0
+    grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null
+}
+
 require_docker() {
     [[ "$DRY_RUN" == "1" ]] && return 0
-    command -v docker >/dev/null 2>&1 || die "Không thấy docker. Cài Docker + Compose v2 trước (Ubuntu: sudo apt install docker.io docker-compose-v2)."
+    if ! command -v docker >/dev/null 2>&1; then
+        is_wsl && die "Không thấy docker trong WSL — cài/mở Docker Desktop trên Windows, bật Settings > Resources > WSL integration cho distro này, rồi chạy lại."
+        die "Không thấy docker. Cài Docker + Compose v2 trước (Ubuntu: sudo apt install docker.io docker-compose-v2)."
+    fi
     docker compose version >/dev/null 2>&1 || die "Không thấy Docker Compose v2 (docker compose)."
-    docker info >/dev/null 2>&1 || die "Docker daemon chưa chạy hoặc thiếu quyền. Thử: sudo systemctl start docker (và thêm user vào group docker)."
+    if ! docker info >/dev/null 2>&1; then
+        is_wsl && die "Docker Desktop chưa chạy: mở Docker Desktop trên Windows, chờ Running, kiểm tra WSL integration đã bật, rồi chạy lại lệnh này."
+        die "Docker daemon chưa chạy hoặc thiếu quyền. Thử: sudo systemctl start docker (và thêm user vào group docker)."
+    fi
 }
 
 local_compose() { docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml "$@"; }

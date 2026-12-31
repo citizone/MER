@@ -60,8 +60,20 @@ cd "$PROJECT_DIR" || { echo "Không vào được thư mục dự án: $PROJECT_
 
 MER_ENV="${MER_ENV:-vps}"
 DEPLOY_BRANCH="${MER_DEPLOY_BRANCH:-develop}"
+# WSL (Windows 11): clone trên /mnt/c (NTFS) chậm và chmod 600 không có
+# hiệu lực -> backup local mặc định để trong home Linux (~/mer-backups).
+# MER_FORCE_WSL=1 chỉ để test logic. Không tự dời/xoá backup cũ.
+is_wsl() {
+    [[ "${MER_FORCE_WSL:-0}" == "1" ]] && return 0
+    [[ -n "${WSL_DISTRO_NAME:-}" ]] && return 0
+    grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null
+}
 if [[ "$MER_ENV" == "local" ]]; then
-    BACKUP_DIR="${MER_BACKUP_DIR:-$PROJECT_DIR/backups}"
+    if [[ -z "${MER_BACKUP_DIR:-}" ]] && is_wsl && [[ "$PROJECT_DIR" == /mnt/* ]]; then
+        BACKUP_DIR="$HOME/mer-backups"
+    else
+        BACKUP_DIR="${MER_BACKUP_DIR:-$PROJECT_DIR/backups}"
+    fi
     UPLOADS_DIR_DEFAULT="$PROJECT_DIR/uploads"
 else
     BACKUP_DIR="${MER_BACKUP_DIR:-/www/wwwroot/mer-backups}"
@@ -171,10 +183,76 @@ dc()          { COMPOSE_BAKE=true docker compose "${COMPOSE_FILES[@]}" "$@"; }
 dc_admin()    { dc --profile admin "$@"; }
 dc_docs()     { dc --profile docs "$@"; }
 
+docker_down_hint() {
+    if is_wsl; then
+        err "Docker chưa chạy trên Windows 11. Xử lý theo thứ tự:"
+        err "  1) Mở Docker Desktop trên Windows, chờ trạng thái Running (biểu tượng cá voi hết quay)."
+        err "  2) Docker Desktop > Settings > Resources > WSL integration: bật cho distro này."
+        err "  3) Quay lại terminal WSL, chạy lại đúng lệnh vừa rồi."
+    else
+        err "Docker daemon không chạy (hoặc không có quyền). Thử: sudo systemctl start docker"
+    fi
+}
+
 require_docker() {
-    command -v docker >/dev/null 2>&1 || die "Không thấy lệnh docker trên máy này."
+    if ! command -v docker >/dev/null 2>&1; then
+        is_wsl && err "Không thấy lệnh docker trong WSL — cài Docker Desktop trên Windows + bật WSL integration (Settings > Resources > WSL integration)."
+        die "Không thấy lệnh docker trên máy này."
+    fi
     docker compose version >/dev/null 2>&1 || die "Không thấy Docker Compose v2 (docker compose)."
-    docker info >/dev/null 2>&1 || die "Docker daemon không chạy (hoặc không có quyền). Thử: sudo systemctl start docker"
+    docker info >/dev/null 2>&1 || { docker_down_hint; die "Docker daemon chưa sẵn sàng — chưa backup/restore được."; }
+}
+
+# Local chỉ backup DB trong container local. Nếu .env local trỏ DATABASE_URL
+# tới host mercms.shop mà DB không phải mer_dev -> khả năng là production:
+# dừng hẳn (cùng chốt an toàn với scripts/dev-local.mjs), không in URL/secret.
+guard_local_database_url() {
+    [[ "$MER_ENV" == "local" ]] || return 0
+    local url hostport dbname
+    url="$(env_get DATABASE_URL)"
+    [[ "$url" == *"@"* ]] || return 0
+    hostport="${url##*@}"; hostport="${hostport%%/*}"
+    dbname="${url##*/}"; dbname="${dbname%%\?*}"
+    if [[ "$hostport" == *mercms.shop* && "$dbname" != "mer_dev" ]]; then
+        die "DỪNG: .env local trỏ DATABASE_URL tới $hostport/$dbname (không phải mer_dev) — nghi production. Backup local chỉ dành cho DB container local/dev; sửa .env/.env.local rồi chạy lại."
+    fi
+}
+
+# Đảm bảo container db chạy + pg_isready trước pg_dump/restore/verify.
+# Local (kể cả WSL/Windows): tự up -d db rồi chờ. VPS: giữ hành vi cũ,
+# chỉ báo rõ thay vì lỗi pg_dump chung chung (không tự bật dịch vụ prod).
+ensure_db_running() {
+    require_docker
+    guard_local_database_url
+    if dc exec -T db pg_isready -q -U "$PG_USER" -d "$PG_DB" >/dev/null 2>&1; then
+        return 0
+    fi
+    if [[ "$MER_ENV" != "local" ]]; then
+        dc ps db >&2 || true
+        die "Container db chưa chạy/chưa sẵn sàng trên VPS — kiểm tra: $0 ps ; bật riêng db: $0 up db (script không tự bật dịch vụ production)."
+    fi
+    info ">> Container db local chưa chạy — tự bật riêng db (chưa bật cả stack)..."
+    if ! dc up -d db; then
+        dc ps >&2 || true
+        dc logs --no-color --tail=30 db >&2 || true
+        is_wsl && err "WSL: kiểm tra Docker Desktop đang Running + WSL integration đã bật; cổng 5432 có thể đang bị Postgres/WAMP trên Windows chiếm."
+        die "Không bật được container db local (log ở trên). Sửa xong chạy lại lệnh backup."
+    fi
+    local waited=0 timeout_s="${MER_DB_WAIT_TIMEOUT_S:-120}"
+    while (( waited < timeout_s )); do
+        dc exec -T db pg_isready -q -U "$PG_USER" -d "$PG_DB" >/dev/null 2>&1 && { ok "db local sẵn sàng sau ${waited}s."; return 0; }
+        sleep 2; waited=$((waited + 2))
+    done
+    dc logs --no-color --tail=30 db >&2 || true
+    die "db local chưa sẵn sàng sau ${timeout_s}s (log ở trên)."
+}
+
+# Cảnh báo 1 lần khi backup nằm trên NTFS (/mnt/*): chmod 600 vô hiệu.
+warn_backup_dir_fs() {
+    if is_wsl && [[ "$BACKUP_DIR" == /mnt/* ]]; then
+        warn "Backup đang nằm trên ổ Windows ($BACKUP_DIR): chậm + chmod 600 cho env.backup KHÔNG có hiệu lực trên NTFS."
+        warn "Nên đặt MER_BACKUP_DIR=\$HOME/mer-backups (filesystem Linux) hoặc clone repo vào ~/."
+    fi
 }
 
 # DEPLOY-FIX-2212b: compose.prod.yaml từng hỏng YAML (thụt lề sai 1
@@ -1012,16 +1090,23 @@ cmd_seed_demo() {
 # 11. backup / backups / restore
 # --------------------------------------------------------------------------
 cmd_backup() {
-    require_docker
+    ensure_db_running
+    warn_backup_dir_fs
+    [[ "$MER_ENV" == "local" ]] && info ">> Local: chỉ backup DB container local ($PG_DB) — không đụng DB dev từ xa/production."
     mkdir -p "$BACKUP_DIR" 2>/dev/null || die "Không tạo được thư mục sao lưu: $BACKUP_DIR"
     local ts file
     ts="$(date +%Y%m%d-%H%M%S)"
     file="$BACKUP_DIR/mer-$ts.sql.gz"
     info ">> pg_dump $PG_DB (qua container db) -> $file"
-    if ! dc exec -T db pg_dump --clean --if-exists -U "$PG_USER" -d "$PG_DB" 2>/dev/null | gzip -c > "$file"; then
+    local dump_err; dump_err="$(mktemp "${TMPDIR:-/tmp}/mer-pgdump.XXXXXX")"
+    if ! dc exec -T db pg_dump --clean --if-exists -U "$PG_USER" -d "$PG_DB" 2>"$dump_err" | gzip -c > "$file"; then
         rm -f "$file"
-        die "pg_dump thất bại — đã xoá file dở. Kiểm tra container db: $0 ps"
+        err "pg_dump thất bại — đã xoá file dở. Lỗi thật:"
+        tail -n 10 "$dump_err" >&2 || true
+        rm -f "$dump_err"
+        die "Kiểm tra container db: $0 ps (local: ./menu.sh local status)"
     fi
+    rm -f "$dump_err"
     [[ -s "$file" ]] || { rm -f "$file"; die "File sao lưu rỗng — coi như thất bại, đã xoá."; }
     gzip -t "$file" 2>/dev/null || { rm -f "$file"; die "File sao lưu hỏng (gzip -t lỗi) — đã xoá, không giữ bản hỏng."; }
     ( cd "$BACKUP_DIR" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256" ) 2>/dev/null || true
@@ -1052,7 +1137,7 @@ cmd_backups() {
 
 cmd_restore() {
     local file="${1:-}"
-    require_docker
+    ensure_db_running
     [[ -n "$file" && -f "$file" ]] || die "restore: cần đường dẫn file sao lưu tồn tại. Xem danh sách: $0 backups"
     case "$file" in *.sql.gz) : ;; *) die "restore: chỉ nhận file .sql.gz do '$0 backup' tạo ra." ;; esac
     gzip -t "$file" 2>/dev/null || die "restore: file hỏng (gzip -t lỗi): $file"
@@ -1092,10 +1177,10 @@ cmd_restore() {
 # Không đụng database thật.
 cmd_backup_verify() {
     local file="${1:-}"
-    require_docker
+    ensure_db_running
     if [[ -n "$file" && -d "$file" ]]; then file="$file/db.sql.gz"; fi
     if [[ -z "$file" ]]; then
-        file="$(ls -1t "$BACKUP_DIR"/full/mer-full-*/db.sql.gz "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null | head -1 || true)"
+        file="$(ls -1t "$BACKUP_DIR"/full/mer-full-*/db.sql.gz "$BACKUP_DIR"/mer-*.sql.gz "$PROJECT_DIR"/backups/full/mer-full-*/db.sql.gz "$PROJECT_DIR"/backups/mer-*.sql.gz 2>/dev/null | head -1 || true)"
     fi
     [[ -n "$file" && -f "$file" ]] || die "backup-verify: không có file sao lưu. Chạy: $0 backup"
     gzip -t "$file" 2>/dev/null || die "backup-verify: file hỏng (gzip -t lỗi): $file"
@@ -1125,6 +1210,11 @@ cmd_backup_verify() {
 
 # Cài lịch sao lưu tự động hằng ngày 02:30 qua cron của user hiện tại.
 cmd_backup_schedule() {
+    if is_wsl; then
+        warn "Đang ở WSL/Windows: cron chỉ chạy khi Windows + WSL đang bật (và service cron chạy) — lịch backup thật nên cài TRÊN VPS: ssh vào VPS rồi chạy ./menu.sh schedule."
+        warn "Muốn hẹn giờ trên Windows thay cron (tự tạo, script không tự tạo): Task Scheduler > Create Task > Action: wsl.exe -d <Distro> -e bash -lc \"cd ~/www/MER && bash menu.sh backup\"."
+    fi
+    command -v crontab >/dev/null 2>&1 || die "Không thấy crontab trên máy này — cài cron (Ubuntu/WSL: sudo apt install cron && sudo service cron start) hoặc cài lịch trên VPS."
     local line="30 2 * * * cd $PROJECT_DIR && MER_ENV=$MER_ENV bash manage.sh backup-full >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup"
     local vline="15 3 * * 0 cd $PROJECT_DIR && MER_ENV=$MER_ENV bash manage.sh backup-verify >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup-verify"
     mkdir -p "$BACKUP_DIR" 2>/dev/null || true
@@ -1142,7 +1232,7 @@ cmd_backup_schedule() {
         cur="$(printf '%s\n%s\n' "$cur" "$vline")"
         ok "Đã cài lịch khôi phục thử hằng tuần (Chủ nhật 03:15)."
     fi
-    printf '%s\n' "$cur" | sed '/^$/d' | crontab - || die "Không ghi được crontab."
+    printf '%s\n' "$cur" | sed '/^$/d' | crontab - || die "Không ghi được crontab (WSL: thử sudo service cron start; lịch thật nên ở VPS)."
     crontab -l 2>/dev/null | grep "mer-backup" || true
 }
 
@@ -1225,7 +1315,9 @@ cmd_backup_offsite() {
 
 cmd_backup_full() {
     local label="${1:-}"
-    require_docker
+    ensure_db_running
+    warn_backup_dir_fs
+    [[ "$MER_ENV" == "local" ]] && info ">> Backup LOCAL (DB container local + uploads local). Backup production thật + lịch tự động: chạy trên VPS."
     local root; root="$(FULL_BACKUP_ROOT)"
     mkdir -p "$root" 2>/dev/null || die "Không tạo được thư mục sao lưu: $root"
     local ts dir
@@ -1301,9 +1393,9 @@ cmd_backups_full() {
 
 cmd_restore_full() {
     local dir="${1:-}"
-    require_docker
+    ensure_db_running
     if [[ -z "$dir" || "$dir" == "latest" ]]; then
-        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* 2>/dev/null | head -1 || true)"
+        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* "$PROJECT_DIR"/backups/full/mer-full-* 2>/dev/null | head -1 || true)"
     fi
     [[ -n "$dir" && -d "$dir" && -f "$dir/db.sql.gz" ]] \
         || die "restore-full: cần thư mục backup-full hợp lệ. Xem danh sách: $0 backups-full"
