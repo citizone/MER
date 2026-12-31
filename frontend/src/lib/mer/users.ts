@@ -31,7 +31,8 @@ export type JobRoleName =
   | "warehouse"
   | "technician"
   | "store-manager"
-  | "accountant";
+  | "accountant"
+  | "seller";
 
 export interface AccountProfile {
   avatarUrl?: string;

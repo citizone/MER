@@ -106,6 +106,9 @@ export const TENANT_MODULE_PERMISSIONS: readonly string[] = [
 	"marketing-automation.read",
 	"media-publishing.manage",
 	"media-publishing.read",
+	"multivendor.manage",
+	"multivendor.read",
+	"multivendor.seller",
 	"multi-company.manage",
 	"multi-company.read",
 	"notifications.compose",
@@ -273,7 +276,8 @@ export type JobRoleName =
 	| "warehouse"
 	| "technician"
 	| "store-manager"
-	| "accountant";
+	| "accountant"
+	| "seller";
 
 export const JOB_ROLE_NAMES: readonly JobRoleName[] = [
 	"cashier",
@@ -282,6 +286,7 @@ export const JOB_ROLE_NAMES: readonly JobRoleName[] = [
 	"technician",
 	"store-manager",
 	"accountant",
+	"seller",
 ];
 
 export const JOB_ROLE_PERMISSIONS: Record<JobRoleName, readonly string[]> = {
@@ -360,6 +365,12 @@ export const JOB_ROLE_PERMISSIONS: Record<JobRoleName, readonly string[]> = {
 		"commerce-transactions.read",
 		"commerce-transactions.manage",
 	],
+	// Marketplace seller: seller-center only. Every seller-center
+	// route resolves the shop from the authenticated account, so
+	// this permission never reaches another seller's data, and it
+	// carries no multivendor.manage (no self-approval of KYC or
+	// listings, no payout approval).
+	seller: ["multivendor.seller", "catalog.product.read"],
 };
 
 export function isJobRoleName(value: string): value is JobRoleName {

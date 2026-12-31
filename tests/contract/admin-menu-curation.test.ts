@@ -170,7 +170,9 @@ test("menu: professional ERP groups, every module curated", () => {
 		menuItems.length < declared,
 		"menu must be a curated subset of declared sections",
 	);
-	assert.ok(menuItems.length <= 250, `menu too large (${menuItems.length})`);
+	// 258: multivendor marketplace module (8 curated sections) joined
+	// the sidebar 2026-12-31; cap grows only with a real new module.
+	assert.ok(menuItems.length <= 258, `menu too large (${menuItems.length})`);
 });
 
 test("menu: curation lives in the generator and the sidebar consumes it", () => {
