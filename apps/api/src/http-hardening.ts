@@ -453,7 +453,7 @@ const AUTH_SENSITIVE_SEGMENT =
  * The admin/… siblings stay unthrottled.
  */
 const GUEST_COMMERCE_SEGMENT =
-	/\/(commerce-cart\/carts|commerce-checkout\/sessions|commerce-orders\/track)(\/|$)/;
+	/\/(commerce-cart\/carts|commerce-checkout\/sessions|commerce-orders\/track|multivendor\/public\/shops)(\/|$)/;
 
 /** Scope a request falls under for rate limiting, or null. */
 export function rateLimitScope(url: string | undefined): string | null {

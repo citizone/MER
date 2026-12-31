@@ -4,6 +4,7 @@ import InventorySection from "@/components/mer/inventory/InventorySection";
 import PosSection from "@/components/mer/pos/PosSection";
 import CrmSection from "@/components/mer/crm/CrmSection";
 import OmnichannelSection from "@/components/mer/omnichannel/OmnichannelSection";
+import MultivendorSection from "@/components/mer/multivendor/MultivendorSection";
 import SocialSection from "@/components/mer/social/SocialSection";
 import AccountingSection from "@/components/mer/accounting/AccountingSection";
 import FinanceSection from "@/components/mer/finance/FinanceSection";
@@ -99,6 +100,9 @@ export function ModuleSectionRenderer({
   }
   if (slug === "omnichannel") {
     return <OmnichannelSection section={section} />;
+  }
+  if (slug === "multivendor") {
+    return <MultivendorSection section={section} />;
   }
   if (slug === "social-live-commerce") {
     return <SocialSection section={section} />;

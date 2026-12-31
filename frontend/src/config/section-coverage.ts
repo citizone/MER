@@ -33,6 +33,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "advanced-warehouse": ["assignments", "putaway-suggestions", "pick-tasks", "count-sessions", "zones", "bins"],
   "finance-receivables": ["receivables", "payables", "documents", "payments", "aging", "bank-reconciliation", "installments", "agency-partners", "agency-collections", "agency-settlements", "debt-reminders"],
   "omnichannel": ["orders", "pre-orders", "channels", "price-sync"],
+  "multivendor": ["sellers", "seller-products", "sub-orders", "payouts", "returns", "disputes", "settlements", "reports", "commission-rules"],
   "b2b-sales": ["quotations", "orders", "invoices", "price-list", "dealer", "customers"],
   "hrm-payroll": ["employees", "contracts", "attendance", "leave-requests", "payroll-runs", "job-postings", "candidates", "departments", "positions", "store-org-config"],
   "performance": ["cycles", "goals", "reviews", "employees", "salespeople", "commission-rules", "commission-accruals"],
