@@ -110,5 +110,88 @@ export function useMerApi() {
         "Chưa gửi được, vui lòng thử lại hoặc nhắn Zalo 093.878.8091." };
     }
   }
-  return { fetchProducts, fetchListings, fetchProduct, fetchListing, trackOrder, submitOrder, submitContact };
+  // ── MER Tech server cart / checkout / reviews / wishlist ──────────
+  // Prices, shipping, tax and discounts are server-computed: the
+  // client only sends slug + quantity + shopper details. Guest
+  // ownership tokens travel in headers, never in URLs.
+  async function techCall(path: string, options: {
+    method?: string; body?: Record<string, unknown>;
+    headers?: Record<string, string>;
+  } = {}) {
+    try {
+      const res: any = await $fetch(`${root}${path}`, {
+        method: options.method || "GET", timeout: 12000,
+        headers: options.headers, body: options.body,
+      });
+      return { ok: true as const, data: res?.data ?? null };
+    } catch (e: any) {
+      const fields = Array.isArray(e?.data?.error?.details?.fields)
+        ? e.data.error.details.fields : [];
+      return { ok: false as const, status: e?.response?.status || 0,
+        code: text(e?.data?.error?.code), fields,
+        message: text(e?.data?.error?.message) ||
+          "Chưa kết nối được hệ thống đặt hàng, vui lòng thử lại hoặc nhắn Zalo 093.878.8091." };
+    }
+  }
+  function createServerCart(items: { slug: string; quantity: number }[]) {
+    return techCall("/tech/cart", { method: "POST",
+      body: { locale: "vi", items } });
+  }
+  function applyCoupon(cartId: string, token: string, couponCode: string) {
+    return techCall(`/tech/cart/${encodeURIComponent(cartId)}/coupon`, {
+      method: "POST", headers: { "x-cart-token": token },
+      body: { couponCode } });
+  }
+  function quoteCheckout(cartId: string, token: string, province: string) {
+    return techCall("/tech/checkout/quote", { method: "POST",
+      headers: { "x-cart-token": token }, body: { cartId, province } });
+  }
+  function createCheckout(cartId: string, token: string,
+    details: Record<string, unknown>) {
+    return techCall("/tech/checkout", { method: "POST",
+      headers: { "x-cart-token": token },
+      body: { locale: "vi", cartId, ...details } });
+  }
+  function placeOrder(sessionId: string, token: string,
+    idempotencyKey: string) {
+    return techCall(
+      `/tech/checkout/${encodeURIComponent(sessionId)}/place-order`, {
+        method: "POST", headers: { "x-checkout-token": token },
+        body: { locale: "vi", idempotencyKey, website: "" } });
+  }
+  async function fetchReviews(slug: string) {
+    const data = await getData(
+      `/tech/products/${encodeURIComponent(slug)}/reviews?page=1&pageSize=20`);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    return {
+      total: Number(data?.total) || items.length,
+      averageRating: Number(data?.summary?.average) || null,
+      items: items.map((row: any) => ({
+        id: text(row?.id), authorName: text(row?.authorName),
+        rating: Number(row?.rating) || 0, title: text(row?.title),
+        content: text(row?.content),
+        verifiedPurchase: row?.verifiedPurchase === true,
+      })).filter((row: any) => row.content),
+    };
+  }
+  function submitReview(slug: string, input: Record<string, unknown>) {
+    return techCall(`/tech/products/${encodeURIComponent(slug)}/reviews`, {
+      method: "POST", body: { locale: "vi", website: "", ...input } });
+  }
+  function guestToken(): string {
+    if (!import.meta.client) return "";
+    let token = localStorage.getItem("mer-guest-token") || "";
+    if (token.length < 16) {
+      token = `guest-${crypto.randomUUID()}`;
+      localStorage.setItem("mer-guest-token", token);
+    }
+    return token;
+  }
+  function addWishlist(slug: string) {
+    return techCall("/tech/wishlist", { method: "POST",
+      headers: { "x-guest-token": guestToken() }, body: { slug } });
+  }
+  return { fetchProducts, fetchListings, fetchProduct, fetchListing, trackOrder, submitOrder, submitContact,
+    createServerCart, applyCoupon, quoteCheckout, createCheckout, placeOrder,
+    fetchReviews, submitReview, addWishlist };
 }
