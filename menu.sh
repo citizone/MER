@@ -130,6 +130,23 @@ local_preflight() {
         run cp .env.example .env
         [[ "$DRY_RUN" == "1" ]] || chmod 600 .env
     fi
+    # .env cũ thiếu PGADMIN_DEFAULT_PASSWORD từng chặn cả `up -d db`
+    # (Compose interpolate mọi service). Tự sinh ngẫu nhiên, chỉ local,
+    # không ghi đè secret thật, không in ra log.
+    if [[ "$DRY_RUN" != "1" && -f .env ]]; then
+        case "$(env_get PGADMIN_DEFAULT_PASSWORD)" in
+            ""|*CHANGE_ME*|*change_me*)
+                local secret tmp
+                secret="$(head -c 18 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+                [[ -n "$secret" ]] || secret="$(date +%s%N)-$$-$RANDOM"
+                tmp="$(mktemp)"
+                grep -vE '^[[:space:]]*PGADMIN_DEFAULT_PASSWORD=' .env > "$tmp" || true
+                printf 'PGADMIN_DEFAULT_PASSWORD=%s\n' "$secret" >> "$tmp"
+                cat "$tmp" > .env; rm -f "$tmp"; chmod 600 .env 2>/dev/null || true
+                info ">> Đã tự sinh PGADMIN_DEFAULT_PASSWORD ngẫu nhiên vào .env local."
+                ;;
+        esac
+    fi
     run mkdir -p uploads backups
     if [[ "$DRY_RUN" != "1" ]]; then
         MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" local_compose config -q \

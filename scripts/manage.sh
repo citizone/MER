@@ -218,10 +218,39 @@ guard_local_database_url() {
     fi
 }
 
+# Local: tự bootstrap .env để máy mới clone/WSL chạy ngay, không bắt
+# người dùng tự chế secret. Chỉ local — VPS thiếu biến vẫn fail rõ.
+# Không ghi đè secret thật đã có, không in secret ra log.
+ensure_local_env() {
+    [[ "$MER_ENV" == "local" ]] || return 0
+    if [[ ! -f "$ENV_FILE" ]]; then
+        [[ -f "$PROJECT_DIR/.env.example" ]] || return 0
+        cp "$PROJECT_DIR/.env.example" "$ENV_FILE"
+        chmod 600 "$ENV_FILE" 2>/dev/null || true
+        info ">> Chưa có .env — đã tạo từ .env.example (chỉ dùng local)."
+    fi
+    env_present PGADMIN_DEFAULT_EMAIL || printf '\nPGADMIN_DEFAULT_EMAIL=admin@mer.local\n' >> "$ENV_FILE"
+    local cur; cur="$(env_get PGADMIN_DEFAULT_PASSWORD)"
+    case "$cur" in
+        ""|*CHANGE_ME*|*change_me*)
+            local secret tmp
+            secret="$(head -c 18 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+            [[ -n "$secret" ]] || secret="$(date +%s%N)-$$-$RANDOM"
+            tmp="$(mktemp)"
+            grep -vE '^[[:space:]]*PGADMIN_DEFAULT_PASSWORD=' "$ENV_FILE" > "$tmp" || true
+            printf 'PGADMIN_DEFAULT_PASSWORD=%s\n' "$secret" >> "$tmp"
+            cat "$tmp" > "$ENV_FILE"; rm -f "$tmp"
+            chmod 600 "$ENV_FILE" 2>/dev/null || true
+            info ">> Đã tự sinh PGADMIN_DEFAULT_PASSWORD ngẫu nhiên vào .env local (không in ra log)."
+            ;;
+    esac
+}
+
 # Đảm bảo container db chạy + pg_isready trước pg_dump/restore/verify.
 # Local (kể cả WSL/Windows): tự up -d db rồi chờ. VPS: giữ hành vi cũ,
 # chỉ báo rõ thay vì lỗi pg_dump chung chung (không tự bật dịch vụ prod).
 ensure_db_running() {
+    ensure_local_env
     require_docker
     guard_local_database_url
     if dc exec -T db pg_isready -q -U "$PG_USER" -d "$PG_DB" >/dev/null 2>&1; then
@@ -232,12 +261,23 @@ ensure_db_running() {
         die "Container db chưa chạy/chưa sẵn sàng trên VPS — kiểm tra: $0 ps ; bật riêng db: $0 up db (script không tự bật dịch vụ production)."
     fi
     info ">> Container db local chưa chạy — tự bật riêng db (chưa bật cả stack)..."
-    if ! dc up -d db; then
+    local up_out
+    if ! up_out="$(dc up -d db 2>&1)"; then
+        printf '%s\n' "$up_out" >&2
         dc ps >&2 || true
-        dc logs --no-color --tail=30 db >&2 || true
-        is_wsl && err "WSL: kiểm tra Docker Desktop đang Running + WSL integration đã bật; cổng 5432 có thể đang bị Postgres/WAMP trên Windows chiếm."
+        # Báo đúng nguyên nhân, không đổ chung cho Docker Desktop/5432.
+        if printf '%s' "$up_out" | grep -qiE 'required variable|is missing a value|must be set'; then
+            err "Thiếu biến trong .env (xem dòng lỗi ở trên) — bổ sung biến đó vào .env rồi chạy lại. Không phải lỗi Docker Desktop/cổng."
+        elif printf '%s' "$up_out" | grep -qiE 'port is already allocated|address already in use|bind.*failed'; then
+            err "Cổng 5432 đang bị chiếm (Postgres/WAMP trên Windows?) — tắt dịch vụ đó hoặc đổi cổng db trong compose.dev.yaml rồi chạy lại."
+        elif printf '%s' "$up_out" | grep -qiE 'cannot connect to the docker daemon|docker daemon is not running'; then
+            docker_down_hint
+        else
+            dc logs --no-color --tail=30 db >&2 || true
+        fi
         die "Không bật được container db local (log ở trên). Sửa xong chạy lại lệnh backup."
     fi
+    [[ -n "$up_out" ]] && printf '%s\n' "$up_out"
     local waited=0 timeout_s="${MER_DB_WAIT_TIMEOUT_S:-120}"
     while (( waited < timeout_s )); do
         dc exec -T db pg_isready -q -U "$PG_USER" -d "$PG_DB" >/dev/null 2>&1 && { ok "db local sẵn sàng sau ${waited}s."; return 0; }

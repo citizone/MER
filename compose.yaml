@@ -186,7 +186,12 @@ services:
     profiles: ["admin"]
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@mer.local}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?PGADMIN_DEFAULT_PASSWORD must be set in .env (see .env.example)}
+      # KHÔNG dùng :? ở đây: Compose interpolate MỌI service kể cả khi
+      # profile "admin" tắt, nên :? chặn cả `up -d db`/backup local khi
+      # .env thiếu biến pgAdmin (bug WSL 31/12). Rỗng = pgAdmin tự từ
+      # chối khởi động (fail-closed, chỉ bind 127.0.0.1); menu/manage
+      # local tự sinh mật khẩu ngẫu nhiên vào .env, VPS tự đặt thật.
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-}
       PGADMIN_CONFIG_SERVER_MODE: "True"
     ports: ["127.0.0.1:15050:80"]
     volumes:
