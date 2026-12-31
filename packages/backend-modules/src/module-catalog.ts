@@ -76,6 +76,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	accounting: "finance",
 	"finance-receivables": "finance",
 	omnichannel: "ecommerce",
+	multivendor: "ecommerce",
 	"hrm-payroll": "people",
 	performance: "people",
 	"projects-tasks": "operations",
@@ -285,6 +286,15 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		tier: "extended",
 		packageTiers: ["growth", "business", "enterprise"],
 		dependencies: ["catalog-inventory", "product-seo"],
+		folder: "ecommerce",
+	},
+	{
+		slug: "multivendor",
+		name: "Multivendor Marketplace",
+		group: "D",
+		tier: "extended",
+		packageTiers: ["growth", "business", "enterprise"],
+		dependencies: ["catalog", "commerce-orders", "finance-receivables"],
 		folder: "ecommerce",
 	},
 	{
