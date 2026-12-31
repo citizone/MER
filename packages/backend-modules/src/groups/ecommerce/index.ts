@@ -54,3 +54,6 @@ export { CommerceReviewsModule } from "./modules/commerce-reviews/commerce-revie
 export { COMMERCE_REVIEWS_PERMISSION } from "./modules/commerce-reviews/presentation/http/permission";
 export { CommerceReviewsService } from "./modules/commerce-reviews/application/commerce-reviews.service";
 export { InMemoryCommerceReviewsStore } from "./modules/commerce-reviews/application/commerce-reviews-store";
+export { MultivendorModule } from "./modules/multivendor/multivendor.module";
+export { MULTIVENDOR_PERMISSION } from "./modules/multivendor/presentation/http/permission";
+export { MultivendorRepository } from "./modules/multivendor/infrastructure/multivendor-repository";

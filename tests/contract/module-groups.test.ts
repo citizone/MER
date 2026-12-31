@@ -1965,6 +1965,21 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/omnichannel/fee-statements", "omnichannel.read", "UP26"),
         route("GET", "/orgs/:orgId/omnichannel/fee-statements/report", "omnichannel.read", "UP26"),
     ],
+    multivendor: [
+        route("GET", "/orgs/:orgId/multivendor/sellers", "multivendor.read", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/sellers", "multivendor.manage", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/sellers/:code/kyc", "multivendor.manage", "MV31"),
+        route("GET", "/orgs/:orgId/multivendor/sellers/:code/balance", "multivendor.read", "MV31"),
+        route("GET", "/orgs/:orgId/multivendor/sellers/:code/ledger", "multivendor.read", "MV31"),
+        route("GET", "/orgs/:orgId/multivendor/commission-rules", "multivendor.read", "MV31"),
+        route("PUT", "/orgs/:orgId/multivendor/commission-rules", "multivendor.manage", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/sales", "multivendor.manage", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/refunds", "multivendor.manage", "MV31"),
+        route("GET", "/orgs/:orgId/multivendor/payouts", "multivendor.read", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/payouts", "multivendor.manage", "MV31"),
+        route("POST", "/orgs/:orgId/multivendor/payouts/:code/decision", "multivendor.manage", "MV31"),
+        route("GET", "/orgs/:orgId/multivendor/reports/summary", "multivendor.read", "MV31"),
+    ],
     omnichannel: [
         route(
             "POST",
