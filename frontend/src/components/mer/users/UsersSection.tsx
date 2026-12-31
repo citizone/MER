@@ -117,6 +117,7 @@ const JOB_ROLES: JobRoleName[] = [
   "technician",
   "store-manager",
   "accountant",
+  "seller",
 ];
 
 const AccountsView = () => {

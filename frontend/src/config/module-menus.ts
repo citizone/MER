@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (67 modules,
-// 1585 routes, 502 declared sections). Each
+// One top-level menu per backend module (68 modules,
+// 1624 routes, 517 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (250 curated business functions) appear in the sidebar;
+// (258 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2044,6 +2044,362 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/omnichannel/price-sync/change-log",
             "permission": "omnichannel.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "multivendor",
+    "title": "Multivendor marketplace",
+    "titleKey": "mer.menu.module.multivendor",
+    "icon": "ri-store-2-line",
+    "group": "sales",
+    "apiBase": "/orgs/:orgId/multivendor",
+    "routeCount": 39,
+    "submenus": [
+      {
+        "id": "reports",
+        "label": "Run reports",
+        "labelKey": "mer.menu.section.multivendor.reports",
+        "kind": "functions",
+        "path": "/modules/multivendor/reports",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/reports/summary",
+            "permission": "multivendor.read"
+          }
+        ]
+      },
+      {
+        "id": "sellers",
+        "label": "Sellers (shops)",
+        "labelKey": "mer.menu.section.multivendor.sellers",
+        "kind": "functions",
+        "path": "/modules/multivendor/sellers",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sellers",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/sellers",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/sellers/:code/kyc",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sellers/:code/balance",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sellers/:code/ledger",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sellers/:code/reviews",
+            "permission": "multivendor.read"
+          }
+        ]
+      },
+      {
+        "id": "seller-products",
+        "label": "Seller products",
+        "labelKey": "mer.menu.section.multivendor.seller-products",
+        "kind": "functions",
+        "path": "/modules/multivendor/seller-products",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/seller-products",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-products",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-products/:sku/decision",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "sub-orders",
+        "label": "Sub-orders by shop",
+        "labelKey": "mer.menu.section.multivendor.sub-orders",
+        "kind": "functions",
+        "path": "/modules/multivendor/sub-orders",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/sub-orders/split",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sub-orders",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/sub-orders/:code",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/sub-orders/:code/transition",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "returns",
+        "label": "Returns",
+        "labelKey": "mer.menu.section.multivendor.returns",
+        "kind": "functions",
+        "path": "/modules/multivendor/returns",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/returns",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/returns",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/returns/:code/decision",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "disputes",
+        "label": "Disputes",
+        "labelKey": "mer.menu.section.multivendor.disputes",
+        "kind": "functions",
+        "path": "/modules/multivendor/disputes",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/disputes",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/disputes",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/disputes/:code/resolve",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "payouts",
+        "label": "Seller payouts",
+        "labelKey": "mer.menu.section.multivendor.payouts",
+        "kind": "functions",
+        "path": "/modules/multivendor/payouts",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/payouts",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/payouts",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/payouts/:code/decision",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "settlements",
+        "label": "Periodic settlements",
+        "labelKey": "mer.menu.section.multivendor.settlements",
+        "kind": "functions",
+        "path": "/modules/multivendor/settlements",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/settlements",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/settlements/generate",
+            "permission": "multivendor.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/settlements/:code/decision",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "sales",
+        "label": "Seller sales",
+        "labelKey": "mer.menu.section.multivendor.sales",
+        "kind": "functions",
+        "path": "/modules/multivendor/sales",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/sales",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "refunds",
+        "label": "Refunds",
+        "labelKey": "mer.menu.section.multivendor.refunds",
+        "kind": "functions",
+        "path": "/modules/multivendor/refunds",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/refunds",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "label": "Performance reviews",
+        "labelKey": "mer.menu.section.multivendor.reviews",
+        "kind": "functions",
+        "path": "/modules/multivendor/reviews",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/reviews",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "commission-rules",
+        "label": "Commission rules",
+        "labelKey": "mer.menu.section.multivendor.commission-rules",
+        "kind": "settings",
+        "path": "/modules/multivendor/commission-rules",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/commission-rules",
+            "permission": "multivendor.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/multivendor/commission-rules",
+            "permission": "multivendor.manage"
+          }
+        ]
+      },
+      {
+        "id": "seller-center",
+        "label": "Seller center",
+        "labelKey": "mer.menu.section.multivendor.seller-center",
+        "kind": "configuration",
+        "path": "/modules/multivendor/seller-center",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/seller-center/me",
+            "permission": "multivendor.seller"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-center/products",
+            "permission": "multivendor.seller"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-center/sub-orders/:code/transition",
+            "permission": "multivendor.seller"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-center/disputes/:code/respond",
+            "permission": "multivendor.seller"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/multivendor/seller-center/payouts",
+            "permission": "multivendor.seller"
+          }
+        ]
+      },
+      {
+        "id": "public",
+        "label": "Public storefront",
+        "labelKey": "mer.menu.section.multivendor.public",
+        "kind": "configuration",
+        "path": "/modules/multivendor/public",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/public/shops",
+            "permission": "public"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/public/shops/:slug",
+            "permission": "public"
+          }
+        ]
+      },
+      {
+        "id": "audit-log",
+        "label": "AI logs",
+        "labelKey": "mer.menu.section.multivendor.audit-log",
+        "kind": "logs",
+        "path": "/modules/multivendor/audit-log",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/multivendor/audit-log",
+            "permission": "multivendor.read"
           }
         ]
       }
