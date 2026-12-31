@@ -29,7 +29,10 @@
 #   bash manage.sh ssl renew           -> Gia hạn wildcard + nạp lại CẢ 2 lớp nginx (MER + panel aaPanel)
 #   bash manage.sh ssl init [--staging|--force] -> Cấp chứng chỉ wildcard lần đầu (DNS-01)
 #   bash manage.sh bootstrap           -> Tạo tổ chức + tài khoản owner đầu tiên từ BOOTSTRAP_* trong .env
-#   bash manage.sh backup              -> Sao lưu PostgreSQL ra /www/wwwroot/mer-backups (giữ 7 bản gần nhất)
+#   bash menu.sh                      -> Cửa vào Local/VPS (hỏi môi trường, link check, auto VPS)
+#   bash manage.sh backup-full        -> Backup toàn diện DB+uploads+.env+manifest (xoay 7 ngày/4 tuần)
+#   bash manage.sh restore-full       -> Khôi phục toàn diện từ backup-full mới nhất (có xác nhận)
+#   bash manage.sh backup             -> Sao lưu PostgreSQL ra /www/wwwroot/mer-backups (giữ 7 bản gần nhất)
 #   bash manage.sh backups             -> Liệt kê các bản sao lưu
 #   bash manage.sh restore <file>      -> Khôi phục DB từ bản sao lưu (tự sao lưu hiện tại trước, gõ xác nhận)
 #

@@ -27,6 +27,14 @@
 #   MER_MIN_FREE_GB     disk trống tối thiểu    (mặc định: 5 GB)
 #   MER_DB_ACCESS=1     thêm overlay compose.db-access.yaml (db qua 15432;
 #                       đặt trong shell hoặc trong .env trên VPS)
+#   MER_ENV=local       dùng bộ compose local (compose.dev+compose.local,
+#                       backup/uploads trong repo) — menu.sh tự đặt;
+#                       mặc định vps (compose.prod) như trước
+#   MER_BACKUP_OFFSITE_CMD  lệnh đẩy backup-full ra ngoài máy (hook tuỳ
+#                       chọn, mặc định tắt; nhận đường dẫn qua biến
+#                       MER_BACKUP_PATH, vd: rclone copy "$MER_BACKUP_PATH" remote:mer/)
+#   MER_BACKUP_FULL_KEEP_DAYS / _WEEKS  giữ backup-full: mọi bản trong
+#                       N ngày + bản mới nhất mỗi tuần trong M tuần (7/4)
 # ==============================================================================
 
 # Không dùng -e: script điều khiển phải tự quyết định lỗi nào là chí mạng,
@@ -50,11 +58,19 @@ else
 fi
 cd "$PROJECT_DIR" || { echo "Không vào được thư mục dự án: $PROJECT_DIR" >&2; exit 1; }
 
+MER_ENV="${MER_ENV:-vps}"
 DEPLOY_BRANCH="${MER_DEPLOY_BRANCH:-develop}"
-BACKUP_DIR="${MER_BACKUP_DIR:-/www/wwwroot/mer-backups}"
+if [[ "$MER_ENV" == "local" ]]; then
+    BACKUP_DIR="${MER_BACKUP_DIR:-$PROJECT_DIR/backups}"
+    UPLOADS_DIR_DEFAULT="$PROJECT_DIR/uploads"
+else
+    BACKUP_DIR="${MER_BACKUP_DIR:-/www/wwwroot/mer-backups}"
+    UPLOADS_DIR_DEFAULT="/www/wwwroot/mer-uploads"
+fi
 BACKUP_KEEP="${MER_BACKUP_KEEP:-7}"
+BACKUP_FULL_KEEP_DAYS="${MER_BACKUP_FULL_KEEP_DAYS:-7}"
+BACKUP_FULL_KEEP_WEEKS="${MER_BACKUP_FULL_KEEP_WEEKS:-4}"
 MIN_FREE_GB="${MER_MIN_FREE_GB:-5}"
-UPLOADS_DIR_DEFAULT="/www/wwwroot/mer-uploads"
 PANEL_NGINX_BIN="/www/server/nginx/sbin/nginx"
 PANEL_NGINX_CONF="/www/server/nginx/conf/nginx.conf"
 LE_VOLUME="mer-cms_mer-letsencrypt"
@@ -125,19 +141,28 @@ env_present() {
 DOMAIN="$(env_get DOMAIN)";            DOMAIN="${DOMAIN:-mercms.shop}"
 HTTPS_PORT="$(env_get MER_HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-18443}"
 HTTP_PORT="$(env_get MER_HTTP_PORT)";   HTTP_PORT="${HTTP_PORT:-18080}"
-UPLOADS_DIR="$(env_get MER_UPLOADS_DIR)"; UPLOADS_DIR="${UPLOADS_DIR:-$UPLOADS_DIR_DEFAULT}"
+UPLOADS_DIR="$(env_get MER_UPLOADS_DIR)"
+if [[ "$MER_ENV" == "local" && "$UPLOADS_DIR" == /www/* ]]; then UPLOADS_DIR=""; fi
+UPLOADS_DIR="${UPLOADS_DIR:-$UPLOADS_DIR_DEFAULT}"
+# compose.local.yaml bind-mount tương đối ./uploads; export để compose và
+# backup cùng nhìn một thư mục tuyệt đối.
+[[ "$MER_ENV" == "local" ]] && export MER_UPLOADS_DIR="$UPLOADS_DIR"
 PG_DB="$(env_get POSTGRES_DB)";        PG_DB="${PG_DB:-mer}"
 PG_USER="$(env_get POSTGRES_USER)";    PG_USER="${PG_USER:-mer}"
 
 # --------------------------------------------------------------------------
 # 3. Docker Compose — luôn dùng đúng bộ file production của MER
 # --------------------------------------------------------------------------
-COMPOSE_FILES=(-f compose.yaml -f compose.prod.yaml)
+if [[ "$MER_ENV" == "local" ]]; then
+    COMPOSE_FILES=(-f compose.yaml -f compose.dev.yaml -f compose.local.yaml)
+else
+    COMPOSE_FILES=(-f compose.yaml -f compose.prod.yaml)
+fi
 # Overlay DB dev cho laptop (ARCH-28): bật bằng MER_DB_ACCESS=1 trong
 # shell HOẶC trong .env trên VPS — để deploy/update không vô tình đóng
 # cổng 15432 khi tạo lại container db. Tắt hẳn: MER_DB_ACCESS=0.
 DB_ACCESS="${MER_DB_ACCESS:-$(env_get MER_DB_ACCESS)}"
-if [[ "$DB_ACCESS" == "1" ]]; then
+if [[ "$DB_ACCESS" == "1" && "$MER_ENV" != "local" ]]; then
     COMPOSE_FILES+=(-f compose.db-access.yaml)
 fi
 # COMPOSE_BAKE builds independent services (backend image + frontend)
@@ -177,6 +202,7 @@ container_state() {
 # no-op. Riêng volume DB thiếu trên máy production cũ là dấu hiệu
 # sai máy/sai tên — bắt xác nhận thay vì tự tạo DB rỗng che mất.
 ensure_external_volumes() {
+    [[ "$MER_ENV" == "local" ]] && return 0
     local vol
     for vol in mer-cms_mer-nginx-signal mer-cms_mer-letsencrypt mer-cms_mer-certbot-www mer-cms_mer-nginx-cache; do
         if ! docker volume inspect "$vol" >/dev/null 2>&1; then
@@ -992,7 +1018,7 @@ cmd_backup() {
     ts="$(date +%Y%m%d-%H%M%S)"
     file="$BACKUP_DIR/mer-$ts.sql.gz"
     info ">> pg_dump $PG_DB (qua container db) -> $file"
-    if ! dc exec -T db pg_dump -U "$PG_USER" -d "$PG_DB" 2>/dev/null | gzip -c > "$file"; then
+    if ! dc exec -T db pg_dump --clean --if-exists -U "$PG_USER" -d "$PG_DB" 2>/dev/null | gzip -c > "$file"; then
         rm -f "$file"
         die "pg_dump thất bại — đã xoá file dở. Kiểm tra container db: $0 ps"
     fi
@@ -1029,15 +1055,35 @@ cmd_restore() {
     require_docker
     [[ -n "$file" && -f "$file" ]] || die "restore: cần đường dẫn file sao lưu tồn tại. Xem danh sách: $0 backups"
     case "$file" in *.sql.gz) : ;; *) die "restore: chỉ nhận file .sql.gz do '$0 backup' tạo ra." ;; esac
+    gzip -t "$file" 2>/dev/null || die "restore: file hỏng (gzip -t lỗi): $file"
+    if [[ -f "$file.sha256" ]]; then
+        ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null ) \
+            || die "restore: sha256 không khớp — file đã bị sửa/hỏng, KHÔNG khôi phục: $file"
+        ok "sha256 khớp."
+    fi
     sect "KHÔI PHỤC DATABASE từ $file"
     warn "Thao tác này GHI ĐÈ dữ liệu hiện tại của database $PG_DB."
-    confirm_typed "restore" "Để an toàn, script sẽ tự sao lưu trạng thái hiện tại TRƯỚC khi khôi phục." || { info "Đã huỷ."; return 0; }
-    cmd_backup
-    info ">> Đang khôi phục (bản trước-khôi-phục: $LAST_BACKUP_FILE)..."
-    if gunzip -c "$file" | dc exec -T db psql -q -U "$PG_USER" -d "$PG_DB" >/dev/null; then
+    if [[ "${MER_RESTORE_CONFIRMED:-0}" != "1" ]]; then
+        confirm_typed "restore" "Để an toàn, script sẽ tự sao lưu trạng thái hiện tại TRƯỚC khi khôi phục." || { info "Đã huỷ."; return 0; }
+    fi
+    if [[ "${MER_RESTORE_SKIP_PREBACKUP:-0}" != "1" ]]; then
+        cmd_backup
+    fi
+    local pre="${LAST_BACKUP_FILE:-(đã có bản backup-full trước đó)}"
+    # Dừng các dịch vụ ghi dữ liệu trong lúc khôi phục để không có
+    # ghi xen giữa chừng; db/nginx giữ nguyên. Bật lại ngay sau, kể
+    # cả khi khôi phục lỗi (stack phải sống để còn xử lý tiếp).
+    info ">> Dừng api/worker/web/frontend trong lúc khôi phục..."
+    dc stop api worker web frontend >/dev/null 2>&1 || true
+    info ">> Đang khôi phục (bản trước-khôi-phục: $pre)..."
+    local rc=0
+    gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$PG_DB" >/dev/null || rc=$?
+    info ">> Bật lại api/worker/web/frontend..."
+    dc up -d api worker web frontend >/dev/null 2>&1 || warn "Chưa bật lại được hết dịch vụ — kiểm tra: $0 ps"
+    if (( rc == 0 )); then
         ok "Khôi phục xong. Nên chạy: $0 health"
     else
-        die "Khôi phục LỖI giữa chừng — database có thể đang dở dang. Bản trước-khôi-phục: $LAST_BACKUP_FILE"
+        die "Khôi phục LỖI giữa chừng — database có thể đang dở dang. Bản trước-khôi-phục: $pre"
     fi
 }
 
@@ -1047,8 +1093,9 @@ cmd_restore() {
 cmd_backup_verify() {
     local file="${1:-}"
     require_docker
+    if [[ -n "$file" && -d "$file" ]]; then file="$file/db.sql.gz"; fi
     if [[ -z "$file" ]]; then
-        file="$(ls -1t "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null | head -1 || true)"
+        file="$(ls -1t "$BACKUP_DIR"/full/mer-full-*/db.sql.gz "$BACKUP_DIR"/mer-*.sql.gz 2>/dev/null | head -1 || true)"
     fi
     [[ -n "$file" && -f "$file" ]] || die "backup-verify: không có file sao lưu. Chạy: $0 backup"
     gzip -t "$file" 2>/dev/null || die "backup-verify: file hỏng (gzip -t lỗi): $file"
@@ -1078,16 +1125,235 @@ cmd_backup_verify() {
 
 # Cài lịch sao lưu tự động hằng ngày 02:30 qua cron của user hiện tại.
 cmd_backup_schedule() {
-    local line="30 2 * * * cd $PROJECT_DIR && bash manage.sh backup >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup"
+    local line="30 2 * * * cd $PROJECT_DIR && MER_ENV=$MER_ENV bash manage.sh backup-full >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup"
+    local vline="15 3 * * 0 cd $PROJECT_DIR && MER_ENV=$MER_ENV bash manage.sh backup-verify >> $BACKUP_DIR/backup-cron.log 2>&1 # mer-backup-verify"
     mkdir -p "$BACKUP_DIR" 2>/dev/null || true
-    if crontab -l 2>/dev/null | grep -q "mer-backup"; then
-        ok "Lịch sao lưu tự động đã có trong crontab (02:30 hằng ngày)."
+    local cur; cur="$(crontab -l 2>/dev/null || true)"
+    if printf '%s\n' "$cur" | grep -q "# mer-backup$"; then
+        # Nâng cấp dòng cron cũ (backup DB-only) lên backup-full tại chỗ.
+        cur="$(printf '%s\n' "$cur" | grep -v "# mer-backup$" || true)"
+        cur="$(printf '%s\n%s\n' "$cur" "$line")"
+        ok "Đã nâng lịch sao lưu lên backup-full (02:30 hằng ngày)."
     else
-        ( crontab -l 2>/dev/null; echo "$line" ) | crontab - \
-            || die "Không ghi được crontab."
-        ok "Đã cài lịch sao lưu tự động 02:30 hằng ngày. Log: $BACKUP_DIR/backup-cron.log"
+        cur="$(printf '%s\n%s\n' "$cur" "$line")"
+        ok "Đã cài lịch sao lưu tự động 02:30 hằng ngày (backup-full). Log: $BACKUP_DIR/backup-cron.log"
     fi
+    if ! printf '%s\n' "$cur" | grep -q "# mer-backup-verify$"; then
+        cur="$(printf '%s\n%s\n' "$cur" "$vline")"
+        ok "Đã cài lịch khôi phục thử hằng tuần (Chủ nhật 03:15)."
+    fi
+    printf '%s\n' "$cur" | sed '/^$/d' | crontab - || die "Không ghi được crontab."
     crontab -l 2>/dev/null | grep "mer-backup" || true
+}
+
+# --------------------------------------------------------------------------
+# 11b. backup-full / restore-full — chống sập toàn diện
+# Một bản = thư mục $BACKUP_DIR/full/mer-full-<ts>/ gồm:
+#   db.sql.gz       pg_dump --clean (qua cmd_backup, có .sha256 riêng)
+#   uploads.tar.gz  toàn bộ hình ảnh/uploads (bind-mount ngoài repo)
+#   env.backup      bản sao .env (CHỨA SECRET, chmod 600, không commit)
+#   manifest.txt    thời gian/host/env/commit code/branch/domain
+#   SHA256SUMS      checksum mọi file trên
+# Sập container -> restart policy + up. Mất volume DB/uploads -> restore
+# -full. Mất cả VPS -> chỉ cứu được nếu có bản NGOÀI máy (offsite hook).
+# --------------------------------------------------------------------------
+FULL_BACKUP_ROOT() { printf '%s/full' "$BACKUP_DIR"; }
+
+# Xoay vòng backup-full: giữ mọi bản trong KEEP_DAYS ngày + bản mới
+# nhất của mỗi tuần ISO trong KEEP_WEEKS tuần; KHÔNG bao giờ xoá bản
+# mới nhất. MER_BACKUP_PRUNE_DRY_RUN=1 chỉ in, không xoá (để test).
+backup_full_prune() {
+    local root; root="$(FULL_BACKUP_ROOT)"
+    [[ -d "$root" ]] || return 0
+    local -a dirs=()
+    mapfile -t dirs < <(ls -1d "$root"/mer-full-* 2>/dev/null | sort -r || true)
+    (( ${#dirs[@]} <= 1 )) && return 0
+    local now; now="$(date +%s)"
+    local -A week_kept=()
+    local i d base ts epoch age_days week keep
+    for i in "${!dirs[@]}"; do
+        d="${dirs[$i]}"; base="$(basename "$d")"
+        ts="${base#mer-full-}"; ts="${ts%%-pre-restore*}"; ts="${ts%%-pre-update*}"
+        # mer-full-YYYYMMDD-HHMMSS -> epoch (bản tên lạ: giữ, không xoá)
+        epoch="$(date -d "${ts:0:4}-${ts:4:2}-${ts:6:2} ${ts:9:2}:${ts:11:2}:${ts:13:2}" +%s 2>/dev/null || echo "")"
+        [[ -z "$epoch" ]] && continue
+        age_days=$(( (now - epoch) / 86400 ))
+        week="$(date -d "@$epoch" +%G-%V 2>/dev/null || echo "?")"
+        keep=0
+        (( i == 0 )) && keep=1                                   # mới nhất: bất khả xâm phạm
+        (( age_days <= BACKUP_FULL_KEEP_DAYS )) && keep=1
+        if (( age_days <= BACKUP_FULL_KEEP_WEEKS * 7 )) && [[ -z "${week_kept[$week]:-}" ]]; then
+            keep=1; week_kept[$week]=1                           # mới nhất của tuần đó
+        fi
+        if (( keep == 0 )); then
+            if [[ "${MER_BACKUP_PRUNE_DRY_RUN:-0}" == "1" ]]; then
+                info "  [dry-run] sẽ xoá backup-full quá hạn: $d"
+            else
+                info "  Xoá backup-full quá hạn giữ: $d"
+                rm -rf -- "$d"
+            fi
+        fi
+    done
+}
+
+# Đẩy 1 bản backup-full ra ngoài máy qua hook MER_BACKUP_OFFSITE_CMD
+# (shell hoặc .env). Mặc định tắt: không bịa credential/đích đến.
+# Lệnh nhận đường dẫn qua biến MER_BACKUP_PATH, vd:
+#   MER_BACKUP_OFFSITE_CMD='rclone copy "$MER_BACKUP_PATH" remote:mer-backups/'
+#   MER_BACKUP_OFFSITE_CMD='rsync -a "$MER_BACKUP_PATH" user@host:/backups/mer/'
+cmd_backup_offsite() {
+    local dir="${1:-}"
+    if [[ -z "$dir" ]]; then
+        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* 2>/dev/null | head -1 || true)"
+    fi
+    [[ -n "$dir" && -d "$dir" ]] || die "backup-offsite: không có bản backup-full nào. Chạy: $0 backup-full"
+    local hook="${MER_BACKUP_OFFSITE_CMD:-$(env_get MER_BACKUP_OFFSITE_CMD)}"
+    if [[ -z "$hook" ]]; then
+        warn "Chưa cấu hình offsite (MER_BACKUP_OFFSITE_CMD trống)."
+        warn "Backup hiện CHỈ nằm trên máy này ($BACKUP_DIR) — mất VPS/ổ đĩa là mất cả backup."
+        warn "Đặt trong .env một lệnh đẩy ra ngoài (rclone/rsync/S3), vd:"
+        warn "  MER_BACKUP_OFFSITE_CMD=rclone copy \"\$MER_BACKUP_PATH\" remote:mer-backups/"
+        return 1
+    fi
+    info ">> Đẩy backup ra ngoài máy: $dir"
+    if MER_BACKUP_PATH="$dir" bash -c "$hook"; then
+        ok "Offsite xong: $dir"
+    else
+        die "Offsite THẤT BẠI — bản local vẫn còn: $dir. Kiểm tra lệnh/credential offsite."
+    fi
+}
+
+cmd_backup_full() {
+    local label="${1:-}"
+    require_docker
+    local root; root="$(FULL_BACKUP_ROOT)"
+    mkdir -p "$root" 2>/dev/null || die "Không tạo được thư mục sao lưu: $root"
+    local ts dir
+    ts="$(date +%Y%m%d-%H%M%S)"
+    dir="$root/mer-full-$ts${label:+-$label}"
+    [[ -e "$dir" ]] && dir="$dir-$$"
+    mkdir -p "$dir" || die "Không tạo được: $dir"
+    chmod 700 "$dir" 2>/dev/null || true
+    sect "BACKUP TOÀN DIỆN -> $dir"
+    # 1) Database (tái sử dụng cmd_backup: pg_dump+gzip+sha256+xoay vòng DB-only)
+    cmd_backup
+    mv "$LAST_BACKUP_FILE" "$dir/db.sql.gz" || die "Không đưa được bản DB vào $dir"
+    rm -f "$LAST_BACKUP_FILE.sha256"
+    ( cd "$dir" && sha256sum db.sql.gz > db.sql.gz.sha256 )
+    # 2) Hình ảnh / uploads
+    if [[ -d "$UPLOADS_DIR" ]]; then
+        info ">> Nén uploads: $UPLOADS_DIR"
+        tar -czf "$dir/uploads.tar.gz" -C "$(dirname "$UPLOADS_DIR")" "$(basename "$UPLOADS_DIR")" \
+            || die "Nén uploads thất bại — bản backup dở dang tại $dir (không dùng để restore)."
+    else
+        warn "Thư mục uploads không tồn tại ($UPLOADS_DIR) — ghi nhận trống trong manifest."
+        tar -czf "$dir/uploads.tar.gz" --files-from /dev/null
+    fi
+    # 3) .env (secret: 600, chỉ nằm trong thư mục backup 700)
+    if [[ -f "$ENV_FILE" ]]; then
+        cp "$ENV_FILE" "$dir/env.backup" && chmod 600 "$dir/env.backup"
+        warn "env.backup CHỨA SECRET — không commit git, không gửi qua chat, giữ quyền 600."
+    else
+        warn "Không có .env để sao lưu."
+    fi
+    [[ -f "$PROJECT_DIR/.env.local" ]] && cp "$PROJECT_DIR/.env.local" "$dir/env.local.backup" && chmod 600 "$dir/env.local.backup"
+    # 4) Manifest + checksum toàn bộ
+    {
+        echo "created_at=$(date -Is)"
+        echo "host=$(hostname 2>/dev/null || echo unknown)"
+        echo "env=$MER_ENV"
+        echo "project_dir=$PROJECT_DIR"
+        echo "git_commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+        echo "git_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+        echo "domain=$DOMAIN"
+        echo "uploads_dir=$UPLOADS_DIR"
+        echo "compose_files=${COMPOSE_FILES[*]}"
+        echo "label=${label:-manual}"
+    } > "$dir/manifest.txt"
+    ( cd "$dir" && sha256sum db.sql.gz uploads.tar.gz manifest.txt \
+        $( [[ -f env.backup ]] && echo env.backup ) \
+        $( [[ -f env.local.backup ]] && echo env.local.backup ) > SHA256SUMS )
+    ok "Backup toàn diện xong: $dir ($(du -sh "$dir" | cut -f1))"
+    LAST_FULL_BACKUP_DIR="$dir"
+    backup_full_prune
+    # Offsite: có hook thì đẩy luôn; chưa có thì cảnh báo rõ (không chặn).
+    if [[ -n "${MER_BACKUP_OFFSITE_CMD:-$(env_get MER_BACKUP_OFFSITE_CMD)}" ]]; then
+        cmd_backup_offsite "$dir" || warn "Backup local đã xong nhưng offsite lỗi — xử lý sớm, đừng để mất lớp bảo vệ ngoài máy."
+    else
+        warn "Chưa cấu hình offsite: bản này chỉ nằm trên máy này. Mất VPS = mất backup. Xem: $0 backup-offsite"
+    fi
+}
+
+cmd_backups_full() {
+    local root; root="$(FULL_BACKUP_ROOT)"
+    sect "Backup toàn diện trong $root (giữ ${BACKUP_FULL_KEEP_DAYS} ngày + ${BACKUP_FULL_KEEP_WEEKS} tuần)"
+    if ls -d "$root"/mer-full-* >/dev/null 2>&1; then
+        local d
+        for d in $(ls -1dt "$root"/mer-full-*); do
+            printf '  %s  (%s)  commit %s\n' "$d" "$(du -sh "$d" | cut -f1)" \
+                "$(grep -E '^git_commit=' "$d/manifest.txt" 2>/dev/null | cut -d= -f2 | cut -c1-8 || echo '?')"
+        done
+    else
+        info "  (chưa có bản nào — chạy: $0 backup-full)"
+    fi
+    cmd_backups
+}
+
+cmd_restore_full() {
+    local dir="${1:-}"
+    require_docker
+    if [[ -z "$dir" || "$dir" == "latest" ]]; then
+        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* 2>/dev/null | head -1 || true)"
+    fi
+    [[ -n "$dir" && -d "$dir" && -f "$dir/db.sql.gz" ]] \
+        || die "restore-full: cần thư mục backup-full hợp lệ. Xem danh sách: $0 backups-full"
+    sect "KHÔI PHỤC TOÀN DIỆN từ $dir"
+    [[ -f "$dir/manifest.txt" ]] && sed 's/^/  /' "$dir/manifest.txt"
+    if [[ -f "$dir/SHA256SUMS" ]]; then
+        ( cd "$dir" && sha256sum -c SHA256SUMS >/dev/null ) \
+            || die "restore-full: SHA256SUMS không khớp — bản backup hỏng/bị sửa, KHÔNG khôi phục."
+        ok "Checksum toàn bộ khớp."
+    else
+        warn "Bản backup không có SHA256SUMS — chỉ kiểm gzip DB."
+        gzip -t "$dir/db.sql.gz" 2>/dev/null || die "restore-full: db.sql.gz hỏng."
+    fi
+    warn "GHI ĐÈ database + uploads hiện tại. .env KHÔNG tự ghi đè (hỏi riêng ở cuối)."
+    confirm_typed "restore-full" "Script tự backup-full trạng thái hiện tại TRƯỚC khi khôi phục." \
+        || { info "Đã huỷ."; return 0; }
+    cmd_backup_full "pre-restore"
+    local pre="$LAST_FULL_BACKUP_DIR"
+    # Uploads: giải nén ra tạm rồi chép đè (không rm -rf thư mục thật).
+    if [[ -f "$dir/uploads.tar.gz" ]]; then
+        local tmp; tmp="$(mktemp -d "${TMPDIR:-/tmp}/mer-restore-uploads.XXXXXX")"
+        if tar -xzf "$dir/uploads.tar.gz" -C "$tmp" 2>/dev/null; then
+            mkdir -p "$UPLOADS_DIR"
+            local src="$tmp/$(basename "$UPLOADS_DIR")"
+            [[ -d "$src" ]] || src="$tmp"
+            cp -a "$src"/. "$UPLOADS_DIR"/ 2>/dev/null || warn "Chép uploads có lỗi — kiểm tra quyền $UPLOADS_DIR"
+            ok "Đã khôi phục uploads vào $UPLOADS_DIR (bản trước: $pre)"
+        else
+            warn "Giải nén uploads thất bại — DB vẫn khôi phục tiếp, uploads giữ nguyên."
+        fi
+        rm -rf -- "$tmp"
+    fi
+    # Database (đã xác nhận + đã backup-full: bỏ qua bước lặp trong cmd_restore)
+    MER_RESTORE_CONFIRMED=1 MER_RESTORE_SKIP_PREBACKUP=1 cmd_restore "$dir/db.sql.gz"
+    # .env: chỉ ghi đè khi người vận hành gõ đúng từ xác nhận riêng.
+    if [[ -f "$dir/env.backup" ]]; then
+        if confirm_typed "restore-env" "Khôi phục cả .env từ bản backup? (chứa secret của thời điểm backup; Enter = giữ .env hiện tại)"; then
+            cp "$ENV_FILE" "$ENV_FILE.before-restore-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+            cp "$dir/env.backup" "$ENV_FILE" && chmod 600 "$ENV_FILE"
+            ok "Đã khôi phục .env (bản cũ giữ cạnh đó dạng .env.before-restore-*)."
+            warn "Đổi .env xong nên restart stack: $0 restart"
+        else
+            info "Giữ nguyên .env hiện tại."
+        fi
+    fi
+    local commit; commit="$(grep -E '^git_commit=' "$dir/manifest.txt" 2>/dev/null | cut -d= -f2 || true)"
+    info "Code tại thời điểm backup: ${commit:-không rõ}. Nếu migration không tương thích ngược với code hiện tại,"
+    info "rollback code về đúng commit đó (git checkout $commit) rồi up lại — script không tự reset code."
+    if [[ "$MER_ENV" == "vps" ]]; then cmd_health || warn "Health chưa đạt sau restore — xem quy trách nhiệm ở trên, bản trước-khôi-phục: $pre"; fi
+    ok "Restore toàn diện xong. Bản trước-khôi-phục: $pre"
 }
 
 # --------------------------------------------------------------------------
@@ -1280,14 +1546,23 @@ KHỞI TẠO & DỮ LIỆU
   bootstrap               Tạo tổ chức + owner đầu tiên từ BOOTSTRAP_*; in org id để điền NEXT_PUBLIC_MER_ORG_ID
   seed-demo               Đổ/làm mới dữ liệu demo vào tổ chức mer-demo (large, idempotent)
   backup                  pg_dump -> /www/wwwroot/mer-backups/mer-<thời gian>.sql.gz (giữ 7 bản)
-  backups                 Liệt kê các bản sao lưu
-  restore <file.sql.gz>   Khôi phục DB (tự sao lưu hiện tại trước; gõ xác nhận)
+  backup-full [nhãn]      Backup TOÀN DIỆN: DB + uploads + .env(600) + manifest commit + SHA256SUMS,
+                          xoay vòng 7 ngày + 4 tuần, tự đẩy offsite nếu có MER_BACKUP_OFFSITE_CMD
+  backups-full            Liệt kê backup toàn diện (+ bản DB-only)
+  restore-full [thư mục]  Khôi phục DB+uploads (kiểm checksum, tự backup hiện tại trước, gõ xác nhận;
+                          .env chỉ ghi đè khi xác nhận riêng). Không đối số = bản mới nhất
+  backup-offsite [thư mục] Đẩy backup-full ra ngoài máy qua MER_BACKUP_OFFSITE_CMD (mặc định tắt)
+  backup-verify [file|thư mục] Khôi phục thử vào DB tạm mer_restore_test
+  backup-schedule         Cron 02:30 backup-full hằng ngày + 03:15 Chủ nhật backup-verify
+  backups                 Liệt kê các bản sao lưu DB-only
+  restore <file.sql.gz>   Khôi phục DB (kiểm sha256, tự sao lưu hiện tại trước; gõ xác nhận)
 
 Dịch vụ hợp lệ: db migrate api web worker frontend nginx certbot docs pgadmin
 
 AN TOÀN: script không bao giờ chạy git stash / reset --hard / down -v / xoá volume.
 Kéo code chỉ ff-only; cây bẩn hoặc lịch sử phân kỳ -> dừng và báo rõ.
-Biến môi trường: MER_DEPLOY_BRANCH, MER_BACKUP_DIR, MER_BACKUP_KEEP,
+Biến môi trường: MER_ENV=local|vps, MER_DEPLOY_BRANCH, MER_BACKUP_DIR, MER_BACKUP_KEEP,
+MER_BACKUP_FULL_KEEP_DAYS/WEEKS, MER_BACKUP_OFFSITE_CMD,
 MER_MIN_FREE_GB, MER_DB_ACCESS=1 (thêm overlay compose.db-access.yaml).
 EOF
 }
@@ -1381,6 +1656,11 @@ main() {
         bootstrap) cmd_bootstrap ;;
         seed-demo) cmd_seed_demo ;;
         backup) cmd_backup ;;
+        backup-full) cmd_backup_full "${1:-}" ;;
+        backups-full) cmd_backups_full ;;
+        restore-full) cmd_restore_full "${1:-}" ;;
+        backup-offsite) cmd_backup_offsite "${1:-}" ;;
+        backup-prune) backup_full_prune ;;
         backups) cmd_backups ;;
         restore) cmd_restore "${1:-}" ;;
         backup-verify) cmd_backup_verify "${1:-}" ;;
