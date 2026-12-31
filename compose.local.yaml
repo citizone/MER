@@ -1,0 +1,32 @@
+# MER — local Docker overlay (dùng qua ./menu.sh local):
+#   docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml up -d
+# Bổ sung phần compose.yaml chưa có cho máy local: admin frontend ở
+# 127.0.0.1:13002 (khớp cổng laptop-mode scripts/dev-local.mjs) và
+# uploads nằm trong repo (./uploads, gitignored) thay vì đường dẫn VPS
+# /www/wwwroot/mer-uploads. Production KHÔNG dùng file này.
+# Uploads local: menu.sh/manage.sh (MER_ENV=local) export
+# MER_UPLOADS_DIR=<repo>/uploads nên bind-mount trong compose.yaml tự
+# trỏ vào repo — không cần !override (compose cũ không hiểu tag đó).
+services:
+  frontend:
+    container_name: mer-cms-frontend
+    image: mer-cms-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_MER_API_URL: http://localhost:13001/api/v1
+        NEXT_PUBLIC_MER_ORG_ID: ${NEXT_PUBLIC_MER_ORG_ID:-}
+        NEXT_PUBLIC_MER_DEMO_ORG_ID: ${NEXT_PUBLIC_MER_DEMO_ORG_ID:-}
+        NEXT_PUBLIC_MER_DEMO_EMAIL: ${NEXT_PUBLIC_MER_DEMO_EMAIL:-}
+    environment:
+      NODE_ENV: production
+      API_ORIGIN: "http://api:3001"
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/login"
+    ports: ["127.0.0.1:13002:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    networks: [mer-net]
