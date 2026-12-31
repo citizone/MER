@@ -138,6 +138,9 @@
       "name": "multi-company"
     },
     {
+      "name": "multivendor"
+    },
+    {
       "name": "notifications"
     },
     {
@@ -43191,6 +43194,803 @@
         ]
       }
     },
+    "/api/v1/orgs/{orgId}/fnb/cafe/bank-settings": {
+      "put": {
+        "operationId": "putOrgsByOrgIdFnbCafeBankSettings",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "PUT /orgs/:orgId/fnb/cafe/bank-settings (permission: fnb-kitchen.manage)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/debts": {
+      "get": {
+        "operationId": "getOrgsByOrgIdFnbCafeDebts",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "GET /orgs/:orgId/fnb/cafe/debts (permission: fnb-kitchen.read)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/ingredients": {
+      "get": {
+        "operationId": "getOrgsByOrgIdFnbCafeIngredients",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "GET /orgs/:orgId/fnb/cafe/ingredients (permission: fnb-kitchen.read)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdFnbCafeIngredients",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "POST /orgs/:orgId/fnb/cafe/ingredients (permission: fnb-kitchen.manage)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/recipes": {
+      "post": {
+        "operationId": "postOrgsByOrgIdFnbCafeRecipes",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "POST /orgs/:orgId/fnb/cafe/recipes (permission: fnb-kitchen.manage)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/reports/dish-cost": {
+      "get": {
+        "operationId": "getOrgsByOrgIdFnbCafeReportsDishCost",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "GET /orgs/:orgId/fnb/cafe/reports/dish-cost (permission: fnb-kitchen.read)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/shifts": {
+      "post": {
+        "operationId": "postOrgsByOrgIdFnbCafeShifts",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "POST /orgs/:orgId/fnb/cafe/shifts (permission: fnb-kitchen.manage)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/shifts/{code}/close": {
+      "post": {
+        "operationId": "postOrgsByOrgIdFnbCafeShiftsByCodeClose",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "POST /orgs/:orgId/fnb/cafe/shifts/:code/close (permission: fnb-kitchen.manage)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/fnb/cafe/vietqr": {
+      "get": {
+        "operationId": "getOrgsByOrgIdFnbCafeVietqr",
+        "tags": [
+          "fnb-kitchen"
+        ],
+        "summary": "GET /orgs/:orgId/fnb/cafe/vietqr (permission: fnb-kitchen.read)",
+        "x-mer-module": "fnb-kitchen",
+        "x-mer-permission": "fnb-kitchen.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "amountVnd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/orgs/{orgId}/fnb/orders": {
       "post": {
         "operationId": "postOrgsByOrgIdFnbOrders",
@@ -75289,6 +76089,3532 @@
         ]
       }
     },
+    "/api/v1/orgs/{orgId}/multivendor/audit-log": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorAuditLog",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/audit-log (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/commission-rules": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorCommissionRules",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/commission-rules (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "putOrgsByOrgIdMultivendorCommissionRules",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "PUT /orgs/:orgId/multivendor/commission-rules (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/disputes": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorDisputes",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/disputes (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorDisputes",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/disputes (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/disputes/{code}/resolve": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorDisputesByCodeResolve",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/disputes/:code/resolve (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/payouts": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorPayouts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/payouts (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorPayouts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/payouts (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/payouts/{code}/decision": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorPayoutsByCodeDecision",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/payouts/:code/decision (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/public/shops": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorPublicShops",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/public/shops (permission: public)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "public",
+        "x-mer-public": true,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/public/shops/{slug}": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorPublicShopsBySlug",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/public/shops/:slug (permission: public)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "public",
+        "x-mer-public": true,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/refunds": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorRefunds",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/refunds (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/reports/summary": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorReportsSummary",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/reports/summary (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/returns": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorReturns",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/returns (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorReturns",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/returns (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/returns/{code}/decision": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorReturnsByCodeDecision",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/returns/:code/decision (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/reviews": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorReviews",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/reviews (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sales": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSales",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/sales (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-center/disputes/{code}/respond": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerCenterDisputesByCodeRespond",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-center/disputes/:code/respond (permission: multivendor.seller)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.seller",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-center/me": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellerCenterMe",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/seller-center/me (permission: multivendor.seller)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.seller",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-center/payouts": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerCenterPayouts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-center/payouts (permission: multivendor.seller)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.seller",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-center/products": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerCenterProducts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-center/products (permission: multivendor.seller)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.seller",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-center/sub-orders/{code}/transition": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerCenterSubOrdersByCodeTransition",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-center/sub-orders/:code/transition (permission: multivendor.seller)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.seller",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-products": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellerProducts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/seller-products (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sellerCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerProducts",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-products (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/seller-products/{sku}/decision": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellerProductsBySkuDecision",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/seller-products/:sku/decision (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sellers": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellers",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sellers (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kycStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellers",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/sellers (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sellers/{code}/balance": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellersByCodeBalance",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sellers/:code/balance (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sellers/{code}/kyc": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSellersByCodeKyc",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/sellers/:code/kyc (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sellers/{code}/ledger": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellersByCodeLedger",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sellers/:code/ledger (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sellers/{code}/reviews": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSellersByCodeReviews",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sellers/:code/reviews (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/settlements": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSettlements",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/settlements (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/settlements/generate": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSettlementsGenerate",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/settlements/generate (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/settlements/{code}/decision": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSettlementsByCodeDecision",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/settlements/:code/decision (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sub-orders": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSubOrders",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sub-orders (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sellerCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sub-orders/split": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSubOrdersSplit",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/sub-orders/split (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sub-orders/{code}": {
+      "get": {
+        "operationId": "getOrgsByOrgIdMultivendorSubOrdersByCode",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "GET /orgs/:orgId/multivendor/sub-orders/:code (permission: multivendor.read)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/multivendor/sub-orders/{code}/transition": {
+      "post": {
+        "operationId": "postOrgsByOrgIdMultivendorSubOrdersByCodeTransition",
+        "tags": [
+          "multivendor"
+        ],
+        "summary": "POST /orgs/:orgId/multivendor/sub-orders/:code/transition (permission: multivendor.manage)",
+        "x-mer-module": "multivendor",
+        "x-mer-permission": "multivendor.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orgs/{orgId}/notifications": {
       "get": {
         "operationId": "getOrgsByOrgIdNotifications",
@@ -99503,6 +103829,14 @@
             "name": "kind",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "counts",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -149873,6 +154207,6 @@
       }
     }
   },
-  "x-mer-route-count": 1611,
-  "x-mer-module-count": 68
+  "x-mer-route-count": 1659,
+  "x-mer-module-count": 69
 }
