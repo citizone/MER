@@ -7,6 +7,7 @@ import {
 	assertNumber,
 	assertString,
 	createCorrelationId,
+	getAuditContext,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -356,6 +357,17 @@ export class PerformanceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateCycle(updated);
+		if (cycle.status !== "open") {
+			this.audit(
+				{},
+				updated.tenantId,
+				"performance.cycle-opened",
+				"review-cycle",
+				updated.id,
+				{ status: updated.status },
+				{ status: cycle.status },
+			);
+		}
 		return updated;
 	}
 
@@ -368,6 +380,15 @@ export class PerformanceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateCycle(updated);
+		this.audit(
+			{},
+			updated.tenantId,
+			"performance.cycle-closed",
+			"review-cycle",
+			updated.id,
+			{ status: updated.status },
+			{ status: cycle.status },
+		);
 		return updated;
 	}
 
@@ -612,6 +633,15 @@ export class PerformanceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateReview(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"performance.self-assessment-submitted",
+			"performance-review",
+			updated.id,
+			this.reviewSnapshot(updated),
+			this.reviewSnapshot(review),
+		);
 		return updated;
 	}
 
@@ -666,6 +696,7 @@ export class PerformanceService {
 				employeeId: updated.employeeId,
 				managerScore: updated.managerScore,
 			},
+			this.reviewSnapshot(review),
 		);
 		return updated;
 	}
@@ -869,7 +900,18 @@ export class PerformanceService {
 			"performance.commission-rule-updated",
 			"commission-rule",
 			updated.id,
-			{ ratePercent: updated.ratePercent, active: updated.active },
+			{
+				ratePercent: updated.ratePercent,
+				active: updated.active,
+				categoryId: updated.categoryId ?? null,
+				minOrderTotal: updated.minOrderTotal ?? null,
+			},
+			{
+				ratePercent: rule.ratePercent,
+				active: rule.active,
+				categoryId: rule.categoryId ?? null,
+				minOrderTotal: rule.minOrderTotal ?? null,
+			},
 		);
 		return updated;
 	}
@@ -887,7 +929,12 @@ export class PerformanceService {
 			"performance.commission-rule-deleted",
 			"commission-rule",
 			rule.id,
-			{ name: rule.name },
+			{ name: rule.name, deleted: true },
+			{
+				name: rule.name,
+				ratePercent: rule.ratePercent,
+				active: rule.active,
+			},
 		);
 		return rule;
 	}
@@ -1065,6 +1112,19 @@ export class PerformanceService {
 			};
 			this.store.updateCommissionAccrual(next);
 			updated.push(next);
+			this.audit(
+				{},
+				next.tenantId,
+				"performance.commission-included-in-payroll",
+				"commission-accrual",
+				next.id,
+				{
+					salespersonId: next.salespersonId,
+					status: next.status,
+					payrollRunId,
+				},
+				{ salespersonId: accrual.salespersonId, status: accrual.status },
+			);
 		}
 		return updated;
 	}
@@ -1803,7 +1863,8 @@ export class PerformanceService {
 			"performance.improvement-plan-completed",
 			"improvement-plan",
 			updated.id,
-			{ employeeId: updated.employeeId },
+			{ employeeId: updated.employeeId, status: updated.status },
+			{ employeeId: plan.employeeId, status: plan.status },
 		);
 		return updated;
 	}
@@ -1829,7 +1890,8 @@ export class PerformanceService {
 			"performance.improvement-plan-cancelled",
 			"improvement-plan",
 			updated.id,
-			{ employeeId: updated.employeeId },
+			{ employeeId: updated.employeeId, status: updated.status },
+			{ employeeId: plan.employeeId, status: plan.status },
 		);
 		return updated;
 	}
@@ -1867,16 +1929,35 @@ export class PerformanceService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
 			tenantId,
-			actorId: options.actorId ?? "system",
+			actorId: options.actorId ?? getAuditContext()?.actorId ?? "system",
 			action,
+			module: "performance",
+			result: "allowed",
 			objectType,
 			objectId,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
+	}
+
+	private reviewSnapshot(
+		review: PerformanceReview,
+	): Record<string, unknown> {
+		return {
+			employeeId: review.employeeId,
+			cycleId: review.cycleId,
+			status: review.status,
+			selfScore: review.selfScore ?? null,
+			managerScore: review.managerScore ?? null,
+			finalScore: review.finalScore ?? null,
+			selfCommentLength: review.selfComment?.length ?? 0,
+			managerCommentLength: review.managerComment?.length ?? 0,
+		};
 	}
 }
