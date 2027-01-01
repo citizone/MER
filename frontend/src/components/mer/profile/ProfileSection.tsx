@@ -33,9 +33,9 @@ import {
   changePassword,
   disableMfa,
   enrollMfa,
-  getAccount,
+  getOwnProfile,
   listSessions,
-  updateProfile,
+  updateOwnProfile,
   verifyCredentials,
   verifyMfa,
   type AccountSession,
@@ -106,7 +106,7 @@ export default function ProfileSection({
   const load = useCallback(async () => {
     if (!orgId || !accountId) return;
     try {
-      const data = await getAccount(orgId, accountId);
+      const data = await getOwnProfile(orgId);
       setAccount(data);
       setDisplayName(data.displayName);
       setLocale(data.profile?.locale ?? "vi");
@@ -151,7 +151,7 @@ export default function ProfileSection({
 
   const saveProfile = () =>
     run(async () => {
-      const updated = await updateProfile(orgId, accountId, {
+      const updated = await updateOwnProfile(orgId, {
         displayName: displayName.trim(),
         locale,
         timezone: timezone.trim(),
@@ -334,7 +334,10 @@ export default function ProfileSection({
                         <h5 className="card-title mb-3">
                           {t("mer.profile.accountInfo")}
                         </h5>
-                        <Table responsive className="table-borderless align-middle mb-0">
+                        <Table
+                          responsive
+                          className="table-borderless align-middle mb-0"
+                        >
                           <tbody>
                             <tr>
                               <th scope="row" style={{ width: 180 }}>

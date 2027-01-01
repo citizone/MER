@@ -1,9 +1,4 @@
-import {
-  merGet,
-  merPost,
-  merPut,
-  type PageResult,
-} from "./api";
+import { merGet, merPost, merPut, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,7 +108,11 @@ const base = (orgId: string) => `/orgs/${orgId}/fnb`;
 
 export const fnbOrgId = (): string => getDefaultOrgId();
 
-function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T> {
+function pageResult<T>(
+  data: any,
+  page: number,
+  pageSize: number
+): PageResult<T> {
   if (Array.isArray(data)) {
     return { items: data, total: data.length, page, pageSize, totalPages: 1 };
   }
@@ -130,19 +129,23 @@ function pageResult<T>(data: any, page: number, pageSize: number): PageResult<T>
   };
 }
 
-
 // ── Areas (configuration) ──────────────────────────────────────────────────
 export async function listAreas(
   orgId: string,
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DiningArea>> {
-    const data: any = await merGet<any>(`${base(orgId)}/areas`, { params: { page, pageSize } });
-    return pageResult<DiningArea>(data, page, pageSize);
+  const data: any = await merGet<any>(`${base(orgId)}/areas`, {
+    params: { page, pageSize },
+  });
+  return pageResult<DiningArea>(data, page, pageSize);
 }
 
-export async function createArea(orgId: string, name: string): Promise<DiningArea> {
-    return merPost<DiningArea>(`${base(orgId)}/areas`, { name });
+export async function createArea(
+  orgId: string,
+  name: string
+): Promise<DiningArea> {
+  return merPost<DiningArea>(`${base(orgId)}/areas`, { name });
 }
 
 // ── Tables (configuration) ─────────────────────────────────────────────────
@@ -152,19 +155,27 @@ export async function listTables(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<DiningTable>> {
-    const data: any = await merGet<any>(`${base(orgId)}/tables`, { params: { ...filter, page, pageSize } });
-    return pageResult<DiningTable>(data, page, pageSize);
+  const data: any = await merGet<any>(`${base(orgId)}/tables`, {
+    params: { ...filter, page, pageSize },
+  });
+  return pageResult<DiningTable>(data, page, pageSize);
 }
 
 export async function createTable(
   orgId: string,
   body: { areaId: string; code: string; seats: number }
 ): Promise<DiningTable> {
-    return merPost<DiningTable>(`${base(orgId)}/tables`, body);
+  return merPost<DiningTable>(`${base(orgId)}/tables`, body);
 }
 
-export async function closeTable(orgId: string, tableId: string): Promise<DiningTable> {
-    return merPost<DiningTable>(`${base(orgId)}/tables/${encodeURIComponent(tableId)}/close`, {});
+export async function closeTable(
+  orgId: string,
+  tableId: string
+): Promise<DiningTable> {
+  return merPost<DiningTable>(
+    `${base(orgId)}/tables/${encodeURIComponent(tableId)}/close`,
+    {}
+  );
 }
 
 // ── Recipes (settings) ─────────────────────────────────────────────────────
@@ -173,8 +184,10 @@ export async function listRecipes(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<Recipe>> {
-    const data: any = await merGet<any>(`${base(orgId)}/recipes`, { params: { page, pageSize } });
-    return pageResult<Recipe>(data, page, pageSize);
+  const data: any = await merGet<any>(`${base(orgId)}/recipes`, {
+    params: { page, pageSize },
+  });
+  return pageResult<Recipe>(data, page, pageSize);
 }
 
 export async function upsertRecipe(
@@ -182,7 +195,7 @@ export async function upsertRecipe(
   dishSku: string,
   ingredients: RecipeIngredient[]
 ): Promise<Recipe> {
-    return merPut<Recipe>(`${base(orgId)}/recipes`, { dishSku, ingredients });
+  return merPut<Recipe>(`${base(orgId)}/recipes`, { dishSku, ingredients });
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────
@@ -192,23 +205,34 @@ export async function listOrders(
   page = 1,
   pageSize = 20
 ): Promise<PageResult<FnbOrder>> {
-    const data: any = await merGet<any>(`${base(orgId)}/orders`, { params: { ...filter, page, pageSize } });
-    return pageResult<FnbOrder>(data, page, pageSize);
+  const data: any = await merGet<any>(`${base(orgId)}/orders`, {
+    params: { ...filter, page, pageSize },
+  });
+  return pageResult<FnbOrder>(data, page, pageSize);
 }
 
-export async function openOrder(orgId: string, body: OpenOrderBody): Promise<FnbOrder> {
-    return merPost<FnbOrder>(`${base(orgId)}/orders`, body);
+export async function openOrder(
+  orgId: string,
+  body: OpenOrderBody
+): Promise<FnbOrder> {
+  return merPost<FnbOrder>(`${base(orgId)}/orders`, body);
 }
 
 // ── Kitchen tickets ────────────────────────────────────────────────────────
 export async function listTickets(
   orgId: string,
-  filter: { tableId?: string; orderId?: string; status?: KitchenTicketStatus } = {},
+  filter: {
+    tableId?: string;
+    orderId?: string;
+    status?: KitchenTicketStatus;
+  } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<KitchenTicket>> {
-    const data: any = await merGet<any>(`${base(orgId)}/tickets`, { params: { ...filter, page, pageSize } });
-    return pageResult<KitchenTicket>(data, page, pageSize);
+  const data: any = await merGet<any>(`${base(orgId)}/tickets`, {
+    params: { ...filter, page, pageSize },
+  });
+  return pageResult<KitchenTicket>(data, page, pageSize);
 }
 
 async function ticketAction(
@@ -217,7 +241,10 @@ async function ticketAction(
   action: "start" | "complete" | "cancel",
   next: KitchenTicketStatus
 ): Promise<KitchenTicket> {
-    return merPost<KitchenTicket>(`${base(orgId)}/tickets/${encodeURIComponent(ticketId)}/${encodeURIComponent(action)}`, {});
+  return merPost<KitchenTicket>(
+    `${base(orgId)}/tickets/${encodeURIComponent(ticketId)}/${encodeURIComponent(action)}`,
+    {}
+  );
 }
 
 export const startTicket = (orgId: string, ticketId: string) =>
@@ -257,7 +284,7 @@ export interface CafeDebt {
 }
 
 export async function listCafeIngredients(
-  orgId: string,
+  orgId: string
 ): Promise<CafeIngredient[]> {
   const data: any = await merGet<any>(`${base(orgId)}/cafe/ingredients`);
   return Array.isArray(data) ? data : (data?.items ?? []);
@@ -273,7 +300,7 @@ export async function upsertCafeIngredient(
     minStock?: number;
     unitCostVnd?: number;
     supplierName?: string;
-  },
+  }
 ): Promise<CafeIngredient> {
   return merPost<CafeIngredient>(`${base(orgId)}/cafe/ingredients`, body);
 }
@@ -286,14 +313,14 @@ export async function upsertCafeRecipeLine(
     ingredientCode: string;
     quantityPerDish: number;
     unit: string;
-  },
+  }
 ): Promise<unknown> {
   return merPost(`${base(orgId)}/cafe/recipes`, body);
 }
 
 export async function openCafeShift(
   orgId: string,
-  body: { code: string; openedBy?: string; openingCashVnd?: number },
+  body: { code: string; openedBy?: string; openingCashVnd?: number }
 ): Promise<unknown> {
   return merPost(`${base(orgId)}/cafe/shifts`, body);
 }
@@ -301,11 +328,11 @@ export async function openCafeShift(
 export async function closeCafeShift(
   orgId: string,
   code: string,
-  actualCashVnd: number,
+  actualCashVnd: number
 ): Promise<unknown> {
   return merPost(
     `${base(orgId)}/cafe/shifts/${encodeURIComponent(code)}/close`,
-    { actualCashVnd },
+    { actualCashVnd }
   );
 }
 
@@ -316,7 +343,7 @@ export async function listCafeDebts(orgId: string): Promise<CafeDebt[]> {
 
 export async function saveCafeBankSettings(
   orgId: string,
-  body: { bankBin: string; accountNumber: string; accountName: string },
+  body: { bankBin: string; accountNumber: string; accountName: string }
 ): Promise<unknown> {
   return merPut(`${base(orgId)}/cafe/bank-settings`, body);
 }
@@ -324,10 +351,24 @@ export async function saveCafeBankSettings(
 export async function cafeVietQrUrl(
   orgId: string,
   amountVnd: number,
-  orderCode: string,
+  orderCode: string
 ): Promise<string | null> {
   const data: any = await merGet<any>(`${base(orgId)}/cafe/vietqr`, {
     params: { amountVnd, orderCode },
   });
   return data?.url ?? null;
+}
+
+export interface CafeDishCost {
+  dish_sku: string;
+  dish_name: string;
+  ingredient_cost_per_dish_vnd: string;
+}
+
+/** Per-dish ingredient cost from cafe_recipes × cafe_ingredients. */
+export async function listCafeDishCosts(
+  orgId: string
+): Promise<CafeDishCost[]> {
+  const data: any = await merGet<any>(`${base(orgId)}/cafe/reports/dish-cost`);
+  return Array.isArray(data) ? data : (data?.items ?? []);
 }
