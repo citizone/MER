@@ -221,7 +221,11 @@ export class MultiCompanyController {
 		@Param("companyId", new ParseUUIDPipe()) companyId: string,
 		@Body() body: Partial<CompanyBody> & { status?: CompanyStatus },
 	) {
-		return { data: this.companies.updateCompany(orgId, companyId, body) };
+		return {
+			data: this.companies.updateCompany(orgId, companyId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Get(":companyId/subsidiaries")
