@@ -249,6 +249,8 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "customer-delivery", method: "POST", pattern: "/handovers", call: (orgId, params, body) => merPost(`/orgs/${encodeURIComponent(orgId)}/customer-delivery/handovers`, body) },
   { module: "customer-delivery", method: "PATCH", pattern: "/handovers/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${encodeURIComponent(orgId)}/customer-delivery/handovers/${a}`, body); } },
   { module: "customer-delivery", method: "DELETE", pattern: "/handovers/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${encodeURIComponent(orgId)}/customer-delivery/handovers/${a}`); } },
+  { module: "customer-delivery", method: "POST", pattern: "/projects/:a/handover-checklist", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${encodeURIComponent(orgId)}/customer-delivery/projects/${a}/handover-checklist`, body); } },
+  { module: "customer-delivery", method: "POST", pattern: "/projects/:a/complete", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${encodeURIComponent(orgId)}/customer-delivery/projects/${a}/complete`, body); } },
   // data-migration (group I)
   { module: "data-migration", method: "GET", pattern: "/summary", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/data-migration/summary${query}`) },
   { module: "data-migration", method: "GET", pattern: "/options", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/data-migration/options${query}`) },
@@ -267,6 +269,8 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "data-migration", method: "POST", pattern: "/runs", call: (orgId, params, body) => merPost(`/orgs/${encodeURIComponent(orgId)}/data-migration/runs`, body) },
   { module: "data-migration", method: "PATCH", pattern: "/runs/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${encodeURIComponent(orgId)}/data-migration/runs/${a}`, body); } },
   { module: "data-migration", method: "DELETE", pattern: "/runs/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${encodeURIComponent(orgId)}/data-migration/runs/${a}`); } },
+  { module: "data-migration", method: "POST", pattern: "/jobs/:a/import", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${encodeURIComponent(orgId)}/data-migration/jobs/${a}/import`, body); } },
+  { module: "data-migration", method: "POST", pattern: "/jobs/:a/rollback", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${encodeURIComponent(orgId)}/data-migration/jobs/${a}/rollback`, body); } },
   // frontend-delivery-kit (group I)
   { module: "frontend-delivery-kit", method: "GET", pattern: "/summary", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/summary${query}`) },
   { module: "frontend-delivery-kit", method: "GET", pattern: "/options", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/options${query}`) },
@@ -285,6 +289,7 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "frontend-delivery-kit", method: "POST", pattern: "/components", call: (orgId, params, body) => merPost(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/components`, body) },
   { module: "frontend-delivery-kit", method: "PATCH", pattern: "/components/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/components/${a}`, body); } },
   { module: "frontend-delivery-kit", method: "DELETE", pattern: "/components/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/components/${a}`); } },
+  { module: "frontend-delivery-kit", method: "GET", pattern: "/kits/:a/export", call: (orgId, params, _body, query) => { const a = enc(params[0]); return merGet(`/orgs/${encodeURIComponent(orgId)}/frontend-delivery-kit/kits/${a}/export${query}`); } },
   // product-insights (group I)
   { module: "product-insights", method: "GET", pattern: "/summary", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/product-insights/summary${query}`) },
   { module: "product-insights", method: "GET", pattern: "/options", call: (orgId, _params, _body, query) => merGet(`/orgs/${encodeURIComponent(orgId)}/product-insights/options${query}`) },
@@ -303,6 +308,7 @@ const PLATFORM_ENDPOINTS: PlatformEndpoint[] = [
   { module: "product-insights", method: "POST", pattern: "/insights", call: (orgId, params, body) => merPost(`/orgs/${encodeURIComponent(orgId)}/product-insights/insights`, body) },
   { module: "product-insights", method: "PATCH", pattern: "/insights/:a", call: (orgId, params, body) => { const a = enc(params[0]); return merPatch(`/orgs/${encodeURIComponent(orgId)}/product-insights/insights/${a}`, body); } },
   { module: "product-insights", method: "DELETE", pattern: "/insights/:a", call: (orgId, params) => { const a = enc(params[0]); return merDelete(`/orgs/${encodeURIComponent(orgId)}/product-insights/insights/${a}`); } },
+  { module: "product-insights", method: "POST", pattern: "/metrics/:a/compute", call: (orgId, params, body) => { const a = enc(params[0]); return merPost(`/orgs/${encodeURIComponent(orgId)}/product-insights/metrics/${a}/compute`, body); } },
 ];
 
 function dispatch<T>(

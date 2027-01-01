@@ -209,4 +209,36 @@ export class DataMigrationController {
 	) {
 		return { data: this.service.remove(orgId, "runs", id) };
 	}
+
+	@Post("jobs/:id/import")
+	@SetMetadata(DATA_MIGRATION_PERMISSION, "data-migration.manage")
+	async importRows(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+		@Body() body: Record<string, unknown>,
+		@Headers("idempotency-key") idempotencyKey?: string,
+	) {
+		return {
+			data: this.service.importRows(orgId, id, body ?? {}, {
+				actorId:
+					typeof body?.actorId === "string" ? body.actorId : undefined,
+				idempotencyKey,
+			}),
+		};
+	}
+
+	@Post("jobs/:id/rollback")
+	@SetMetadata(DATA_MIGRATION_PERMISSION, "data-migration.manage")
+	async rollbackJob(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+		@Body() body: Record<string, unknown>,
+	) {
+		return {
+			data: this.service.rollbackJob(orgId, id, {
+				actorId:
+					typeof body?.actorId === "string" ? body.actorId : undefined,
+			}),
+		};
+	}
 }

@@ -19,9 +19,24 @@ function throwsCode(fn: () => unknown, code: string) {
 function makeStack() {
 	const audit = new AuditStore();
 	const outbox = new OutboxStore();
+	// Deterministic dispatcher: unreachable hosts fail after retries,
+	// everything else succeeds — no real network in contract tests.
+	const dispatcher = {
+		async dispatch(input: { url: string }) {
+			return input.url.includes("unreachable")
+				? {
+						status: "failed" as const,
+						attempts: 3,
+						statusCode: 503,
+						error: "Receiver responded HTTP 503 after 3 attempts",
+					}
+				: { status: "succeeded" as const, attempts: 1, statusCode: 200 };
+		},
+	};
 	const aut = new AutomationApiService(new InMemoryAutomationApiStore(), {
 		audit,
 		outbox,
+		dispatcher,
 	});
 	return { audit, outbox, aut };
 }
@@ -60,7 +75,7 @@ test("api keys: only the hash is stored, wrong or revoked keys are refused", () 
 	assert.equal(s.aut.listApiKeys(TENANT_B).total, 0);
 });
 
-test("webhooks: simulated delivery succeeds, unreachable fails with retries", () => {
+test("webhooks: signed delivery succeeds, unreachable fails with retries", async () => {
 	const s = makeStack();
 	const ok = s.aut.createSubscription(TENANT_A, {
 		url: "https://hooks.example.com/mer",
@@ -82,12 +97,12 @@ test("webhooks: simulated delivery succeeds, unreachable fails with retries", ()
 			}),
 		"UNKNOWN_EVENT_TYPE",
 	);
-	const { deliveries } = s.aut.handleEvent(TENANT_A, ORDER_EVENT);
+	const { deliveries } = await s.aut.handleEventAsync(TENANT_A, ORDER_EVENT);
 	assert.equal(deliveries.length, 2);
 	const okDelivery = deliveries.find((d) => d.subscriptionId === ok.id);
 	assert.equal(okDelivery?.status, "succeeded");
 	assert.equal(okDelivery?.attempts, 1);
-	assert.equal(okDelivery?.simulatedStatusCode, 200);
+	assert.equal(okDelivery?.statusCode, 200);
 	const badDelivery = deliveries.find((d) => d.subscriptionId === bad.id);
 	assert.equal(badDelivery?.status, "failed");
 	assert.equal(badDelivery?.attempts, 3);
@@ -102,7 +117,7 @@ test("webhooks: simulated delivery succeeds, unreachable fails with retries", ()
 	assert.equal(s.aut.listDeliveries(TENANT_A).total, 2);
 	// Paused subscriptions are skipped entirely.
 	s.aut.pauseSubscription(TENANT_A, ok.id);
-	const afterPause = s.aut.handleEvent(TENANT_A, {
+	const afterPause = await s.aut.handleEventAsync(TENANT_A, {
 		...ORDER_EVENT,
 		eventId: "pos.order-completed:order-2",
 	});
@@ -171,6 +186,7 @@ test("outbox fan-out: registerOutboxHandlers delivers appended events", async ()
 	const result = await s.outbox.dispatchPending();
 	assert.equal(result.failed, 0);
 	assert.ok(result.dispatched >= 1);
+	await s.aut.settleDeliveries();
 	const deliveries = s.aut.listDeliveries(TENANT_A);
 	assert.equal(deliveries.total, 1);
 	assert.equal(deliveries.items[0]?.eventType, "pos.order-completed");

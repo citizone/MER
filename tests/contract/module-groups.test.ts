@@ -4320,6 +4320,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/automation/partner-subscriptions", "automation-api.manage", "UP26"),
         route("GET", "/orgs/:orgId/automation/partner-subscriptions", "automation-api.read", "UP26"),
         route("POST", "/orgs/:orgId/automation/rules/dry-run", "automation-api.read", "UP26"),
+        route("PATCH", "/orgs/:orgId/automation/webhooks/:subscriptionId", "automation-api.manage", "webhook-http"),
+        route("DELETE", "/orgs/:orgId/automation/webhooks/:subscriptionId", "automation-api.manage", "webhook-http"),
+        route("POST", "/orgs/:orgId/automation/webhooks/:subscriptionId/test", "automation-api.manage", "webhook-http"),
+        route("GET", "/orgs/:orgId/automation/webhook-deliveries/:deliveryId", "automation-api.read", "webhook-http"),
+        route("POST", "/orgs/:orgId/automation/webhook-deliveries/:deliveryId/redeliver", "automation-api.manage", "webhook-http"),
     ],
     "trade-in": [
         route(
@@ -5289,6 +5294,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/customer-delivery/handovers", "customer-delivery.manage", "group-i"),
         route("PATCH", "/orgs/:orgId/customer-delivery/handovers/:id", "customer-delivery.manage", "group-i"),
         route("DELETE", "/orgs/:orgId/customer-delivery/handovers/:id", "customer-delivery.manage", "group-i"),
+        route("POST", "/orgs/:orgId/customer-delivery/projects/:id/handover-checklist", "customer-delivery.manage", "group-i-exec"),
+        route("POST", "/orgs/:orgId/customer-delivery/projects/:id/complete", "customer-delivery.manage", "group-i-exec"),
     ],
     "data-migration": [
         route("GET", "/orgs/:orgId/data-migration/summary", "data-migration.read", "group-i"),
@@ -5308,6 +5315,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/data-migration/runs", "data-migration.manage", "group-i"),
         route("PATCH", "/orgs/:orgId/data-migration/runs/:id", "data-migration.manage", "group-i"),
         route("DELETE", "/orgs/:orgId/data-migration/runs/:id", "data-migration.manage", "group-i"),
+        route("POST", "/orgs/:orgId/data-migration/jobs/:id/import", "data-migration.manage", "group-i-exec"),
+        route("POST", "/orgs/:orgId/data-migration/jobs/:id/rollback", "data-migration.manage", "group-i-exec"),
     ],
     "frontend-delivery-kit": [
         route("GET", "/orgs/:orgId/frontend-delivery-kit/summary", "frontend-delivery-kit.read", "group-i"),
@@ -5327,6 +5336,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/frontend-delivery-kit/components", "frontend-delivery-kit.manage", "group-i"),
         route("PATCH", "/orgs/:orgId/frontend-delivery-kit/components/:id", "frontend-delivery-kit.manage", "group-i"),
         route("DELETE", "/orgs/:orgId/frontend-delivery-kit/components/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/kits/:id/export", "frontend-delivery-kit.read", "group-i-exec"),
     ],
     "product-insights": [
         route("GET", "/orgs/:orgId/product-insights/summary", "product-insights.read", "group-i"),
@@ -5346,6 +5356,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/product-insights/insights", "product-insights.manage", "group-i"),
         route("PATCH", "/orgs/:orgId/product-insights/insights/:id", "product-insights.manage", "group-i"),
         route("DELETE", "/orgs/:orgId/product-insights/insights/:id", "product-insights.manage", "group-i"),
+        route("POST", "/orgs/:orgId/product-insights/metrics/:id/compute", "product-insights.manage", "group-i-exec"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {

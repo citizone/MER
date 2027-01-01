@@ -72,6 +72,9 @@ x-app: &app
     # production enrolment refuses without it.
     MER_MFA_SECRET_KEY: ${MER_MFA_SECRET_KEY:-}
     MER_PAYMENTS_SECRET_KEY: ${MER_PAYMENTS_SECRET_KEY:-}
+    # Webhook signing-secret encryption key: production webhook
+    # creation refuses without it (openssl rand -base64 32).
+    MER_WEBHOOK_SECRET_KEY: ${MER_WEBHOOK_SECRET_KEY:-}
     # IndexNow auto-submission (admin publish/update/delete hook in
     # the api + manage.sh update/deploy). MER_INDEXNOW_ENABLED=0 in
     # .env disables both; key/host default to the live mercms.shop

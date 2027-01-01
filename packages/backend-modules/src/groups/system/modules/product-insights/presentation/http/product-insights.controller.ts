@@ -209,4 +209,19 @@ export class ProductInsightsController {
 	) {
 		return { data: this.service.remove(orgId, "insights", id) };
 	}
+
+	@Post("metrics/:id/compute")
+	@SetMetadata(PRODUCT_INSIGHTS_PERMISSION, "product-insights.manage")
+	async computeMetric(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+		@Body() body: Record<string, unknown>,
+	) {
+		return {
+			data: this.service.computeMetric(orgId, id, body ?? {}, {
+				actorId:
+					typeof body?.actorId === "string" ? body.actorId : undefined,
+			}),
+		};
+	}
 }

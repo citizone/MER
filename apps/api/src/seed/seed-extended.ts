@@ -3917,9 +3917,10 @@ export async function seedExtendedModules(
 		);
 
 		// Webhook receivers point at the real MER API health endpoint.
-		// Dispatch in automation-api is simulated (delivery records
-		// only, no outbound HTTP), so this can never hammer production;
-		// legacy example.vn subscriptions are re-pointed in place.
+		// Webhook dispatch is real signed HTTP; the seed subscription
+		// points at our own health endpoint and the seed event fires
+		// once, so seeding can never hammer a third party. Legacy
+		// example.vn subscriptions are re-pointed in place.
 		const webhookUrl = "https://api.mercms.shop/api/v1/health";
 		const subscriptions = items(
 			automation.listSubscriptions(org, { page: 1, pageSize: 200 }),

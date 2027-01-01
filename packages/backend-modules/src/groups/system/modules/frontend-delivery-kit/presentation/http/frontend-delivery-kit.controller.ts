@@ -209,4 +209,13 @@ export class FrontendDeliveryKitController {
 	) {
 		return { data: this.service.remove(orgId, "components", id) };
 	}
+
+	@Get("kits/:id/export")
+	@SetMetadata(FRONTEND_DELIVERY_KIT_PERMISSION, "frontend-delivery-kit.read")
+	async exportKit(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+	) {
+		return { data: this.service.exportKit(orgId, id) };
+	}
 }

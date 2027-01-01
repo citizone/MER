@@ -1,4 +1,4 @@
-import { merGet, merPost, type PageResult } from "./api";
+import { merDelete, merGet, merPatch, merPost, type PageResult } from "./api";
 import { getDefaultOrgId } from "./auth";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -8,10 +8,9 @@ import { getDefaultOrgId } from "./auth";
 // (packages/backend-modules/src/groups/system/modules/automation-api/
 // domain/automation-api.ts): tenant API keys (only the SHA-256 hash is
 // ever stored — the plain key is shown once at creation), outbound
-// webhook subscriptions with a simulated delivery ledger (this module
-// never performs real outbound HTTP; the ledger is the contract a real
-// dispatcher fills) and event-driven automation rules with execution
-// records. The screens state the simulated-delivery boundary honestly.
+// webhook subscriptions with real signed HTTP delivery (HMAC-SHA256,
+// SSRF-guarded, retried) and event-driven automation rules with
+// execution records. Signing secrets never leave the server.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -44,13 +43,14 @@ export interface WebhookSubscription {
   tenantId: string;
   url: string;
   eventTypes: string[];
-  secretHash: string;
+  /** True when an encrypted signing secret is stored server-side. */
+  secretConfigured: boolean;
   status: WebhookStatus;
   createdAt: number;
   updatedAt: number;
 }
 
-export type WebhookDeliveryStatus = "succeeded" | "failed";
+export type WebhookDeliveryStatus = "pending" | "succeeded" | "failed";
 
 export interface WebhookDelivery {
   id: string;
@@ -60,7 +60,7 @@ export interface WebhookDelivery {
   eventType: string;
   status: WebhookDeliveryStatus;
   attempts: number;
-  simulatedStatusCode?: number;
+  statusCode?: number;
   error?: string;
   deliveredAt?: number;
   createdAt: number;
@@ -212,6 +212,46 @@ export async function setWebhookPaused(
 ): Promise<WebhookSubscription> {
     return merPost<WebhookSubscription>(
     `${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}/${paused ? "pause" : "resume"}`,
+    {}
+  );
+}
+
+export async function updateWebhook(
+  orgId: string,
+  subscriptionId: string,
+  body: { url?: string; eventTypes?: string[]; secret?: string }
+): Promise<WebhookSubscription> {
+  return merPatch<WebhookSubscription>(
+    `${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}`,
+    body
+  );
+}
+
+export async function deleteWebhook(
+  orgId: string,
+  subscriptionId: string
+): Promise<WebhookSubscription> {
+  return merDelete<WebhookSubscription>(
+    `${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}`
+  );
+}
+
+export async function sendTestWebhook(
+  orgId: string,
+  subscriptionId: string
+): Promise<WebhookDelivery> {
+  return merPost<WebhookDelivery>(
+    `${base(orgId)}/webhooks/${encodeURIComponent(subscriptionId)}/test`,
+    {}
+  );
+}
+
+export async function redeliverWebhookDelivery(
+  orgId: string,
+  deliveryId: string
+): Promise<WebhookDelivery> {
+  return merPost<WebhookDelivery>(
+    `${base(orgId)}/webhook-deliveries/${encodeURIComponent(deliveryId)}/redeliver`,
     {}
   );
 }

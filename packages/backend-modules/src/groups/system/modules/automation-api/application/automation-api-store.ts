@@ -18,13 +18,19 @@ export interface AutomationApiStore {
 	findApiKeyByHash(tenantId: string, keyHash: string): ApiKey | undefined;
 	insertSubscription(subscription: WebhookSubscription): void;
 	updateSubscription(subscription: WebhookSubscription): void;
+	deleteSubscription(tenantId: string, subscriptionId: string): boolean;
 	listSubscriptions(tenantId: string): WebhookSubscription[];
 	findSubscription(
 		tenantId: string,
 		subscriptionId: string,
 	): WebhookSubscription | undefined;
 	insertDelivery(delivery: WebhookDelivery): void;
+	updateDelivery(delivery: WebhookDelivery): void;
 	listDeliveries(tenantId: string): WebhookDelivery[];
+	findDelivery(
+		tenantId: string,
+		deliveryId: string,
+	): WebhookDelivery | undefined;
 	insertRule(rule: AutomationRule): void;
 	updateRule(rule: AutomationRule): void;
 	listRules(tenantId: string): AutomationRule[];
@@ -102,8 +108,27 @@ export class InMemoryAutomationApiStore implements AutomationApiStore {
 		);
 	}
 
+	deleteSubscription(tenantId: string, subscriptionId: string): boolean {
+		const list = this.subscriptions.get(tenantKey(tenantId)) ?? [];
+		const index = list.findIndex((entry) => entry.id === subscriptionId);
+		if (index < 0) return false;
+		list.splice(index, 1);
+		return true;
+	}
+
 	insertDelivery(delivery: WebhookDelivery): void {
 		this.push(this.deliveries, delivery.tenantId, delivery);
+	}
+	updateDelivery(delivery: WebhookDelivery): void {
+		this.replace(this.deliveries, delivery.tenantId, delivery);
+	}
+	findDelivery(
+		tenantId: string,
+		deliveryId: string,
+	): WebhookDelivery | undefined {
+		return this.listDeliveries(tenantId).find(
+			(delivery) => delivery.id === deliveryId,
+		);
 	}
 	listDeliveries(tenantId: string): WebhookDelivery[] {
 		return this.all(this.deliveries, tenantId);

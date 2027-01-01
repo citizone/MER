@@ -209,4 +209,34 @@ export class CustomerDeliveryController {
 	) {
 		return { data: this.service.remove(orgId, "handovers", id) };
 	}
+
+	@Post("projects/:id/handover-checklist")
+	@SetMetadata(CUSTOMER_DELIVERY_PERMISSION, "customer-delivery.manage")
+	async handoverChecklist(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+		@Body() body: Record<string, unknown>,
+	) {
+		return {
+			data: this.service.handoverChecklist(orgId, id, {
+				actorId:
+					typeof body?.actorId === "string" ? body.actorId : undefined,
+			}),
+		};
+	}
+
+	@Post("projects/:id/complete")
+	@SetMetadata(CUSTOMER_DELIVERY_PERMISSION, "customer-delivery.manage")
+	async completeProject(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("id") id: string,
+		@Body() body: Record<string, unknown>,
+	) {
+		return {
+			data: this.service.completeProject(orgId, id, {
+				actorId:
+					typeof body?.actorId === "string" ? body.actorId : undefined,
+			}),
+		};
+	}
 }
