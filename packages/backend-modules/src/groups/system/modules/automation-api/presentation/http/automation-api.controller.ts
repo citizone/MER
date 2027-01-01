@@ -1,10 +1,12 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
 	Param,
 	ParseUUIDPipe,
+	Patch,
 	Post,
 	Query,
 	SetMetadata,
@@ -13,7 +15,18 @@ import { AutomationApiService } from "../../application/automation-api.service";
 import type { AutomationEventInput } from "../../application/automation-api.service";
 import type { RuleAction, RuleCondition } from "../../domain/automation-api";
 import { Up26AutomationService } from "../../application/up26-automation.service";
+import type { WebhookSubscription } from "../../domain/automation-api";
 import { AUTOMATION_API_PERMISSION } from "./permission";
+
+/**
+ * API view of a subscription: the signing secret (hash and
+ * ciphertext) never leaves the server.
+ */
+function publicSubscription(subscription: WebhookSubscription) {
+	const { secretHash: _hash, secretCiphertext: _ciphertext, ...rest } =
+		subscription;
+	return { ...rest, secretConfigured: Boolean(subscription.secretCiphertext) };
+}
 
 /**
  * Automation & API API (AUT): tenant API keys, webhook subscriptions
@@ -97,9 +110,11 @@ export class AutomationApiController {
 		},
 	) {
 		return {
-			data: this.automation.createSubscription(orgId, (body ?? {}) as typeof body, {
-				actorId: body?.actorId,
-			}),
+			data: publicSubscription(
+				this.automation.createSubscription(orgId, (body ?? {}) as typeof body, {
+					actorId: body?.actorId,
+				}),
+			),
 		};
 	}
 
@@ -110,8 +125,12 @@ export class AutomationApiController {
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
+		const result = this.automation.listSubscriptions(orgId, {
+			page,
+			pageSize,
+		});
 		return {
-			data: this.automation.listSubscriptions(orgId, { page, pageSize }),
+			data: { ...result, items: result.items.map(publicSubscription) },
 		};
 	}
 
@@ -121,7 +140,11 @@ export class AutomationApiController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("subscriptionId", new ParseUUIDPipe()) subscriptionId: string,
 	) {
-		return { data: this.automation.getSubscription(orgId, subscriptionId) };
+		return {
+			data: publicSubscription(
+				this.automation.getSubscription(orgId, subscriptionId),
+			),
+		};
 	}
 
 	@Post("webhooks/:subscriptionId/pause")
@@ -132,9 +155,11 @@ export class AutomationApiController {
 		@Body() body: { actorId?: string },
 	) {
 		return {
-			data: this.automation.pauseSubscription(orgId, subscriptionId, {
-				actorId: body?.actorId,
-			}),
+			data: publicSubscription(
+				this.automation.pauseSubscription(orgId, subscriptionId, {
+					actorId: body?.actorId,
+				}),
+			),
 		};
 	}
 
@@ -146,7 +171,84 @@ export class AutomationApiController {
 		@Body() body: { actorId?: string },
 	) {
 		return {
-			data: this.automation.resumeSubscription(orgId, subscriptionId, {
+			data: publicSubscription(
+				this.automation.resumeSubscription(orgId, subscriptionId, {
+					actorId: body?.actorId,
+				}),
+			),
+		};
+	}
+
+	@Patch("webhooks/:subscriptionId")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async updateSubscription(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("subscriptionId", new ParseUUIDPipe()) subscriptionId: string,
+		@Body()
+		body: {
+			url?: unknown;
+			eventTypes?: unknown;
+			secret?: unknown;
+			actorId?: string;
+		},
+	) {
+		return {
+			data: publicSubscription(
+				this.automation.updateSubscription(
+					orgId,
+					subscriptionId,
+					body ?? {},
+					{ actorId: body?.actorId },
+				),
+			),
+		};
+	}
+
+	@Delete("webhooks/:subscriptionId")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async deleteSubscription(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("subscriptionId", new ParseUUIDPipe()) subscriptionId: string,
+	) {
+		return {
+			data: publicSubscription(
+				this.automation.deleteSubscription(orgId, subscriptionId),
+			),
+		};
+	}
+
+	@Post("webhooks/:subscriptionId/test")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async sendTestDelivery(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("subscriptionId", new ParseUUIDPipe()) subscriptionId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: await this.automation.sendTestDelivery(orgId, subscriptionId, {
+				actorId: body?.actorId,
+			}),
+		};
+	}
+
+	@Get("webhook-deliveries/:deliveryId")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.read")
+	async getDelivery(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("deliveryId", new ParseUUIDPipe()) deliveryId: string,
+	) {
+		return { data: this.automation.getDelivery(orgId, deliveryId) };
+	}
+
+	@Post("webhook-deliveries/:deliveryId/redeliver")
+	@SetMetadata(AUTOMATION_API_PERMISSION, "automation-api.manage")
+	async redeliverDelivery(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("deliveryId", new ParseUUIDPipe()) deliveryId: string,
+		@Body() body: { actorId?: string },
+	) {
+		return {
+			data: await this.automation.redeliverDelivery(orgId, deliveryId, {
 				actorId: body?.actorId,
 			}),
 		};
@@ -177,9 +279,11 @@ export class AutomationApiController {
 		@Body() body: AutomationEventInput & { actorId?: string },
 	) {
 		return {
-			data: this.automation.handleEvent(orgId, (body ?? {}) as typeof body, {
-				actorId: body?.actorId,
-			}),
+			data: await this.automation.handleEventAsync(
+				orgId,
+				(body ?? {}) as typeof body,
+				{ actorId: body?.actorId },
+			),
 		};
 	}
 

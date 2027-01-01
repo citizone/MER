@@ -52,8 +52,9 @@ test("automation client: api key create/verify/list/revoke mapping", async () =>
 	await assert.rejects(lib.verifyApiKey(owner.tenantId, plainKey));
 });
 
-test("automation client: webhook/rule lifecycle + simulated delivery ledger", async () => {
-	// Webhook delivery is simulated by design: no real outbound HTTP.
+test("automation client: webhook/rule lifecycle + real delivery ledger", async () => {
+	// Real signed HTTP dispatch: hooks.example.com is not a receiver,
+	// so delivery fails honestly instead of simulating success.
 	const hook = await lib.createWebhook(owner.tenantId, {
 		url: "https://hooks.example.com/mer",
 		eventTypes: ["pos.order-completed"],
@@ -79,7 +80,8 @@ test("automation client: webhook/rule lifecycle + simulated delivery ledger", as
 		payload: { orderId: "fe-1", total: 2_500_000 },
 	});
 	assert.equal(handled.deliveries.length, 1);
-	assert.equal(handled.deliveries[0].status, "succeeded");
+	assert.equal(handled.deliveries[0].status, "failed");
+	assert.ok(handled.deliveries[0].error);
 	assert.equal(handled.executions[0].status, "succeeded");
 	const replay: any = await lib.handleEvent(owner.tenantId, {
 		eventId: "pos.order-completed:fe-1",
@@ -95,6 +97,24 @@ test("automation client: webhook/rule lifecycle + simulated delivery ledger", as
 	assert.equal((await lib.setWebhookPaused(owner.tenantId, hook.id, false)).status, "active");
 	assert.equal((await lib.setRulePaused(owner.tenantId, rule.id, true)).status, "paused");
 	assert.equal((await lib.setRulePaused(owner.tenantId, rule.id, false)).status, "active");
+
+	// Update (rotate secret), test delivery, redeliver, delete.
+	const updated = await lib.updateWebhook(owner.tenantId, hook.id, {
+		secret: "whsec-fe-rotated",
+	});
+	assert.equal(updated.secretConfigured, true);
+	assert.ok(!JSON.stringify(updated).includes("whsec-fe-rotated"));
+	const testDelivery = await lib.sendTestWebhook(owner.tenantId, hook.id);
+	assert.equal(testDelivery.eventType, "webhook.test");
+	assert.equal(testDelivery.status, "failed");
+	const redelivered = await lib.redeliverWebhookDelivery(
+		owner.tenantId,
+		testDelivery.id,
+	);
+	assert.equal(redelivered.id, testDelivery.id);
+	const deleted = await lib.deleteWebhook(owner.tenantId, hook.id);
+	assert.equal(deleted.id, hook.id);
+	assert.equal((await lib.listWebhooks(owner.tenantId)).total, 0);
 });
 
 test("automation client: error mapping", async () => {

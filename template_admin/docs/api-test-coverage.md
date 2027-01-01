@@ -9,7 +9,7 @@ public route lacks a bespoke test, or when a non-public route declares
 no permission.
 
 - Modules: 72
-- Routes: 1742 (covered 1741, uncovered 1)
+- Routes: 1753 (covered 1752, uncovered 1)
 - Public routes: 91 (bespoke-tested 91)
 - Routes without permission: 0
 
@@ -68,14 +68,14 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | ai-copilot | 15 | 0 | yes | 8 | 0 | covered |
 | system | architecture-operations | 13 | 0 | yes | 7 | 0 | covered |
 | system | audit-activity | 9 | 0 | yes | 9 | 0 | covered |
-| system | automation-api | 24 | 0 | yes | 14 | 0 | covered |
+| system | automation-api | 29 | 0 | yes | 14 | 0 | covered |
 | system | classifieds | 20 | 0 | yes | 19 | 0 | covered |
 | system | content-cms | 16 | 0 | yes | 13 | 0 | covered |
-| system | customer-delivery | 17 | 0 | yes | 9 | 0 | covered |
+| system | customer-delivery | 19 | 0 | yes | 10 | 0 | covered |
 | system | customization-engine | 23 | 0 | yes | 23 | 0 | covered |
-| system | data-migration | 17 | 0 | yes | 9 | 0 | covered |
+| system | data-migration | 19 | 0 | yes | 9 | 0 | covered |
 | system | extension-sdk | 10 | 0 | yes | 10 | 0 | covered |
-| system | frontend-delivery-kit | 17 | 0 | yes | 9 | 0 | covered |
+| system | frontend-delivery-kit | 18 | 0 | yes | 9 | 0 | covered |
 | system | growth-ai | 72 | 0 | yes | 55 | 0 | covered |
 | system | headless-api | 6 | 3 | yes | 6 | 0 | covered |
 | system | industry-packs | 13 | 0 | yes | 3 | 0 | covered |
@@ -86,7 +86,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | system | platform-admin | 25 | 0 | yes | 22 | 0 | covered |
 | system | platform-core | 29 | 0 | yes | 19 | 0 | covered |
 | system | platform-seo | 77 | 0 | yes | 77 | 0 | covered |
-| system | product-insights | 17 | 0 | yes | 9 | 0 | covered |
+| system | product-insights | 18 | 0 | yes | 9 | 0 | covered |
 | system | real-estate | 23 | 0 | yes | 13 | 0 | covered |
 | system | site-builder | 10 | 1 | yes | 10 | 0 | covered |
 | system | site-operations | 11 | 0 | yes | 11 | 0 | covered |

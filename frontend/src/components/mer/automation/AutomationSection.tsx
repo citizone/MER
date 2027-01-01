@@ -44,7 +44,9 @@ import {
   listRules,
   listWebhookDeliveries,
   listWebhooks,
+  redeliverWebhookDelivery,
   revokeApiKey,
+  sendTestWebhook,
   setRulePaused,
   setWebhookPaused,
   verifyApiKey,
@@ -69,9 +71,8 @@ const t = (key: string, options?: Record<string, unknown>): string =>
 // automation-api admin screens (frontend Phase 6 — FE-15, system).
 // Submenus: api-keys / webhooks / rules / webhook-deliveries /
 // events / executions. Boundaries stated in the UI: only the key
-// hash is stored (the plain key shows once), and webhook delivery
-// is a simulated ledger — the module never performs real outbound
-// HTTP; the ledger is the contract a real dispatcher would fill.
+// hash is stored (the plain key shows once), and webhooks are real
+// signed HTTP deliveries (HMAC-SHA256, SSRF-guarded, retried).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ApiKeysView = () => {
@@ -373,6 +374,26 @@ const WebhooksView = () => {
                       }
                     >
                       {w.status === "active" ? t("mer.automation.paused") : t("mer.automation.reEnable")}
+                    </Button>{" "}
+                    <Button
+                      size="sm"
+                      color="light"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            const delivery = await sendTestWebhook(orgId, w.id);
+                            setSuccess(
+                              delivery.status === "succeeded"
+                                ? t("mer.automation.testDeliverySucceeded")
+                                : t("mer.automation.testDeliveryFailed")
+                            );
+                          } catch (e) {
+                            setError(errText(e, t("mer.automation.couldNotSendTestDelivery")));
+                          }
+                        })()
+                      }
+                    >
+                      {t("mer.automation.sendTest")}
                     </Button>
                   </td>
                 </tr>
@@ -383,7 +404,7 @@ const WebhooksView = () => {
           {selected && (
             <p className="fs-13 mt-3 mb-0">
               
-              {t("mer.automation.selected")} <strong>{selected.url}</strong>  {t("mer.automation.secretHash")} {selected.secretHash}  {t("mer.automation.created")} {fmtTime(selected.createdAt)}
+              {t("mer.automation.selected")} <strong>{selected.url}</strong>  {selected.secretConfigured ? t("mer.automation.secretConfigured") : t("mer.automation.secretMissing")}  {t("mer.automation.created")} {fmtTime(selected.createdAt)}
             </p>
           )}
         </CardBody>
@@ -620,7 +641,8 @@ const DeliveriesView = () => {
                 <th>{t("mer.automation.events")}</th>
                 <th>{t("mer.automation.result")}</th>
                 <th>{t("mer.automation.attempts")}</th>
-                <th>{t("mer.automation.httpCodeSimulated")}</th>
+                <th>{t("mer.automation.httpCode")}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -629,13 +651,33 @@ const DeliveriesView = () => {
                   <td className="fs-13">{fmtTime(d.createdAt)}</td>
                   <td className="fs-12">{d.eventType}</td>
                   <td>
-                    <Badge color={d.status === "succeeded" ? "success" : "danger"}>
-                      {d.status === "succeeded" ? t("mer.automation.succeeded") : t("mer.automation.failed")}
+                    <Badge color={d.status === "succeeded" ? "success" : d.status === "pending" ? "warning" : "danger"}>
+                      {d.status === "succeeded" ? t("mer.automation.succeeded") : d.status === "pending" ? t("mer.automation.pending") : t("mer.automation.failed")}
                     </Badge>
                     {d.error && <div className="fs-12 text-danger">{d.error}</div>}
                   </td>
                   <td>{d.attempts}</td>
-                  <td>{d.simulatedStatusCode ?? "—"}</td>
+                  <td>{d.statusCode ?? "—"}</td>
+                  <td className="text-nowrap">
+                    {d.status === "failed" && (
+                      <Button
+                        size="sm"
+                        color="light"
+                        onClick={() =>
+                          void (async () => {
+                            try {
+                              await redeliverWebhookDelivery(orgId, d.id);
+                              setPage(await listWebhookDeliveries(orgId, pageNum, 20));
+                            } catch (e) {
+                              setError(errText(e, t("mer.automation.couldNotRedeliver")));
+                            }
+                          })()
+                        }
+                      >
+                        {t("mer.automation.redeliver")}
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -643,7 +685,7 @@ const DeliveriesView = () => {
           <Pager page={page} onChange={setPageNum} />
           <p className="text-muted fs-13 mt-3 mb-0">
             
-            {t("mer.automation.webhookDeliveryIsCurrentlyASimulatedRecord")}
+            {t("mer.automation.webhookDeliverySignedNote")}
           </p>
         </CardBody>
       </Card>

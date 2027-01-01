@@ -21,11 +21,23 @@ import {
 	type WebhookSubscription,
 } from "../domain/automation-api";
 import type { AutomationApiStore } from "./automation-api-store";
+import {
+	assertWebhookUrl,
+	HttpWebhookDispatcher,
+	type WebhookDispatcher,
+	type WebhookEnvelope,
+} from "./webhook-dispatcher";
+import {
+	decryptWebhookSecret,
+	encryptWebhookSecret,
+} from "./webhook-secret";
 
 export interface AutomationApiServiceDeps {
 	audit?: AuditStore;
 	outbox?: OutboxStore;
 	projects?: ProjectsTasksService;
+	/** Outbound webhook dispatcher; defaults to real signed HTTP. */
+	dispatcher?: WebhookDispatcher;
 }
 
 export interface CallOptions {
@@ -37,9 +49,8 @@ export interface CallOptions {
 
 const KEY_PREFIX = "mer_live_";
 const DEFAULT_RATE_LIMIT = 60;
-const MAX_DELIVERY_ATTEMPTS = 3;
-/** URL marker the simulated dispatcher treats as an unreachable host. */
-const UNREACHABLE_MARKER = "unreachable";
+/** Event type used by the send-test-delivery endpoint. */
+export const WEBHOOK_TEST_EVENT_TYPE = "webhook.test";
 
 function sha256(value: string): string {
 	return createHash("sha256").update(value, "utf8").digest("hex");
@@ -71,17 +82,30 @@ export interface AutomationEventInput {
  * is a hash lookup that refuses revoked keys. Webhooks and rules both
  * hang off the outbox: `registerOutboxHandlers` subscribes the module
  * to every event type, and each envelope that arrives is fanned out to
- * the tenant's webhook subscriptions (as simulated delivery records)
- * and automation rules (as execution records). The module never fires
+ * the tenant's webhook subscriptions (real signed HTTP deliveries,
+ * SSRF-guarded and retried) and automation rules (execution records).
+ * The module never fires
  * on its own `aut.*` events, so its output cannot loop back into
  * itself, and both fan-outs are idempotent per event id — a redelivered
  * envelope produces no second delivery and no second execution.
  */
 export class AutomationApiService {
+	private readonly dispatcher: WebhookDispatcher;
+	private readonly inFlight = new Set<Promise<void>>();
+
 	constructor(
 		private readonly store: AutomationApiStore,
 		private readonly deps: AutomationApiServiceDeps = {},
-	) {}
+	) {
+		this.dispatcher = deps.dispatcher ?? new HttpWebhookDispatcher();
+	}
+
+	/** Resolves when every scheduled webhook delivery has settled. */
+	async settleDeliveries(): Promise<void> {
+		while (this.inFlight.size > 0) {
+			await Promise.allSettled([...this.inFlight]);
+		}
+	}
 
 	/** Subscribes webhook delivery + rule execution to the outbox. */
 	registerOutboxHandlers(outbox: OutboxStore): void {
@@ -201,19 +225,7 @@ export class AutomationApiService {
 		options: CallOptions = {},
 	): WebhookSubscription {
 		const url = assertNonEmptyString(input?.url, "url");
-		let parsedUrl: URL;
-		try {
-			parsedUrl = new URL(url);
-		} catch {
-			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL is invalid", 400, {
-				fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
-			});
-		}
-		if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-			throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL must use http/https", 400, {
-				fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
-			});
-		}
+		assertWebhookUrl(url);
 		if (!Array.isArray(input?.eventTypes) || input.eventTypes.length === 0) {
 			throw new ApiError(
 				"EVENT_TYPES_REQUIRED",
@@ -233,12 +245,15 @@ export class AutomationApiService {
 		}
 		const secret = assertNonEmptyString(input?.secret, "secret");
 		const now = Date.now();
+		const id = randomUUID();
+		const normalizedTenant = tenantId.trim().toLowerCase();
 		const subscription: WebhookSubscription = {
-			id: randomUUID(),
-			tenantId: tenantId.trim().toLowerCase(),
+			id,
+			tenantId: normalizedTenant,
 			url,
 			eventTypes: input.eventTypes,
 			secretHash: sha256(secret),
+			secretCiphertext: encryptWebhookSecret(secret, normalizedTenant, id),
 			status: "active",
 			createdAt: now,
 			updatedAt: now,
@@ -295,26 +310,14 @@ export class AutomationApiService {
 	updateSubscription(
 		tenantId: string,
 		subscriptionId: string,
-		input: { url?: unknown; eventTypes?: unknown },
+		input: { url?: unknown; eventTypes?: unknown; secret?: unknown },
 		options: CallOptions = {},
 	): WebhookSubscription {
 		const subscription = this.getSubscription(tenantId, subscriptionId);
 		let url = subscription.url;
 		if (input?.url !== undefined) {
 			url = assertNonEmptyString(input.url, "url");
-			let parsedUrl: URL;
-			try {
-				parsedUrl = new URL(url);
-			} catch {
-				throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL is invalid", 400, {
-					fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
-				});
-			}
-			if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-				throw new ApiError("WEBHOOK_URL_INVALID", "Webhook URL must use http/https", 400, {
-					fields: [{ field: "url", code: "INVALID_URL", message: "url must be an http/https URL" }],
-				});
-			}
+			assertWebhookUrl(url);
 		}
 		let eventTypes = subscription.eventTypes;
 		if (input?.eventTypes !== undefined) {
@@ -337,10 +340,23 @@ export class AutomationApiService {
 			}
 			eventTypes = input.eventTypes as string[];
 		}
+		let secretHash = subscription.secretHash;
+		let secretCiphertext = subscription.secretCiphertext;
+		if (input?.secret !== undefined) {
+			const secret = assertNonEmptyString(input.secret, "secret");
+			secretHash = sha256(secret);
+			secretCiphertext = encryptWebhookSecret(
+				secret,
+				subscription.tenantId,
+				subscription.id,
+			);
+		}
 		const updated: WebhookSubscription = {
 			...subscription,
 			url,
 			eventTypes,
+			secretHash,
+			secretCiphertext,
 			updatedAt: Date.now(),
 		};
 		this.store.updateSubscription(updated);
@@ -349,9 +365,87 @@ export class AutomationApiService {
 			options,
 			"automation-api.subscription-updated",
 			updated.id,
-			{ url, eventTypes },
+			{ url, eventTypes, secretRotated: input?.secret !== undefined },
 		);
 		return updated;
+	}
+
+	deleteSubscription(
+		tenantId: string,
+		subscriptionId: string,
+		options: CallOptions = {},
+	): WebhookSubscription {
+		const subscription = this.getSubscription(tenantId, subscriptionId);
+		this.store.deleteSubscription(tenantId, subscriptionId);
+		this.audit(
+			tenantId,
+			options,
+			"automation-api.subscription-deleted",
+			subscription.id,
+			{ url: subscription.url },
+		);
+		return subscription;
+	}
+
+	getDelivery(tenantId: string, deliveryId: string): WebhookDelivery {
+		const delivery = this.store.findDelivery(tenantId, deliveryId);
+		if (!delivery) {
+			throw new ApiError(
+				"DELIVERY_NOT_FOUND",
+				"Webhook delivery not found",
+				404,
+			);
+		}
+		return delivery;
+	}
+
+	/**
+	 * Sends a signed `webhook.test` envelope to one subscription so an
+	 * admin can verify the receiver + signature end to end. Awaits the
+	 * dispatch so the response carries the real outcome.
+	 */
+	async sendTestDelivery(
+		tenantId: string,
+		subscriptionId: string,
+		options: CallOptions = {},
+	): Promise<WebhookDelivery> {
+		const subscription = this.getSubscription(tenantId, subscriptionId);
+		const delivery = this.createDelivery(subscription, {
+			eventId: `webhook.test:${randomUUID()}`,
+			type: WEBHOOK_TEST_EVENT_TYPE,
+			payload: { message: "MER webhook test delivery" },
+		});
+		this.scheduleDelivery(subscription, delivery, options);
+		await this.settleDeliveries();
+		return this.getDelivery(tenantId, delivery.id);
+	}
+
+	/**
+	 * Redelivers a failed delivery with the same delivery/event ids
+	 * (receivers dedupe on x-mer-delivery-id). A succeeded or pending
+	 * delivery is returned unchanged — redelivery is idempotent.
+	 */
+	async redeliverDelivery(
+		tenantId: string,
+		deliveryId: string,
+		options: CallOptions = {},
+	): Promise<WebhookDelivery> {
+		const delivery = this.getDelivery(tenantId, deliveryId);
+		if (delivery.status !== "failed") return delivery;
+		const subscription = this.getSubscription(
+			tenantId,
+			delivery.subscriptionId,
+		);
+		const reset: WebhookDelivery = {
+			...delivery,
+			status: "pending",
+			error: undefined,
+			updatedAt: Date.now(),
+		};
+		this.store.updateDelivery(reset);
+		this.scheduleDelivery(subscription, reset, options);
+		await this.settleDeliveries();
+		return this.getDelivery(tenantId, deliveryId);
 	}
 
 	pauseSubscription(
@@ -570,13 +664,33 @@ export class AutomationApiService {
 		return { deliveries, executions };
 	}
 
+	/**
+	 * handleEvent + wait for the scheduled HTTP deliveries to settle,
+	 * returning the final delivery records. The events/handle endpoint
+	 * uses this so admins see the real outcome, not "pending".
+	 */
+	async handleEventAsync(
+		tenantId: string,
+		event: AutomationEventInput,
+		options: CallOptions = {},
+	): Promise<{ deliveries: WebhookDelivery[]; executions: RuleExecution[] }> {
+		const result = this.handleEvent(tenantId, event, options);
+		await this.settleDeliveries();
+		return {
+			deliveries: result.deliveries.map(
+				(delivery) =>
+					this.store.findDelivery(tenantId, delivery.id) ?? delivery,
+			),
+			executions: result.executions,
+		};
+	}
+
 	// ── Internals ───────────────────────────────────────────────────────
 
 	/**
-	 * Simulated dispatch: a subscription whose URL contains the
-	 * unreachable marker fails after the full retry budget; everything
-	 * else succeeds on the first attempt with a 200. Idempotent per
-	 * (subscription, event): a redelivered event returns no new record.
+	 * Creates the pending delivery record and schedules the real
+	 * signed HTTP dispatch. Idempotent per (subscription, event): a
+	 * redelivered event returns no new record.
 	 */
 	private dispatchToSubscription(
 		tenantId: string,
@@ -592,25 +706,101 @@ export class AutomationApiService {
 					delivery.eventId === event.eventId,
 			);
 		if (existing) return undefined;
-		const unreachable = subscription.url.includes(UNREACHABLE_MARKER);
+		const delivery = this.createDelivery(subscription, event);
+		this.scheduleDelivery(subscription, delivery, options);
+		return delivery;
+	}
+
+	private createDelivery(
+		subscription: WebhookSubscription,
+		event: AutomationEventInput,
+	): WebhookDelivery {
 		const now = Date.now();
+		// JSON round-trip snapshot: detaches the record from caller
+		// mutation and drops non-JSON values before signing.
+		const payload = JSON.parse(
+			JSON.stringify(event.payload ?? {}),
+		) as Record<string, unknown>;
 		const delivery: WebhookDelivery = {
 			id: randomUUID(),
 			tenantId: subscription.tenantId,
 			subscriptionId: subscription.id,
 			eventId: event.eventId,
 			eventType: event.type,
-			status: unreachable ? "failed" : "succeeded",
-			attempts: unreachable ? MAX_DELIVERY_ATTEMPTS : 1,
-			simulatedStatusCode: unreachable ? 503 : 200,
-			error: unreachable
-				? "Simulated unreachable host after retries"
-				: undefined,
-			deliveredAt: unreachable ? undefined : now,
+			status: "pending",
+			attempts: 0,
+			payload,
 			createdAt: now,
+			updatedAt: now,
 		};
 		this.store.insertDelivery(delivery);
-		if (!unreachable && options.emitSideEffects !== false) {
+		return delivery;
+	}
+
+	private scheduleDelivery(
+		subscription: WebhookSubscription,
+		delivery: WebhookDelivery,
+		options: CallOptions,
+	): void {
+		const run = this.runDelivery(subscription, delivery, options).catch(
+			() => {
+				// runDelivery records failures on the delivery itself;
+				// nothing here may escape into the outbox dispatcher.
+			},
+		);
+		this.inFlight.add(run);
+		void run.finally(() => this.inFlight.delete(run));
+	}
+
+	private async runDelivery(
+		subscription: WebhookSubscription,
+		delivery: WebhookDelivery,
+		options: CallOptions,
+	): Promise<void> {
+		const secret = decryptWebhookSecret(
+			subscription.secretCiphertext,
+			subscription.tenantId,
+			subscription.id,
+		);
+		let updated: WebhookDelivery;
+		if (!secret) {
+			updated = {
+				...delivery,
+				status: "failed",
+				attempts: 0,
+				error:
+					"Webhook signing secret is unavailable (created before real dispatch or key rotated); rotate the secret to resume delivery",
+				updatedAt: Date.now(),
+			};
+		} else {
+			const envelope: WebhookEnvelope = {
+				id: delivery.eventId,
+				type: delivery.eventType,
+				tenantId: delivery.tenantId,
+				apiVersion: "v1",
+				createdAt: new Date(delivery.createdAt).toISOString(),
+				data: delivery.payload ?? {},
+			};
+			const result = await this.dispatcher.dispatch({
+				url: subscription.url,
+				secret,
+				deliveryId: delivery.id,
+				envelope,
+			});
+			const now = Date.now();
+			updated = {
+				...delivery,
+				status: result.status,
+				attempts: delivery.attempts + result.attempts,
+				statusCode: result.statusCode,
+				simulatedStatusCode: result.statusCode,
+				error: result.error,
+				deliveredAt: result.status === "succeeded" ? now : undefined,
+				updatedAt: now,
+			};
+		}
+		this.store.updateDelivery(updated);
+		if (updated.status === "succeeded" && options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `aut.webhook-delivered:${delivery.id}`,
 				type: "aut.webhook-delivered",
@@ -620,11 +810,10 @@ export class AutomationApiService {
 				payload: {
 					deliveryId: delivery.id,
 					subscriptionId: subscription.id,
-					eventType: event.type,
+					eventType: delivery.eventType,
 				},
 			});
 		}
-		return delivery;
 	}
 
 	private executeRule(

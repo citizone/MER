@@ -326,11 +326,14 @@ test("batch-4b end-to-end: PIM -> MKT -> SUP -> INT -> ENT -> AUT", async () => 
 	});
 	const dispatch = await s.outbox.dispatchPending();
 	assert.equal(dispatch.failed, 0);
+	await s.aut.settleDeliveries();
 	const deliveries = s.aut.listDeliveries(TENANT, {
 		eventType: "pos.order-completed",
 	});
 	assert.equal(deliveries.total, 1);
-	assert.equal(deliveries.items[0]?.status, "succeeded");
+	// Real dispatch: hooks.example.com is not a receiver, so the
+	// delivery fails honestly instead of simulating success.
+	assert.equal(deliveries.items[0]?.status, "failed");
 	const executions = s.aut.listExecutions(TENANT, { ruleId: rule.id });
 	assert.equal(executions.total, 1);
 	assert.equal(executions.items[0]?.status, "succeeded");
