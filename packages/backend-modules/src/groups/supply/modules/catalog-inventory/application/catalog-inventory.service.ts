@@ -1195,6 +1195,9 @@ export class CatalogInventoryService {
             action: "inventory.expiry-threshold-updated",
             objectType: "expiry-threshold",
             objectId: rule.id,
+            before: existing
+                ? { categoryId, warningDays: existing.warningDays }
+                : undefined,
             after: { categoryId, warningDays: input.warningDays },
         });
         return rule;
@@ -1531,6 +1534,13 @@ export class CatalogInventoryService {
             correlationId: input.correlationId,
             createdAt: Date.now(),
         });
+        // Balance before the movement, for the audit before/after
+        // pair (adjustments previously logged only the after side).
+        const balanceBefore = this.getBalance(
+            tenantId,
+            input.warehouseId,
+            movement.sku,
+        );
         this.store.appendMovement(movement);
         const balance = this.getBalance(
             tenantId,
@@ -1538,7 +1548,7 @@ export class CatalogInventoryService {
             movement.sku,
         );
         if (input.emitSideEffects !== false)
-            this.emitSideEffects(movement, balance, input);
+            this.emitSideEffects(movement, balance, input, balanceBefore);
         return { movement, balance };
     }
 
@@ -1546,6 +1556,7 @@ export class CatalogInventoryService {
         movement: StockMovement,
         balance: StockBalance,
         input: MovementContext,
+        balanceBefore?: StockBalance,
     ): void {
         this.deps.audit?.append({
             tenantId: movement.tenantId,
@@ -1554,12 +1565,26 @@ export class CatalogInventoryService {
             objectType: "stock-movement",
             objectId: movement.id,
             correlationId: input.correlationId,
+            before: balanceBefore
+                ? {
+                      warehouseId: movement.warehouseId,
+                      sku: movement.sku,
+                      onHand: balanceBefore.onHand,
+                      reserved: balanceBefore.reserved,
+                      available: balanceBefore.available,
+                  }
+                : undefined,
             after: {
                 warehouseId: movement.warehouseId,
                 sku: movement.sku,
                 movementType: movement.type,
                 quantityDelta: movement.quantityDelta,
+                reservedDelta: movement.reservedDelta,
+                reason: movement.reason,
+                referenceType: movement.referenceType,
+                referenceId: movement.referenceId,
                 onHand: balance.onHand,
+                reserved: balance.reserved,
                 available: balance.available,
             },
         });

@@ -129,6 +129,8 @@ test("audit admin screens wire the new endpoints and seeded selects", () => {
 	for (const needle of [
 		"getAuditFilterOptions",
 		"exportAuditLogsCsv",
+		"exportAuditLogsXlsx",
+		"mer.audit.exportExcel",
 		"getAuditRetention",
 		"applyAuditRetention",
 		"mer.audit.allModules",
@@ -152,6 +154,7 @@ test("audit admin screens wire the new endpoints and seeded selects", () => {
 		"/retention",
 		"/retention/apply",
 		"/export.csv",
+		"/export.xlsx",
 	]) {
 		assert.ok(api.includes(needle), `audit lib missing ${needle}`);
 	}
@@ -173,6 +176,7 @@ test("mer.audit locale keys exist in both vi and en", () => {
 		"mer.audit.resultAllowed",
 		"mer.audit.resultDenied",
 		"mer.audit.exportCsv",
+		"mer.audit.exportExcel",
 		"mer.audit.retentionTitle",
 		"mer.audit.recordHistory",
 	]) {

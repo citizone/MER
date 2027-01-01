@@ -399,6 +399,27 @@ test("exports: catalog/audit/notifications CSV, tenant + recipient scoped", asyn
 	);
 	assert.equal(auditCsv.status, 200, JSON.stringify(auditCsv.body));
 	assert.ok(String(auditCsv.body).includes('"hash"'));
+	// Excel twin: OOXML zip payload + spreadsheet content type;
+	// unauthenticated export refused like the CSV.
+	const auditXlsx = await req(
+		"GET",
+		`/orgs/${tenant}/audit-logs/export.xlsx`,
+		undefined,
+		owner.token,
+	);
+	assert.equal(auditXlsx.status, 200);
+	assert.match(
+		auditXlsx.headers.get("content-type") ?? "",
+		/spreadsheetml\.sheet/,
+	);
+	assert.match(
+		auditXlsx.headers.get("content-disposition") ?? "",
+		/mer-audit-logs\.xlsx/,
+	);
+	assert.ok(String(auditXlsx.body).startsWith("PK"));
+	assert.ok(String(auditXlsx.body).includes("xl/worksheets/sheet1.xml"));
+	const anonXlsx = await req("GET", `/orgs/${tenant}/audit-logs/export.xlsx`);
+	assert.equal(anonXlsx.status, 401);
 	// Another tenant's export must not contain this tenant's events:
 	// header-only or its own rows, never our submission action rows
 	// referencing our tenant id.

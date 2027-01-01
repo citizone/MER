@@ -28,6 +28,7 @@ import {
   applyAuditRetention,
   auditOrgId,
   exportAuditLogsCsv,
+  exportAuditLogsXlsx,
   getAuditEvent,
   getAuditFilterOptions,
   getAuditRetention,
@@ -434,6 +435,26 @@ const LogsView = () => {
     }
   };
 
+  const exportExcel = async () => {
+    setExporting(true);
+    setNotice(null);
+    try {
+      const blob = await exportAuditLogsXlsx(orgId, toAuditFilter(filter));
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "mer-audit-logs.xlsx";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice(t("mer.audit.exportedExcel"));
+      setError(null);
+    } catch (e) {
+      setError(errText(e, t("mer.audit.exportFailed")));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const exportCsv = async () => {
     setExporting(true);
     setNotice(null);
@@ -572,6 +593,18 @@ const LogsView = () => {
                     <i className="ri-download-2-line align-bottom me-1"></i>
                   )}
                   {t("mer.audit.exportCsv")}
+                </Button>
+                <Button
+                  color="light"
+                  disabled={exporting}
+                  onClick={() => void exportExcel()}
+                >
+                  {exporting ? (
+                    <Spinner size="sm" className="me-1" />
+                  ) : (
+                    <i className="ri-file-excel-2-line align-bottom me-1"></i>
+                  )}
+                  {t("mer.audit.exportExcel")}
                 </Button>
               </div>
               <Row className="g-2 mb-2">
