@@ -244,6 +244,42 @@ test("crossing the low-stock threshold emits inventory.low-stock through the out
 	);
 });
 
+test("stock adjustment audit carries full before/after balances", () => {
+	const audit = new AuditStore();
+	const inventory = makeService({ audit });
+	const warehouse = inventory.createWarehouse(TENANT_A, {
+		code: "MAIN",
+		name: "Main",
+	});
+	inventory.receiveStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		quantity: 10,
+	});
+	inventory.adjustStock(TENANT_A, {
+		warehouseId: warehouse.id,
+		sku: "SKU-1",
+		delta: -3,
+		reason: "Kiểm kê lệch",
+		actorId: "user-1",
+	});
+	const events = audit.query(TENANT_A, {
+		action: "inventory.stock-adjusted",
+	}).items;
+	const adjustment = events.find(
+		(event) => event.after?.movementType === "adjustment",
+	);
+	assert.ok(adjustment, "adjustment audit event exists");
+	assert.equal(adjustment.before?.onHand, 10);
+	assert.equal(adjustment.before?.available, 10);
+	assert.equal(adjustment.after?.onHand, 7);
+	assert.equal(adjustment.after?.available, 7);
+	assert.equal(adjustment.after?.quantityDelta, -3);
+	assert.equal(adjustment.after?.reason, "Kiểm kê lệch");
+	const change = adjustment.changes.find((c) => c.field === "onHand");
+	assert.deepEqual([change?.from, change?.to], [10, 7]);
+});
+
 test("balances and movements never leak across tenants", () => {
 	const inventory = makeService();
 	const warehouse = inventory.createWarehouse(TENANT_A, {

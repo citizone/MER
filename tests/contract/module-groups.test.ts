@@ -604,6 +604,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/audit-logs/anomalies/scan", "audit-activity.manage", "UP26"),
         route("GET", "/orgs/:orgId/audit-logs/anomalies", "audit-activity.read", "UP26"),
         route("GET", "/orgs/:orgId/audit-logs/export.csv", "audit-activity.read", "CONT-BE-2112"),
+        route("GET", "/orgs/:orgId/audit-logs/export.xlsx", "audit-activity.read", "AUDIT-XLSX"),
     ],
     "user-accounts": [
         route(

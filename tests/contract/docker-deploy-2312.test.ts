@@ -28,15 +28,24 @@ function parseCompose(file: string): Record<string, any> {
 	const require = createRequire(import.meta.url);
 	const yaml = require("js-yaml") as {
 		load: (src: string, opts?: unknown) => unknown;
-		Type: new (tag: string, opts: unknown) => unknown;
-		DEFAULT_SCHEMA: { extend: (types: unknown[]) => unknown };
+		Schema: new (tags: unknown[]) => unknown;
+		YAML11_SCHEMA: { tags: unknown[] };
+		defineSequenceTag: (tag: string, opts: unknown) => unknown;
 	};
-	const schema = yaml.DEFAULT_SCHEMA.extend([
-		new yaml.Type("!reset", { kind: "sequence", construct: () => [] }),
-		new yaml.Type("!override", {
-			kind: "sequence",
-			construct: (data: unknown) => data,
-		}),
+	// js-yaml 5: Schema + defineSequenceTag (DEFAULT_SCHEMA/Type gone).
+	const sequenceTag = (tag: string, finalize: (data: unknown[]) => unknown) =>
+		yaml.defineSequenceTag(tag, {
+			create: () => [] as unknown[],
+			addItem: (carrier: unknown[], item: unknown) => {
+				carrier.push(item);
+			},
+			finalize,
+			identify: () => false,
+		});
+	const schema = new yaml.Schema([
+		...yaml.YAML11_SCHEMA.tags,
+		sequenceTag("!reset", () => []),
+		sequenceTag("!override", (data) => data),
 	]);
 	return yaml.load(readFileSync(file, "utf8"), { schema }) as Record<
 		string,

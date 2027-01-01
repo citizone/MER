@@ -292,10 +292,24 @@ test("interceptor logs audit.view / audit.export once per read", async () => {
 			handle: () => of("csv"),
 		} as never),
 	);
+	const exportedXlsx = fakeContext(
+		mutationRequest({
+			method: "GET",
+			originalUrl: `/v1/orgs/${TENANT_A}/audit-logs/export.xlsx`,
+			query: {},
+			body: undefined,
+		}),
+	);
+	await lastValueFrom(
+		interceptor.intercept(exportedXlsx.context, {
+			handle: () => of(Buffer.from("PK")),
+		} as never),
+	);
 	const actions = store
 		.query(TENANT_A, {}, { pageSize: 10 })
 		.items.map((event) => event.action);
 	assert.deepEqual(actions, [
+		"audit.export",
 		"audit.export",
 		"audit.view",
 		"catalog.product.updated",
@@ -474,6 +488,39 @@ test("export.csv carries new columns and honours search filter", () => {
 	assert.equal(rows.length, 1);
 	assert.ok(rows[0]!.includes("203.0.113.9"));
 	assert.ok(rows[0]!.includes("name;price"));
+});
+
+test("export.xlsx is a real OOXML workbook with filtered rows, redacted", () => {
+	const store = new AuditStore();
+	append(store, {
+		actorName: "Nguyễn Văn A",
+		module: "catalog",
+		source: "admin",
+		result: "allowed",
+		objectName: "=2+5 Điện thoại X",
+		after: { name: "Điện thoại X", price: 200 },
+	});
+	append(store, { objectId: "product-2", objectName: "Laptop Y" });
+	const query = new QueryAuditLogs(store);
+	const xlsx = query.exportXlsx(TENANT_A, { q: "dien thoai" });
+	// ZIP local-file signature + stored OOXML parts.
+	assert.equal(xlsx.subarray(0, 2).toString("latin1"), "PK");
+	const raw = xlsx.toString("utf8");
+	for (const part of [
+		"[Content_Types].xml",
+		"xl/workbook.xml",
+		"xl/worksheets/sheet1.xml",
+		"changedFields",
+		"Nguyễn Văn A",
+		"inlineStr",
+	]) {
+		assert.ok(raw.includes(part), `missing ${part}`);
+	}
+	// Filter honoured, before/after values never exported.
+	assert.ok(!raw.includes("Laptop Y"));
+	assert.ok(!raw.includes(">200<"));
+	// Formula-looking text stays an inline string, never a formula cell.
+	assert.ok(!raw.includes("<f>"));
 });
 
 test("retention stats + apply marks cold per tenant, chain intact", () => {

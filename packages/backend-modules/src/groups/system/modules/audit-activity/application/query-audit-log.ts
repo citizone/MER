@@ -3,6 +3,7 @@ import {
 	paginate,
 	parsePageQuery,
 	toCsv,
+	toXlsx,
 } from "@mer/backend-platform";
 import type {
 	AuditAlert,
@@ -14,6 +15,28 @@ import type {
 	InMemoryAlertSink,
 	PaginatedResult,
 } from "@mer/backend-platform";
+
+const EXPORT_HEADER = [
+	"id",
+	"timestamp",
+	"actorId",
+	"actorName",
+	"action",
+	"module",
+	"objectType",
+	"objectId",
+	"objectName",
+	"source",
+	"result",
+	"ip",
+	"branchId",
+	"requestId",
+	"correlationId",
+	"tier",
+	"prevHash",
+	"hash",
+	"changedFields",
+] as const;
 
 /** Filtered audit-log query for one tenant (AUD-03). */
 export class QueryAuditLogs {
@@ -34,6 +57,26 @@ export class QueryAuditLogs {
 	 * chain columns are, so an exported slice stays verifiable.
 	 */
 	exportCsv(tenantId: string, filter: AuditQueryFilter): string {
+		return toCsv(EXPORT_HEADER, this.exportRows(tenantId, filter));
+	}
+
+	/**
+	 * Excel twin of exportCsv: same filtered rows, same 5,000 cap,
+	 * same redaction (no before/after values, hash chain included).
+	 * Rendered by the dependency-free OOXML writer in backend-platform.
+	 */
+	exportXlsx(tenantId: string, filter: AuditQueryFilter): Buffer {
+		return toXlsx(
+			EXPORT_HEADER,
+			this.exportRows(tenantId, filter),
+			"Audit logs",
+		);
+	}
+
+	private exportRows(
+		tenantId: string,
+		filter: AuditQueryFilter,
+	): unknown[][] {
 		const rows: unknown[][] = [];
 		let pageNo = 1;
 		for (;;) {
@@ -73,30 +116,7 @@ export class QueryAuditLogs {
 				break;
 			pageNo += 1;
 		}
-		return toCsv(
-			[
-				"id",
-				"timestamp",
-				"actorId",
-				"actorName",
-				"action",
-				"module",
-				"objectType",
-				"objectId",
-				"objectName",
-				"source",
-				"result",
-				"ip",
-				"branchId",
-				"requestId",
-				"correlationId",
-				"tier",
-				"prevHash",
-				"hash",
-				"changedFields",
-			],
-			rows,
-		);
+		return rows;
 	}
 
 	/** Distinct filter values for the admin selects (seeded enums

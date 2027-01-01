@@ -361,3 +361,22 @@ export async function exportAuditLogsCsv(
   }
   return "";
 }
+
+/**
+ * Server Excel (.xlsx) export with the current filter applied.
+ * Binary response; errors propagate like the CSV export.
+ */
+export async function exportAuditLogsXlsx(
+  orgId: string,
+  filter: AuditFilter = {}
+): Promise<Blob> {
+  const data = await merGet<Blob>(`${base(orgId)}/export.xlsx`, {
+    params: buildAuditFilterParams(filter),
+    responseType: "blob",
+  });
+  return data instanceof Blob
+    ? data
+    : new Blob([data as BlobPart], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+}
