@@ -210,8 +210,13 @@ export class ContentCmsController {
 	async deleteCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
+		@Body() body?: ActorBody,
 	) {
-		return { data: this.cms.deleteBlogCategory(orgId, categoryId) };
+		return {
+			data: this.cms.deleteBlogCategory(orgId, categoryId, {
+				actorId: body?.actorId,
+			}),
+		};
 	}
 
 	@Get("tags")
@@ -252,7 +257,12 @@ export class ContentCmsController {
 	async deleteTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
+		@Body() body?: ActorBody,
 	) {
-		return { data: this.cms.deleteBlogTag(orgId, tagId) };
+		return {
+			data: this.cms.deleteBlogTag(orgId, tagId, {
+				actorId: body?.actorId,
+			}),
+		};
 	}
 }

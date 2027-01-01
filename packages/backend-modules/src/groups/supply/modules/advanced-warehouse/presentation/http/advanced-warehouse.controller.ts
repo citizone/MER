@@ -35,9 +35,21 @@ export class AdvancedWarehouseController {
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
 	async createZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { warehouseId: string; code: string; name: string },
+		@Body()
+		body: {
+			warehouseId: string;
+			code: string;
+			name: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.createZone(orgId, body) };
+		return {
+			data: this.warehouse.createZone(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("zones")
@@ -63,9 +75,20 @@ export class AdvancedWarehouseController {
 	async updateZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("zoneId", new ParseUUIDPipe()) zoneId: string,
-		@Body() body: { code?: string; name?: string },
+		@Body()
+		body: {
+			code?: string;
+			name?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.updateZone(orgId, zoneId, body ?? {}) };
+		return {
+			data: this.warehouse.updateZone(orgId, zoneId, body ?? {}, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Delete("zones/:zoneId")
@@ -73,17 +96,34 @@ export class AdvancedWarehouseController {
 	async deleteZone(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("zoneId", new ParseUUIDPipe()) zoneId: string,
+		@Body() body?: { actorId?: string; correlationId?: string },
 	) {
-		return { data: this.warehouse.deleteZone(orgId, zoneId) };
+		return {
+			data: this.warehouse.deleteZone(orgId, zoneId, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Post("bins")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
 	async createBin(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { zoneId: string; code: string },
+		@Body()
+		body: {
+			zoneId: string;
+			code: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.createBin(orgId, body) };
+		return {
+			data: this.warehouse.createBin(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("bins")
@@ -112,9 +152,20 @@ export class AdvancedWarehouseController {
 	async updateBin(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("binId", new ParseUUIDPipe()) binId: string,
-		@Body() body: { code?: string; zoneId?: string },
+		@Body()
+		body: {
+			code?: string;
+			zoneId?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.updateBin(orgId, binId, body ?? {}) };
+		return {
+			data: this.warehouse.updateBin(orgId, binId, body ?? {}, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Delete("bins/:binId")
@@ -122,17 +173,34 @@ export class AdvancedWarehouseController {
 	async deleteBin(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("binId", new ParseUUIDPipe()) binId: string,
+		@Body() body?: { actorId?: string; correlationId?: string },
 	) {
-		return { data: this.warehouse.deleteBin(orgId, binId) };
+		return {
+			data: this.warehouse.deleteBin(orgId, binId, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Put("assignments")
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
 	async assignBin(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { binId: string; sku: string },
+		@Body()
+		body: {
+			binId: string;
+			sku: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.assignBin(orgId, body) };
+		return {
+			data: this.warehouse.assignBin(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("assignments")
@@ -224,11 +292,12 @@ export class AdvancedWarehouseController {
 	async confirmPickTask(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("taskId", new ParseUUIDPipe()) taskId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.warehouse.confirmPickTask(orgId, taskId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -238,8 +307,14 @@ export class AdvancedWarehouseController {
 	async cancelPickTask(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("taskId", new ParseUUIDPipe()) taskId: string,
+		@Body() body?: { actorId?: string; correlationId?: string },
 	) {
-		return { data: this.warehouse.cancelPickTask(orgId, taskId) };
+		return {
+			data: this.warehouse.cancelPickTask(orgId, taskId, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Post("count-sessions")
@@ -247,11 +322,17 @@ export class AdvancedWarehouseController {
 	async createCountSession(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
-		body: { warehouseId: string; skus?: string[]; actorId?: string },
+		body: {
+			warehouseId: string;
+			skus?: string[];
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.warehouse.createCountSession(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -288,9 +369,20 @@ export class AdvancedWarehouseController {
 	async recordCount(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
-		@Body() body: { sku: string; countedQuantity: number },
+		@Body()
+		body: {
+			sku: string;
+			countedQuantity: number;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.recordCount(orgId, sessionId, body) };
+		return {
+			data: this.warehouse.recordCount(orgId, sessionId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Post("count-sessions/:sessionId/close")
@@ -312,9 +404,20 @@ export class AdvancedWarehouseController {
 	@SetMetadata(ADVANCED_WAREHOUSE_PERMISSION, "advanced-warehouse.manage")
 	async createPickWave(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { warehouseId: string; taskIds?: string[] },
+		@Body()
+		body: {
+			warehouseId: string;
+			taskIds?: string[];
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.warehouse.createPickWave(orgId, body) };
+		return {
+			data: this.warehouse.createPickWave(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Post("pick-waves/:waveId/scan")
@@ -322,11 +425,17 @@ export class AdvancedWarehouseController {
 	async scanPickWave(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("waveId", new ParseUUIDPipe()) waveId: string,
-		@Body() body: { scannedCode: string; actorId?: string },
+		@Body()
+		body: {
+			scannedCode: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.warehouse.scanPickWave(orgId, waveId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -351,11 +460,17 @@ export class AdvancedWarehouseController {
 	async cycleCountByLocation(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
-		body: { warehouseId: string; binCount?: number; actorId?: string },
+		body: {
+			warehouseId: string;
+			binCount?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.warehouse.createCycleCountByLocation(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}

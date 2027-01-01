@@ -111,9 +111,14 @@ export class OmnichannelController {
 			warehouseId?: string;
 			stockBuffer?: number;
 			active?: boolean;
+			actorId?: string;
 		},
 	) {
-		return { data: this.omni.updateChannel(orgId, channelId, body) };
+		return {
+			data: this.omni.updateChannel(orgId, channelId, body, {
+				actorId: body?.actorId,
+			}),
+		};
 	}
 
 	@Get("channels/:channelId/availability")

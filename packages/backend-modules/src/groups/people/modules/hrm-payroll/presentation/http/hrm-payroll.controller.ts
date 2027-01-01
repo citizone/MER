@@ -30,6 +30,7 @@ interface DepartmentBody {
 	name: string;
 	parentId?: string;
 	actorId?: string;
+	correlationId?: string;
 }
 
 interface PositionBody {
@@ -37,6 +38,7 @@ interface PositionBody {
 	title: string;
 	departmentId?: string;
 	actorId?: string;
+	correlationId?: string;
 }
 
 interface EmployeeBody {
@@ -49,6 +51,7 @@ interface EmployeeBody {
 	positionId?: string;
 	hiredAt?: number;
 	actorId?: string;
+	correlationId?: string;
 }
 
 interface ContractBody {
@@ -60,6 +63,7 @@ interface ContractBody {
 	startDate?: number;
 	endDate?: number;
 	actorId?: string;
+	correlationId?: string;
 }
 
 interface LeaveBody {
@@ -70,6 +74,7 @@ interface LeaveBody {
 	endDate: string;
 	reason?: string;
 	actorId?: string;
+	correlationId?: string;
 }
 
 /**
@@ -94,9 +99,16 @@ export class HrmPayrollController {
 			latitude: number;
 			longitude: number;
 			radiusMeters?: number;
+			actorId?: string;
+			correlationId?: string;
 		},
 	) {
-		return { data: this.up26.registerSite(orgId, body) };
+		return {
+			data: this.up26.registerSite(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("attendance/sites")
@@ -129,9 +141,16 @@ export class HrmPayrollController {
 			latitude?: number;
 			longitude?: number;
 			at?: number;
+			actorId?: string;
+			correlationId?: string;
 		},
 	) {
-		return { data: this.up26.punch(orgId, body) };
+		return {
+			data: this.up26.punch(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Post("attendance/face-punches/:punchId/provider-result")
@@ -139,9 +158,20 @@ export class HrmPayrollController {
 	async up26FaceResult(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("punchId") punchId: string,
-		@Body() body: { verified: boolean; providerRef?: string },
+		@Body()
+		body: {
+			verified: boolean;
+			providerRef?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.up26.recordFaceResult(orgId, punchId, body) };
+		return {
+			data: this.up26.recordFaceResult(orgId, punchId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Post("attendance/shift-day")
@@ -189,11 +219,17 @@ export class HrmPayrollController {
 	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
 	async updateStoreOrgConfig(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { model: StoreOrgModel; actorId?: string },
+		@Body()
+		body: {
+			model: StoreOrgModel;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.hrm.updateStoreOrgConfig(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -207,6 +243,7 @@ export class HrmPayrollController {
 		return {
 			data: this.hrm.createDepartment(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -231,9 +268,20 @@ export class HrmPayrollController {
 	async updateDepartment(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("departmentId", new ParseUUIDPipe()) departmentId: string,
-		@Body() body: { name?: string; parentId?: string },
+		@Body()
+		body: {
+			name?: string;
+			parentId?: string;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.hrm.updateDepartment(orgId, departmentId, body) };
+		return {
+			data: this.hrm.updateDepartment(orgId, departmentId, body, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Post("positions")
@@ -245,6 +293,7 @@ export class HrmPayrollController {
 		return {
 			data: this.hrm.createPosition(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -276,6 +325,7 @@ export class HrmPayrollController {
 		return {
 			data: this.hrm.createEmployee(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -328,7 +378,12 @@ export class HrmPayrollController {
 		@Param("employeeId", new ParseUUIDPipe()) employeeId: string,
 		@Body() body: Partial<EmployeeBody>,
 	) {
-		return { data: this.hrm.updateEmployee(orgId, employeeId, body) };
+		return {
+			data: this.hrm.updateEmployee(orgId, employeeId, body, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
+		};
 	}
 
 	@Post("contracts")
@@ -340,6 +395,7 @@ export class HrmPayrollController {
 		return {
 			data: this.hrm.createContract(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -367,11 +423,12 @@ export class HrmPayrollController {
 	async endContract(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("contractId", new ParseUUIDPipe()) contractId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.hrm.endContract(orgId, contractId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -380,18 +437,42 @@ export class HrmPayrollController {
 	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
 	async checkIn(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { employeeId: string; date: string; at?: number },
+		@Body()
+		body: {
+			employeeId: string;
+			date: string;
+			at?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.hrm.checkIn(orgId, body) };
+		return {
+			data: this.hrm.checkIn(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Post("attendance/check-out")
 	@SetMetadata(HRM_PAYROLL_PERMISSION, "hrm-payroll.manage")
 	async checkOut(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { employeeId: string; date: string; at?: number },
+		@Body()
+		body: {
+			employeeId: string;
+			date: string;
+			at?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
-		return { data: this.hrm.checkOut(orgId, body) };
+		return {
+			data: this.hrm.checkOut(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("attendance")
@@ -414,7 +495,10 @@ export class HrmPayrollController {
 		@Body() body: LeaveBody,
 	) {
 		return {
-			data: this.hrm.requestLeave(orgId, body, { actorId: body.actorId }),
+			data: this.hrm.requestLeave(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
 		};
 	}
 
@@ -452,14 +536,22 @@ export class HrmPayrollController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("leaveId", new ParseUUIDPipe()) leaveId: string,
 		@Headers("x-actor-id") actorHeader: string | undefined,
-		@Body() body: { decision: "approved" | "rejected"; actorId?: string },
+		@Body()
+		body: {
+			decision: "approved" | "rejected";
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.hrm.decideLeave(
 				orgId,
 				leaveId,
 				{ decision: body.decision },
-				{ actorId: requireSessionActor(actorHeader) },
+				{
+					actorId: requireSessionActor(actorHeader),
+					correlationId: body?.correlationId,
+				},
 			),
 		};
 	}
@@ -474,11 +566,13 @@ export class HrmPayrollController {
 			workingDays?: number;
 			adjustments?: PayrollAdjustment[];
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.hrm.createPayrollRun(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}

@@ -5,6 +5,7 @@ import {
 	assertNumber,
 	assertString,
 } from "@mer/backend-platform";
+import type { AuditStore } from "@mer/backend-platform";
 import { isDateString } from "../domain/hrm-payroll";
 import type { HrmPayrollService } from "./hrm-payroll.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
@@ -43,10 +44,22 @@ interface FacePunch {
 
 const QR_WINDOW_MS = 5 * 60 * 1000;
 
+export interface HrmUp26CallOptions {
+	actorId?: string;
+	correlationId?: string;
+	/** When false, the orchestrating caller owns audit emission. */
+	emitSideEffects?: boolean;
+}
+
+export interface HrmUp26ServiceDeps {
+	audit?: AuditStore;
+}
+
 export class HrmUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly hrm: HrmPayrollService,
+		private readonly deps: HrmUp26ServiceDeps = {},
 	) {}
 
 	registerSite(
@@ -57,6 +70,7 @@ export class HrmUp26Service {
 			longitude: number;
 			radiusMeters?: number;
 		},
+		options: HrmUp26CallOptions = {},
 	) {
 		const site: AttendanceSite = {
 			id: randomUUID(),
@@ -82,6 +96,14 @@ export class HrmUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "attendance-sites", site);
+		this.audit(
+			options,
+			tenantId,
+			"hrm.attendance-site-registered",
+			"attendance-site",
+			site.id,
+			this.siteSnapshot(site),
+		);
 		return publicSite(site);
 	}
 
@@ -118,6 +140,7 @@ export class HrmUp26Service {
 			longitude?: number;
 			at?: number;
 		},
+		options: HrmUp26CallOptions = {},
 	) {
 		const employee = this.hrm.getEmployee(
 			tenantId,
@@ -155,6 +178,14 @@ export class HrmUp26Service {
 				createdAt: Date.now(),
 			};
 			this.store.up26Insert(tenantId, "face-punches", punch);
+			this.audit(
+				{ ...options, actorId: options.actorId ?? employee.id },
+				tenantId,
+				"hrm.face-punch-queued",
+				"face-punch",
+				punch.id,
+				this.facePunchSnapshot(punch),
+			);
 			return {
 				method,
 				direction,
@@ -198,18 +229,22 @@ export class HrmUp26Service {
 					{ distanceMeters: Math.round(distance) },
 				);
 		}
+		const punchOptions = {
+			...options,
+			actorId: options.actorId ?? employee.id,
+		};
 		const record =
 			direction === "check-in"
-				? this.hrm.checkIn(tenantId, {
-						employeeId: employee.id,
-						date: input.date,
-						at,
-					})
-				: this.hrm.checkOut(tenantId, {
-						employeeId: employee.id,
-						date: input.date,
-						at,
-					});
+				? this.hrm.checkIn(
+						tenantId,
+						{ employeeId: employee.id, date: input.date, at },
+						punchOptions,
+					)
+				: this.hrm.checkOut(
+						tenantId,
+						{ employeeId: employee.id, date: input.date, at },
+						punchOptions,
+					);
 		return {
 			method,
 			direction,
@@ -224,6 +259,7 @@ export class HrmUp26Service {
 		tenantId: string,
 		punchId: string,
 		input: { verified: boolean; providerRef?: string },
+		options: HrmUp26CallOptions = {},
 	) {
 		const punch = this.store
 			.up26List<FacePunch>(tenantId, "face-punches")
@@ -260,22 +296,40 @@ export class HrmUp26Service {
 		// Record the real attendance first: if it conflicts (already
 		// checked in), the punch must stay awaiting-verification rather
 		// than being consumed by a failed callback.
+		const before = this.facePunchSnapshot(punch);
 		const record = input.verified
 			? punch.direction === "check-out"
-				? this.hrm.checkOut(tenantId, {
-						employeeId: punch.employeeId,
-						date: punch.date,
-						at: punch.at,
-					})
-				: this.hrm.checkIn(tenantId, {
-						employeeId: punch.employeeId,
-						date: punch.date,
-						at: punch.at,
-					})
+				? this.hrm.checkOut(
+						tenantId,
+						{
+							employeeId: punch.employeeId,
+							date: punch.date,
+							at: punch.at,
+						},
+						options,
+					)
+				: this.hrm.checkIn(
+						tenantId,
+						{
+							employeeId: punch.employeeId,
+							date: punch.date,
+							at: punch.at,
+						},
+						options,
+					)
 			: undefined;
 		punch.status = input.verified ? "verified" : "rejected";
 		punch.providerRef = input.providerRef;
 		this.store.up26Update(tenantId, "face-punches", punch);
+		this.audit(
+			options,
+			tenantId,
+			"hrm.face-punch-decided",
+			"face-punch",
+			punch.id,
+			this.facePunchSnapshot(punch),
+			before,
+		);
 		return { punch, record };
 	}
 
@@ -462,6 +516,51 @@ export class HrmUp26Service {
 						? "pay"
 						: "done",
 		};
+	}
+
+	// Audit snapshots: the site QR secret and the face provider
+	// reference never enter the trail (presence boolean only).
+	private siteSnapshot(site: AttendanceSite): Record<string, unknown> {
+		return {
+			name: site.name,
+			latitude: site.latitude,
+			longitude: site.longitude,
+			radiusMeters: site.radiusMeters,
+		};
+	}
+
+	private facePunchSnapshot(punch: FacePunch): Record<string, unknown> {
+		return {
+			employeeId: punch.employeeId,
+			direction: punch.direction,
+			date: punch.date,
+			at: punch.at,
+			status: punch.status,
+			hasProviderRef: punch.providerRef !== undefined,
+		};
+	}
+
+	private audit(
+		options: HrmUp26CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "hrm-payroll",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 
 	private sites(tenantId: string) {

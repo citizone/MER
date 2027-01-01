@@ -31,6 +31,7 @@ interface CreateDocumentBody {
     subtotal: number;
     vatAmount: number;
     actorId?: string;
+    correlationId?: string;
 }
 
 interface InstallmentBody {
@@ -44,6 +45,7 @@ interface InstallmentBody {
     termMonths: number;
     firstDueDate?: number;
     actorId?: string;
+    correlationId?: string;
 }
 
 interface PaymentBody {
@@ -54,6 +56,7 @@ interface PaymentBody {
     allocations: { documentId: string; amount: number }[];
     reference?: string;
     actorId?: string;
+    correlationId?: string;
 }
 
 /**
@@ -94,6 +97,7 @@ export class FinanceReceivablesController {
         return {
             data: this.finance.createReceivable(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -125,6 +129,7 @@ export class FinanceReceivablesController {
         return {
             data: this.finance.createPayable(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -148,6 +153,7 @@ export class FinanceReceivablesController {
         return {
             data: this.finance.recordPayment(orgId, body, {
                 actorId: requireSessionActor(actorHeader),
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -219,11 +225,13 @@ export class FinanceReceivablesController {
             template: string;
             active?: boolean;
             actorId?: string;
+            correlationId?: string;
         },
     ) {
         return {
             data: this.finance.upsertReminderRule(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -237,11 +245,13 @@ export class FinanceReceivablesController {
             asOf?: number;
             direction?: "receivable" | "payable";
             actorId?: string;
+            correlationId?: string;
         },
     ) {
         return {
             data: this.finance.runDebtReminders(orgId, body ?? {}, {
                 actorId: body?.actorId,
+                correlationId: body?.correlationId,
             }),
         };
     }
@@ -277,9 +287,16 @@ export class FinanceReceivablesController {
                 reference?: string;
                 description?: string;
             }[];
+            actorId?: string;
+            correlationId?: string;
         },
     ) {
-        return { data: this.finance.importStatementLines(orgId, body.lines) };
+        return {
+            data: this.finance.importStatementLines(orgId, body.lines, {
+                actorId: body.actorId,
+                correlationId: body.correlationId,
+            }),
+        };
     }
 
     @Get("bank-reconciliation/lines")
@@ -310,8 +327,16 @@ export class FinanceReceivablesController {
 
     @Post("bank-reconciliation/auto-match")
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
-    async autoMatch(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
-        return { data: this.finance.autoMatchStatement(orgId) };
+    async autoMatch(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Body() body: { actorId?: string; correlationId?: string },
+    ) {
+        return {
+            data: this.finance.autoMatchStatement(orgId, {
+                actorId: body?.actorId,
+                correlationId: body?.correlationId,
+            }),
+        };
     }
 
     @Post("bank-reconciliation/lines/:lineId/match")
@@ -319,14 +344,14 @@ export class FinanceReceivablesController {
     async matchStatementLine(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("lineId", new ParseUUIDPipe()) lineId: string,
-        @Body() body: { paymentId: string },
+        @Body()
+        body: { paymentId: string; actorId?: string; correlationId?: string },
     ) {
         return {
-            data: this.finance.matchStatementLine(
-                orgId,
-                lineId,
-                body.paymentId,
-            ),
+            data: this.finance.matchStatementLine(orgId, lineId, body.paymentId, {
+                actorId: body.actorId,
+                correlationId: body.correlationId,
+            }),
         };
     }
 
@@ -336,13 +361,17 @@ export class FinanceReceivablesController {
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async generateDueInstallmentReceivables(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: { asOf?: number; actorId?: string },
+        @Body()
+        body: { asOf?: number; actorId?: string; correlationId?: string },
     ) {
         return {
             data: this.finance.generateDueReceivables(
                 orgId,
                 { asOf: body?.asOf },
-                { actorId: body?.actorId },
+                {
+                    actorId: body?.actorId,
+                    correlationId: body?.correlationId,
+                },
             ),
         };
     }
@@ -351,12 +380,18 @@ export class FinanceReceivablesController {
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async syncInstallmentStatuses(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: { asOf?: number },
+        @Body()
+        body: { asOf?: number; actorId?: string; correlationId?: string },
     ) {
         return {
-            data: this.finance.syncInstallmentStatuses(orgId, {
-                asOf: body?.asOf,
-            }),
+            data: this.finance.syncInstallmentStatuses(
+                orgId,
+                { asOf: body?.asOf },
+                {
+                    actorId: body?.actorId,
+                    correlationId: body?.correlationId,
+                },
+            ),
         };
     }
 
@@ -369,6 +404,7 @@ export class FinanceReceivablesController {
         return {
             data: this.finance.createInstallmentContract(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -406,11 +442,12 @@ export class FinanceReceivablesController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
         @Headers("x-actor-id") actorHeader: string | undefined,
-        @Body() body: { actorId?: string },
+        @Body() body: { actorId?: string; correlationId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "approve", {
                 actorId: requireSessionActor(actorHeader),
+                correlationId: body?.correlationId,
             }),
         };
     }
@@ -421,11 +458,12 @@ export class FinanceReceivablesController {
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
         @Headers("x-actor-id") actorHeader: string | undefined,
-        @Body() body: { actorId?: string },
+        @Body() body: { actorId?: string; correlationId?: string },
     ) {
         return {
             data: this.finance.decideInstallmentContract(orgId, contractId, "reject", {
                 actorId: requireSessionActor(actorHeader),
+                correlationId: body?.correlationId,
             }),
         };
     }
@@ -435,11 +473,12 @@ export class FinanceReceivablesController {
     async cancelInstallmentContract(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
         @Param("contractId", new ParseUUIDPipe()) contractId: string,
-        @Body() body: { actorId?: string },
+        @Body() body: { actorId?: string; correlationId?: string },
     ) {
         return {
             data: this.finance.cancelInstallmentContract(orgId, contractId, {
                 actorId: body?.actorId,
+                correlationId: body?.correlationId,
             }),
         };
     }
@@ -456,11 +495,13 @@ export class FinanceReceivablesController {
             name: string;
             commissionPercent: number;
             actorId?: string;
+            correlationId?: string;
         },
     ) {
         return {
             data: this.finance.createAgencyPartner(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -493,11 +534,13 @@ export class FinanceReceivablesController {
             commissionPercent?: number;
             status?: "active" | "inactive";
             actorId?: string;
+            correlationId?: string;
         },
     ) {
         return {
             data: this.finance.updateAgencyPartner(orgId, partnerId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -514,11 +557,13 @@ export class FinanceReceivablesController {
             amount: number;
             method?: PaymentMethod;
             actorId?: string;
+            correlationId?: string;
         },
     ) {
         return {
             data: this.finance.recordAgencyCollection(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }
@@ -545,11 +590,13 @@ export class FinanceReceivablesController {
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.manage")
     async runAgencySettlement(
         @Param("orgId", new ParseUUIDPipe()) orgId: string,
-        @Body() body: { partnerId: string; actorId?: string },
+        @Body()
+        body: { partnerId: string; actorId?: string; correlationId?: string },
     ) {
         return {
             data: this.finance.runAgencySettlement(orgId, body, {
                 actorId: body.actorId,
+                correlationId: body.correlationId,
             }),
         };
     }

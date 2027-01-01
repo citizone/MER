@@ -67,9 +67,16 @@ export class AccountingController {
 			name: string;
 			type: AccountType;
 			normalSide: NormalSide;
+			actorId?: string;
+			correlationId?: string;
 		},
 	) {
-		return { data: this.accounting.createAccount(orgId, body) };
+		return {
+			data: this.accounting.createAccount(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("journal-entries")
@@ -104,11 +111,13 @@ export class AccountingController {
 			referenceType?: string;
 			referenceId?: string;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.accounting.postEntry(orgId, body, {
 				actorId: requireSessionActor(actorHeader),
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -159,11 +168,13 @@ export class AccountingController {
 			supplierName?: string;
 			totalAmount?: number;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.accounting.validateInputInvoice(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -183,11 +194,12 @@ export class AccountingController {
 	async lockPeriod(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("period") period: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.accounting.lockPeriod(orgId, period, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}

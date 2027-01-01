@@ -208,17 +208,14 @@ export class PurchasingService {
 			updatedAt: now,
 		};
 		this.store.insertSupplier(supplier);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: supplier.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.supplier-created",
-				objectType: "supplier",
-				objectId: supplier.id,
-				correlationId: options.correlationId,
-				after: { code: supplier.code, name: supplier.name },
-			});
-		}
+		this.audit(
+			options,
+			supplier.tenantId,
+			"purchasing.supplier-created",
+			"supplier",
+			supplier.id,
+			this.supplierSnapshot(supplier),
+		);
 		return supplier;
 	}
 
@@ -277,6 +274,7 @@ export class PurchasingService {
 			leadTimeDays?: number;
 			active?: boolean;
 		},
+		options: CallOptions = {},
 	): Supplier {
 		const supplier = this.getSupplier(tenantId, supplierId);
 		if (
@@ -317,10 +315,23 @@ export class PurchasingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateSupplier(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"purchasing.supplier-updated",
+			"supplier",
+			updated.id,
+			this.supplierSnapshot(updated),
+			this.supplierSnapshot(supplier),
+		);
 		return updated;
 	}
 
-	deleteSupplier(tenantId: string, supplierId: string): Supplier {
+	deleteSupplier(
+		tenantId: string,
+		supplierId: string,
+		options: CallOptions = {},
+	): Supplier {
 		const supplier = this.getSupplier(tenantId, supplierId);
 		if (
 			this.store
@@ -333,7 +344,17 @@ export class PurchasingService {
 				409,
 			);
 		}
+		const before = this.supplierSnapshot(supplier);
 		this.store.deleteSupplier(tenantId, supplier.id);
+		this.audit(
+			options,
+			supplier.tenantId,
+			"purchasing.supplier-deleted",
+			"supplier",
+			supplier.id,
+			{ ...before, deleted: true },
+			{ ...before, deleted: false },
+		);
 		return supplier;
 	}
 
@@ -405,21 +426,14 @@ export class PurchasingService {
 			updatedAt: now,
 		};
 		this.store.insertOrder(order);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.order-created",
-				objectType: "purchase-order",
-				objectId: order.id,
-				correlationId: options.correlationId,
-				after: {
-					number: order.number,
-					supplierId: order.supplierId,
-					total: order.total,
-				},
-			});
-		}
+		this.audit(
+			options,
+			order.tenantId,
+			"purchasing.order-created",
+			"purchase-order",
+			order.id,
+			this.orderSnapshot(order),
+		);
 		return order;
 	}
 
@@ -475,6 +489,7 @@ export class PurchasingService {
 			expectedDate?: number;
 			note?: string;
 		},
+		options: CallOptions = {},
 	): PurchaseOrder {
 		const order = this.getPurchaseOrder(tenantId, orderId);
 		if (order.status !== "draft") {
@@ -542,11 +557,24 @@ export class PurchasingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateOrder(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"purchasing.order-updated",
+			"purchase-order",
+			updated.id,
+			this.orderSnapshot(updated),
+			this.orderSnapshot(order),
+		);
 		return updated;
 	}
 
 	/** Only draft/cancelled orders (nothing received, no commitment) can be deleted. */
-	deletePurchaseOrder(tenantId: string, orderId: string): PurchaseOrder {
+	deletePurchaseOrder(
+		tenantId: string,
+		orderId: string,
+		options: CallOptions = {},
+	): PurchaseOrder {
 		const order = this.getPurchaseOrder(tenantId, orderId);
 		if (order.status !== "draft" && order.status !== "cancelled") {
 			throw new ApiError(
@@ -555,7 +583,17 @@ export class PurchasingService {
 				409,
 			);
 		}
+		const before = this.orderSnapshot(order);
 		this.store.deleteOrder(tenantId, order.id);
+		this.audit(
+			options,
+			order.tenantId,
+			"purchasing.order-deleted",
+			"purchase-order",
+			order.id,
+			{ ...before, deleted: true },
+			{ ...before, deleted: false },
+		);
 		return order;
 	}
 
@@ -580,15 +618,15 @@ export class PurchasingService {
 		this.store.updateOrder(updated);
 		const correlationId = options.correlationId ?? createCorrelationId();
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.order-approved",
-				objectType: "purchase-order",
-				objectId: updated.id,
-				correlationId,
-				after: { number: updated.number, total: updated.total },
-			});
+			this.audit(
+				{ ...options, correlationId },
+				updated.tenantId,
+				"purchasing.order-approved",
+				"purchase-order",
+				updated.id,
+				this.orderSnapshot(updated),
+				this.orderSnapshot(order),
+			);
 			this.deps.outbox?.append({
 				eventId: `pur.order-approved:${updated.id}`,
 				type: "pur.order-approved",
@@ -640,17 +678,15 @@ export class PurchasingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateOrder(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.order-cancelled",
-				objectType: "purchase-order",
-				objectId: updated.id,
-				correlationId: options.correlationId,
-				after: { number: updated.number },
-			});
-		}
+		this.audit(
+			options,
+			updated.tenantId,
+			"purchasing.order-cancelled",
+			"purchase-order",
+			updated.id,
+			this.orderSnapshot(updated),
+			this.orderSnapshot(order),
+		);
 		return updated;
 	}
 
@@ -814,20 +850,22 @@ export class PurchasingService {
 		this.store.insertReceipt(receipt);
 
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.goods-received",
-				objectType: "goods-receipt",
-				objectId: receipt.id,
-				correlationId,
-				after: {
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"purchasing.goods-received",
+				"goods-receipt",
+				receipt.id,
+				{
+					...this.orderSnapshot(updated),
 					purchaseOrderId: order.id,
-					warehouseId: order.warehouseId,
-					total: receipt.total,
-					lineCount: receipt.lines.length,
+					receiptLines: receipt.lines.map((line) => ({ ...line })),
+					receiptSubtotal: receipt.subtotal,
+					receiptVatAmount: receipt.vatAmount,
+					receiptTotal: receipt.total,
 				},
-			});
+				this.orderSnapshot(order),
+			);
 			this.deps.outbox?.append({
 				eventId: `pur.goods-received:${receipt.id}`,
 				type: "pur.goods-received",
@@ -910,21 +948,26 @@ export class PurchasingService {
 			createdAt: Date.now(),
 		};
 		this.store.insertDraftReceipt(draft);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: draft.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "purchasing.draft-receipt-created",
-				objectType: "draft-goods-receipt",
-				objectId: draft.id,
-				correlationId: options.correlationId,
-				after: {
-					asnId: draft.asnId,
-					purchaseOrderId: draft.purchaseOrderId,
-					lineCount: draft.lines.length,
-				},
-			});
-		}
+		this.audit(
+			options,
+			draft.tenantId,
+			"purchasing.draft-receipt-created",
+			"draft-goods-receipt",
+			draft.id,
+			{
+				asnId: draft.asnId,
+				purchaseOrderId: draft.purchaseOrderId,
+				supplierId: draft.supplierId,
+				warehouseId: draft.warehouseId,
+				status: draft.status,
+				lines: draft.lines.map((line) => ({
+					sku: line.sku,
+					quantity: line.quantity,
+					lot: line.lot ?? null,
+					expiryDate: line.expiryDate ?? null,
+				})),
+			},
+		);
 		return draft;
 	}
 
@@ -981,5 +1024,62 @@ export class PurchasingService {
 				404,
 			);
 		return receipt;
+	}
+
+	// ── Internals ───────────────────────────────────────────────────────
+
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps). */
+	private supplierSnapshot(supplier: Supplier): Record<string, unknown> {
+		return {
+			code: supplier.code,
+			name: supplier.name,
+			taxCode: supplier.taxCode ?? null,
+			contactName: supplier.contactName ?? null,
+			email: supplier.email ?? null,
+			phone: supplier.phone ?? null,
+			address: supplier.address ?? null,
+			// termDays: "payment*" keys trip the sensitive-key redactor.
+			termDays: supplier.paymentTermDays,
+			leadTimeDays: supplier.leadTimeDays ?? null,
+			active: supplier.active,
+		};
+	}
+
+	private orderSnapshot(order: PurchaseOrder): Record<string, unknown> {
+		return {
+			number: order.number,
+			supplierId: order.supplierId,
+			warehouseId: order.warehouseId,
+			status: order.status,
+			lines: order.lines.map((line) => ({ ...line })),
+			subtotal: order.subtotal,
+			vatAmount: order.vatAmount,
+			total: order.total,
+			expectedDate: order.expectedDate ?? null,
+			note: order.note ?? null,
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "purchasing",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 }

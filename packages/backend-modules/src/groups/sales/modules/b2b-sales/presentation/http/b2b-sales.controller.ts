@@ -29,6 +29,7 @@ interface QuotationBody {
 	validUntil?: number;
 	validityDays?: number;
 	actorId?: string;
+	correlationId?: string;
 }
 
 /**
@@ -51,9 +52,16 @@ export class B2bSalesController {
 			customerId?: string | null;
 			sku: string;
 			unitPrice: number;
+			actorId?: string;
+			correlationId?: string;
 		},
 	) {
-		return { data: this.b2b.setPriceListEntry(orgId, body) };
+		return {
+			data: this.b2b.setPriceListEntry(orgId, body, {
+				actorId: body.actorId,
+				correlationId: body.correlationId,
+			}),
+		};
 	}
 
 	@Get("price-list")
@@ -83,6 +91,7 @@ export class B2bSalesController {
 		return {
 			data: this.b2b.createQuotation(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -119,11 +128,12 @@ export class B2bSalesController {
 	async sendQuotation(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.sendQuotation(orgId, quotationId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -133,11 +143,12 @@ export class B2bSalesController {
 	async acceptQuotation(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.acceptQuotation(orgId, quotationId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -147,11 +158,12 @@ export class B2bSalesController {
 	async createOrder(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.createOrderFromQuotation(orgId, quotationId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -188,11 +200,12 @@ export class B2bSalesController {
 	async deliverOrder(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.deliverOrder(orgId, orderId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -202,14 +215,18 @@ export class B2bSalesController {
 	async issueInvoice(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
-		@Body() body: { dueDays?: number; actorId?: string },
+		@Body()
+		body: { dueDays?: number; actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.issueInvoice(
 				orgId,
 				orderId,
 				{ dueDays: body?.dueDays },
-				{ actorId: body?.actorId },
+				{
+					actorId: body?.actorId,
+					correlationId: body?.correlationId,
+				},
 			),
 		};
 	}
@@ -254,11 +271,13 @@ export class B2bSalesController {
 			comment?: string;
 			requireSignature?: boolean;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.b2b.recordCustomerDecision(orgId, quotationId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -268,11 +287,12 @@ export class B2bSalesController {
 	async requestQuotationSignature(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("quotationId", new ParseUUIDPipe()) quotationId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.b2b.requestQuotationSignature(orgId, quotationId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -289,11 +309,13 @@ export class B2bSalesController {
 			status?: "active" | "suspended";
 			note?: string;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.b2b.setCreditTerms(orgId, customerId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -327,11 +349,13 @@ export class B2bSalesController {
 			lines: { sku: string; quantity: number; vatRate?: number }[];
 			clientOrderId?: string;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.b2b.createDealerOrder(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}

@@ -3,7 +3,9 @@ import {
 	ApiError,
 	FieldValidator,
 	PLATFORM_TENANT_ID,
+	REDACTED,
 	assertNonEmptyString,
+	isSensitiveKey,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import type { PackageTier } from "../../../../../module-catalog";
@@ -195,7 +197,10 @@ export class PlatformCoreService {
 	}
 
 	/** Registers a manifest after structural validation (PLAT-02). */
-	registerManifest(manifest: ModuleManifest): ModuleManifest {
+	registerManifest(
+		manifest: ModuleManifest,
+		options: CallOptions = {},
+	): ModuleManifest {
 		const problems = validateManifest(manifest);
 		if (problems.length > 0) {
 			throw new ApiError(
@@ -214,6 +219,21 @@ export class PlatformCoreService {
 			);
 		}
 		this.manifests.set(manifest.slug, manifest);
+		this.audit(
+			options,
+			PLATFORM_TENANT_ID,
+			"platform.module-registered",
+			manifest.slug,
+			{
+				slug: manifest.slug,
+				name: manifest.name,
+				version: manifest.version,
+				group: manifest.group,
+				tier: manifest.tier,
+				core: manifest.core,
+				dependencies: manifest.dependencies.map((dep) => dep.slug),
+			},
+		);
 		return manifest;
 	}
 
@@ -510,6 +530,7 @@ export class PlatformCoreService {
 			"uninstall",
 			record,
 			options,
+			existing,
 		);
 		return record;
 	}
@@ -709,7 +730,7 @@ export class PlatformCoreService {
 					updatedAt: now,
 				};
 		this.store.putLifecycle(record);
-		this.auditLifecycle(tenant, manifest.slug, action, record, options);
+		this.auditLifecycle(tenant, manifest.slug, action, record, options, existing);
 		if (failure) {
 			throw new ApiError(
 				"LIFECYCLE_STEP_FAILED",
@@ -733,24 +754,29 @@ export class PlatformCoreService {
 		action: LifecycleAction,
 		record: ModuleLifecycleRecord,
 		options: CallOptions,
+		existing?: ModuleLifecycleRecord,
 	): void {
-		if (options.emitSideEffects === false) return;
 		const last = record.history.at(-1);
-		this.deps.audit?.append({
-			tenantId: tenant,
-			actorId: options.actorId ?? "system",
-			action: `platform.module-${action}`,
-			objectType: "platform-core",
-			objectId: slug,
-			correlationId: options.correlationId,
-			after: {
+		this.audit(
+			options,
+			tenant,
+			`platform.module-${action}`,
+			slug,
+			{
 				slug,
 				version: record.version,
 				status: record.status,
-				actionStatus: last?.status,
-				toVersion: last?.toVersion,
+				actionStatus: last?.status ?? null,
+				fromVersion: last?.fromVersion ?? null,
+				toVersion: last?.toVersion ?? null,
+				reason: options.reason ?? null,
 			},
-		});
+			{
+				slug,
+				version: existing?.version ?? null,
+				status: existing?.status ?? "uninstalled",
+			},
+		);
 	}
 
 	// -----------------------------------------------------------------
@@ -762,7 +788,10 @@ export class PlatformCoreService {
 	 * schema of a registry module. The whole definition is validated
 	 * and every problem reported together.
 	 */
-	registerConfigSchema(schema: ModuleConfigSchema): ModuleConfigSchema {
+	registerConfigSchema(
+		schema: ModuleConfigSchema,
+		options: CallOptions = {},
+	): ModuleConfigSchema {
 		const manifest = this.getManifest(schema?.moduleSlug);
 		const v = new FieldValidator();
 		const fields = Array.isArray(schema?.fields) ? schema.fields : null;
@@ -873,7 +902,18 @@ export class PlatformCoreService {
 			moduleSlug: manifest.slug,
 			fields: structuredClone(fields ?? []),
 		};
+		const previousSchema = this.store.getConfigSchema(manifest.slug);
 		this.store.putConfigSchema(stored);
+		this.audit(
+			options,
+			PLATFORM_TENANT_ID,
+			"platform.module-config-schema-registered",
+			manifest.slug,
+			this.configSchemaSnapshot(stored),
+			previousSchema
+				? this.configSchemaSnapshot(previousSchema)
+				: undefined,
+		);
 		return structuredClone(stored);
 	}
 
@@ -922,8 +962,11 @@ export class PlatformCoreService {
 		}
 		const byKey = new Map(schema.fields.map((f) => [f.key, f]));
 		const v = new FieldValidator();
-		const merged: Record<string, string | number | boolean> = {
+		const previousValues = {
 			...(this.store.getTenantConfig(tenant, moduleSlug)?.values ?? {}),
+		};
+		const merged: Record<string, string | number | boolean> = {
+			...previousValues,
 		};
 		for (const [key, value] of Object.entries(values)) {
 			const field = byKey.get(key);
@@ -967,17 +1010,22 @@ export class PlatformCoreService {
 			updatedBy: options.actorId,
 			updatedAt: Date.now(),
 		});
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: tenant,
-				actorId: options.actorId ?? "system",
-				action: "platform.module-config-updated",
-				objectType: "platform-core",
-				objectId: moduleSlug,
-				correlationId: options.correlationId,
-				after: { slug: moduleSlug, keys: Object.keys(values) },
-			});
-		}
+		this.audit(
+			options,
+			tenant,
+			"platform.module-config-updated",
+			moduleSlug,
+			{
+				slug: moduleSlug,
+				keys: Object.keys(values),
+				values: this.maskedConfigValues(merged),
+			},
+			{
+				slug: moduleSlug,
+				keys: Object.keys(values),
+				values: this.maskedConfigValues(previousValues),
+			},
+		);
 		return this.getConfig(tenant, moduleSlug);
 	}
 
@@ -1202,7 +1250,7 @@ export class PlatformCoreService {
 		v.throwIfInvalid();
 		next.updatedAt = Date.now();
 		this.store.putFlag(next);
-		this.auditFlag(next, "platform.feature-flag-updated", options);
+		this.auditFlag(next, "platform.feature-flag-updated", options, existing);
 		return structuredClone(next);
 	}
 
@@ -1399,26 +1447,31 @@ export class PlatformCoreService {
 		};
 	}
 
+	private flagSnapshot(flag: FeatureFlag): Record<string, unknown> {
+		return {
+			key: flag.key,
+			description: flag.description,
+			defaultEnabled: flag.defaultEnabled,
+			rolloutPercent: flag.rolloutPercent,
+			overrideCount: Object.keys(flag.tenantOverrides).length,
+			tenantOverrides: { ...flag.tenantOverrides },
+		};
+	}
+
 	private auditFlag(
 		flag: FeatureFlag,
 		action: string,
 		options: CallOptions,
+		before?: FeatureFlag,
 	): void {
-		if (options.emitSideEffects === false) return;
-		this.deps.audit?.append({
-			tenantId: PLATFORM_TENANT_ID,
-			actorId: options.actorId ?? "system",
+		this.audit(
+			options,
+			PLATFORM_TENANT_ID,
 			action,
-			objectType: "platform-core",
-			objectId: flag.key,
-			correlationId: options.correlationId,
-			after: {
-				key: flag.key,
-				defaultEnabled: flag.defaultEnabled,
-				rolloutPercent: flag.rolloutPercent,
-				overrideCount: Object.keys(flag.tenantOverrides).length,
-			},
-		});
+			flag.key,
+			this.flagSnapshot(flag),
+			before ? this.flagSnapshot(before) : undefined,
+		);
 	}
 
 	private writeState(
@@ -1429,6 +1482,7 @@ export class PlatformCoreService {
 		options: CallOptions,
 	): void {
 		const now = Date.now();
+		const previous = this.store.getRecord(tenantId, slug);
 		this.store.putRecord({
 			tenantId,
 			slug,
@@ -1447,18 +1501,84 @@ export class PlatformCoreService {
 			reason: options.reason,
 			createdAt: now,
 		});
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId,
-				actorId: options.actorId ?? "system",
-				action: enabled
-					? "platform.module-enabled"
-					: "platform.module-disabled",
-				objectType: "platform-core",
-				objectId: slug,
-				correlationId: options.correlationId,
-				after: { slug, enabled, autoEnabled },
-			});
+		this.audit(
+			options,
+			tenantId,
+			enabled ? "platform.module-enabled" : "platform.module-disabled",
+			slug,
+			{ slug, enabled, autoEnabled, reason: options.reason ?? null },
+			{
+				slug,
+				enabled: previous?.enabled ?? isCoreModule(slug),
+				autoEnabled: previous?.autoEnabled ?? false,
+				reason: null,
+			},
+		);
+	}
+
+	// ── Audit (before/after allowlist snapshots) ────────────────────
+
+	/**
+	 * Config values are operator-supplied and may hold credentials:
+	 * any value under a sensitive key (token/secret/password/api-key/
+	 * credential/…) is masked here, before it reaches the trail, so
+	 * neither before/after nor the field-level diff can leak it.
+	 */
+	private maskedConfigValues(
+		values: Record<string, string | number | boolean>,
+	): Record<string, unknown> {
+		const out: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(values)) {
+			out[key] =
+				isSensitiveKey(key) || /credential|private|auth/i.test(key)
+					? REDACTED
+					: value;
 		}
+		return out;
+	}
+
+	private configSchemaSnapshot(
+		schema: ModuleConfigSchema,
+	): Record<string, unknown> {
+		return {
+			slug: schema.moduleSlug,
+			fieldCount: schema.fields.length,
+			fields: schema.fields.map((field) => ({
+				key: field.key,
+				type: field.type,
+				required: field.required === true,
+				defaultValue:
+					field.defaultValue === undefined
+						? null
+						: isSensitiveKey(field.key) ||
+							  /credential|private|auth/i.test(field.key)
+							? REDACTED
+							: field.defaultValue,
+			})),
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType: "platform-core",
+			objectId,
+			module: "platform-core",
+			correlationId: options.correlationId,
+			// Who granted the change (module enable / config / flag).
+			grantedById: options.actorId,
+			before,
+			after,
+		});
 	}
 }
