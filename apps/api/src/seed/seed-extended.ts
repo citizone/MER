@@ -16,6 +16,10 @@ import {
 	CommerceTransactionsService,
 	ContentCmsService,
 	CustomerCrmService,
+	CustomerDeliveryService,
+	DataMigrationService,
+	FrontendDeliveryKitService,
+	ProductInsightsService,
 	CustomerSelfServiceService,
 	CustomizationEngineService,
 	DeliveryCodService,
@@ -92,7 +96,7 @@ import { REAL_ARTICLES, REAL_SEED_METADATA } from "./real-catalog";
  * when present and created minimally only when missing.
  *
  * report(module, counts) is called once per module in
- * SEED_MODULE_COVERAGE (all 67). For seeded modules, counts keys are
+ * SEED_MODULE_COVERAGE (all 72). For seeded modules, counts keys are
  * "<entity>:<state>" for seed-owned records present after the run,
  * plus "created" / "skipped" for this run and "error" when a module
  * section failed (the failure is contained so one broken module does
@@ -111,7 +115,7 @@ export interface SeedModuleCoverage {
 }
 
 /**
- * Coverage manifest for all 67 backend modules (inventory source:
+ * Coverage manifest for all 72 backend modules (inventory source:
  * packages/backend-modules/src/module-catalog.ts GROUP_FOLDERS /
  * MODULE_CATALOG). "core" = owned by the core seeder in
  * seed-demo-data.ts (catalog/sales/inventory/finance enrichment);
@@ -333,6 +337,26 @@ export const SEED_MODULE_COVERAGE: Readonly<
 	classifieds: {
 		status: "seeded",
 		note: "categories with attributes, listings pending/published/rejected/hidden, reports, blocked poster",
+	},
+	multivendor: {
+		status: "not-seedable",
+		note: "sellers need real KYC, bank and product data on Postgres mv_* tables; no fake seller is seeded",
+	},
+	"customer-delivery": {
+		status: "seeded",
+		note: "delivery projects in draft/in-progress/go-live, milestones, handovers",
+	},
+	"data-migration": {
+		status: "seeded",
+		note: "migration jobs from KiotViet/Sapo/Excel, field mappings, dry-run runs",
+	},
+	"frontend-delivery-kit": {
+		status: "seeded",
+		note: "frontend kits, pages and components across design/build/QA states",
+	},
+	"product-insights": {
+		status: "seeded",
+		note: "insight metrics, monthly snapshots, open/resolved insights",
 	},
 	"extension-sdk": {
 		status: "seeded",
@@ -8535,6 +8559,115 @@ export async function seedExtendedModules(
 		const dashboard = platform.dashboard(org);
 		for (const [kind, count] of Object.entries(dashboard.itemCounts)) {
 			if (count > 0) s.tally("mer-platform", `items:${kind}`);
+		}
+	});
+
+
+	// ── group I delivery modules ────────────────────────────────────────
+	// customer-delivery / data-migration / frontend-delivery-kit /
+	// product-insights share the delivery CRUD engine; seed through
+	// the real services, existence-checked by deterministic name/code.
+	s.section("customer-delivery", () => {
+		const svc = get(CustomerDeliveryService);
+		const specs = [
+			{ name: "Bàn giao MER Platform mẫu", customerName: "Khách hàng mẫu MER", status: "in-progress", packageTier: "growth" },
+			{ name: "Bàn giao website mẫu", customerName: "Khách hàng mẫu WECONS", status: "go-live", packageTier: "starter" },
+			{ name: "Bàn giao chuỗi bán lẻ mẫu", customerName: "Chuỗi bán lẻ mẫu", status: "draft", packageTier: "business" },
+		];
+		for (const spec of specs) {
+			const found = find(svc.list(org, "projects"), (r) => r.name === spec.name);
+			const project = ensure(found, () => svc.create(org, "projects", spec));
+			s.tally("customer-delivery", `projects:${spec.status}`, project.created);
+			const milestoneTitle = `Nghiệm thu ${spec.name}`;
+			const milestone = ensure(
+				find(svc.list(org, "milestones"), (r) => r.title === milestoneTitle),
+				() => svc.create(org, "milestones", { projectId: project.record.id, title: milestoneTitle, status: spec.status === "go-live" ? "done" : "pending" }),
+			);
+			s.tally("customer-delivery", "milestones:seeded", milestone.created);
+			const handover = ensure(
+				find(svc.list(org, "handovers"), (r) => r.projectId === project.record.id && r.type === "training"),
+				() => svc.create(org, "handovers", { projectId: project.record.id, type: "training", status: "scheduled" }),
+			);
+			s.tally("customer-delivery", "handovers:seeded", handover.created);
+		}
+	});
+
+	s.section("data-migration", () => {
+		const svc = get(DataMigrationService);
+		const specs = [
+			{ name: "Nhập sản phẩm từ KiotViet mẫu", sourceSystem: "kiotviet", entityType: "products", status: "dry-run", totalRows: 120, importedRows: 0, failedRows: 3 },
+			{ name: "Nhập khách hàng từ Sapo mẫu", sourceSystem: "sapo", entityType: "customers", status: "mapping", totalRows: 80, importedRows: 0, failedRows: 0 },
+			{ name: "Nhập tồn kho từ Excel mẫu", sourceSystem: "excel-csv", entityType: "inventory", status: "completed", totalRows: 50, importedRows: 50, failedRows: 0 },
+		];
+		for (const spec of specs) {
+			const job = ensure(
+				find(svc.list(org, "jobs"), (r) => r.name === spec.name),
+				() => svc.create(org, "jobs", spec),
+			);
+			s.tally("data-migration", `jobs:${spec.status}`, job.created);
+			const mapping = ensure(
+				find(svc.list(org, "mappings"), (r) => r.jobId === job.record.id && r.sourceField === "ten"),
+				() => svc.create(org, "mappings", { jobId: job.record.id, sourceField: "ten", targetField: "name", transform: "trim", required: true }),
+			);
+			s.tally("data-migration", "mappings:seeded", mapping.created);
+			const run = ensure(
+				find(svc.list(org, "runs"), (r) => r.jobId === job.record.id && r.mode === "dry-run"),
+				() => svc.create(org, "runs", { jobId: job.record.id, mode: "dry-run", status: "completed", processedRows: spec.totalRows, errorRows: spec.failedRows }),
+			);
+			s.tally("data-migration", "runs:seeded", run.created);
+		}
+	});
+
+	s.section("frontend-delivery-kit", () => {
+		const svc = get(FrontendDeliveryKitService);
+		const specs = [
+			{ name: "Kit storefront Nuxt mẫu", framework: "nuxt", status: "development" },
+			{ name: "Kit admin Next mẫu", framework: "next", status: "qa" },
+			{ name: "Kit landing mẫu", framework: "static-html", status: "design" },
+		];
+		for (const spec of specs) {
+			const kit = ensure(
+				find(svc.list(org, "kits"), (r) => r.name === spec.name),
+				() => svc.create(org, "kits", spec),
+			);
+			s.tally("frontend-delivery-kit", `kits:${spec.status}`, kit.created);
+			const page = ensure(
+				find(svc.list(org, "pages"), (r) => r.kitId === kit.record.id && r.routePath === "/"),
+				() => svc.create(org, "pages", { kitId: kit.record.id, name: "Trang chủ", routePath: "/", status: "building" }),
+			);
+			s.tally("frontend-delivery-kit", "pages:seeded", page.created);
+			const component = ensure(
+				find(svc.list(org, "components"), (r) => r.kitId === kit.record.id && r.name === "Header"),
+				() => svc.create(org, "components", { kitId: kit.record.id, name: "Header", category: "navigation", status: "qa" }),
+			);
+			s.tally("frontend-delivery-kit", "components:seeded", component.created);
+		}
+	});
+
+	s.section("product-insights", () => {
+		const svc = get(ProductInsightsService);
+		const specs = [
+			{ code: "active-tenants", name: "Tenant đang hoạt động", unit: "count", targetValue: 100, value: 42 },
+			{ code: "orders-per-day", name: "Đơn mỗi ngày", unit: "count", targetValue: 500, value: 318 },
+			{ code: "checkout-conversion", name: "Tỷ lệ chuyển đổi checkout", unit: "percent", targetValue: 4, value: 3 },
+		];
+		for (const spec of specs) {
+			const metric = ensure(
+				find(svc.list(org, "metrics"), (r) => r.code === spec.code),
+				() => svc.create(org, "metrics", { code: spec.code, name: spec.name, unit: spec.unit, targetValue: spec.targetValue }),
+			);
+			s.tally("product-insights", "metrics:seeded", metric.created);
+			const snapshot = ensure(
+				find(svc.list(org, "snapshots"), (r) => r.metricId === metric.record.id && r.periodLabel === "seed-current"),
+				() => svc.create(org, "snapshots", { metricId: metric.record.id, periodLabel: "seed-current", value: spec.value, source: "manual" }),
+			);
+			s.tally("product-insights", "snapshots:seeded", snapshot.created);
+			const title = `Theo dõi ${spec.name}`;
+			const insight = ensure(
+				find(svc.list(org, "insights"), (r) => r.title === title),
+				() => svc.create(org, "insights", { metricId: metric.record.id, title, severity: "info", status: "open" }),
+			);
+			s.tally("product-insights", "insights:seeded", insight.created);
 		}
 	});
 

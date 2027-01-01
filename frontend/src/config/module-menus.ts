@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (68 modules,
-// 1639 routes, 517 declared sections). Each
+// One top-level menu per backend module (72 modules,
+// 1707 routes, 537 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (258 curated business functions) appear in the sidebar;
+// (270 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -895,6 +895,152 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/okr/decisions/verification-board",
             "permission": "okr.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "product-insights",
+    "title": "Product Insights",
+    "titleKey": "mer.menu.module.product-insights",
+    "icon": "ri-line-chart-line",
+    "group": "overview",
+    "apiBase": "/orgs/:orgId/product-insights",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "metrics",
+        "label": "Product Metrics",
+        "labelKey": "mer.menu.section.product-insights.metrics",
+        "kind": "functions",
+        "path": "/modules/product-insights/metrics",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/metrics",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/metrics/:id",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-insights/metrics",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/product-insights/metrics/:id",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/product-insights/metrics/:id",
+            "permission": "product-insights.manage"
+          }
+        ]
+      },
+      {
+        "id": "snapshots",
+        "label": "Metric Snapshots",
+        "labelKey": "mer.menu.section.product-insights.snapshots",
+        "kind": "functions",
+        "path": "/modules/product-insights/snapshots",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/snapshots",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/snapshots/:id",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-insights/snapshots",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/product-insights/snapshots/:id",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/product-insights/snapshots/:id",
+            "permission": "product-insights.manage"
+          }
+        ]
+      },
+      {
+        "id": "insights",
+        "label": "Action Insights",
+        "labelKey": "mer.menu.section.product-insights.insights",
+        "kind": "functions",
+        "path": "/modules/product-insights/insights",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/insights",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/insights/:id",
+            "permission": "product-insights.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-insights/insights",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/product-insights/insights/:id",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/product-insights/insights/:id",
+            "permission": "product-insights.manage"
+          }
+        ]
+      },
+      {
+        "id": "options",
+        "label": "Insights Options",
+        "labelKey": "mer.menu.section.product-insights.options",
+        "kind": "configuration",
+        "path": "/modules/product-insights/options",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/options",
+            "permission": "product-insights.read"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "label": "Insights Overview",
+        "labelKey": "mer.menu.section.product-insights.summary",
+        "kind": "logs",
+        "path": "/modules/product-insights/summary",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/product-insights/summary",
+            "permission": "product-insights.read"
           }
         ]
       }
@@ -12490,6 +12636,444 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/platform-core/openapi",
             "permission": "platform-core.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "customer-delivery",
+    "title": "Customer Delivery",
+    "titleKey": "mer.menu.module.customer-delivery",
+    "icon": "ri-hand-heart-line",
+    "group": "website",
+    "apiBase": "/orgs/:orgId/customer-delivery",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "projects",
+        "label": "Delivery Projects",
+        "labelKey": "mer.menu.section.customer-delivery.projects",
+        "kind": "functions",
+        "path": "/modules/customer-delivery/projects",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/projects",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/projects/:id",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customer-delivery/projects",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customer-delivery/projects/:id",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customer-delivery/projects/:id",
+            "permission": "customer-delivery.manage"
+          }
+        ]
+      },
+      {
+        "id": "milestones",
+        "label": "Delivery Milestones",
+        "labelKey": "mer.menu.section.customer-delivery.milestones",
+        "kind": "functions",
+        "path": "/modules/customer-delivery/milestones",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/milestones",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/milestones/:id",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customer-delivery/milestones",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customer-delivery/milestones/:id",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customer-delivery/milestones/:id",
+            "permission": "customer-delivery.manage"
+          }
+        ]
+      },
+      {
+        "id": "handovers",
+        "label": "Handovers & Training",
+        "labelKey": "mer.menu.section.customer-delivery.handovers",
+        "kind": "functions",
+        "path": "/modules/customer-delivery/handovers",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/handovers",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/handovers/:id",
+            "permission": "customer-delivery.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customer-delivery/handovers",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/customer-delivery/handovers/:id",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/customer-delivery/handovers/:id",
+            "permission": "customer-delivery.manage"
+          }
+        ]
+      },
+      {
+        "id": "options",
+        "label": "Delivery Options",
+        "labelKey": "mer.menu.section.customer-delivery.options",
+        "kind": "configuration",
+        "path": "/modules/customer-delivery/options",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/options",
+            "permission": "customer-delivery.read"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "label": "Delivery Overview",
+        "labelKey": "mer.menu.section.customer-delivery.summary",
+        "kind": "logs",
+        "path": "/modules/customer-delivery/summary",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customer-delivery/summary",
+            "permission": "customer-delivery.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "data-migration",
+    "title": "Data Migration",
+    "titleKey": "mer.menu.module.data-migration",
+    "icon": "ri-database-2-line",
+    "group": "website",
+    "apiBase": "/orgs/:orgId/data-migration",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "jobs",
+        "label": "Migration Jobs",
+        "labelKey": "mer.menu.section.data-migration.jobs",
+        "kind": "functions",
+        "path": "/modules/data-migration/jobs",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/jobs",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/jobs/:id",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/data-migration/jobs",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/data-migration/jobs/:id",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/data-migration/jobs/:id",
+            "permission": "data-migration.manage"
+          }
+        ]
+      },
+      {
+        "id": "mappings",
+        "label": "Field Mappings",
+        "labelKey": "mer.menu.section.data-migration.mappings",
+        "kind": "functions",
+        "path": "/modules/data-migration/mappings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/mappings",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/mappings/:id",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/data-migration/mappings",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/data-migration/mappings/:id",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/data-migration/mappings/:id",
+            "permission": "data-migration.manage"
+          }
+        ]
+      },
+      {
+        "id": "runs",
+        "label": "Migration Runs",
+        "labelKey": "mer.menu.section.data-migration.runs",
+        "kind": "functions",
+        "path": "/modules/data-migration/runs",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/runs",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/runs/:id",
+            "permission": "data-migration.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/data-migration/runs",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/data-migration/runs/:id",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/data-migration/runs/:id",
+            "permission": "data-migration.manage"
+          }
+        ]
+      },
+      {
+        "id": "options",
+        "label": "Migration Options",
+        "labelKey": "mer.menu.section.data-migration.options",
+        "kind": "configuration",
+        "path": "/modules/data-migration/options",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/options",
+            "permission": "data-migration.read"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "label": "Migration Overview",
+        "labelKey": "mer.menu.section.data-migration.summary",
+        "kind": "logs",
+        "path": "/modules/data-migration/summary",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/data-migration/summary",
+            "permission": "data-migration.read"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "frontend-delivery-kit",
+    "title": "Frontend Delivery Kit",
+    "titleKey": "mer.menu.module.frontend-delivery-kit",
+    "icon": "ri-layout-4-line",
+    "group": "website",
+    "apiBase": "/orgs/:orgId/frontend-delivery-kit",
+    "routeCount": 17,
+    "submenus": [
+      {
+        "id": "kits",
+        "label": "Frontend Kits",
+        "labelKey": "mer.menu.section.frontend-delivery-kit.kits",
+        "kind": "functions",
+        "path": "/modules/frontend-delivery-kit/kits",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits/:id",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits/:id",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits/:id",
+            "permission": "frontend-delivery-kit.manage"
+          }
+        ]
+      },
+      {
+        "id": "pages",
+        "label": "Frontend Pages",
+        "labelKey": "mer.menu.section.frontend-delivery-kit.pages",
+        "kind": "functions",
+        "path": "/modules/frontend-delivery-kit/pages",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/pages",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/pages/:id",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/frontend-delivery-kit/pages",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/frontend-delivery-kit/pages/:id",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/frontend-delivery-kit/pages/:id",
+            "permission": "frontend-delivery-kit.manage"
+          }
+        ]
+      },
+      {
+        "id": "components",
+        "label": "UI Components",
+        "labelKey": "mer.menu.section.frontend-delivery-kit.components",
+        "kind": "functions",
+        "path": "/modules/frontend-delivery-kit/components",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/components",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/components/:id",
+            "permission": "frontend-delivery-kit.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/frontend-delivery-kit/components",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/frontend-delivery-kit/components/:id",
+            "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/frontend-delivery-kit/components/:id",
+            "permission": "frontend-delivery-kit.manage"
+          }
+        ]
+      },
+      {
+        "id": "options",
+        "label": "Frontend Options",
+        "labelKey": "mer.menu.section.frontend-delivery-kit.options",
+        "kind": "configuration",
+        "path": "/modules/frontend-delivery-kit/options",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/options",
+            "permission": "frontend-delivery-kit.read"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "label": "Frontend Overview",
+        "labelKey": "mer.menu.section.frontend-delivery-kit.summary",
+        "kind": "logs",
+        "path": "/modules/frontend-delivery-kit/summary",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/summary",
+            "permission": "frontend-delivery-kit.read"
           }
         ]
       }

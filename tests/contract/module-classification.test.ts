@@ -70,7 +70,7 @@ test("the platform modules are classified as group G, tier core", () => {
 		listModulesByGroup("H")
 			.map((entry) => entry.slug)
 			.sort(),
-		["classifieds", "content-cms", "customization-engine", "extension-sdk", "headless-api", "media-publishing", "mer-platform", "platform-core", "real-estate", "site-builder", "site-operations", "website-packs"],
+		["classifieds", "content-cms", "customer-delivery", "customization-engine", "data-migration", "extension-sdk", "frontend-delivery-kit", "headless-api", "media-publishing", "mer-platform", "platform-core", "product-insights", "real-estate", "site-builder", "site-operations", "website-packs"],
 	);
 	assert.equal(getModuleClassification("platform-core")?.tier, "core");
 	assert.equal(
@@ -109,8 +109,11 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"automation-api",
 			"classifieds",
 			"content-cms",
+			"customer-delivery",
 			"customization-engine",
+			"data-migration",
 			"extension-sdk",
+			"frontend-delivery-kit",
 			"growth-ai",
 			"headless-api",
 			"industry-packs",
@@ -121,6 +124,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"platform-admin",
 			"platform-core",
 			"platform-seo",
+			"product-insights",
 			"real-estate",
 			"site-builder",
 			"site-operations",
@@ -141,6 +145,7 @@ test("every catalog module declares the folder GROUP_FOLDERS assigns to it (ARCH
 			"commerce-reviews",
 			"commerce-shipping-tax",
 			"commerce-transactions",
+			"multivendor",
 			"omnichannel",
 			"product-pim",
 			"product-seo",

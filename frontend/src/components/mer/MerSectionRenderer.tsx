@@ -71,7 +71,7 @@ export function MerSectionRenderer({
 }: {
   section: string;
   entity?: string[];
-}) {
+}): never {
   const target = legacySectionTarget(section, entity);
   // Unknown section: a real 404 with escape actions, not a
   // "coming soon" soft-404 that looks like a working page.
