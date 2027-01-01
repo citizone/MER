@@ -1,53 +1,80 @@
-import React from "react";
-import ComingSoon from "@/components/mer/ComingSoon";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { MODULE_MENUS } from "@/config/module-menus";
 
-// Placeholder route for every MER business area (FE-02). The sidebar menu
-// (src/layouts/Layouts/LayoutMenuData.tsx) links here; each section gets
-// its real screen in FE-05..FE-15 and its REST wiring in the FEA cards.
-const TITLES: Record<string, string> = {
-  catalog: "mer.sectionTitle.catalog",
-  pim: "mer.sectionTitle.pim",
-  "product-seo": "mer.sectionTitle.product-seo",
-  pos: "mer.sectionTitle.pos",
-  "trade-in": "mer.sectionTitle.trade-in",
-  orders: "mer.sectionTitle.orders",
-  crm: "mer.sectionTitle.crm",
-  accounting: "mer.sectionTitle.accounting",
-  finance: "mer.sectionTitle.finance",
-  purchasing: "mer.sectionTitle.purchasing",
-  warehouse: "mer.sectionTitle.warehouse",
-  inventory: "mer.sectionTitle.inventory",
-  hrm: "mer.sectionTitle.hrm",
-  performance: "mer.sectionTitle.performance",
-  projects: "mer.sectionTitle.projects",
-  approvals: "mer.sectionTitle.approvals",
-  omnichannel: "mer.sectionTitle.omnichannel",
-  b2b: "mer.sectionTitle.b2b",
-  delivery: "mer.sectionTitle.delivery",
-  services: "mer.sectionTitle.services",
-  fnb: "mer.sectionTitle.fnb",
-  manufacturing: "mer.sectionTitle.manufacturing",
-  assets: "mer.sectionTitle.assets",
-  marketing: "mer.sectionTitle.marketing",
-  support: "mer.sectionTitle.support",
-  reporting: "mer.sectionTitle.reporting",
-  bi: "mer.sectionTitle.bi",
-  okr: "mer.sectionTitle.okr",
-  executive: "mer.sectionTitle.executive",
-  "user-accounts": "mer.sectionTitle.user-accounts",
-  audit: "mer.sectionTitle.audit",
-  integrations: "mer.sectionTitle.integrations",
-  automation: "mer.sectionTitle.automation",
-  governance: "mer.sectionTitle.governance",
-  "industry-packs": "mer.sectionTitle.industry-packs",
+// Legacy /mer/<section> URLs (FE-02 placeholders) now redirect to the
+// real module screens under /modules/<slug>/<section> that the sidebar
+// menu already uses, instead of rendering a ComingSoon placeholder.
+// The target section is resolved from MODULE_MENUS (generated from the
+// backend route inventory), preferring the first curated sidebar
+// function, so the redirect can never point at a section that does
+// not exist. Unknown legacy sections stay a real 404.
+export const LEGACY_SECTION_MODULES: Record<string, string> = {
+  catalog: "catalog",
+  pim: "product-pim",
+  "product-seo": "product-seo",
+  pos: "pos-sales",
+  "trade-in": "trade-in",
+  orders: "commerce-orders",
+  crm: "customer-crm",
+  accounting: "accounting",
+  finance: "finance-receivables",
+  purchasing: "purchasing",
+  warehouse: "advanced-warehouse",
+  inventory: "catalog-inventory",
+  hrm: "hrm-payroll",
+  performance: "performance",
+  projects: "projects-tasks",
+  approvals: "documents-approvals",
+  omnichannel: "omnichannel",
+  b2b: "b2b-sales",
+  delivery: "delivery-cod",
+  services: "services-booking",
+  fnb: "fnb-kitchen",
+  manufacturing: "manufacturing-quality",
+  assets: "assets-maintenance",
+  marketing: "marketing-automation",
+  support: "support-warranty",
+  reporting: "reporting-alerts",
+  bi: "bi-budgeting",
+  okr: "strategy-okr",
+  executive: "executive-workspace",
+  "user-accounts": "user-accounts",
+  audit: "audit-activity",
+  integrations: "integrations-invoicing",
+  automation: "automation-api",
+  governance: "platform-admin",
+  "industry-packs": "industry-packs",
 };
 
+export function legacySectionTarget(
+  section: string,
+  entity?: string[]
+): string | null {
+  const slug = LEGACY_SECTION_MODULES[section];
+  if (!slug) return null;
+  const module = MODULE_MENUS.find(m => m.slug === slug);
+  const submenu =
+    module?.submenus.find(s => s.inMenu && s.kind === "functions") ??
+    module?.submenus.find(s => s.inMenu) ??
+    module?.submenus[0];
+  if (!submenu) return null;
+  const suffix = entity?.length
+    ? `/${entity.map(encodeURIComponent).join("/")}`
+    : "";
+  return `${submenu.path}${suffix}`;
+}
+
 /** Shared by /mer/<section> and its [...entity] route (entity pages). */
-export function MerSectionRenderer({ section }: { section: string }) {
-  const title = TITLES[section];
+export function MerSectionRenderer({
+  section,
+  entity,
+}: {
+  section: string;
+  entity?: string[];
+}) {
+  const target = legacySectionTarget(section, entity);
   // Unknown section: a real 404 with escape actions, not a
   // "coming soon" soft-404 that looks like a working page.
-  if (!title) notFound();
-  return <ComingSoon title={title} section={section} />;
+  if (!target) notFound();
+  redirect(target);
 }
