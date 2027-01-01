@@ -5,12 +5,12 @@
 // shows, edit the generator's MODULE_META / RESOURCE_LABELS /
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
-// One top-level menu per backend module (72 modules,
-// 1707 routes, 537 declared sections). Each
+// One top-level menu per backend module (73 modules,
+// 1746 routes, 544 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (270 curated business functions) appear in the sidebar;
+// (271 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -259,7 +259,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-bar-chart-2-line",
     "group": "overview",
     "apiBase": "/orgs/:orgId/reporting",
-    "routeCount": 33,
+    "routeCount": 36,
     "submenus": [
       {
         "id": "reports",
@@ -382,6 +382,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/reporting/metrics/time-series",
+            "permission": "reporting.read"
+          }
+        ]
+      },
+      {
+        "id": "charts",
+        "label": "charts",
+        "labelKey": "mer.menu.section.reporting-alerts.charts",
+        "kind": "functions",
+        "path": "/modules/reporting-alerts/charts",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/charts/time-series",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/charts/breakdown",
+            "permission": "reporting.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/reporting/charts/kpis",
             "permission": "reporting.read"
           }
         ]
@@ -907,7 +932,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-line-chart-line",
     "group": "overview",
     "apiBase": "/orgs/:orgId/product-insights",
-    "routeCount": 17,
+    "routeCount": 18,
     "submenus": [
       {
         "id": "metrics",
@@ -940,6 +965,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "DELETE",
             "path": "/orgs/:orgId/product-insights/metrics/:id",
+            "permission": "product-insights.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/product-insights/metrics/:id/compute",
             "permission": "product-insights.manage"
           }
         ]
@@ -4114,7 +4144,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-inbox-archive-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/inventory",
-    "routeCount": 37,
+    "routeCount": 38,
     "submenus": [
       {
         "id": "balances",
@@ -4247,6 +4277,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/inventory/movements",
+            "permission": "catalog-inventory.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/inventory/movements/time-series",
             "permission": "catalog-inventory.read"
           }
         ]
@@ -4736,7 +4771,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shopping-cart-2-line",
     "group": "inventory",
     "apiBase": "/orgs/:orgId/purchasing",
-    "routeCount": 26,
+    "routeCount": 28,
     "submenus": [
       {
         "id": "orders",
@@ -4870,6 +4905,26 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/purchasing/invoices/:invoiceId/match",
             "permission": "purchasing.manage"
+          }
+        ]
+      },
+      {
+        "id": "charts",
+        "label": "charts",
+        "labelKey": "mer.menu.section.purchasing.charts",
+        "kind": "functions",
+        "path": "/modules/purchasing/charts",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/charts/time-series",
+            "permission": "purchasing.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/purchasing/charts/breakdown",
+            "permission": "purchasing.read"
           }
         ]
       },
@@ -6243,7 +6298,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-team-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/customers",
-    "routeCount": 35,
+    "routeCount": 37,
     "submenus": [
       {
         "id": "customers",
@@ -6382,6 +6437,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "PATCH",
             "path": "/orgs/:orgId/customers/leads/:leadId",
             "permission": "customer-crm.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/leads/charts/time-series",
+            "permission": "customer-crm.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/customers/leads/charts/breakdown",
+            "permission": "customer-crm.read"
           }
         ]
       },
@@ -6700,7 +6765,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-calendar-check-line",
     "group": "customers",
     "apiBase": "/orgs/:orgId/services",
-    "routeCount": 23,
+    "routeCount": 24,
     "submenus": [
       {
         "id": "bookings",
@@ -6803,6 +6868,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/services/treatment-cards",
+            "permission": "services-booking.read"
+          }
+        ]
+      },
+      {
+        "id": "calendar",
+        "label": "calendar",
+        "labelKey": "mer.menu.section.services-booking.calendar",
+        "kind": "functions",
+        "path": "/modules/services-booking/calendar",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/services/calendar/events",
             "permission": "services-booking.read"
           }
         ]
@@ -7303,7 +7383,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-money-dollar-circle-line",
     "group": "finance",
     "apiBase": "/orgs/:orgId/finance",
-    "routeCount": 37,
+    "routeCount": 39,
     "submenus": [
       {
         "id": "receivables",
@@ -7496,6 +7576,26 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/finance/documents/:documentId",
+            "permission": "finance-receivables.read"
+          }
+        ]
+      },
+      {
+        "id": "charts",
+        "label": "charts",
+        "labelKey": "mer.menu.section.finance-receivables.charts",
+        "kind": "functions",
+        "path": "/modules/finance-receivables/charts",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/charts/time-series",
+            "permission": "finance-receivables.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/finance/charts/breakdown",
             "permission": "finance-receivables.read"
           }
         ]
@@ -9347,7 +9447,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-task-line",
     "group": "people",
     "apiBase": "/orgs/:orgId/projects",
-    "routeCount": 25,
+    "routeCount": 26,
     "submenus": [
       {
         "id": "projects",
@@ -9461,6 +9561,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/projects/tasks/:taskId/timer/start",
             "permission": "projects-tasks.manage"
+          }
+        ]
+      },
+      {
+        "id": "calendar",
+        "label": "calendar",
+        "labelKey": "mer.menu.section.projects-tasks.calendar",
+        "kind": "functions",
+        "path": "/modules/projects-tasks/calendar",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/projects/calendar/events",
+            "permission": "projects-tasks.read"
           }
         ]
       },
@@ -12648,7 +12763,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-hand-heart-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/customer-delivery",
-    "routeCount": 17,
+    "routeCount": 19,
     "submenus": [
       {
         "id": "projects",
@@ -12681,6 +12796,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "DELETE",
             "path": "/orgs/:orgId/customer-delivery/projects/:id",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customer-delivery/projects/:id/handover-checklist",
+            "permission": "customer-delivery.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/customer-delivery/projects/:id/complete",
             "permission": "customer-delivery.manage"
           }
         ]
@@ -12794,7 +12919,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-database-2-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/data-migration",
-    "routeCount": 17,
+    "routeCount": 19,
     "submenus": [
       {
         "id": "jobs",
@@ -12827,6 +12952,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "DELETE",
             "path": "/orgs/:orgId/data-migration/jobs/:id",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/data-migration/jobs/:id/import",
+            "permission": "data-migration.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/data-migration/jobs/:id/rollback",
             "permission": "data-migration.manage"
           }
         ]
@@ -12940,7 +13075,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-layout-4-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/frontend-delivery-kit",
-    "routeCount": 17,
+    "routeCount": 18,
     "submenus": [
       {
         "id": "kits",
@@ -12974,6 +13109,11 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "DELETE",
             "path": "/orgs/:orgId/frontend-delivery-kit/kits/:id",
             "permission": "frontend-delivery-kit.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/frontend-delivery-kit/kits/:id/export",
+            "permission": "frontend-delivery-kit.read"
           }
         ]
       },
@@ -13758,13 +13898,109 @@ export const MODULE_MENUS: ModuleMenu[] = [
     ]
   },
   {
+    "slug": "dev-console",
+    "title": "Dev Console",
+    "titleKey": "mer.menu.module.dev-console",
+    "icon": "ri-terminal-box-line",
+    "group": "system",
+    "apiBase": "",
+    "routeCount": 15,
+    "submenus": [
+      {
+        "id": "console",
+        "label": "Dev Console",
+        "labelKey": "mer.menu.section.dev-console.console",
+        "kind": "functions",
+        "path": "/dev-console",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/status",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/modules",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/routes",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/requests",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/insights",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/requests/export",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/dev-console/requests/clear",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/collections",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/collections/:id",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/dev-console/collections",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "PUT",
+            "path": "/platform/dev-console/collections/:id",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/platform/dev-console/collections/:id",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/platform/dev-console/collections/:id",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/audit",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/dev-console/restart",
+            "permission": "platform.tenants.manage"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "slug": "automation-api",
     "title": "Automation & API",
     "titleKey": "mer.menu.module.automation-api",
     "icon": "ri-robot-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/automation",
-    "routeCount": 24,
+    "routeCount": 29,
     "submenus": [
       {
         "id": "rules",
@@ -13868,6 +14104,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/automation/webhooks/:subscriptionId/resume",
             "permission": "automation-api.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/automation/webhooks/:subscriptionId",
+            "permission": "automation-api.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/automation/webhooks/:subscriptionId",
+            "permission": "automation-api.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/automation/webhooks/:subscriptionId/test",
+            "permission": "automation-api.manage"
           }
         ]
       },
@@ -13958,6 +14209,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/automation/webhook-deliveries",
             "permission": "automation-api.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/automation/webhook-deliveries/:deliveryId",
+            "permission": "automation-api.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/automation/webhook-deliveries/:deliveryId/redeliver",
+            "permission": "automation-api.manage"
           }
         ]
       },
@@ -14762,7 +15023,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-file-list-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/audit-logs",
-    "routeCount": 9,
+    "routeCount": 10,
     "submenus": [
       {
         "id": "audit-logs",
@@ -14850,6 +15111,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "GET",
             "path": "/orgs/:orgId/audit-logs/export.csv",
+            "permission": "audit-activity.read"
+          }
+        ]
+      },
+      {
+        "id": "export.xlsx",
+        "label": "export.xlsx",
+        "labelKey": "mer.menu.section.audit-activity.export.xlsx",
+        "kind": "functions",
+        "path": "/modules/audit-activity/export.xlsx",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/audit-logs/export.xlsx",
             "permission": "audit-activity.read"
           }
         ]
