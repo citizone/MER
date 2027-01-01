@@ -96,6 +96,9 @@
       "name": "delivery-cod"
     },
     {
+      "name": "dev-console"
+    },
+    {
       "name": "documents-approvals"
     },
     {
@@ -157572,10 +157575,10 @@
       "get": {
         "operationId": "getPlatformDevConsoleInsights",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "GET /platform/dev-console/insights (permission: platform.tenants.read)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.read",
         "x-mer-public": false,
         "responses": {
@@ -157641,10 +157644,10 @@
       "get": {
         "operationId": "getPlatformDevConsoleModules",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "GET /platform/dev-console/modules (permission: platform.tenants.read)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.read",
         "x-mer-public": false,
         "responses": {
@@ -157710,10 +157713,10 @@
       "get": {
         "operationId": "getPlatformDevConsoleRequests",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "GET /platform/dev-console/requests (permission: platform.tenants.read)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.read",
         "x-mer-public": false,
         "responses": {
@@ -157813,10 +157816,10 @@
       "post": {
         "operationId": "postPlatformDevConsoleRequestsClear",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "POST /platform/dev-console/requests/clear (permission: platform.tenants.manage)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.manage",
         "x-mer-public": false,
         "responses": {
@@ -157882,10 +157885,10 @@
       "get": {
         "operationId": "getPlatformDevConsoleRoutes",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "GET /platform/dev-console/routes (permission: platform.tenants.read)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.read",
         "x-mer-public": false,
         "responses": {
@@ -157993,10 +157996,10 @@
       "get": {
         "operationId": "getPlatformDevConsoleStatus",
         "tags": [
-          "platform-admin"
+          "dev-console"
         ],
         "summary": "GET /platform/dev-console/status (permission: platform.tenants.read)",
-        "x-mer-module": "platform-admin",
+        "x-mer-module": "dev-console",
         "x-mer-permission": "platform.tenants.read",
         "x-mer-public": false,
         "responses": {
@@ -165050,5 +165053,5 @@
     }
   },
   "x-mer-route-count": 1776,
-  "x-mer-module-count": 73
+  "x-mer-module-count": 74
 }
