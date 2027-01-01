@@ -133,6 +133,7 @@ export class PaymentGatewaysService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		try {
 			this.deps.audit?.append({
@@ -142,11 +143,37 @@ export class PaymentGatewaysService {
 				objectType: "payment-gateways",
 				objectId,
 				timestamp: this.nowMs(),
+				before,
 				after,
 			});
 		} catch {
 			/* audit must never break a payment flow */
 		}
+	}
+
+	/** Status-transition audit with the previous status (money trail). */
+	private auditTxStatus(
+		before: PaymentTransaction,
+		after: PaymentTransaction,
+		options: CallOptions,
+		source: string,
+	): void {
+		if (before.status === after.status) return;
+		this.audit(
+			after.orgId,
+			options,
+			`payment-gateways.transaction.${after.status}`,
+			after.id,
+			{
+				provider: after.provider,
+				reference: after.reference,
+				amount: after.amount,
+				status: after.status,
+				failureCode: after.failureCode ?? null,
+				source,
+			},
+			{ status: before.status, failureCode: before.failureCode ?? null },
+		);
 	}
 
 	/* ---------------- providers / banks ---------------- */
@@ -610,10 +637,26 @@ export class PaymentGatewaysService {
 			updatedAt: this.nowIso(),
 		};
 		this.store.updateConnection(updated);
-		this.audit(orgId, options, "payment-gateways.connection.updated", connection.id, {
-			provider: updated.provider,
-			status: this.connectionStatus(updated),
-		});
+		this.audit(
+			orgId,
+			options,
+			"payment-gateways.connection.updated",
+			connection.id,
+			{
+				provider: updated.provider,
+				environment: updated.environment,
+				displayName: updated.displayName,
+				enabled: updated.enabled,
+				status: this.connectionStatus(updated),
+			},
+			{
+				provider: connection.provider,
+				environment: connection.environment,
+				displayName: connection.displayName,
+				enabled: connection.enabled,
+				status: this.connectionStatus(connection),
+			},
+		);
 		return this.connectionView(updated);
 	}
 
@@ -635,9 +678,19 @@ export class PaymentGatewaysService {
 			);
 		}
 		this.store.deleteConnection(orgId, connectionId);
-		this.audit(orgId, options, "payment-gateways.connection.deleted", connectionId, {
-			provider: connection.provider,
-		});
+		this.audit(
+			orgId,
+			options,
+			"payment-gateways.connection.deleted",
+			connectionId,
+			{ provider: connection.provider, deleted: true },
+			{
+				provider: connection.provider,
+				environment: connection.environment,
+				displayName: connection.displayName,
+				enabled: connection.enabled,
+			},
+		);
 		return { id: connectionId, deleted: true };
 	}
 
@@ -703,7 +756,8 @@ export class PaymentGatewaysService {
 				? "payment-gateways.connection.enabled"
 				: "payment-gateways.connection.disabled",
 			connectionId,
-			{ provider: connection.provider },
+			{ provider: connection.provider, enabled },
+			{ provider: connection.provider, enabled: connection.enabled },
 		);
 		return this.connectionView(updated);
 	}
@@ -794,6 +848,7 @@ export class PaymentGatewaysService {
 		) {
 			const updated = { ...tx, status: "expired" as const, updatedAt: this.nowIso() };
 			this.store.updateTransaction(updated);
+			this.auditTxStatus(tx, updated, {}, "expiry");
 			return updated;
 		}
 		return tx;
@@ -1178,10 +1233,14 @@ export class PaymentGatewaysService {
 		}
 		const updated = { ...tx, status: "cancelled" as const, updatedAt: this.nowIso() };
 		this.store.updateTransaction(updated);
-		this.audit(orgId, options, "payment-gateways.transaction.cancelled", tx.id, {
-			provider: tx.provider,
-			reference: tx.reference,
-		});
+		this.audit(
+			orgId,
+			options,
+			"payment-gateways.transaction.cancelled",
+			tx.id,
+			{ provider: tx.provider, reference: tx.reference, status: "cancelled" },
+			{ status: tx.status },
+		);
 		return this.transactionView(updated);
 	}
 
@@ -1221,13 +1280,21 @@ export class PaymentGatewaysService {
 				detail: `Verified paid via ${source} after transaction was ${tx.status}`,
 			});
 		}
-		this.audit(tx.orgId, options, "payment-gateways.transaction.paid", tx.id, {
-			provider: tx.provider,
-			reference: tx.reference,
-			amount: tx.amount,
-			source,
-			late,
-		});
+		this.audit(
+			tx.orgId,
+			options,
+			"payment-gateways.transaction.paid",
+			tx.id,
+			{
+				provider: tx.provider,
+				reference: tx.reference,
+				amount: tx.amount,
+				status: "paid",
+				source,
+				late,
+			},
+			{ status: tx.status },
+		);
 		return updated;
 	}
 
@@ -1279,6 +1346,7 @@ export class PaymentGatewaysService {
 			updatedAt: this.nowIso(),
 		};
 		this.store.updateTransaction(updated);
+		this.auditTxStatus(tx, updated, options, "query");
 		return this.transactionView(updated);
 	}
 
@@ -1310,12 +1378,28 @@ export class PaymentGatewaysService {
 		this.store.updateRefund(updatedRefund);
 		if (tx) {
 			const refundedAmount = Math.min(tx.amount, tx.refundedAmount + refund.amount);
-			this.store.updateTransaction({
+			const updatedTx: PaymentTransaction = {
 				...tx,
 				refundedAmount,
 				status: refundedAmount >= tx.amount ? "refunded" : "partially-refunded",
 				updatedAt: this.nowIso(),
-			});
+			};
+			this.store.updateTransaction(updatedTx);
+			this.audit(
+				tx.orgId,
+				{},
+				`payment-gateways.transaction.${updatedTx.status}`,
+				tx.id,
+				{
+					provider: tx.provider,
+					reference: tx.reference,
+					amount: tx.amount,
+					status: updatedTx.status,
+					refundedAmount,
+					source: "refund",
+				},
+				{ status: tx.status, refundedAmount: tx.refundedAmount },
+			);
 		}
 		return updatedRefund;
 	}
@@ -1755,9 +1839,14 @@ export class PaymentGatewaysService {
 		}
 		v.throwIfInvalid();
 		this.store.setSettings(orgId, next);
-		this.audit(orgId, options, "payment-gateways.settings.updated", orgId, {
-			...next,
-		});
+		this.audit(
+			orgId,
+			options,
+			"payment-gateways.settings.updated",
+			orgId,
+			{ ...next },
+			{ ...current },
+		);
 		return next;
 	}
 
@@ -2208,12 +2297,14 @@ export class PaymentGatewaysService {
 			if (success) {
 				this.applyVerifiedPaid(tx, params.vnp_TransactionNo, "webhook");
 			} else if (tx.status === "pending") {
-				this.store.updateTransaction({
+				const updated: PaymentTransaction = {
 					...tx,
 					status: params.vnp_ResponseCode === "24" ? "cancelled" : "failed",
 					failureCode: params.vnp_ResponseCode,
 					updatedAt: this.nowIso(),
-				});
+				};
+				this.store.updateTransaction(updated);
+				this.auditTxStatus(tx, updated, {}, "webhook");
 			}
 			return { RspCode: "00", Message: "Confirm Success" };
 		}
@@ -2320,14 +2411,16 @@ export class PaymentGatewaysService {
 			if (status === "paid") {
 				this.applyVerifiedPaid(tx, providerEventId, "webhook");
 			} else if (status !== "pending" && tx.status === "pending") {
-				this.store.updateTransaction({
+				const updated: PaymentTransaction = {
 					...tx,
 					status,
 					providerTransactionId: providerEventId,
 					failureCode: String(resultCode),
 					failureMessage: sanitizeProviderMessage(payload.message),
 					updatedAt: this.nowIso(),
-				});
+				};
+				this.store.updateTransaction(updated);
+				this.auditTxStatus(tx, updated, {}, "webhook");
 			}
 			return momoAck(payload, credentials, 0, "Success", this.nowMs());
 		}

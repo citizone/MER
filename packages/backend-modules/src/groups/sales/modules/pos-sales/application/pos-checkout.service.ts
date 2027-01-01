@@ -548,11 +548,20 @@ export class PosCheckoutService {
 					objectType: "stock-movement",
 					objectId: orderId,
 					correlationId,
+					before: {
+						warehouseId: input.warehouseId,
+						sku: line.sku,
+						onHand: balance.onHand + line.quantity,
+						reserved: balance.reserved,
+						available: balance.available + line.quantity,
+					},
 					after: {
 						warehouseId: input.warehouseId,
 						sku: line.sku,
 						movementType: "issue",
 						quantityDelta: -line.quantity,
+						onHand: balance.onHand,
+						reserved: balance.reserved,
 						available: balance.available,
 					},
 				});
@@ -1074,6 +1083,11 @@ export class PosCheckoutService {
 					}))
 				: [{ sku: line.sku, quantity: line.quantity }];
 			for (const restore of restores) {
+				const balanceBefore = inventory.getBalance(
+					tenantId,
+					order.warehouseId,
+					restore.sku,
+				);
 				inventory.returnStock(tenantId, {
 					warehouseId: order.warehouseId,
 					sku: restore.sku,
@@ -1085,6 +1099,11 @@ export class PosCheckoutService {
 					correlationId,
 					emitSideEffects: false,
 				});
+				const balanceAfter = inventory.getBalance(
+					tenantId,
+					order.warehouseId,
+					restore.sku,
+				);
 				audit.append({
 					tenantId: order.tenantId,
 					actorId: input.actorId,
@@ -1092,11 +1111,21 @@ export class PosCheckoutService {
 					objectType: "stock-movement",
 					objectId: returnId,
 					correlationId,
+					before: {
+						warehouseId: order.warehouseId,
+						sku: restore.sku,
+						onHand: balanceBefore.onHand,
+						reserved: balanceBefore.reserved,
+						available: balanceBefore.available,
+					},
 					after: {
 						warehouseId: order.warehouseId,
 						sku: restore.sku,
 						movementType: "return",
 						quantityDelta: restore.quantity,
+						onHand: balanceAfter.onHand,
+						reserved: balanceAfter.reserved,
+						available: balanceAfter.available,
 					},
 				});
 			}

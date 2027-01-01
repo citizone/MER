@@ -487,7 +487,13 @@ export class PosSalesService {
 				objectType: "pos-shift",
 				objectId: closed.id,
 				correlationId: options.correlationId,
+				before: {
+					status: shift.status,
+					openingCash: shift.openingCash,
+				},
 				after: {
+					status: closed.status,
+					openingCash: closed.openingCash,
 					expectedCash: closed.expectedCash,
 					closingCash: closed.closingCash,
 					cashVariance: closed.cashVariance,

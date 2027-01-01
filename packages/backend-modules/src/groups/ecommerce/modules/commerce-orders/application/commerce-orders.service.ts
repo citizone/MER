@@ -229,6 +229,7 @@ export class CommerceOrdersService {
 		action: string,
 		options: CallOptions,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		this.deps.audit?.append({
 			tenantId: order.tenantId,
@@ -237,6 +238,7 @@ export class CommerceOrdersService {
 			objectType: "commerce-order",
 			objectId: order.id,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}
@@ -921,7 +923,7 @@ export class CommerceOrdersService {
 		tenantId: string,
 		orderId: string,
 		toStatus: OrderStatus,
-		options: CallOptions & { note?: string } = {},
+		options: CallOptions & { note?: string; cancelReason?: string } = {},
 	): CommerceOrder {
 		const order = this.requireOrder(tenantId, orderId);
 		const v = new FieldValidator();
@@ -955,7 +957,10 @@ export class CommerceOrdersService {
 		if (target === "confirmed") order.confirmedAt = now;
 		if (target === "shipped") order.shippedAt = now;
 		if (target === "delivered") order.deliveredAt = now;
-		if (target === "cancelled") order.cancelledAt = now;
+		if (target === "cancelled") {
+			order.cancelledAt = now;
+			if (options.cancelReason) order.cancelReason = options.cancelReason;
+		}
 		this.timeline(order, {
 			type: target === "cancelled" ? "cancelled" : "status",
 			message:
@@ -966,10 +971,18 @@ export class CommerceOrdersService {
 			actorId: options.actorId,
 		});
 		this.save(order);
-		this.audit(order, "commerce-order.status-changed", options, {
-			fromStatus,
-			toStatus: target,
-		});
+		this.audit(
+			order,
+			"commerce-order.status-changed",
+			options,
+			{
+				status: target,
+				fromStatus,
+				toStatus: target,
+				cancelReason: order.cancelReason ?? null,
+			},
+			{ status: fromStatus, cancelReason: null },
+		);
 		return order;
 	}
 
@@ -985,12 +998,11 @@ export class CommerceOrdersService {
 			parsedReason = assertString(reason, "reason", { maxLength: 1_000 });
 		});
 		v.throwIfInvalid();
-		const order = this.transition(tenantId, orderId, "cancelled", {
+		return this.transition(tenantId, orderId, "cancelled", {
 			...options,
 			note: `Order cancelled: ${parsedReason}`,
+			cancelReason: parsedReason,
 		});
-		order.cancelReason = parsedReason;
-		return this.save(order);
 	}
 
 	setTracking(
@@ -1016,6 +1028,10 @@ export class CommerceOrdersService {
 			});
 		}
 		v.throwIfInvalid();
+		const beforeTracking = {
+			trackingCode: order.trackingCode ?? null,
+			carrier: order.carrier ?? null,
+		};
 		order.trackingCode = trackingCode;
 		if (carrier) order.carrier = carrier;
 		this.timeline(order, {
@@ -1024,10 +1040,13 @@ export class CommerceOrdersService {
 			actorId: options.actorId,
 		});
 		this.save(order);
-		this.audit(order, "commerce-order.tracking-set", options, {
-			trackingCode,
-			carrier: order.carrier ?? null,
-		});
+		this.audit(
+			order,
+			"commerce-order.tracking-set",
+			options,
+			{ trackingCode, carrier: order.carrier ?? null },
+			beforeTracking,
+		);
 		return order;
 	}
 
@@ -1055,6 +1074,13 @@ export class CommerceOrdersService {
 			actorId: options.actorId,
 		});
 		this.save(order);
+		this.audit(
+			order,
+			"commerce-order.note-added",
+			options,
+			{ visibility: input.visibility ?? "admin" },
+			undefined,
+		);
 		return order;
 	}
 
@@ -1077,6 +1103,13 @@ export class CommerceOrdersService {
 		const paid = parseMoney(v, paidAmountVnd, "paidAmountVnd");
 		const refunded = parseMoney(v, refundedAmountVnd, "refundedAmountVnd");
 		v.throwIfInvalid();
+		// Audit field names avoid "payment*": the redactor masks any
+		// key matching /payment/i, which would hide the money trail.
+		const beforePayment = {
+			status: order.paymentStatus,
+			collectedVnd: order.paidAmountVnd,
+			refundedVnd: order.refundedAmountVnd,
+		};
 		order.paidAmountVnd = paid!;
 		order.refundedAmountVnd = refunded!;
 		const net = paid! - refunded!;
@@ -1094,6 +1127,23 @@ export class CommerceOrdersService {
 			});
 		}
 		this.save(order);
+		if (
+			next !== beforePayment.status ||
+			paid !== beforePayment.collectedVnd ||
+			refunded !== beforePayment.refundedVnd
+		) {
+			this.audit(
+				order,
+				"commerce-order.payment-status-changed",
+				options,
+				{
+					status: next,
+					collectedVnd: paid,
+					refundedVnd: refunded,
+				},
+				beforePayment,
+			);
+		}
 		return order;
 	}
 
@@ -1209,6 +1259,9 @@ export class CommerceOrdersService {
 		this.save(order);
 		this.audit(order, "commerce-order.return-requested", options, {
 			returnRequestId: request.id,
+			status: request.status,
+			reason: request.reason,
+			itemCount: request.items.length,
 		});
 		return order;
 	}
@@ -1262,6 +1315,10 @@ export class CommerceOrdersService {
 				{ fromStatus: request.status, toStatus: status },
 			);
 		}
+		const beforeReturn = {
+			status: request.status,
+			adminNote: request.adminNote ?? null,
+		};
 		request.status = status!;
 		if (input.adminNote)
 			request.adminNote = input.adminNote.slice(0, 1_000);
@@ -1272,10 +1329,13 @@ export class CommerceOrdersService {
 			actorId: options.actorId,
 		});
 		this.save(order);
-		this.audit(order, "commerce-order.return-updated", options, {
-			returnRequestId,
-			status,
-		});
+		this.audit(
+			order,
+			"commerce-order.return-updated",
+			options,
+			{ returnRequestId, status, adminNote: request.adminNote ?? null },
+			beforeReturn,
+		);
 		return order;
 	}
 
