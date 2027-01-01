@@ -189,6 +189,46 @@ function cleanStringList(value: unknown): string[] | undefined {
 }
 
 /**
+ * Action-prefix aliases for module derivation. Many services log
+ * domain-prefixed actions ("crm.lead-created", "inventory.stock-adjusted")
+ * without setting `module`, which made the admin module filter miss
+ * those events entirely. The prefix is the owning module slug for
+ * most callers (delivery-crud, generic route logging); the aliases
+ * below cover the prefixes that differ from their module slug.
+ */
+const AUDIT_MODULE_ALIASES: Readonly<Record<string, string>> = {
+	audit: "audit-activity",
+	auth: "user-accounts",
+	authz: "user-accounts",
+	"commerce-transaction": "commerce-transactions",
+	crm: "customer-crm",
+	inventory: "catalog-inventory",
+	onboarding: "user-accounts",
+	platform: "platform-admin",
+	pos: "pos-sales",
+	projects: "projects-tasks",
+	"user-account": "user-accounts",
+};
+
+/**
+ * Derives the owning module slug from an audit action when the caller
+ * did not set `module` explicitly: alias table first, then the
+ * sanitized action prefix itself. Returns undefined only when the
+ * action has no usable prefix, so module filtering stays honest.
+ */
+export function deriveAuditModule(action: string): string | undefined {
+	const prefix = action
+		.trim()
+		.toLowerCase()
+		.split(".")[0]
+		?.replace(/[^a-z0-9-]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 128);
+	if (!prefix) return undefined;
+	return AUDIT_MODULE_ALIASES[prefix] ?? prefix;
+}
+
+/**
  * In-memory, append-only audit store keyed by tenant (AUD-01, AUD-03).
  * There is deliberately no update or delete method: retention only moves
  * events between the hot and cold tiers, it never removes them. The same
@@ -271,7 +311,8 @@ export class AuditStore {
 				result !== undefined && AUDIT_RESULTS.includes(result)
 					? result
 					: undefined,
-			module: cleanText(input.module, 128),
+			module:
+				cleanText(input.module, 128) ?? deriveAuditModule(input.action),
 			objectName: cleanText(input.objectName, 300),
 			grantedById: cleanText(input.grantedById, 128),
 			action: input.action,

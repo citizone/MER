@@ -4,6 +4,7 @@ import {
 	FieldValidator,
 	assertEmail,
 	assertString,
+	sharedActorIdentityRegistry,
 } from "@mer/backend-platform";
 import {
 	JOB_ROLE_NAMES,
@@ -228,6 +229,12 @@ export class Up26AccountsService {
 		);
 		list.push(scope);
 		this.dataScopes.set(scope.tenantId, list);
+		// Assigned branch scope feeds audit context: the guard stamps
+		// it and the interceptor only honours declared branches
+		// inside it. Name/roles registered at issuance are preserved.
+		sharedActorIdentityRegistry.register(scope.tenantId, accountId, {
+			branchIds: scope.branchIds,
+		});
 		this.emit(
 			tenantId,
 			input?.actorId ?? "unknown",

@@ -539,8 +539,11 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
 	) {
-		await this.accounts.closeSession(orgId, accountId, sessionId);
+		await this.accounts.closeSession(orgId, accountId, sessionId, {
+			actorId,
+		});
 		return { data: { revoked: true } };
 	}
 
@@ -549,10 +552,13 @@ export class UserAccountsController {
 	async revokeAllSessions(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
 	) {
 		return {
 			data: {
-				revoked: await this.accounts.closeAllSessions(orgId, accountId),
+				revoked: await this.accounts.closeAllSessions(orgId, accountId, {
+					actorId,
+				}),
 			},
 		};
 	}
@@ -563,8 +569,13 @@ export class UserAccountsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("accountId", new ParseUUIDPipe()) accountId: string,
 		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
 	) {
-		return { data: this.accounts.trustDevice(orgId, accountId, sessionId) };
+		return {
+			data: this.accounts.trustDevice(orgId, accountId, sessionId, {
+				actorId,
+			}),
+		};
 	}
 
 	@Post(":accountId/mfa/enroll")

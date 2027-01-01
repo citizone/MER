@@ -4,9 +4,11 @@ import {
 	FieldValidator,
 	assertEmail,
 	assertString,
+	getAuditContext,
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	sharedActorIdentityRegistry,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -919,7 +921,7 @@ export class UserAccountsService {
 		account.lockedUntil = undefined;
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.revokeAllSessions(tenantId, account.id);
+		this.revokeAllSessions(tenantId, account.id, { via: "password-reset" });
 		this.emit(account.id, "user-account.password_reset", account, { result: "succeeded" }, { before });
 		return toAccountView(account);
 	}
@@ -1344,7 +1346,7 @@ export class UserAccountsService {
 		account.status = "suspended";
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.revokeAllSessions(tenantId, accountId);
+		this.revokeAllSessions(tenantId, accountId, { actorId, via: "account-suspended" });
 		this.emit(actorId, "user-account.suspended", account, undefined, { before });
 		return toAccountView(account);
 	}
@@ -1378,7 +1380,7 @@ export class UserAccountsService {
 		}
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.revokeAllSessions(tenantId, accountId);
+		this.revokeAllSessions(tenantId, accountId, { actorId, via: "account-closed" });
 		this.emit(
 			actorId,
 			"user-account.closed",
@@ -1428,7 +1430,7 @@ export class UserAccountsService {
 		duplicate.email = `merged-${duplicate.id}@invalid.local`;
 		duplicate.updatedAt = this.now();
 		this.store.saveAccount(duplicate);
-		this.revokeAllSessions(tenantId, duplicateId);
+		this.revokeAllSessions(tenantId, duplicateId, { actorId, via: "account-merged" });
 		this.emit(
 			actorId,
 			"user-account.merged",
@@ -1758,16 +1760,82 @@ export class UserAccountsService {
 		return publicSession(this.store.saveSession(session));
 	}
 
+	/**
+	 * Safe session snapshot for audit before/after: device label and
+	 * lifecycle flags only — never the bridged API token hash.
+	 */
+	private sessionSnapshot(
+		session: AccountSession,
+	): Record<string, unknown> {
+		return {
+			deviceLabel: session.deviceLabel,
+			trustedDevice: session.trustedDevice,
+			createdAt: session.createdAt,
+			lastSeenAt: session.lastSeenAt,
+			revokedAt: session.revokedAt ?? null,
+		};
+	}
+
+	/**
+	 * Session lifecycle audit (trust / revoke / logout). The actor is
+	 * the caller when known (admin revoking someone else), otherwise
+	 * the ambient request actor, otherwise the account itself — a
+	 * self-revoke is a logout, an admin revoke is not.
+	 */
+	private emitSession(
+		action: string,
+		session: AccountSession,
+		options: { actorId?: string; via?: string } | undefined,
+		snapshot: {
+			before?: Record<string, unknown>;
+			after?: Record<string, unknown>;
+		},
+		extra?: Record<string, unknown>,
+	): void {
+		const actorId =
+			options?.actorId ?? getAuditContext()?.actorId ?? session.accountId;
+		this.audit?.append({
+			tenantId: session.tenantId,
+			actorId,
+			action,
+			module: "user-accounts",
+			objectType: "user-session",
+			objectId: session.id,
+			objectName: session.deviceLabel,
+			result: "allowed",
+			before: snapshot.before,
+			after: snapshot.after,
+			metadata: {
+				targetId: session.accountId,
+				self: actorId === session.accountId,
+				...(options?.via ? { via: options.via } : {}),
+				...extra,
+			},
+		});
+	}
+
 	/** USR-06: mark a session's device as trusted. */
 	trustDevice(
 		tenantId: string,
 		accountId: string,
 		sessionId: string,
+		options?: { actorId?: string },
 	): AccountSession {
 		const session = this.requireSession(tenantId, accountId, sessionId);
+		const before = this.sessionSnapshot(session);
+		const wasTrusted = session.trustedDevice;
 		session.trustedDevice = true;
 		session.lastSeenAt = this.now();
-		return publicSession(this.store.saveSession(session));
+		const saved = this.store.saveSession(session);
+		if (!wasTrusted) {
+			this.emitSession(
+				"user-account.session.device-trusted",
+				saved,
+				options,
+				{ before, after: this.sessionSnapshot(saved) },
+			);
+		}
+		return publicSession(saved);
 	}
 
 	listSessions(tenantId: string, accountId: string): AccountSession[] {
@@ -1782,22 +1850,66 @@ export class UserAccountsService {
 		tenantId: string,
 		accountId: string,
 		sessionId: string,
+		options?: { actorId?: string; via?: string },
 	): void {
 		const session = this.requireSession(tenantId, accountId, sessionId);
 		if (session.revokedAt === undefined) {
+			const before = this.sessionSnapshot(session);
 			session.revokedAt = this.now();
-			this.store.saveSession(session);
+			const saved = this.store.saveSession(session);
+			const actorId =
+				options?.actorId ??
+				getAuditContext()?.actorId ??
+				accountId;
+			this.emitSession(
+				actorId === accountId
+					? "user-account.session.logout"
+					: "user-account.session.revoked",
+				saved,
+				options,
+				{ before, after: this.sessionSnapshot(saved) },
+			);
 		}
 	}
 
-	revokeAllSessions(tenantId: string, accountId: string): number {
+	revokeAllSessions(
+		tenantId: string,
+		accountId: string,
+		options?: { actorId?: string; via?: string },
+	): number {
+		const live = this.store
+			.listSessions(tenantId, accountId)
+			.filter((session) => session.revokedAt === undefined);
 		let revoked = 0;
-		for (const session of this.store.listSessions(tenantId, accountId)) {
-			if (session.revokedAt === undefined) {
-				session.revokedAt = this.now();
-				this.store.saveSession(session);
-				revoked += 1;
-			}
+		for (const session of live) {
+			session.revokedAt = this.now();
+			this.store.saveSession(session);
+			revoked += 1;
+		}
+		if (revoked > 0) {
+			const account = this.store.getAccountById(accountId);
+			const actorId =
+				options?.actorId ??
+				getAuditContext()?.actorId ??
+				accountId;
+			this.audit?.append({
+				tenantId: tenantId.toLowerCase(),
+				actorId,
+				action: "user-account.sessions.revoked-all",
+				module: "user-accounts",
+				objectType: "user-account",
+				objectId: accountId,
+				objectName: account?.displayName,
+				result: "allowed",
+				before: { liveSessions: live.length },
+				after: { liveSessions: 0, revoked },
+				metadata: {
+					targetId: accountId,
+					self: actorId === accountId,
+					...(options?.via ? { via: options.via } : {}),
+					revoked,
+				},
+			});
 		}
 		return revoked;
 	}
@@ -1845,6 +1957,16 @@ export class UserAccountsService {
 		const issuing = this.requireAccount(tenantId, accountId);
 		this.refreshRoleDerivedFields(issuing);
 		this.store.saveAccount(issuing);
+		// Freeze the actor identity the session acts under (name +
+		// roles in force) for audit context; branch scope registers
+		// separately on data-scope changes and is preserved.
+		sharedActorIdentityRegistry.register(issuing.tenantId, issuing.id, {
+			actorName: issuing.displayName,
+			actorRoles: [
+				...issuing.roles,
+				...(issuing.activeJobRoles ?? issuing.jobRoles ?? []),
+			],
+		});
 		if (!this.apiSessions)
 			return { ...publicSession(session), apiToken: "", apiTokenExpiresAt: 0 };
 		const account = this.requireAccount(tenantId, accountId);
@@ -1871,10 +1993,11 @@ export class UserAccountsService {
 		tenantId: string,
 		accountId: string,
 		sessionId: string,
+		options?: { actorId?: string; via?: string },
 	): Promise<void> {
 		const session = this.requireSession(tenantId, accountId, sessionId);
 		const tokenHash = session.apiTokenHash;
-		this.revokeSession(tenantId, accountId, sessionId);
+		this.revokeSession(tenantId, accountId, sessionId, options);
 		if (this.apiSessions && tokenHash)
 			await this.apiSessions.revoke(tokenHash);
 	}
@@ -1883,12 +2006,13 @@ export class UserAccountsService {
 	async closeAllSessions(
 		tenantId: string,
 		accountId: string,
+		options?: { actorId?: string; via?: string },
 	): Promise<number> {
 		const tokenHashes = this.store
 			.listSessions(tenantId, accountId)
 			.map((session) => session.apiTokenHash)
 			.filter((hash): hash is string => hash !== undefined);
-		const revoked = this.revokeAllSessions(tenantId, accountId);
+		const revoked = this.revokeAllSessions(tenantId, accountId, options);
 		if (this.apiSessions)
 			for (const hash of tokenHashes) await this.apiSessions.revoke(hash);
 		return revoked;

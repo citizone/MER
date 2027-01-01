@@ -523,6 +523,24 @@ export function flushPersistentStores(
 	return flushInFlight;
 }
 
+/**
+ * Flush one registered store immediately (e.g. the audit trail after
+ * a sensitive event) instead of waiting for the interval pass over
+ * every store. Returns true when a row was written. No-op (false)
+ * before initializePersistentStores wires a database.
+ */
+export async function flushPersistentStore(name: string): Promise<boolean> {
+	if (!activeDb) return false;
+	if (flushInFlight) await flushInFlight.catch(() => undefined);
+	const entry = registry.get(name);
+	if (!entry) return false;
+	const { json, hash } = snapshotJson(entry.instance);
+	if (hash === entry.lastHash) return false;
+	await activeDb.query(UPSERT_SQL, [name, json]);
+	entry.lastHash = hash;
+	return true;
+}
+
 /** Stop the write-through loop and flush once (shutdown path). */
 export async function stopStorePersistence(): Promise<void> {
 	if (flushTimer) clearInterval(flushTimer);
