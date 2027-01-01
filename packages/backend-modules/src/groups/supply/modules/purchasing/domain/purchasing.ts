@@ -318,3 +318,41 @@ export interface ThreeWayMatchResult {
 	priceTolerancePercent: number;
 	matchedAt: number;
 }
+
+/**
+ * Purchasing chart feeds for admin dashboard components (ApexCharts
+ * line/bar/donut): purchase-order value committed vs goods-receipt
+ * value received per day/week/month/quarter/year bucket, plus
+ * breakdown by supplier / PO status. Cancelled POs never count as
+ * committed spend. Empty buckets are real zeros.
+ */
+export type PurchasingGranularity = "day" | "week" | "month" | "quarter" | "year";
+
+export interface PurchasingTimeSeries {
+	granularity: PurchasingGranularity;
+	timezone: "UTC";
+	range: { from: number; to: number };
+	categories: { key: string; label: string; bucketStart: number }[];
+	series: {
+		key: "poValue" | "poCount" | "receiptValue" | "receiptCount";
+		unit: "VND" | "count";
+		data: number[];
+	}[];
+	totals: {
+		poValue: number;
+		poCount: number;
+		receiptValue: number;
+		receiptCount: number;
+	};
+}
+
+export type PurchasingBreakdownGroup = "supplier" | "status" | "warehouse";
+
+export interface PurchasingBreakdown {
+	groupBy: PurchasingBreakdownGroup;
+	range: { from: number; to: number };
+	labels: string[];
+	series: number[];
+	items: { key: string; value: number; percent: number }[];
+	total: number;
+}

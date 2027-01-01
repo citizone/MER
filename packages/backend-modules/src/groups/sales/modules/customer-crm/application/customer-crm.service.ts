@@ -44,6 +44,10 @@ import type {
 	CrmLead,
 	CrmLeadPillar,
 	CrmLeadStatus,
+	LeadBreakdown,
+	LeadBreakdownGroup,
+	LeadGranularity,
+	LeadTimeSeries,
 	CustomerSegment,
 	CustomerType,
 	LoyaltyConfig,
@@ -450,6 +454,130 @@ export class CustomerCrmService {
 			rows.length,
 			page,
 		)
+	}
+
+	/**
+	 * Leads-created chart series by day/week/month/quarter/year,
+	 * split by MER pillar (platform/tech/market) with a total line.
+	 * Totals carry closed/cancelled counts of leads created in the
+	 * range, so the dashboard conversion rate is real, never mocked.
+	 */
+	getLeadTimeSeries(
+		tenantId: string,
+		input: {
+			granularity?: string
+			from?: string
+			to?: string
+			pillar?: string
+			status?: string
+			kind?: string
+		} = {},
+	): LeadTimeSeries {
+		const tenant = tenantId.trim().toLowerCase()
+		const granularity = assertLeadGranularity(input.granularity)
+		const range = resolveLeadRange(input, granularity)
+		const buckets = buildLeadBuckets(range, granularity)
+		const indexByKey = new Map(buckets.map((b, i) => [b.key, i]))
+		const pillar = assertLeadPillar(input.pillar)
+		const status = assertLeadStatus(input.status)
+		const keys = ["leads", ...CRM_LEAD_PILLARS]
+		const data = new Map(keys.map((k) => [k, buckets.map(() => 0)]))
+		let closed = 0
+		let cancelled = 0
+		let total = 0
+		for (const lead of this.store.listLeads(tenant)) {
+			if (lead.createdAt < range.from || lead.createdAt >= range.to) continue
+			if (pillar && lead.pillar !== pillar) continue
+			if (status && lead.status !== status) continue
+			if (input.kind && lead.kind !== input.kind) continue
+			const index = indexByKey.get(leadBucketKey(lead.createdAt, granularity))
+			if (index === undefined) continue
+			for (const key of ["leads", lead.pillar]) {
+				const series = data.get(key)
+				if (series) series[index] = (series[index] ?? 0) + 1
+			}
+			total += 1
+			if (lead.status === "closed") closed += 1
+			if (lead.status === "cancelled") cancelled += 1
+		}
+		return {
+			granularity,
+			timezone: "UTC",
+			range,
+			categories: buckets,
+			series: keys.map((key) => ({
+				key,
+				unit: "count" as const,
+				data: data.get(key) ?? [],
+			})),
+			totals: {
+				leads: total,
+				closed,
+				cancelled,
+				conversionPercent:
+					total === 0 ? 0 : Math.round((closed / total) * 1000) / 10,
+			},
+		}
+	}
+
+	/** Lead breakdown by status/pillar/kind/channel for donut/funnel. */
+	getLeadBreakdown(
+		tenantId: string,
+		input: {
+			groupBy?: string
+			from?: string
+			to?: string
+			pillar?: string
+		} = {},
+	): LeadBreakdown {
+		const tenant = tenantId.trim().toLowerCase()
+		const groupBy = assertLeadBreakdownGroup(input.groupBy)
+		const range = resolveLeadRange(input, "day")
+		const pillar = assertLeadPillar(input.pillar)
+		const counts = new Map<string, number>()
+		let total = 0
+		for (const lead of this.store.listLeads(tenant)) {
+			if (lead.createdAt < range.from || lead.createdAt >= range.to) continue
+			if (pillar && lead.pillar !== pillar) continue
+			const key =
+				groupBy === "status"
+					? lead.status
+					: groupBy === "pillar"
+						? lead.pillar
+						: groupBy === "kind"
+							? lead.kind || "unknown"
+							: lead.channel || "unknown"
+			counts.set(key, (counts.get(key) ?? 0) + 1)
+			total += 1
+		}
+		// Known enum groups keep their canonical order (funnel stages),
+		// free-form groups sort by volume.
+		const order: readonly string[] =
+			groupBy === "status"
+				? CRM_LEAD_STATUSES
+				: groupBy === "pillar"
+					? CRM_LEAD_PILLARS
+					: [...counts.keys()].sort(
+							(a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
+						)
+		const items = order
+			.filter((key) => (counts.get(key) ?? 0) > 0)
+			.map((key) => {
+				const value = counts.get(key) ?? 0
+				return {
+					key,
+					value,
+					percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+				}
+			})
+		return {
+			groupBy,
+			range,
+			labels: items.map((item) => item.key),
+			series: items.map((item) => item.value),
+			items,
+			total,
+		}
 	}
 
 	getLead(tenantId: string, leadId: string): CrmLead {
@@ -2998,4 +3126,237 @@ function assertPositivePoints(value: unknown): number {
 		)
 	}
 	return value
+}
+
+// ── Lead chart bucketing (UTC calendar buckets) ─────────────────────
+
+const LEAD_GRANULARITIES: readonly LeadGranularity[] = [
+	"day",
+	"week",
+	"month",
+	"quarter",
+	"year",
+]
+const LEAD_MAX_BUCKETS: Record<LeadGranularity, number> = {
+	day: 366,
+	week: 260,
+	month: 120,
+	quarter: 80,
+	year: 50,
+}
+const LEAD_DEFAULT_BUCKETS: Record<LeadGranularity, number> = {
+	day: 30,
+	week: 12,
+	month: 12,
+	quarter: 8,
+	year: 5,
+}
+const LEAD_DAY_MS = 86_400_000
+
+function assertLeadGranularity(value: string | undefined): LeadGranularity {
+	if (value === undefined || value === "") return "day"
+	if ((LEAD_GRANULARITIES as readonly string[]).includes(value)) {
+		return value as LeadGranularity
+	}
+	throw new ApiError(
+		"INVALID_GRANULARITY",
+		`granularity must be one of ${LEAD_GRANULARITIES.join("|")}`,
+		400,
+	)
+}
+
+function assertLeadPillar(
+	value: string | undefined,
+): CrmLeadPillar | undefined {
+	if (value === undefined || value === "") return undefined
+	if (!CRM_LEAD_PILLARS.includes(value as CrmLeadPillar)) {
+		throw new ApiError(
+			"INVALID_LEAD_PILLAR",
+			`pillar must be one of: ${CRM_LEAD_PILLARS.join(", ")}`,
+			400,
+		)
+	}
+	return value as CrmLeadPillar
+}
+
+function assertLeadStatus(
+	value: string | undefined,
+): CrmLeadStatus | undefined {
+	if (value === undefined || value === "") return undefined
+	if (!CRM_LEAD_STATUSES.includes(value as CrmLeadStatus)) {
+		throw new ApiError(
+			"INVALID_LEAD_STATUS",
+			`status must be one of: ${CRM_LEAD_STATUSES.join(", ")}`,
+			400,
+		)
+	}
+	return value as CrmLeadStatus
+}
+
+function assertLeadBreakdownGroup(
+	value: string | undefined,
+): LeadBreakdownGroup {
+	if (value === undefined || value === "") return "status"
+	const groups: readonly LeadBreakdownGroup[] = [
+		"status",
+		"pillar",
+		"kind",
+		"channel",
+	]
+	if (!groups.includes(value as LeadBreakdownGroup)) {
+		throw new ApiError(
+			"INVALID_GROUP_BY",
+			`groupBy must be one of ${groups.join("|")}`,
+			400,
+		)
+	}
+	return value as LeadBreakdownGroup
+}
+
+function parseLeadBound(
+	value: string | undefined,
+	field: "from" | "to",
+): number | undefined {
+	if (value === undefined || value.trim() === "") return undefined
+	const text = value.trim()
+	if (/^\d+$/.test(text)) return Number(text)
+	if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+		const ms = Date.parse(`${text}T00:00:00.000Z`)
+		if (
+			!Number.isFinite(ms) ||
+			new Date(ms).toISOString().slice(0, 10) !== text
+		) {
+			throw new ApiError("INVALID_DATE", `${field} is not a real date`, 400)
+		}
+		return field === "to" ? ms + LEAD_DAY_MS : ms
+	}
+	const ms = Date.parse(text)
+	if (!Number.isFinite(ms)) {
+		throw new ApiError(
+			"INVALID_DATE",
+			`${field} must be YYYY-MM-DD, ISO datetime, or epoch ms`,
+			400,
+		)
+	}
+	return ms
+}
+
+function leadBucketStart(ms: number, g: LeadGranularity): number {
+	const d = new Date(ms)
+	const y = d.getUTCFullYear()
+	const m = d.getUTCMonth()
+	switch (g) {
+		case "day":
+			return Date.UTC(y, m, d.getUTCDate())
+		case "week": {
+			const day = Date.UTC(y, m, d.getUTCDate())
+			return day - ((new Date(day).getUTCDay() + 6) % 7) * LEAD_DAY_MS
+		}
+		case "month":
+			return Date.UTC(y, m, 1)
+		case "quarter":
+			return Date.UTC(y, Math.floor(m / 3) * 3, 1)
+		case "year":
+			return Date.UTC(y, 0, 1)
+	}
+}
+
+function nextLeadBucket(start: number, g: LeadGranularity): number {
+	const d = new Date(start)
+	const y = d.getUTCFullYear()
+	const m = d.getUTCMonth()
+	switch (g) {
+		case "day":
+			return start + LEAD_DAY_MS
+		case "week":
+			return start + 7 * LEAD_DAY_MS
+		case "month":
+			return Date.UTC(y, m + 1, 1)
+		case "quarter":
+			return Date.UTC(y, m + 3, 1)
+		case "year":
+			return Date.UTC(y + 1, 0, 1)
+	}
+}
+
+function previousLeadBucket(start: number, g: LeadGranularity): number {
+	const d = new Date(start)
+	const y = d.getUTCFullYear()
+	const m = d.getUTCMonth()
+	switch (g) {
+		case "day":
+			return start - LEAD_DAY_MS
+		case "week":
+			return start - 7 * LEAD_DAY_MS
+		case "month":
+			return Date.UTC(y, m - 1, 1)
+		case "quarter":
+			return Date.UTC(y, m - 3, 1)
+		case "year":
+			return Date.UTC(y - 1, 0, 1)
+	}
+}
+
+function leadBucketKey(ms: number, g: LeadGranularity): string {
+	const start = leadBucketStart(ms, g)
+	const iso = new Date(start).toISOString()
+	if (g === "day" || g === "week") return iso.slice(0, 10)
+	if (g === "month") return iso.slice(0, 7)
+	if (g === "year") return iso.slice(0, 4)
+	return `${iso.slice(0, 4)}-Q${Math.floor(new Date(start).getUTCMonth() / 3) + 1}`
+}
+
+function resolveLeadRange(
+	input: { from?: string; to?: string },
+	g: LeadGranularity,
+): { from: number; to: number } {
+	let to = parseLeadBound(input.to, "to")
+	let from = parseLeadBound(input.from, "from")
+	if (to === undefined) {
+		to = nextLeadBucket(leadBucketStart(Date.now(), g), g)
+	}
+	if (from === undefined) {
+		from = to
+		for (let i = 0; i < LEAD_DEFAULT_BUCKETS[g]; i++) {
+			from = previousLeadBucket(from, g)
+		}
+	}
+	if (from >= to) {
+		throw new ApiError("INVALID_RANGE", "from must be before to", 400)
+	}
+	return {
+		from: leadBucketStart(from, g),
+		to: nextLeadBucket(leadBucketStart(to - 1, g), g),
+	}
+}
+
+function buildLeadBuckets(
+	range: { from: number; to: number },
+	g: LeadGranularity,
+): { key: string; label: string; bucketStart: number }[] {
+	const buckets: { key: string; label: string; bucketStart: number }[] = []
+	let start = leadBucketStart(range.from, g)
+	while (start < range.to) {
+		if (buckets.length >= LEAD_MAX_BUCKETS[g]) {
+			throw new ApiError(
+				"INVALID_RANGE",
+				`range exceeds ${LEAD_MAX_BUCKETS[g]} ${g} buckets`,
+				400,
+			)
+		}
+		const d = new Date(start)
+		const dd = String(d.getUTCDate()).padStart(2, "0")
+		const mm = String(d.getUTCMonth() + 1).padStart(2, "0")
+		const label =
+			g === "day" || g === "week"
+				? `${dd}/${mm}`
+				: g === "month"
+					? `${mm}/${d.getUTCFullYear()}`
+					: g === "quarter"
+						? `Q${Math.floor(d.getUTCMonth() / 3) + 1}/${d.getUTCFullYear()}`
+						: `${d.getUTCFullYear()}`
+		buckets.push({ key: leadBucketKey(start, g), label, bucketStart: start })
+		start = nextLeadBucket(start, g)
+	}
+	return buckets
 }

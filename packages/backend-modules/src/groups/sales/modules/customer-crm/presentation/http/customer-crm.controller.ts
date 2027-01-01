@@ -103,6 +103,50 @@ export class CustomerCrmController {
 		}
 	}
 
+	/** Leads chart series by day/week/month/quarter/year, split by pillar. */
+	@Get("leads/charts/time-series")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getLeadTimeSeries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("granularity") granularity?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("pillar") pillar?: string,
+		@Query("status") status?: string,
+		@Query("kind") kind?: string,
+	) {
+		return {
+			data: this.customers.getLeadTimeSeries(orgId, {
+				granularity,
+				from,
+				to,
+				pillar,
+				status,
+				kind,
+			}),
+		}
+	}
+
+	/** Lead breakdown by status/pillar/kind/channel for donut/funnel. */
+	@Get("leads/charts/breakdown")
+	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
+	async getLeadBreakdown(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("groupBy") groupBy?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("pillar") pillar?: string,
+	) {
+		return {
+			data: this.customers.getLeadBreakdown(orgId, {
+				groupBy,
+				from,
+				to,
+				pillar,
+			}),
+		}
+	}
+
 	@Get("leads/:leadId")
 	@SetMetadata(CUSTOMER_CRM_PERMISSION, "customer-crm.read")
 	async getLead(

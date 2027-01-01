@@ -353,6 +353,126 @@ export async function getSalesTimeSeries(
   });
 }
 
+// ── Chart feed (template_admin report/dashboard components) ────────────────
+// categories+series feed ApexCharts line/bar/area/sparkline/heatmap
+// directly (options.xaxis.categories + series[{name,data}]);
+// labels+series feed donut/pie/radial; kpis feed KPI widgets.
+
+export type ChartGranularity = "day" | "week" | "month" | "quarter" | "year";
+export type ChartCompare = "none" | "previous" | "previousYear";
+export type ChartMetricKey = "sales.total" | "sales.orders" | "sales.vat";
+
+export interface ChartQuery {
+  metrics?: ChartMetricKey[];
+  granularity?: ChartGranularity;
+  /** yyyy-mm-dd (to inclusive), ISO datetime, or epoch ms. */
+  from?: string;
+  to?: string;
+  compare?: ChartCompare;
+  warehouseId?: string;
+}
+
+export interface ChartCategory {
+  key: string;
+  label: string;
+  bucketStart: number;
+}
+
+export interface ChartSeries {
+  key: ChartMetricKey;
+  nameKey: string;
+  unit: "VND" | "count";
+  data: number[];
+  compareData: number[] | null;
+}
+
+export interface ChartTimeSeries {
+  granularity: ChartGranularity;
+  timezone: "UTC";
+  range: { from: number; to: number };
+  compareRange: { from: number; to: number } | null;
+  categories: ChartCategory[];
+  series: ChartSeries[];
+  totals: Partial<
+    Record<
+      ChartMetricKey,
+      {
+        value: number;
+        compareValue: number | null;
+        delta: number | null;
+        deltaPercent: number | null;
+      }
+    >
+  >;
+}
+
+export async function getChartTimeSeries(
+  orgId: string,
+  query: ChartQuery = {}
+): Promise<ChartTimeSeries> {
+  return merGet<ChartTimeSeries>(`${base(orgId)}/charts/time-series`, {
+    params: { ...query, metrics: query.metrics?.join(",") },
+  });
+}
+
+export interface ChartBreakdown {
+  metric: ChartMetricKey;
+  groupBy: "paymentMethod" | "warehouse" | "status";
+  unit: "VND" | "count";
+  range: { from: number; to: number };
+  compareRange: { from: number; to: number } | null;
+  labels: string[];
+  series: number[];
+  total: number;
+  items: {
+    key: string;
+    value: number;
+    percent: number;
+    compareValue: number | null;
+    deltaPercent: number | null;
+  }[];
+}
+
+export async function getChartBreakdown(
+  orgId: string,
+  query: Omit<ChartQuery, "metrics" | "granularity"> & {
+    metric?: ChartMetricKey;
+    groupBy?: ChartBreakdown["groupBy"];
+    limit?: number;
+  } = {}
+): Promise<ChartBreakdown> {
+  return merGet<ChartBreakdown>(`${base(orgId)}/charts/breakdown`, {
+    params: { ...query },
+  });
+}
+
+export interface ChartKpis {
+  granularity: ChartGranularity;
+  timezone: "UTC";
+  range: { from: number; to: number };
+  compareRange: { from: number; to: number } | null;
+  categories: ChartCategory[];
+  items: {
+    key: ChartMetricKey;
+    nameKey: string;
+    unit: "VND" | "count";
+    value: number;
+    compareValue: number | null;
+    delta: number | null;
+    deltaPercent: number | null;
+    sparkline: number[];
+  }[];
+}
+
+export async function getChartKpis(
+  orgId: string,
+  query: ChartQuery = {}
+): Promise<ChartKpis> {
+  return merGet<ChartKpis>(`${base(orgId)}/charts/kpis`, {
+    params: { ...query, metrics: query.metrics?.join(",") },
+  });
+}
+
 // ── Schedules ──────────────────────────────────────────────────────────────
 export async function listSchedules(
   orgId: string,

@@ -366,3 +366,42 @@ export interface CashflowForecast {
     /** First week whose cumulative net is negative, or null. */
     firstNegativeWeek: number | null;
 }
+
+/**
+ * Cashflow chart feeds for admin finance dashboard components
+ * (ApexCharts line/bar/area/donut): money in/out/net from real
+ * payments plus receivable/payable documents issued, per
+ * day/week/month/quarter/year bucket. Void documents never count.
+ * Empty buckets are real zeros.
+ */
+export type CashflowGranularity = "day" | "week" | "month" | "quarter" | "year";
+
+export interface CashflowTimeSeries {
+    granularity: CashflowGranularity;
+    timezone: "UTC";
+    range: { from: number; to: number };
+    categories: { key: string; label: string; bucketStart: number }[];
+    series: {
+        key: "cashIn" | "cashOut" | "netCash" | "receivableIssued" | "payableIssued";
+        unit: "VND";
+        data: number[];
+    }[];
+    totals: {
+        cashIn: number;
+        cashOut: number;
+        netCash: number;
+        receivableIssued: number;
+        payableIssued: number;
+    };
+}
+
+export type CashflowBreakdownGroup = "paymentMethod" | "documentStatus" | "direction";
+
+export interface CashflowBreakdown {
+    groupBy: CashflowBreakdownGroup;
+    range: { from: number; to: number };
+    labels: string[];
+    series: number[];
+    items: { key: string; value: number; percent: number }[];
+    total: number;
+}

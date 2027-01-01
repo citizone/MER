@@ -2,6 +2,7 @@ export { ReportingAlertsModule } from "./reporting-alerts.module";
 export { ReportingAlertsService } from "./application/reporting-alerts.service";
 export type {
 	CallOptions,
+	ChartQueryInput,
 	ReportingAlertsServiceDeps,
 } from "./application/reporting-alerts.service";
 export { InMemoryReportingAlertsStore } from "./application/reporting-alerts-store";
@@ -32,6 +33,16 @@ export type {
 	AlertRule,
 	AlertSeverity,
 	AlertStatus,
+	ChartBreakdown,
+	ChartBreakdownGroupBy,
+	ChartBreakdownItem,
+	ChartCategory,
+	ChartKpi,
+	ChartKpis,
+	ChartMetricKey,
+	ChartMetricTotal,
+	ChartSeries,
+	ChartTimeSeries,
 	MetricKey,
 	MetricSnapshot,
 	PurchaseSuggestion,

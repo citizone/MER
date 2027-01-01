@@ -11,6 +11,7 @@ import {
 	type JobRoleName,
 	type RoleName,
 } from "../domain/account";
+import type { AuditStore } from "@mer/backend-platform";
 import type { AccountMailer } from "./account-mail";
 import type { InMemoryAccountStore } from "./account-store";
 import type { UserAccountsService } from "./user-accounts.service";
@@ -172,7 +173,32 @@ export class Up26AccountsService {
 		private readonly store: InMemoryAccountStore,
 		private readonly accounts: UserAccountsService,
 		private readonly mailer?: AccountMailer,
+		private readonly audit?: AuditStore,
 	) {}
+
+	private emit(
+		tenantId: string,
+		actorId: string,
+		action: string,
+		accountId: string,
+		extra: {
+			result?: "allowed" | "denied";
+			grantedById?: string;
+			before?: Record<string, unknown>;
+			after?: Record<string, unknown>;
+			metadata?: Record<string, unknown>;
+		} = {},
+	): void {
+		this.audit?.append({
+			tenantId: tenantKey(tenantId),
+			actorId,
+			action,
+			objectType: "user-account",
+			objectId: accountId,
+			module: "user-accounts",
+			...extra,
+		});
+	}
 
 	// ── Data scope ──────────────────────────────────────────────────────
 
@@ -187,6 +213,7 @@ export class Up26AccountsService {
 		},
 	): DataScope {
 		this.accounts.getAccount(tenantId, accountId);
+		const beforeScope = this.getDataScope(tenantId, accountId);
 		const scope: DataScope = {
 			tenantId: tenantKey(tenantId),
 			accountId,
@@ -201,6 +228,26 @@ export class Up26AccountsService {
 		);
 		list.push(scope);
 		this.dataScopes.set(scope.tenantId, list);
+		this.emit(
+			tenantId,
+			input?.actorId ?? "unknown",
+			"permission.data_scope_changed",
+			accountId,
+			{
+				result: "allowed",
+				grantedById: input?.actorId,
+				before: {
+					branchIds: beforeScope.branchIds,
+					channelIds: beforeScope.channelIds,
+					recordIds: beforeScope.recordIds,
+				},
+				after: {
+					branchIds: scope.branchIds,
+					channelIds: scope.channelIds,
+					recordIds: scope.recordIds,
+				},
+			},
+		);
 		return scope;
 	}
 
@@ -416,6 +463,24 @@ export class Up26AccountsService {
 		// published, and strangers must not spam its mailbox.
 		if (account && account.status === "active" && !account.publicDemo) {
 			this.issueOtp(tenantId, account.id, "login");
+			this.emit(tenantId, account.id, "user-account.otp_requested", account.id, {
+				result: "allowed",
+				metadata: { purpose: "login" },
+			});
+		} else {
+			this.emit(
+				tenantId,
+				account?.id ?? "unknown",
+				"user-account.otp_requested",
+				account?.id ?? "unknown",
+				{
+					result: "denied",
+					metadata: {
+						purpose: "login",
+						reason: account ? "inactive_or_demo" : "unknown_account",
+					},
+				},
+			);
 		}
 		return { accepted: true };
 	}
@@ -474,9 +539,32 @@ export class Up26AccountsService {
 		validator.throwIfInvalid();
 		const account = this.store.findAccountByEmail(tenantId, email);
 		if (!account || account.status !== "active") {
+			this.emit(
+				tenantId,
+				account?.id ?? "unknown",
+				"user-account.otp_login_failed",
+				account?.id ?? "unknown",
+				{
+					result: "denied",
+					metadata: {
+						reason: account ? "inactive_account" : "unknown_account",
+					},
+				},
+			);
 			throw new ApiError("OTP_INVALID", "OTP code is invalid", 400);
 		}
-		this.consumeOtp(tenantId, account.id, "login", input?.code);
+		try {
+			this.consumeOtp(tenantId, account.id, "login", input?.code);
+		} catch (error) {
+			this.emit(tenantId, account.id, "user-account.otp_login_failed", account.id, {
+				result: "denied",
+				metadata: { reason: "invalid_code" },
+			});
+			throw error;
+		}
+		this.emit(tenantId, account.id, "user-account.otp_login_succeeded", account.id, {
+			result: "allowed",
+		});
 		// Bridge into api_sessions: an OTP login must yield a token the
 		// session guard accepts, not only an in-memory session row.
 		const session = await this.accounts.openSession(tenantId, account.id, {
@@ -507,12 +595,25 @@ export class Up26AccountsService {
 		input: { code: string },
 	) {
 		this.accounts.getAccount(tenantId, accountId);
-		const challenge = this.consumeOtp(
-			tenantId,
-			accountId,
-			"device-change",
-			input?.code,
-		);
+		let challenge: OtpChallenge;
+		try {
+			challenge = this.consumeOtp(
+				tenantId,
+				accountId,
+				"device-change",
+				input?.code,
+			);
+		} catch (error) {
+			this.emit(tenantId, accountId, "user-account.device_change_failed", accountId, {
+				result: "denied",
+				metadata: { reason: "invalid_code" },
+			});
+			throw error;
+		}
+		this.emit(tenantId, accountId, "user-account.device_changed", accountId, {
+			result: "allowed",
+			metadata: { newDeviceLabel: challenge.newDeviceLabel },
+		});
 		const revoked = await this.accounts.closeAllSessions(tenantId, accountId);
 		const session = await this.accounts.openSession(tenantId, accountId, {
 			deviceLabel: challenge.newDeviceLabel ?? "New device",
@@ -604,6 +705,10 @@ export class Up26AccountsService {
 			createdAt: Date.now(),
 		};
 		this.passkeys.push(credential);
+		this.emit(tenantId, accountId, "user-account.passkey_registered", accountId, {
+			result: "allowed",
+			after: { label: credential.label, status: credential.status },
+		});
 		return credential;
 	}
 
@@ -664,6 +769,10 @@ export class Up26AccountsService {
 				revoked += 1;
 			}
 		}
+		this.emit(tenantId, accountId, "user-account.device_revoked", accountId, {
+			result: "allowed",
+			metadata: { deviceLabel: label, revoked },
+		});
 		return { revoked };
 	}
 }

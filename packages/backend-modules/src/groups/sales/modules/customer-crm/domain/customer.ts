@@ -519,3 +519,37 @@ export interface CrmLead {
 	createdAt: number
 	updatedAt: number
 }
+
+/**
+ * Lead chart feeds for admin CRM dashboard components (ApexCharts
+ * line/bar/donut/funnel): leads created per day/week/month/quarter/
+ * year bucket, split by MER pillar, plus a breakdown by status /
+ * pillar / kind / channel. Empty buckets are real zeros.
+ */
+export type LeadGranularity = "day" | "week" | "month" | "quarter" | "year"
+
+export interface LeadTimeSeries {
+	granularity: LeadGranularity
+	timezone: "UTC"
+	range: { from: number; to: number }
+	categories: { key: string; label: string; bucketStart: number }[]
+	series: { key: string; unit: "count"; data: number[] }[]
+	totals: {
+		leads: number
+		closed: number
+		cancelled: number
+		/** closed / leads in range, percent, 0 when no leads. */
+		conversionPercent: number
+	}
+}
+
+export type LeadBreakdownGroup = "status" | "pillar" | "kind" | "channel"
+
+export interface LeadBreakdown {
+	groupBy: LeadBreakdownGroup
+	range: { from: number; to: number }
+	labels: string[]
+	series: number[]
+	items: { key: string; value: number; percent: number }[]
+	total: number
+}

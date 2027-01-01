@@ -19,7 +19,7 @@ let receivableId = ""; let payableId = ""; let paymentId = "";
 
 test("route matrix", async () => {
   const routes = await runRouteMatrix(api, "finance-receivables", { owner, staff, otherTenantOwner: other });
-  assert.equal(routes.length, 34);
+  assert.equal(routes.length, 36);
 });
 
 test("receivable/payable lifecycle, idempotent create, pagination, isolation", async () => {

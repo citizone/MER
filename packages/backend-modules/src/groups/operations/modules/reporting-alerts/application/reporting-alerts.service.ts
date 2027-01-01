@@ -18,7 +18,21 @@ import type { StockBalance } from "../../../../supply/modules/catalog-inventory/
 import type { PurchasingService } from "../../../../supply/modules/purchasing/application/purchasing.service";
 import { priceLine } from "../../../../supply/modules/purchasing/domain/purchasing";
 import {
+	assertChartCompare,
+	assertChartGranularity,
+	buildChartBuckets,
+	chartBucketKeyFor,
+	chartCompareRange,
+	chartDeltaPercent,
+	resolveChartRange,
+	type ChartBucket,
+	type ChartCompare,
+	type ChartGranularity,
+} from "../../../../../shared/chart-buckets";
+import {
+	CHART_METRIC_KEYS,
 	describeAlertInstance,
+	isChartMetricKey,
 	isMetricKey,
 	metricLabelEn,
 	metricLabelKey,
@@ -29,6 +43,12 @@ import {
 	type AlertInstanceView,
 	type AlertOperator,
 	type AlertRule,
+	type ChartBreakdown,
+	type ChartBreakdownGroupBy,
+	type ChartKpis,
+	type ChartMetricKey,
+	type ChartMetricTotal,
+	type ChartTimeSeries,
 	type MetricKey,
 	type MetricSnapshot,
 	type PurchaseSuggestion,
@@ -134,6 +154,140 @@ function assertWindowDays(value: unknown, field: string): number {
 		);
 	}
 	return value;
+}
+
+export interface ChartQueryInput {
+	/** Comma-joined or repeated metric keys; default sales.total+orders. */
+	metrics?: string[];
+	granularity?: string;
+	/** YYYY-MM-DD (to is inclusive), ISO datetime, or epoch ms. */
+	from?: string;
+	to?: string;
+	compare?: string;
+	warehouseId?: string;
+	/** Test seam: "now" for the default window. */
+	at?: number;
+}
+
+function assertChartMetrics(metrics: string[] | undefined): ChartMetricKey[] {
+	if (metrics === undefined || metrics.length === 0) {
+		return ["sales.total", "sales.orders"];
+	}
+	const unique = [...new Set(metrics.map((entry) => entry.trim()))].filter(
+		(entry) => entry !== "",
+	);
+	if (unique.length === 0) return ["sales.total", "sales.orders"];
+	for (const metric of unique) {
+		if (!isChartMetricKey(metric)) {
+			throw new ApiError(
+				"INVALID_METRIC",
+				`chart metrics must be flow metrics (${CHART_METRIC_KEYS.join("|")}); snapshot metrics have no time history`,
+				400,
+			);
+		}
+	}
+	return unique as ChartMetricKey[];
+}
+
+function assertChartGroupBy(value: string | undefined): ChartBreakdownGroupBy {
+	if (value === undefined || value === "") return "paymentMethod";
+	if (
+		value === "paymentMethod" ||
+		value === "warehouse" ||
+		value === "status"
+	) {
+		return value;
+	}
+	throw new ApiError(
+		"INVALID_GROUP_BY",
+		"groupBy must be one of paymentMethod|warehouse|status",
+		400,
+	);
+}
+
+function assertChartLimit(value: number | undefined): number {
+	if (value === undefined) return 10;
+	if (!Number.isInteger(value) || value < 1 || value > 50) {
+		throw new ApiError(
+			"INVALID_LIMIT",
+			"limit must be an integer between 1 and 50",
+			400,
+		);
+	}
+	return value;
+}
+
+function chartUnit(metric: ChartMetricKey): "VND" | "count" {
+	return metric === "sales.orders" ? "count" : "VND";
+}
+
+function chartAmount(order: PosOrder, metric: ChartMetricKey): number {
+	return metric === "sales.total"
+		? order.total
+		: metric === "sales.vat"
+			? order.vatAmount
+			: 1;
+}
+
+function toCategory(bucket: ChartBucket): {
+	key: string;
+	label: string;
+	bucketStart: number;
+} {
+	return { key: bucket.key, label: bucket.label, bucketStart: bucket.start };
+}
+
+/** Fold orders into zero-filled per-metric bucket arrays. */
+function bucketizeOrders(
+	orders: PosOrder[],
+	buckets: ChartBucket[],
+	granularity: ChartGranularity,
+	range: { from: number; to: number },
+): Record<ChartMetricKey, number[]> {
+	const indexByKey = new Map(buckets.map((bucket, i) => [bucket.key, i]));
+	const data: Record<ChartMetricKey, number[]> = {
+		"sales.total": buckets.map(() => 0),
+		"sales.orders": buckets.map(() => 0),
+		"sales.vat": buckets.map(() => 0),
+	};
+	for (const order of orders) {
+		if (order.createdAt < range.from || order.createdAt >= range.to)
+			continue;
+		const index = indexByKey.get(
+			chartBucketKeyFor(order.createdAt, granularity),
+		);
+		if (index === undefined) continue;
+		for (const metric of CHART_METRIC_KEYS) {
+			const values = data[metric];
+			values[index] = (values[index] ?? 0) + chartAmount(order, metric);
+		}
+	}
+	return data;
+}
+
+/** Comparison windows can differ by a bucket (leap years); align by index. */
+function alignSeries(values: number[], length: number): number[] {
+	if (values.length === length) return values;
+	const aligned = values.slice(0, length);
+	while (aligned.length < length) aligned.push(0);
+	return aligned;
+}
+
+function chartTotal(
+	values: number[],
+	compared: number[] | null,
+): ChartMetricTotal {
+	const value = values.reduce((sum, entry) => sum + entry, 0);
+	const compareValue =
+		compared === null
+			? null
+			: compared.reduce((sum, entry) => sum + entry, 0);
+	return {
+		value,
+		compareValue,
+		delta: compareValue === null ? null : value - compareValue,
+		deltaPercent: chartDeltaPercent(value, compareValue),
+	};
 }
 
 function assertNonNegativeInt(value: unknown, field: string): number {
@@ -625,6 +779,205 @@ export class ReportingAlertsService {
 			totalRevenue: points.reduce((sum, point) => sum + point.revenue, 0),
 			totalOrders: points.reduce((sum, point) => sum + point.orders, 0),
 		};
+	}
+
+	// ── Chart feed (template_admin report/dashboard components) ─────
+	//
+	// Read-only like getSalesTimeSeries: writes nothing. One contract
+	// per component family — time-series (line/bar/area/sparkline/
+	// heatmap), breakdown (donut/pie/radial/treemap/funnel), kpis
+	// (KPI widgets + sparkline) — all bucketed by real day/week/
+	// month/quarter/year over a caller range, with an optional
+	// previous / previousYear comparison series.
+
+	getChartTimeSeries(
+		tenantId: string,
+		input: ChartQueryInput = {},
+	): ChartTimeSeries {
+		const { granularity, compare, range, compareRange, buckets } =
+			this.chartWindow(input);
+		const metrics = assertChartMetrics(input.metrics);
+		const orders = this.chartOrders(tenantId, input.warehouseId);
+		const data = bucketizeOrders(orders, buckets, granularity, range);
+		const compareBuckets = compareRange
+			? buildChartBuckets(compareRange.from, compareRange.to, granularity)
+			: null;
+		const compareData =
+			compareRange && compareBuckets
+				? bucketizeOrders(
+						orders,
+						compareBuckets,
+						granularity,
+						compareRange,
+					)
+				: null;
+		const totals: ChartTimeSeries["totals"] = {};
+		const series = metrics.map((metric) => {
+			const values = data[metric];
+			const compared = compareData
+				? alignSeries(compareData[metric], values.length)
+				: null;
+			totals[metric] = chartTotal(values, compared);
+			return {
+				key: metric,
+				nameKey: metricLabelKey(metric),
+				unit: chartUnit(metric),
+				data: values,
+				compareData: compared,
+			};
+		});
+		return {
+			granularity,
+			timezone: "UTC",
+			range,
+			compareRange,
+			categories: buckets.map(toCategory),
+			series,
+			totals,
+		};
+	}
+
+	getChartBreakdown(
+		tenantId: string,
+		input: ChartQueryInput & {
+			metric?: string;
+			groupBy?: string;
+			limit?: number;
+		} = {},
+	): ChartBreakdown {
+		const { compareRange, range } = this.chartWindow(input);
+		const metric: ChartMetricKey =
+			assertChartMetrics(
+				input.metric === undefined ? undefined : [input.metric],
+			)[0] ?? "sales.total";
+		const groupBy = assertChartGroupBy(input.groupBy);
+		const limit = assertChartLimit(input.limit);
+		const orders = this.chartOrders(tenantId, input.warehouseId);
+		const fold = (window: { from: number; to: number }) => {
+			const byKey = new Map<string, number>();
+			for (const order of orders) {
+				if (
+					order.createdAt < window.from ||
+					order.createdAt >= window.to
+				) {
+					continue;
+				}
+				const key =
+					groupBy === "paymentMethod"
+						? order.paymentMethod
+						: groupBy === "warehouse"
+							? order.warehouseId
+							: order.status;
+				byKey.set(
+					key,
+					(byKey.get(key) ?? 0) + chartAmount(order, metric),
+				);
+			}
+			return byKey;
+		};
+		const current = fold(range);
+		const compared = compareRange ? fold(compareRange) : null;
+		const ranked = [...current.entries()].sort((a, b) => b[1] - a[1]);
+		const total = ranked.reduce((sum, [, value]) => sum + value, 0);
+		const head = ranked.slice(0, limit);
+		const tail = ranked.slice(limit);
+		if (tail.length > 0) {
+			head.push([
+				"__other",
+				tail.reduce((sum, [, value]) => sum + value, 0),
+			]);
+		}
+		const items = head.map(([key, value]) => {
+			const compareValue =
+				compared === null
+					? null
+					: key === "__other"
+						? tail.reduce(
+								(sum, [tailKey]) =>
+									sum + (compared.get(tailKey) ?? 0),
+								0,
+							)
+						: (compared.get(key) ?? 0);
+			return {
+				key,
+				value,
+				percent:
+					total === 0
+						? 0
+						: Math.round((value / total) * 10_000) / 100,
+				compareValue,
+				deltaPercent: chartDeltaPercent(value, compareValue),
+			};
+		});
+		return {
+			metric,
+			groupBy,
+			unit: chartUnit(metric),
+			range,
+			compareRange,
+			labels: items.map((item) => item.key),
+			series: items.map((item) => item.value),
+			total,
+			items,
+		};
+	}
+
+	getChartKpis(tenantId: string, input: ChartQueryInput = {}): ChartKpis {
+		const series = this.getChartTimeSeries(tenantId, input);
+		return {
+			granularity: series.granularity,
+			timezone: series.timezone,
+			range: series.range,
+			compareRange: series.compareRange,
+			categories: series.categories,
+			items: series.series.map((entry) => {
+				const total = series.totals[entry.key] as ChartMetricTotal;
+				return {
+					key: entry.key,
+					nameKey: entry.nameKey,
+					unit: entry.unit,
+					value: total.value,
+					compareValue: total.compareValue,
+					delta: total.delta,
+					deltaPercent: total.deltaPercent,
+					sparkline: entry.data,
+				};
+			}),
+		};
+	}
+
+	private chartWindow(input: ChartQueryInput): {
+		granularity: ChartGranularity;
+		compare: ChartCompare;
+		range: { from: number; to: number };
+		compareRange: { from: number; to: number } | null;
+		buckets: ChartBucket[];
+	} {
+		const granularity = assertChartGranularity(input.granularity);
+		const compare = assertChartCompare(input.compare);
+		const range = resolveChartRange({
+			from: input.from,
+			to: input.to,
+			granularity,
+			now: input.at,
+		});
+		return {
+			granularity,
+			compare,
+			range,
+			compareRange: chartCompareRange(range, granularity, compare),
+			buckets: buildChartBuckets(range.from, range.to, granularity),
+		};
+	}
+
+	/** POS orders for charting: returned orders excluded, as in metrics. */
+	private chartOrders(tenantId: string, warehouseId?: string): PosOrder[] {
+		return this.collectOrders(tenantId).filter(
+			(order) =>
+				order.status !== "returned" &&
+				(warehouseId === undefined ||
+					order.warehouseId === warehouseId),
+		);
 	}
 
 	// ── Schedules (DATA-10) ────────────────────────────────────────────

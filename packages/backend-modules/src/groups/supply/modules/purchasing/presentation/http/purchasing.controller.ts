@@ -144,6 +144,50 @@ export class PurchasingController {
 		};
 	}
 
+	/** PO committed vs receipt received chart series by day/week/month/quarter/year. */
+	@Get("charts/time-series")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
+	async getPurchasingTimeSeries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("granularity") granularity?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("supplierId") supplierId?: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("status") status?: string,
+	) {
+		return {
+			data: this.purchasing.getPurchasingTimeSeries(orgId, {
+				granularity,
+				from,
+				to,
+				supplierId,
+				warehouseId,
+				status,
+			}),
+		};
+	}
+
+	/** PO value breakdown by supplier/status/warehouse for donut/bar. */
+	@Get("charts/breakdown")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
+	async getPurchasingBreakdown(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("groupBy") groupBy?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.purchasing.getPurchasingBreakdown(orgId, {
+				groupBy,
+				from,
+				to,
+				limit,
+			}),
+		};
+	}
+
 	@Get("orders")
 	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
 	async listOrders(
