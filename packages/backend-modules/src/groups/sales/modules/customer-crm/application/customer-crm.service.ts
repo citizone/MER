@@ -215,6 +215,17 @@ export class CustomerCrmService {
 		private readonly deps: CustomerServiceDeps = {},
 	) {}
 
+	/** Safe customer snapshot: loyalty/spend state, never name/phone/email. */
+	private customerSnapshot(customer: Customer): Record<string, unknown> {
+		return {
+			status: customer.status,
+			tier: customer.tier,
+			loyaltyPoints: customer.loyaltyPoints,
+			spendCurrentYear: customer.spendCurrentYear,
+			spendPreviousYear: customer.spendPreviousYear,
+		}
+	}
+
 	// ── Customers ───────────────────────────────────────────────────────
 
 	createCustomer(
@@ -296,6 +307,8 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.customer-created",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
@@ -388,6 +401,8 @@ export class CustomerCrmService {
 				tenantId: tenant,
 				actorId: options.actorId ?? "system",
 				action: "crm.lead-created",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "crm-lead",
 				objectId: lead.id,
 				correlationId: options.correlationId,
@@ -678,10 +693,21 @@ export class CustomerCrmService {
 				tenantId: tenant,
 				actorId: options.actorId ?? "system",
 				action: "crm.lead-updated",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "crm-lead",
 				objectId: next.id,
 				correlationId: options.correlationId,
-				after: { status: next.status, pillar: next.pillar },
+				before: {
+					status: existing.status,
+					pillar: existing.pillar,
+					noteLength: existing.note?.length ?? 0,
+				},
+				after: {
+					status: next.status,
+					pillar: next.pillar,
+					noteLength: next.note?.length ?? 0,
+				},
 			})
 		}
 		return next
@@ -874,6 +900,8 @@ export class CustomerCrmService {
 				tenantId: updated.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.customer-updated",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: updated.id,
 				correlationId: options.correlationId,
@@ -930,6 +958,8 @@ export class CustomerCrmService {
 				tenantId: archived.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.customer-archived",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: archived.id,
 				correlationId: options.correlationId,
@@ -960,9 +990,15 @@ export class CustomerCrmService {
 				tenantId: updated.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.customer-consent-updated",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: updated.id,
 				correlationId: options.correlationId,
+				before: {
+					channels: customer.consent?.channels ?? [],
+					source: customer.consent?.source,
+				},
 				after: { channels: consent?.channels ?? [], source: consent?.source },
 			})
 		}
@@ -1185,9 +1221,18 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.purchase-recorded",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
+				before: this.customerSnapshot(customer),
+				after: {
+					...this.customerSnapshot(updated),
+					orderId: input.orderId,
+					total: input.total,
+					pointsEarned,
+				},
 				metadata: {
 					orderId: input.orderId,
 					total: input.total,
@@ -1269,9 +1314,18 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.purchase-returned",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
+				before: this.customerSnapshot(customer),
+				after: {
+					...this.customerSnapshot(updated),
+					orderId: input.orderId,
+					returnId: input.returnId,
+					refundTotal: input.refundTotal,
+				},
 				metadata: {
 					orderId: input.orderId,
 					returnId: input.returnId,
@@ -1403,9 +1457,12 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.benefit-claimed",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
+				after: { kind: claim.kind, year, status: claim.status },
 				metadata: { kind: claim.kind, year },
 			})
 		}
@@ -1525,6 +1582,8 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.points-spent",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
@@ -1606,6 +1665,8 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.points-adjusted",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
@@ -1673,6 +1734,8 @@ export class CustomerCrmService {
 					tenantId: customer.tenantId,
 					actorId: options.actorId ?? "system",
 					action: "crm.points-expired",
+					module: "customer-crm",
+					result: "allowed",
 					objectType: "customer",
 					objectId: customer.id,
 					correlationId: options.correlationId,
@@ -1801,9 +1864,18 @@ export class CustomerCrmService {
 				tenantId: caller,
 				actorId: options.actorId ?? "system",
 				action: "crm.chain-configured",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "chain",
 				objectId: chainId,
 				correlationId: options.correlationId,
+				before: existing
+					? {
+							memberTenantIds: existing.memberTenantIds,
+							pointsToVnd: existing.pointsToVnd,
+							enabled: existing.enabled,
+						}
+					: undefined,
 				after: {
 					memberTenantIds: members,
 					pointsToVnd,
@@ -1938,6 +2010,10 @@ export class CustomerCrmService {
 		const now = Date.now()
 		const transferId = randomUUID()
 		const correlationId = options.correlationId ?? createCorrelationId()
+		const beforeByTenant = new Map([
+			[from.tenantId, this.customerSnapshot(from)],
+			[to.tenantId, this.customerSnapshot(to)],
+		])
 		const outTransaction = this.consumeLots(
 			from,
 			points,
@@ -2004,9 +2080,20 @@ export class CustomerCrmService {
 					tenantId: side.tenantId,
 					actorId: options.actorId ?? "system",
 					action: "crm.chain-points-transferred",
+					module: "customer-crm",
+					result: "allowed",
 					objectType: "chain-transfer",
 					objectId: transferId,
 					correlationId,
+					before: beforeByTenant.get(side.tenantId),
+					after: {
+						...this.customerSnapshot(side),
+						chainId: chain.chainId,
+						points,
+						reference,
+						fromTenantId: from.tenantId,
+						toTenantId: to.tenantId,
+					},
 					metadata: {
 						chainId: chain.chainId,
 						points,
@@ -2251,9 +2338,17 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.chain-voucher-issued",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "chain-voucher",
 				objectId: voucher.id,
 				correlationId: options.correlationId,
+				after: {
+					chainId: chain.chainId,
+					valueVnd: voucher.valueVnd,
+					status: voucher.status,
+					issuedTenantId: voucher.issuedTenantId,
+				},
 				metadata: { chainId: chain.chainId, valueVnd: input.valueVnd },
 			})
 		}
@@ -2334,9 +2429,24 @@ export class CustomerCrmService {
 				tenantId: customer.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.chain-voucher-redeemed",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "chain-voucher",
 				objectId: voucher.id,
 				correlationId,
+				before: {
+					chainId: chain.chainId,
+					issuedTenantId: voucher.issuedTenantId,
+					valueVnd: voucher.valueVnd,
+					status: voucher.status,
+				},
+				after: {
+					chainId: chain.chainId,
+					issuedTenantId: voucher.issuedTenantId,
+					valueVnd: updated.valueVnd,
+					status: updated.status,
+					redeemedTenantId: updated.redeemedTenantId,
+				},
 				metadata: {
 					chainId: chain.chainId,
 					issuedTenantId: voucher.issuedTenantId,
@@ -2529,9 +2639,22 @@ export class CustomerCrmService {
 				tenantId: primary.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.customer-merged",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "customer",
 				objectId: primary.id,
 				correlationId: options.correlationId,
+				before: {
+					primary: this.customerSnapshot(primary),
+					duplicate: this.customerSnapshot(duplicate),
+				},
+				after: {
+					primary: this.customerSnapshot(updatedPrimary),
+					duplicate: this.customerSnapshot(updatedDuplicate),
+					duplicateId: duplicate.id,
+					movedPurchases,
+					movedPoints,
+				},
 				metadata: {
 					duplicateId: duplicate.id,
 					movedPurchases,
@@ -2729,6 +2852,8 @@ export class CustomerCrmService {
 				tenantId: campaign.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.winback-campaign-created",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "winback-campaign",
 				objectId: campaign.id,
 				correlationId: options.correlationId,
@@ -2873,6 +2998,8 @@ export class CustomerCrmService {
 				tenantId: campaign.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "crm.winback-campaign-run",
+				module: "customer-crm",
+				result: "allowed",
 				objectType: "winback-campaign",
 				objectId: campaign.id,
 				correlationId,
