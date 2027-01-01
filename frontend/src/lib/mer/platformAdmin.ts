@@ -1,5 +1,7 @@
 import {
+  merDelete,
   merGet,
+  merPatch,
   merPost,
   merPut,
   type PageResult,
@@ -62,7 +64,9 @@ export interface ProvisionTenantBody {
   ownerEmail: string;
   ownerDisplayName?: string;
   requestKey?: string;
-  branding?: Partial<Omit<TenantBranding, "tenantId" | "version" | "updatedAt">>;
+  branding?: Partial<
+    Omit<TenantBranding, "tenantId" | "version" | "updatedAt">
+  >;
 }
 
 export interface UpdateBrandingBody {
@@ -94,21 +98,25 @@ function toPage<T>(data: any, page: number, pageSize: number): PageResult<T> {
   };
 }
 
-const TEN1 = "tn111111-1111-4111-8111-111111111111";
-const TEN2 = "tn222222-2222-4222-8222-222222222222";
-const T0 = 1733500000000;
-
 // ── Platform console: tenants ──────────────────────────────────────────────
 export async function listTenants(
   filter: { status?: PlatformTenantStatus } = {},
   page = 1,
   pageSize = 20
 ): Promise<PageResult<PlatformTenant>> {
-    return toPage<PlatformTenant>(await merGet<any>(`/platform/tenants`, { params: { ...filter, page, pageSize } }), page, pageSize);
+  return toPage<PlatformTenant>(
+    await merGet<any>(`/platform/tenants`, {
+      params: { ...filter, page, pageSize },
+    }),
+    page,
+    pageSize
+  );
 }
 
 export async function getTenant(tenantId: string): Promise<PlatformTenant> {
-    return merGet<PlatformTenant>(`/platform/tenants/${encodeURIComponent(tenantId)}`);
+  return merGet<PlatformTenant>(
+    `/platform/tenants/${encodeURIComponent(tenantId)}`
+  );
 }
 
 export async function provisionTenant(
@@ -134,9 +142,26 @@ export async function setTenantSuspended(
   tenantId: string,
   suspended: boolean
 ): Promise<PlatformTenant> {
-    return merPost<PlatformTenant>(
+  return merPost<PlatformTenant>(
     `/platform/tenants/${encodeURIComponent(tenantId)}/${suspended ? "suspend" : "activate"}`,
     {}
+  );
+}
+
+export async function updateTenant(
+  tenantId: string,
+  body: { name?: string; packageTier?: string }
+): Promise<PlatformTenant> {
+  return merPatch<PlatformTenant>(
+    `/platform/tenants/${encodeURIComponent(tenantId)}`,
+    body
+  );
+}
+
+/** Soft delete: suspends the tenant, records stay for audit/billing. */
+export async function deleteTenant(tenantId: string): Promise<PlatformTenant> {
+  return merDelete<PlatformTenant>(
+    `/platform/tenants/${encodeURIComponent(tenantId)}`
   );
 }
 
@@ -144,14 +169,19 @@ export async function setTenantSuspended(
 export async function getTenantBrandingAdmin(
   tenantId: string
 ): Promise<TenantBranding> {
-    return merGet<TenantBranding>(`/platform/tenants/${encodeURIComponent(tenantId)}/branding`);
+  return merGet<TenantBranding>(
+    `/platform/tenants/${encodeURIComponent(tenantId)}/branding`
+  );
 }
 
 export async function updateTenantBranding(
   tenantId: string,
   body: UpdateBrandingBody
 ): Promise<TenantBranding> {
-    return merPut<TenantBranding>(`/platform/tenants/${encodeURIComponent(tenantId)}/branding`, body);
+  return merPut<TenantBranding>(
+    `/platform/tenants/${encodeURIComponent(tenantId)}/branding`,
+    body
+  );
 }
 
 /**
@@ -160,5 +190,5 @@ export async function updateTenantBranding(
  * calls this to theme itself (components/mer/branding).
  */
 export async function getOwnBranding(orgId: string): Promise<TenantBranding> {
-    return merGet<TenantBranding>(`/orgs/${encodeURIComponent(orgId)}/branding`);
+  return merGet<TenantBranding>(`/orgs/${encodeURIComponent(orgId)}/branding`);
 }

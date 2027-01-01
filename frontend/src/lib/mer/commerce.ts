@@ -69,11 +69,7 @@ export interface CartDashboard {
   openCartValueVnd: number;
 }
 
-export type CheckoutSessionStatus =
-  | "open"
-  | "placed"
-  | "expired"
-  | "cancelled";
+export type CheckoutSessionStatus = "open" | "placed" | "expired" | "cancelled";
 
 export type PaymentMethod =
   | "cod"
@@ -147,11 +143,7 @@ export type OrderStatus =
   | "returned"
   | "refunded";
 
-export type PaymentStatus =
-  | "unpaid"
-  | "paid"
-  | "partially-paid"
-  | "refunded";
+export type PaymentStatus = "unpaid" | "paid" | "partially-paid" | "refunded";
 
 export type ReturnRequestStatus =
   | "pending"
@@ -464,7 +456,88 @@ export const listAbandonedCarts = (
   merPage(`${base(orgId, "commerce-cart")}/admin/abandoned`, params);
 
 export const getCart = (orgId: string, cartId: string) =>
-  merGet<CommerceCart>(`${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}`);
+  merGet<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}`
+  );
+
+// Admin cart CRUD (staff channel on the backend; tokens never returned).
+export interface CartItemInput {
+  productId: string;
+  variantId?: string;
+  sku: string;
+  slug?: string;
+  name: string;
+  unitPriceVnd: number;
+  quantity: number;
+  imageUrl?: string;
+}
+
+export const createCart = (
+  orgId: string,
+  body: { customerId?: string; items?: CartItemInput[] }
+) => merPost<CommerceCart>(`${base(orgId, "commerce-cart")}/admin/carts`, body);
+
+export const addCartItem = (
+  orgId: string,
+  cartId: string,
+  body: CartItemInput
+) =>
+  merPost<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/items`,
+    body
+  );
+
+export const updateCartItemQuantity = (
+  orgId: string,
+  cartId: string,
+  itemId: string,
+  quantity: number
+) =>
+  merPatch<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/items/${encodeURIComponent(itemId)}`,
+    { quantity }
+  );
+
+export const removeCartItem = (orgId: string, cartId: string, itemId: string) =>
+  merDelete<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/items/${encodeURIComponent(itemId)}`
+  );
+
+export const clearCart = (orgId: string, cartId: string) =>
+  merPost<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/clear`,
+    {}
+  );
+
+export const applyCartCoupon = (
+  orgId: string,
+  cartId: string,
+  body: { couponCode: string; discountVnd: number }
+) =>
+  merPost<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/coupon`,
+    body
+  );
+
+export const removeCartCoupon = (orgId: string, cartId: string) =>
+  merDelete<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}/coupon`
+  );
+
+export const mergeGuestCart = (
+  orgId: string,
+  cartId: string,
+  customerId: string
+) =>
+  merPost<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/carts/${encodeURIComponent(cartId)}/merge`,
+    { customerId }
+  );
+
+export const deleteCart = (orgId: string, cartId: string) =>
+  merDelete<CommerceCart>(
+    `${base(orgId, "commerce-cart")}/admin/carts/${encodeURIComponent(cartId)}`
+  );
 
 export const sweepAbandonedCarts = (orgId: string, abandonAfterHours: number) =>
   merPost<{ swept?: number; count?: number }>(
@@ -487,6 +560,41 @@ export const listCheckoutSessions = (
     cleanParams(params)
   );
 
+export const createCheckoutSession = (
+  orgId: string,
+  body: Record<string, unknown>
+) =>
+  merPost<CheckoutSession>(
+    `${base(orgId, "commerce-checkout")}/admin/sessions`,
+    body
+  );
+
+export const getCheckoutSession = (orgId: string, sessionId: string) =>
+  merGet<CheckoutSession>(
+    `${base(orgId, "commerce-checkout")}/admin/sessions/${encodeURIComponent(sessionId)}`
+  );
+
+export const updateCheckoutSession = (
+  orgId: string,
+  sessionId: string,
+  body: Record<string, unknown>
+) =>
+  merPatch<CheckoutSession>(
+    `${base(orgId, "commerce-checkout")}/admin/sessions/${encodeURIComponent(sessionId)}`,
+    body
+  );
+
+export const cancelCheckoutSession = (orgId: string, sessionId: string) =>
+  merPost<CheckoutSession>(
+    `${base(orgId, "commerce-checkout")}/admin/sessions/${encodeURIComponent(sessionId)}/cancel`,
+    {}
+  );
+
+export const deleteCheckoutSession = (orgId: string, sessionId: string) =>
+  merDelete<CheckoutSession>(
+    `${base(orgId, "commerce-checkout")}/admin/sessions/${encodeURIComponent(sessionId)}`
+  );
+
 // ── Orders ──────────────────────────────────────────────────────────────────
 export const ordersDashboard = (orgId: string) =>
   merGet<OrderDashboard>(`${base(orgId, "commerce-orders")}/dashboard`);
@@ -498,7 +606,9 @@ export const listOrders = (
   merPage(`${base(orgId, "commerce-orders")}/orders`, cleanParams(params));
 
 export const getOrder = (orgId: string, orderId: string) =>
-  merGet<CommerceOrder>(`${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}`);
+  merGet<CommerceOrder>(
+    `${base(orgId, "commerce-orders")}/orders/${encodeURIComponent(orderId)}`
+  );
 
 export const updateOrderStatus = (
   orgId: string,
@@ -730,11 +840,18 @@ export const commerceUpdate = <T>(
   resource: string,
   id: string,
   body: Record<string, unknown>
-) => merPatch<T>(`${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`, body);
+) =>
+  merPatch<T>(
+    `${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`,
+    body
+  );
 
 export const commerceDelete = (
   orgId: string,
   module: CommerceCrudModule,
   resource: string,
   id: string
-) => merDelete(`${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`);
+) =>
+  merDelete(
+    `${base(orgId, module)}/${encodeURIComponent(resource)}/${encodeURIComponent(id)}`
+  );

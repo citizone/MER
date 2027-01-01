@@ -136,7 +136,7 @@ test("no-popup admin: shared CRUD renders EntityPage, not a modal", () => {
 });
 
 test("no-popup admin: standard is documented in admin-ui-principles", () => {
-	const doc = readFileSync("docs/admin-ui-principles.md", "utf8");
+	const doc = readFileSync("template_admin/docs/admin-ui-principles.md", "utf8");
 	assert.match(doc, /không popup/i);
 	assert.match(doc, /\[\.\.\.entity\]/);
 	assert.match(doc, /EntityPage/);

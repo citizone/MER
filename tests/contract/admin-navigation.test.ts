@@ -234,7 +234,7 @@ test("navigation: profile page, not-found page and MER branding exist", () => {
 	);
 	for (const marker of [
 		"profile-foreground",
-		"getAccount",
+		"getOwnProfile",
 		"changePassword",
 		"enrollMfa",
 		"disableMfa",

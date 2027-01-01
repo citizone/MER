@@ -70,7 +70,9 @@ export class CommerceCartController {
 		@Body() body: CartItemInput,
 	) {
 		return {
-			data: await this.carts.addItem(orgId, cartId, body, { accessToken }),
+			data: await this.carts.addItem(orgId, cartId, body, {
+				accessToken,
+			}),
 		};
 	}
 
@@ -162,11 +164,16 @@ export class CommerceCartController {
 		@Body() body: { customerId: string },
 	) {
 		return {
-			data: await this.carts.mergeGuestCart(orgId, cartId, body?.customerId, {
-				accessToken,
-				actorId,
-				channel: "staff",
-			}),
+			data: await this.carts.mergeGuestCart(
+				orgId,
+				cartId,
+				body?.customerId,
+				{
+					accessToken,
+					actorId,
+					channel: "staff",
+				},
+			),
 		};
 	}
 
@@ -219,7 +226,11 @@ export class CommerceCartController {
 		@Query("page") page?: string,
 		@Query("pageSize") pageSize?: string,
 	) {
-		return { data: stripCartTokens(this.carts.listAbandoned(orgId, { page, pageSize })) };
+		return {
+			data: stripCartTokens(
+				this.carts.listAbandoned(orgId, { page, pageSize }),
+			),
+		};
 	}
 
 	@Get("admin/dashboard")
@@ -248,6 +259,154 @@ export class CommerceCartController {
 			},
 		};
 	}
+	// ── Admin CRUD (staff channel, commerce-cart.manage) ─────────────
+	// Full REST surface for the admin detail page: staff act through
+	// the internal staff channel, never by lifting the guest token.
+	// Every response strips access/recovery tokens.
+
+	@Post("admin/carts")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async createCartAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: CreateCartInput,
+	) {
+		return {
+			data: stripCartTokens(
+				await this.carts.createCart(orgId, body ?? {}, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Post("admin/carts/:cartId/items")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async addItemAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: CartItemInput,
+	) {
+		return {
+			data: stripCartTokens(
+				await this.carts.addItem(orgId, cartId, body, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Patch("admin/carts/:cartId/items/:itemId")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async updateItemAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Param("itemId", new ParseUUIDPipe()) itemId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: { quantity: number },
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.updateItemQuantity(
+					orgId,
+					cartId,
+					itemId,
+					body?.quantity,
+					{ actorId, channel: "staff" },
+				),
+			),
+		};
+	}
+
+	@Delete("admin/carts/:cartId/items/:itemId")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async removeItemAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Param("itemId", new ParseUUIDPipe()) itemId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.removeItem(orgId, cartId, itemId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Post("admin/carts/:cartId/clear")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async clearCartAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.clearCart(orgId, cartId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Post("admin/carts/:cartId/coupon")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async applyCouponAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: ApplyCouponInput,
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.applyCoupon(orgId, cartId, body, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Delete("admin/carts/:cartId/coupon")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async removeCouponAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.removeCoupon(orgId, cartId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Delete("admin/carts/:cartId")
+	@SetMetadata(COMMERCE_CART_PERMISSION, "commerce-cart.manage")
+	async deleteCartAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("cartId", new ParseUUIDPipe()) cartId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripCartTokens(
+				this.carts.deleteCart(orgId, cartId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
 }
 
 /**
@@ -259,7 +418,9 @@ export class CommerceCartController {
  */
 function stripCartTokens<T>(value: T, keepRecoveryToken = false): T {
 	if (Array.isArray(value)) {
-		return value.map((entry) => stripCartTokens(entry, keepRecoveryToken)) as T;
+		return value.map((entry) =>
+			stripCartTokens(entry, keepRecoveryToken),
+		) as T;
 	}
 	if (value && typeof value === "object") {
 		const record = value as Record<string, unknown>;
@@ -267,7 +428,9 @@ function stripCartTokens<T>(value: T, keepRecoveryToken = false): T {
 			const { accessToken: _access, recoveryToken, ...rest } = record;
 			return {
 				...rest,
-				...(keepRecoveryToken && recoveryToken ? { recoveryToken } : {}),
+				...(keepRecoveryToken && recoveryToken
+					? { recoveryToken }
+					: {}),
 			} as T;
 		}
 		if (Array.isArray(record.items)) {
