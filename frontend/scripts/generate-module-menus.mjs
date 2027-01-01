@@ -121,6 +121,10 @@ const MODULE_META = {
   "real-estate": { title: "Bất động sản", icon: "ri-building-line", group: "website" },
   classifieds: { title: "Đăng tin rao vặt", icon: "ri-advertisement-line", group: "website" },
   "extension-sdk": { title: "SDK mở rộng", icon: "ri-puzzle-2-line", group: "website" },
+  "customer-delivery": { title: "Bàn giao khách hàng", icon: "ri-hand-heart-line", group: "website" },
+  "data-migration": { title: "Chuyển đổi dữ liệu", icon: "ri-database-2-line", group: "website" },
+  "frontend-delivery-kit": { title: "Bộ giao diện bàn giao", icon: "ri-layout-4-line", group: "website" },
+  "product-insights": { title: "Phân tích sản phẩm", icon: "ri-line-chart-line", group: "overview" },
 };
 
 // Sidebar groups in professional ERP order (the "Tổng quan" header with
@@ -147,7 +151,7 @@ const GROUP_ORDER = Object.keys(GROUP_LABELS);
 // Modules missing here sort after listed ones (stable, deterministic).
 const MODULE_ORDER = [
   // Tổng quan (điều hành + báo cáo)
-  "executive-workspace", "reporting-alerts", "bi-budgeting", "strategy-okr",
+  "executive-workspace", "reporting-alerts", "bi-budgeting", "strategy-okr", "product-insights",
   // Bán hàng
   "pos-sales", "commerce-orders", "commerce-cart", "commerce-checkout", "commerce-transactions",
   "commerce-promotions", "commerce-shipping-tax", "commerce-reviews",
@@ -166,6 +170,7 @@ const MODULE_ORDER = [
   "mer-platform", "site-builder", "content-cms", "website-packs", "media-publishing", "real-estate",
   "classifieds", "product-seo", "platform-seo", "industry-packs", "customization-engine",
   "headless-api", "extension-sdk", "site-operations", "platform-core",
+  "customer-delivery", "data-migration", "frontend-delivery-kit",
   // Hệ thống
   "user-accounts", "notifications", "platform-admin", "automation-api", "ai-copilot", "growth-ai",
   "audit-activity", "architecture-operations", "release-progress",
@@ -563,6 +568,14 @@ const RESOURCE_LABELS = {
   "hooks": "Hook mở rộng",
   "plugins": "Plugin",
   "installed": "Đã cài đặt",
+  "milestones": "Cột mốc bàn giao",
+  "handovers": "Bàn giao & đào tạo",
+  "jobs": "Tác vụ chuyển đổi",
+  "mappings": "Ánh xạ trường dữ liệu",
+  "kits": "Bộ giao diện",
+  "components": "Thành phần giao diện",
+  "snapshots": "Ảnh chụp chỉ số",
+  "insights": "Nhận định hành động",
 };
 
 // Resource segment -> kind overrides, per module where the generic
@@ -685,6 +698,10 @@ const RESOURCE_KIND = {
   purchasing: { suppliers: "configuration" },
   catalog: { "sku-rules": "configuration" },
   "product-seo": { audit: "logs" },
+  "customer-delivery": { summary: "logs", options: "configuration" },
+  "data-migration": { summary: "logs", options: "configuration" },
+  "frontend-delivery-kit": { summary: "logs", options: "configuration" },
+  "product-insights": { summary: "logs", options: "configuration" },
   "hrm-payroll": {
     departments: "configuration",
     positions: "configuration",
@@ -771,6 +788,10 @@ const MENU_ALLOWLIST = {
   "extension-sdk": ["plugins"],
   "site-operations": ["operations", "upgrade-waves"],
   "platform-core": ["modules", "site-modules", "entitlements", "flags"], // solution-composer lives as a tab inside entitlements (menu stays compact)
+  "customer-delivery": ["projects", "milestones", "handovers"],
+  "data-migration": ["jobs", "mappings", "runs"],
+  "frontend-delivery-kit": ["kits", "pages", "components"],
+  "product-insights": ["metrics", "snapshots", "insights"],
   // Hệ thống
   "user-accounts": ["user-accounts", "roles"],
   "platform-admin": ["root", "branding", "support-sessions"],
@@ -1008,6 +1029,18 @@ const MENU_LABEL_OVERRIDES = {
   "mer-platform:media": "Hình ảnh",
   "mer-platform:settings": "Cài đặt giao diện & nội dung",
   "mer-platform:history": "Lịch sử thay đổi",
+  "customer-delivery:projects": "Dự án bàn giao",
+  "customer-delivery:summary": "Tổng quan bàn giao",
+  "customer-delivery:options": "Tuỳ chọn bàn giao",
+  "data-migration:runs": "Lần chạy chuyển đổi",
+  "data-migration:summary": "Tổng quan chuyển đổi",
+  "data-migration:options": "Tuỳ chọn chuyển đổi",
+  "frontend-delivery-kit:pages": "Trang giao diện",
+  "frontend-delivery-kit:summary": "Tổng quan giao diện",
+  "frontend-delivery-kit:options": "Tuỳ chọn giao diện",
+  "product-insights:metrics": "Chỉ số sản phẩm",
+  "product-insights:summary": "Tổng quan phân tích",
+  "product-insights:options": "Tuỳ chọn phân tích",
 };
 
 const LOG_SEGMENTS = new Set([
@@ -1024,6 +1057,30 @@ function kindFor(slug, segment) {
 
 // Vietnamese menu label/title -> English (fallback data + en.json).
 const LABEL_EN = {
+  "Bàn giao khách hàng": "Customer Delivery",
+  "Chuyển đổi dữ liệu": "Data Migration",
+  "Bộ giao diện bàn giao": "Frontend Delivery Kit",
+  "Phân tích sản phẩm": "Product Insights",
+  "Dự án bàn giao": "Delivery Projects",
+  "Cột mốc bàn giao": "Delivery Milestones",
+  "Bàn giao & đào tạo": "Handovers & Training",
+  "Tổng quan bàn giao": "Delivery Overview",
+  "Tuỳ chọn bàn giao": "Delivery Options",
+  "Tác vụ chuyển đổi": "Migration Jobs",
+  "Ánh xạ trường dữ liệu": "Field Mappings",
+  "Lần chạy chuyển đổi": "Migration Runs",
+  "Tổng quan chuyển đổi": "Migration Overview",
+  "Tuỳ chọn chuyển đổi": "Migration Options",
+  "Bộ giao diện": "Frontend Kits",
+  "Trang giao diện": "Frontend Pages",
+  "Thành phần giao diện": "UI Components",
+  "Tổng quan giao diện": "Frontend Overview",
+  "Tuỳ chọn giao diện": "Frontend Options",
+  "Chỉ số sản phẩm": "Product Metrics",
+  "Ảnh chụp chỉ số": "Metric Snapshots",
+  "Nhận định hành động": "Action Insights",
+  "Tổng quan phân tích": "Insights Overview",
+  "Tuỳ chọn phân tích": "Insights Options",
   "Sàn đa người bán": "Multivendor marketplace",
   "Người bán (shop)": "Sellers (shops)",
   "Doanh số người bán": "Seller sales",

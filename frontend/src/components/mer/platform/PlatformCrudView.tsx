@@ -470,6 +470,16 @@ function initialValues(
       values[field.name] = JSON.stringify(value, null, 2);
     } else if (field.type === "date" && typeof value === "number") {
       values[field.name] = new Date(value).toISOString().slice(0, 10);
+    } else if (
+      field.type === "select" &&
+      (value === undefined || value === null || value === "")
+    ) {
+      // Seeded-default rule: a select never opens empty when options
+      // exist — the first real option (static enum or the first row
+      // loaded via optionsFrom) is assigned up front so the form can
+      // never submit an empty enum/FK that breaks the flow.
+      values[field.name] =
+        field.options?.find(option => option.value !== "")?.value ?? "";
     } else {
       values[field.name] = value === undefined || value === null ? "" : String(value);
     }
@@ -763,7 +773,7 @@ export default function PlatformCrudView({
       return {
         title: config.create.label,
         fields: withDynamicOptions(config.create.fields),
-        initial: initialValues(config.create.fields),
+        initial: initialValues(withDynamicOptions(config.create.fields)),
         submit: async (values: CrudFormValues) => {
           const result = await platformCreate(
             orgId,
@@ -784,7 +794,7 @@ export default function PlatformCrudView({
       return {
         title: t("mer.platform.edit"),
         fields: withDynamicOptions(config.edit.fields),
-        initial: initialValues(config.edit.fields, formMode.row),
+        initial: initialValues(withDynamicOptions(config.edit.fields), formMode.row),
         submit: async (values: CrudFormValues) => {
           await platformUpdate(
             orgId,
@@ -804,7 +814,7 @@ export default function PlatformCrudView({
       return {
         title: formMode.action.label,
         fields: withDynamicOptions(formMode.action.fields ?? []),
-        initial: initialValues(formMode.action.fields ?? [], formMode.row),
+        initial: initialValues(withDynamicOptions(formMode.action.fields ?? []), formMode.row),
         submit: async (values: CrudFormValues) => {
           await runAction(formMode.action, formMode.row, values);
         },
@@ -814,7 +824,7 @@ export default function PlatformCrudView({
       return {
         title: formMode.action.label,
         fields: withDynamicOptions(formMode.action.fields),
-        initial: initialValues(formMode.action.fields),
+        initial: initialValues(withDynamicOptions(formMode.action.fields)),
         submit: async (values: CrudFormValues) => {
           await platformAction(
             orgId,

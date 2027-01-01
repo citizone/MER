@@ -1,3 +1,5 @@
+import { ApiError } from "@mer/backend-platform";
+
 /**
  * Multivendor marketplace repository: normalized Postgres tables
  * (migration 017-multivendor.sql). Sellers with KYC, commission
@@ -181,12 +183,15 @@ export class MultivendorRepository {
 		decision: "approved" | "rejected" | "suspended",
 		note?: string,
 	) {
+		if (!["approved", "rejected", "suspended"].includes(decision)) {
+			return null;
+		}
 		const result = await this.db.query(
 			`UPDATE mv_sellers
 			    SET kyc_status = $3, kyc_note = $4, updated_at = now()
 			  WHERE tenant_id = $1 AND code = $2
 			  RETURNING *`,
-			[tenantId, code.trim(), decision, note?.trim() ?? ""],
+			[tenantId, cleanText(code, 64), decision, cleanText(note, 1000)],
 		);
 		return rows(result)[0] ?? null;
 	}
@@ -196,6 +201,25 @@ export class MultivendorRepository {
 		categorySlug: string,
 		commissionPercent: number,
 	) {
+		const slug = cleanText(categorySlug, 120).toLowerCase();
+		const percent = Number(commissionPercent);
+		if (!slug || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"categorySlug is required and commissionPercent must be between 0 and 100",
+				400,
+				{
+					fields: [
+						...(!slug
+							? [{ field: "categorySlug", code: "REQUIRED", message: "categorySlug is required" }]
+							: []),
+						...(!Number.isFinite(percent) || percent < 0 || percent > 100
+							? [{ field: "commissionPercent", code: "INVALID_PERCENT", message: "commissionPercent must be between 0 and 100" }]
+							: []),
+					],
+				},
+			);
+		}
 		const result = await this.db.query(
 			`INSERT INTO mv_commission_rules
 			   (tenant_id, category_slug, commission_percent)
@@ -204,7 +228,7 @@ export class MultivendorRepository {
 			   commission_percent = EXCLUDED.commission_percent,
 			   updated_at = now()
 			 RETURNING *`,
-			[tenantId, categorySlug.trim(), clampPercent(commissionPercent)],
+			[tenantId, slug, clampPercent(percent)],
 		);
 		return rows(result)[0] ?? null;
 	}
@@ -234,7 +258,14 @@ export class MultivendorRepository {
 			categorySlug?: string;
 		},
 	) {
-		const gross = Math.max(0, Math.round(input.grossVnd));
+		const gross = cleanMoney(input?.grossVnd);
+		if (
+			!gross ||
+			!isValidMvCode(input?.sellerCode) ||
+			!cleanText(input?.orderCode, 100)
+		) {
+			return null;
+		}
 		const result = await this.db.query(
 			`WITH seller AS (
 			   SELECT id, commission_percent FROM mv_sellers
@@ -262,9 +293,9 @@ export class MultivendorRepository {
 			[
 				tenantId,
 				input.sellerCode.trim(),
-				input.orderCode.trim(),
+				cleanText(input.orderCode, 100),
 				gross,
-				input.categorySlug?.trim() ?? "",
+				cleanText(input.categorySlug, 120).toLowerCase(),
 			],
 		);
 		return rows(result)[0] ?? null;
@@ -330,7 +361,7 @@ export class MultivendorRepository {
 				     ON l.seller_id = s.id AND l.tenant_id = s.tenant_id
 				  WHERE s.tenant_id = $1 AND s.code = $2
 				  GROUP BY s.id`,
-				[tenantId, sellerCode.trim()],
+				[tenantId, cleanText(sellerCode, 64)],
 			),
 		);
 		return result[0] ?? null;
@@ -343,7 +374,7 @@ export class MultivendorRepository {
 				   JOIN mv_sellers s ON s.id = l.seller_id
 				  WHERE l.tenant_id = $1 AND s.code = $2
 				  ORDER BY l.created_at DESC LIMIT 200`,
-				[tenantId, sellerCode.trim()],
+				[tenantId, cleanText(sellerCode, 64)],
 			),
 		);
 	}
@@ -356,8 +387,14 @@ export class MultivendorRepository {
 		tenantId: string,
 		input: { sellerCode: string; code: string; amountVnd: number },
 	) {
-		const amount = Math.round(input.amountVnd);
-		if (amount <= 0) return null;
+		const amount = cleanMoney(input?.amountVnd);
+		if (
+			!amount ||
+			!isValidMvCode(input?.sellerCode) ||
+			!isValidMvCode(input?.code)
+		) {
+			return null;
+		}
 		const result = await this.db.query(
 			`WITH seller AS (
 			   SELECT s.*,
@@ -392,6 +429,7 @@ export class MultivendorRepository {
 		code: string,
 		decision: "approved" | "paid" | "rejected",
 	) {
+		if (!["approved", "paid", "rejected"].includes(decision)) return null;
 		if (decision === "paid") {
 			const result = await this.db.query(
 				`WITH paid AS (
@@ -410,7 +448,7 @@ export class MultivendorRepository {
 				   RETURNING id
 				 )
 				 SELECT * FROM paid`,
-				[tenantId, code.trim()],
+				[tenantId, cleanText(code, 64)],
 			);
 			return rows(result)[0] ?? null;
 		}
@@ -419,7 +457,7 @@ export class MultivendorRepository {
 			`UPDATE mv_payouts SET status = $3
 			  WHERE tenant_id = $1 AND code = $2 AND status = $4
 			  RETURNING *`,
-			[tenantId, code.trim(), decision, from],
+			[tenantId, cleanText(code, 64), decision, from],
 		);
 		return rows(result)[0] ?? null;
 	}
@@ -518,6 +556,9 @@ export class MultivendorRepository {
 		decision: "approved" | "rejected" | "suspended",
 		note?: string,
 	) {
+		if (!["approved", "rejected", "suspended"].includes(decision)) {
+			return null;
+		}
 		const from =
 			decision === "suspended" ? "approved" : "pending";
 		const result = await this.db.query(
@@ -978,6 +1019,7 @@ export class MultivendorRepository {
 			refunded: "received",
 			rejected: "requested",
 		};
+		if (!from[decision]) return null;
 		const updated = rows(
 			await this.db.query(
 				`UPDATE mv_returns r
@@ -1099,6 +1141,9 @@ export class MultivendorRepository {
 		decision: "resolved_buyer" | "resolved_seller" | "closed",
 		note?: string,
 	) {
+		if (!["resolved_buyer", "resolved_seller", "closed"].includes(decision)) {
+			return null;
+		}
 		const result = await this.db.query(
 			`UPDATE mv_disputes
 			    SET status = $3, resolution_note = $4, updated_at = now()
@@ -1254,6 +1299,7 @@ export class MultivendorRepository {
 		code: string,
 		decision: "finalized" | "paid",
 	) {
+		if (!["finalized", "paid"].includes(decision)) return null;
 		const from = decision === "finalized" ? "draft" : "finalized";
 		const result = await this.db.query(
 			`UPDATE mv_settlements
