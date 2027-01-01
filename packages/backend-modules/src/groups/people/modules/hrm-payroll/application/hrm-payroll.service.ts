@@ -144,10 +144,7 @@ function assertOptionalEpoch(
 	return value;
 }
 
-function assertOptionalText(
-	value: unknown,
-	field: string,
-): string | undefined {
+function assertOptionalText(value: unknown, field: string): string | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
 	return assertNonEmptyString(value as string, field);
 }
@@ -257,6 +254,7 @@ export class HrmPayrollService {
 				400,
 			);
 		}
+		const previous = this.getStoreOrgConfig(tenantId);
 		const config: StoreOrgConfig = {
 			tenantId: normalizeTenant(tenantId),
 			model: input.model,
@@ -264,17 +262,15 @@ export class HrmPayrollService {
 			updatedBy: options.actorId,
 		};
 		this.store.saveStoreOrgConfig(config);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: config.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "hrm.store-org-config-updated",
-				objectType: "store-org-config",
-				objectId: config.tenantId,
-				correlationId: options.correlationId,
-				after: { model: config.model },
-			});
-		}
+		this.audit(
+			options,
+			config.tenantId,
+			"hrm.store-org-config-updated",
+			"store-org-config",
+			config.tenantId,
+			{ model: config.model },
+			{ model: previous.model },
+		);
 		return config;
 	}
 
@@ -311,10 +307,7 @@ export class HrmPayrollService {
 			"hrm.department-created",
 			"department",
 			department.id,
-			{
-				code: department.code,
-				name: department.name,
-			},
+			this.departmentSnapshot(department),
 		);
 		return department;
 	}
@@ -340,6 +333,7 @@ export class HrmPayrollService {
 		tenantId: string,
 		departmentId: string,
 		patch: { name?: string; parentId?: string },
+		options: CallOptions = {},
 	): Department {
 		const department = this.getDepartment(tenantId, departmentId);
 		if (patch.parentId) {
@@ -369,6 +363,15 @@ export class HrmPayrollService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateDepartment(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.department-updated",
+			"department",
+			updated.id,
+			this.departmentSnapshot(updated),
+			this.departmentSnapshot(department),
+		);
 		return updated;
 	}
 
@@ -404,10 +407,7 @@ export class HrmPayrollService {
 			"hrm.position-created",
 			"position",
 			position.id,
-			{
-				code: position.code,
-				title: position.title,
-			},
+			this.positionSnapshot(position),
 		);
 		return position;
 	}
@@ -488,16 +488,15 @@ export class HrmPayrollService {
 		};
 		this.store.insertEmployee(employee);
 		const correlationId = options.correlationId ?? createCorrelationId();
+		this.audit(
+			{ ...options, correlationId },
+			employee.tenantId,
+			"hrm.employee-created",
+			"employee",
+			employee.id,
+			this.employeeSnapshot(employee),
+		);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: employee.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "hrm.employee-created",
-				objectType: "employee",
-				objectId: employee.id,
-				correlationId,
-				after: { code: employee.code, fullName: employee.fullName },
-			});
 			this.deps.outbox?.append({
 				eventId: `hrm.employee-created:${employee.id}`,
 				type: "hrm.employee-created",
@@ -580,6 +579,7 @@ export class HrmPayrollService {
 			positionId?: string;
 			status?: EmployeeStatus;
 		},
+		options: CallOptions = {},
 	): Employee {
 		const employee = this.getEmployee(tenantId, employeeId);
 		if (patch.departmentId)
@@ -617,6 +617,15 @@ export class HrmPayrollService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateEmployee(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.employee-updated",
+			"employee",
+			updated.id,
+			this.employeeSnapshot(updated),
+			this.employeeSnapshot(employee),
+		);
 		return updated;
 	}
 
@@ -661,7 +670,11 @@ export class HrmPayrollService {
 		]);
 		const startDate = assertOptionalEpoch(input.startDate, "startDate");
 		const endDate = assertOptionalEpoch(input.endDate, "endDate");
-		if (startDate !== undefined && endDate !== undefined && endDate < startDate) {
+		if (
+			startDate !== undefined &&
+			endDate !== undefined &&
+			endDate < startDate
+		) {
 			throw new ApiError(
 				"INVALID_CONTRACT_RANGE",
 				"endDate must not precede startDate",
@@ -699,10 +712,7 @@ export class HrmPayrollService {
 			"hrm.contract-created",
 			"employment-contract",
 			contract.id,
-			{
-				employeeId: contract.employeeId,
-				baseSalary: contract.baseSalary,
-			},
+			this.contractSnapshot(contract),
 		);
 		return contract;
 	}
@@ -771,9 +781,8 @@ export class HrmPayrollService {
 			"hrm.contract-ended",
 			"employment-contract",
 			updated.id,
-			{
-				employeeId: updated.employeeId,
-			},
+			this.contractSnapshot(updated),
+			this.contractSnapshot(contract),
 		);
 		return updated;
 	}
@@ -813,6 +822,15 @@ export class HrmPayrollService {
 		};
 		if (existing) this.store.updateAttendance(updated);
 		else this.store.insertAttendance(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.attendance-checked-in",
+			"attendance-record",
+			updated.id,
+			this.attendanceSnapshot(updated),
+			existing ? this.attendanceSnapshot(existing) : undefined,
+		);
 		return updated;
 	}
 
@@ -855,6 +873,15 @@ export class HrmPayrollService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateAttendance(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.attendance-checked-out",
+			"attendance-record",
+			updated.id,
+			this.attendanceSnapshot(updated),
+			this.attendanceSnapshot(existing),
+		);
 		return updated;
 	}
 
@@ -864,29 +891,31 @@ export class HrmPayrollService {
 	): AttendanceRecord[] {
 		if (filter.from !== undefined) assertDate(filter.from, "from");
 		if (filter.to !== undefined) assertDate(filter.to, "to");
-		return this.store
-			.listAttendance(tenantId)
-			.filter((record) => {
-				if (
-					filter.employeeId !== undefined &&
-					record.employeeId !== filter.employeeId
+		return (
+			this.store
+				.listAttendance(tenantId)
+				.filter((record) => {
+					if (
+						filter.employeeId !== undefined &&
+						record.employeeId !== filter.employeeId
+					)
+						return false;
+					if (filter.from !== undefined && record.date < filter.from)
+						return false;
+					if (filter.to !== undefined && record.date > filter.to)
+						return false;
+					return true;
+				})
+				// Newest first (admin list convention): latest date, then
+				// latest record within the day.
+				.sort((a, b) =>
+					a.date < b.date
+						? 1
+						: a.date > b.date
+							? -1
+							: b.createdAt - a.createdAt,
 				)
-					return false;
-				if (filter.from !== undefined && record.date < filter.from)
-					return false;
-				if (filter.to !== undefined && record.date > filter.to)
-					return false;
-				return true;
-			})
-			// Newest first (admin list convention): latest date, then
-			// latest record within the day.
-			.sort((a, b) =>
-				a.date < b.date
-					? 1
-					: a.date > b.date
-						? -1
-						: b.createdAt - a.createdAt,
-			);
+		);
 	}
 
 	// ── Leave ───────────────────────────────────────────────────────────
@@ -945,11 +974,7 @@ export class HrmPayrollService {
 			"hrm.leave-requested",
 			"leave-request",
 			request.id,
-			{
-				employeeId: request.employeeId,
-				days: request.days,
-				paid: request.paid,
-			},
+			this.leaveSnapshot(request),
 		);
 		return request;
 	}
@@ -997,10 +1022,8 @@ export class HrmPayrollService {
 			`hrm.leave-${decision}`,
 			"leave-request",
 			updated.id,
-			{
-				employeeId: updated.employeeId,
-				days: updated.days,
-			},
+			this.leaveSnapshot(updated),
+			this.leaveSnapshot(request),
 		);
 		return updated;
 	}
@@ -1127,7 +1150,10 @@ export class HrmPayrollService {
 				400,
 			);
 		}
-		if (input.adjustments !== undefined && !Array.isArray(input.adjustments)) {
+		if (
+			input.adjustments !== undefined &&
+			!Array.isArray(input.adjustments)
+		) {
 			throw new ApiError(
 				"INVALID_ADJUSTMENTS",
 				"adjustments must be an array",
@@ -1236,11 +1262,7 @@ export class HrmPayrollService {
 			"hrm.payroll-run-created",
 			"payroll-run",
 			run.id,
-			{
-				period: run.period,
-				employeeCount: totals.employeeCount,
-				netTotal: totals.netTotal,
-			},
+			this.payrollRunSnapshot(run),
 		);
 		return run;
 	}
@@ -1301,6 +1323,7 @@ export class HrmPayrollService {
 				501,
 			);
 		}
+		const beforeRun = this.payrollRunSnapshot(run);
 		const accrued = this.commissionHooks.listAccrued(tenantId, run.period);
 		const byEmployee = new Map<string, { amount: number; ids: string[] }>();
 		for (const entry of accrued) {
@@ -1352,10 +1375,11 @@ export class HrmPayrollService {
 				"payroll-run",
 				run.id,
 				{
-					period: run.period,
+					...this.payrollRunSnapshot(run),
 					accrualCount: includedAccrualIds.length,
 					totalCommission,
 				},
+				beforeRun,
 			);
 		}
 		return { run, includedAccrualIds, totalCommission };
@@ -1468,20 +1492,16 @@ export class HrmPayrollService {
 			updatedAt: Date.now(),
 		};
 		this.store.updatePayrollRun(updated);
+		this.audit(
+			{ ...options, correlationId },
+			updated.tenantId,
+			"hrm.payroll-posted",
+			"payroll-run",
+			updated.id,
+			this.payrollRunSnapshot(updated),
+			this.payrollRunSnapshot(run),
+		);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "hrm.payroll-posted",
-				objectType: "payroll-run",
-				objectId: updated.id,
-				correlationId,
-				after: {
-					period: updated.period,
-					netTotal: updated.totals.netTotal,
-					journalEntryId: entry.id,
-				},
-			});
 			this.deps.outbox?.append({
 				eventId: `hrm.payroll-posted:${updated.id}`,
 				type: "hrm.payroll-posted",
@@ -1554,20 +1574,16 @@ export class HrmPayrollService {
 			updatedAt: Date.now(),
 		};
 		this.store.updatePayrollRun(updated);
+		this.audit(
+			{ ...options, correlationId },
+			updated.tenantId,
+			"hrm.payroll-paid",
+			"payroll-run",
+			updated.id,
+			this.payrollRunSnapshot(updated),
+			this.payrollRunSnapshot(run),
+		);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "hrm.payroll-paid",
-				objectType: "payroll-run",
-				objectId: updated.id,
-				correlationId,
-				after: {
-					period: updated.period,
-					netTotal: updated.totals.netTotal,
-					journalEntryId: entry.id,
-				},
-			});
 			this.deps.outbox?.append({
 				eventId: `hrm.payroll-paid:${updated.id}`,
 				type: "hrm.payroll-paid",
@@ -1689,7 +1705,7 @@ export class HrmPayrollService {
 			"hrm.job-posting-created",
 			"job-posting",
 			posting.id,
-			{ code, title: posting.title },
+			this.jobPostingSnapshot(posting),
 		);
 		return posting;
 	}
@@ -1760,7 +1776,10 @@ export class HrmPayrollService {
 			openings: input.openings ?? current.openings,
 			status:
 				input.status !== undefined
-					? assertEnumValue(input.status, "status", ["open", "closed"])
+					? assertEnumValue(input.status, "status", [
+							"open",
+							"closed",
+						])
 					: current.status,
 			updatedAt: Date.now(),
 		};
@@ -1771,7 +1790,8 @@ export class HrmPayrollService {
 			"hrm.job-posting-updated",
 			"job-posting",
 			updated.id,
-			{ status: updated.status },
+			this.jobPostingSnapshot(updated),
+			this.jobPostingSnapshot(current),
 		);
 		return updated;
 	}
@@ -1816,10 +1836,7 @@ export class HrmPayrollService {
 			"hrm.candidate-created",
 			"candidate",
 			candidate.id,
-			{
-				postingId: posting.id,
-				fullName: candidate.fullName,
-			},
+			this.candidateSnapshot(candidate),
 		);
 		return candidate;
 	}
@@ -1935,7 +1952,8 @@ export class HrmPayrollService {
 			"hrm.candidate-stage-changed",
 			"candidate",
 			updated.id,
-			{ from, to: input.stage },
+			{ ...this.candidateSnapshot(updated), from, to: input.stage },
+			this.candidateSnapshot(candidate),
 		);
 		return updated;
 	}
@@ -1998,9 +2016,10 @@ export class HrmPayrollService {
 			"candidate",
 			updated.id,
 			{
-				employeeId: employee.id,
+				...this.candidateSnapshot(updated),
 				employeeCode: employee.code,
 			},
+			this.candidateSnapshot(candidate),
 		);
 		return employee;
 	}
@@ -2013,6 +2032,120 @@ export class HrmPayrollService {
 		}
 	}
 
+	// ── Audit allowlist snapshots ─────────────────────────────────────
+	// Operational fields only: never per-person salary amounts
+	// (contract base/allowances, payslip lines), email/phone values,
+	// leave reasons or rejection reasons. Payroll runs log totals and
+	// status only. Presence booleans keep contact changes visible
+	// without copying the values into the trail.
+
+	private departmentSnapshot(
+		department: Department,
+	): Record<string, unknown> {
+		return {
+			code: department.code,
+			name: department.name,
+			parentId: department.parentId ?? null,
+		};
+	}
+
+	private positionSnapshot(position: Position): Record<string, unknown> {
+		return {
+			code: position.code,
+			title: position.title,
+			departmentId: position.departmentId ?? null,
+		};
+	}
+
+	private employeeSnapshot(employee: Employee): Record<string, unknown> {
+		return {
+			code: employee.code,
+			fullName: employee.fullName,
+			status: employee.status,
+			departmentId: employee.departmentId ?? null,
+			positionId: employee.positionId ?? null,
+			userId: employee.userId ?? null,
+			hasEmail: employee.email !== undefined,
+			hasPhone: employee.phone !== undefined,
+		};
+	}
+
+	private contractSnapshot(
+		contract: EmploymentContract,
+	): Record<string, unknown> {
+		return {
+			employeeId: contract.employeeId,
+			type: contract.type,
+			status: contract.status,
+			startDate: contract.startDate,
+			endDate: contract.endDate ?? null,
+			hasAllowances: contract.allowances > 0,
+			hasOvertimeRate: contract.overtimeRatePerHour !== undefined,
+		};
+	}
+
+	private attendanceSnapshot(
+		record: AttendanceRecord,
+	): Record<string, unknown> {
+		return {
+			employeeId: record.employeeId,
+			date: record.date,
+			checkInAt: record.checkInAt ?? null,
+			checkOutAt: record.checkOutAt ?? null,
+			workedMinutes: record.workedMinutes,
+		};
+	}
+
+	private leaveSnapshot(request: LeaveRequest): Record<string, unknown> {
+		return {
+			employeeId: request.employeeId,
+			type: request.type,
+			paid: request.paid,
+			startDate: request.startDate,
+			endDate: request.endDate,
+			days: request.days,
+			status: request.status,
+			decidedBy: request.decidedBy ?? null,
+		};
+	}
+
+	private payrollRunSnapshot(run: PayrollRun): Record<string, unknown> {
+		return {
+			period: run.period,
+			status: run.status,
+			workingDays: run.workingDays,
+			employeeCount: run.totals.employeeCount,
+			grossTotal: run.totals.grossTotal,
+			incomeTaxTotal: run.totals.incomeTaxTotal,
+			netTotal: run.totals.netTotal,
+			journalEntryId: run.journalEntryId ?? null,
+			paymentJournalEntryId: run.paymentJournalEntryId ?? null,
+		};
+	}
+
+	private jobPostingSnapshot(posting: JobPosting): Record<string, unknown> {
+		return {
+			code: posting.code,
+			title: posting.title,
+			departmentId: posting.departmentId ?? null,
+			positionId: posting.positionId ?? null,
+			openings: posting.openings,
+			status: posting.status,
+		};
+	}
+
+	private candidateSnapshot(candidate: Candidate): Record<string, unknown> {
+		return {
+			postingId: candidate.postingId,
+			fullName: candidate.fullName,
+			stage: candidate.stage,
+			employeeId: candidate.employeeId ?? null,
+			hasEmail: candidate.email !== undefined,
+			hasPhone: candidate.phone !== undefined,
+			hasRejectionReason: candidate.rejectionReason !== undefined,
+		};
+	}
+
 	private audit(
 		options: CallOptions,
 		tenantId: string,
@@ -2020,6 +2153,7 @@ export class HrmPayrollService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -2028,7 +2162,9 @@ export class HrmPayrollService {
 			action,
 			objectType,
 			objectId,
+			module: "hrm-payroll",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

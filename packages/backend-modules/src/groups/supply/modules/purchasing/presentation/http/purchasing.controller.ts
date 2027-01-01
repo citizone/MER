@@ -18,6 +18,7 @@ import { PURCHASING_PERMISSION } from "./permission";
 import { requireSessionActor } from "../../../../../../shared/session-actor";
 
 interface SupplierBody {
+	correlationId?: string;
 	code: string;
 	name: string;
 	taxCode?: string;
@@ -31,6 +32,7 @@ interface SupplierBody {
 }
 
 interface OrderBody {
+	correlationId?: string;
 	supplierId: string;
 	warehouseId: string;
 	lines: {
@@ -65,6 +67,7 @@ export class PurchasingController {
 		return {
 			data: this.purchasing.createSupplier(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -103,7 +106,10 @@ export class PurchasingController {
 		@Body() body: Partial<SupplierBody>,
 	) {
 		return {
-			data: this.purchasing.updateSupplier(orgId, supplierId, body),
+			data: this.purchasing.updateSupplier(orgId, supplierId, body, {
+				actorId: body?.actorId,
+				correlationId: body?.correlationId,
+			}),
 		};
 	}
 
@@ -112,8 +118,16 @@ export class PurchasingController {
 	async deleteSupplier(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("supplierId", new ParseUUIDPipe()) supplierId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Query("actorId") actorId?: string,
+		@Query("correlationId") correlationId?: string,
 	) {
-		return { data: this.purchasing.deleteSupplier(orgId, supplierId) };
+		return {
+			data: this.purchasing.deleteSupplier(orgId, supplierId, {
+				actorId: actorHeader?.trim() || actorId,
+				correlationId,
+			}),
+		};
 	}
 
 	@Post("orders")
@@ -125,6 +139,7 @@ export class PurchasingController {
 		return {
 			data: this.purchasing.createPurchaseOrder(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -168,6 +183,10 @@ export class PurchasingController {
 				orgId,
 				orderId,
 				body ?? {},
+				{
+					actorId: body?.actorId,
+					correlationId: body?.correlationId,
+				},
 			),
 		};
 	}
@@ -177,8 +196,16 @@ export class PurchasingController {
 	async deleteOrder(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Headers("x-actor-id") actorHeader: string | undefined,
+		@Query("actorId") actorId?: string,
+		@Query("correlationId") correlationId?: string,
 	) {
-		return { data: this.purchasing.deletePurchaseOrder(orgId, orderId) };
+		return {
+			data: this.purchasing.deletePurchaseOrder(orgId, orderId, {
+				actorId: actorHeader?.trim() || actorId,
+				correlationId,
+			}),
+		};
 	}
 
 	@Post("orders/:orderId/approve")
@@ -187,11 +214,12 @@ export class PurchasingController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
 		@Headers("x-actor-id") actorHeader: string | undefined,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.purchasing.approvePurchaseOrder(orgId, orderId, {
 				actorId: requireSessionActor(actorHeader),
+				correlationId: body?.correlationId,
 			}),
 		};
 	}
@@ -201,11 +229,12 @@ export class PurchasingController {
 	async cancelOrder(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("orderId", new ParseUUIDPipe()) orderId: string,
-		@Body() body: { actorId?: string },
+		@Body() body: { actorId?: string; correlationId?: string },
 	) {
 		return {
 			data: this.purchasing.cancelPurchaseOrder(orgId, orderId, {
 				actorId: body?.actorId,
+				correlationId: body?.correlationId,
 			}),
 		};
 	}

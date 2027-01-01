@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	FieldValidator,
+	REDACTED,
 	assertNonEmptyString,
+	isSensitiveKey,
 	matchesSearch,
 	paginate,
 	parsePageQuery,
+	redactValue,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -214,6 +217,7 @@ export class ContentCmsService {
 			code,
 			name,
 			fieldCount: fields.length,
+			fieldKeys: fields.map((field) => field.key),
 		});
 		return type;
 	}
@@ -379,12 +383,13 @@ export class ContentCmsService {
 			updatedAt: now,
 		};
 		this.store.insertEntry(entry);
-		this.audit(tenant, options, "cms.entry-created", entry.id, {
-			typeCode,
-			slug,
-			locale,
-			status: entry.status,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.entry-created",
+			entry.id,
+			this.entrySnapshot(entry),
+		);
 		return entry;
 	}
 
@@ -539,12 +544,14 @@ export class ContentCmsService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateEntry(updated);
-		this.audit(tenant, options, "cms.entry-updated", entry.id, {
-			typeCode: entry.typeCode,
-			slug,
-			locale,
-			status: entry.status,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.entry-updated",
+			entry.id,
+			this.entrySnapshot(updated),
+			this.entrySnapshot(entry),
+		);
 		return updated;
 	}
 
@@ -574,10 +581,13 @@ export class ContentCmsService {
 			updatedAt: now,
 		};
 		this.store.upsertCategory(category);
-		this.audit(tenant, options, "cms.blog-category-created", category.id, {
-			slug: category.slug,
-			name: category.name,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-category-created",
+			category.id,
+			this.categorySnapshot(category),
+		);
 		return category;
 	}
 
@@ -619,10 +629,14 @@ export class ContentCmsService {
 			updatedAt: Date.now(),
 		};
 		this.store.upsertCategory(updated);
-		this.audit(tenant, options, "cms.blog-category-updated", categoryId, {
-			slug: updated.slug,
-			name: updated.name,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-category-updated",
+			categoryId,
+			this.categorySnapshot(updated),
+			this.categorySnapshot(existing),
+		);
 		return updated;
 	}
 
@@ -641,6 +655,12 @@ export class ContentCmsService {
 				{ categoryId },
 			);
 		}
+		const childCount = this.store
+			.listCategories(tenant)
+			.filter((child) => child.parentId === categoryId).length;
+		const assignedEntryCount = this.store
+			.listEntries(tenant)
+			.filter((entry) => entry.categoryIds?.includes(categoryId)).length;
 		// Children move to the root instead of dangling; entries lose
 		// the assignment so no post points at a deleted category.
 		for (const child of this.store.listCategories(tenant)) {
@@ -654,9 +674,19 @@ export class ContentCmsService {
 		}
 		this.stripEntryAssignment(tenant, "categoryIds", categoryId);
 		this.store.deleteCategory(tenant, categoryId);
-		this.audit(tenant, options, "cms.blog-category-deleted", categoryId, {
-			slug: existing.slug,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-category-deleted",
+			categoryId,
+			{
+				...this.categorySnapshot(existing),
+				deleted: true,
+				reparentedChildCount: childCount,
+				unassignedEntryCount: assignedEntryCount,
+			},
+			this.categorySnapshot(existing),
+		);
 		return existing;
 	}
 
@@ -684,10 +714,13 @@ export class ContentCmsService {
 			updatedAt: now,
 		};
 		this.store.upsertTag(tag);
-		this.audit(tenant, options, "cms.blog-tag-created", tag.id, {
-			slug: tag.slug,
-			name: tag.name,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-tag-created",
+			tag.id,
+			this.tagSnapshot(tag),
+		);
 		return tag;
 	}
 
@@ -717,10 +750,14 @@ export class ContentCmsService {
 		this.assertBlogSlugFree(tenant, "tag", cleaned.slug, tagId);
 		const updated: BlogTag = { ...existing, ...cleaned, updatedAt: Date.now() };
 		this.store.upsertTag(updated);
-		this.audit(tenant, options, "cms.blog-tag-updated", tagId, {
-			slug: updated.slug,
-			name: updated.name,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-tag-updated",
+			tagId,
+			this.tagSnapshot(updated),
+			this.tagSnapshot(existing),
+		);
 		return updated;
 	}
 
@@ -739,11 +776,23 @@ export class ContentCmsService {
 				{ tagId },
 			);
 		}
+		const assignedEntryCount = this.store
+			.listEntries(tenant)
+			.filter((entry) => entry.tagIds?.includes(tagId)).length;
 		this.stripEntryAssignment(tenant, "tagIds", tagId);
 		this.store.deleteTag(tenant, tagId);
-		this.audit(tenant, options, "cms.blog-tag-deleted", tagId, {
-			slug: existing.slug,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.blog-tag-deleted",
+			tagId,
+			{
+				...this.tagSnapshot(existing),
+				deleted: true,
+				unassignedEntryCount: assignedEntryCount,
+			},
+			this.tagSnapshot(existing),
+		);
 		return existing;
 	}
 
@@ -1122,12 +1171,18 @@ export class ContentCmsService {
 				: {}),
 		};
 		this.store.updateEntry(updated);
-		this.audit(tenant, options, "cms.entry-transitioned", entry.id, {
-			typeCode: entry.typeCode,
-			slug: entry.slug,
-			from: entry.status,
-			to: target,
-		});
+		this.audit(
+			tenant,
+			options,
+			"cms.entry-transitioned",
+			entry.id,
+			{
+				...this.entrySnapshot(updated),
+				from: entry.status,
+				to: target,
+			},
+			this.entrySnapshot(entry),
+		);
 		return updated;
 	}
 
@@ -1261,12 +1316,80 @@ export class ContentCmsService {
 		return values;
 	}
 
+	// ── Audit (before/after allowlist snapshots) ────────────────────
+
+	/**
+	 * Entry field values are editor-supplied: a field keyed like a
+	 * credential (api-token, secret, …) is masked before it reaches
+	 * the trail so neither snapshot nor diff can leak it, and long
+	 * rich-text values are truncated to keep events bounded.
+	 */
+	private maskedFields(
+		fields: Record<string, unknown>,
+	): Record<string, unknown> {
+		const out: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(fields ?? {})) {
+			if (isSensitiveKey(key) || /credential|private|auth/i.test(key)) {
+				out[key] = REDACTED;
+			} else if (typeof value === "string") {
+				out[key] = value.length > 500 ? `${value.slice(0, 500)}…` : value;
+			} else {
+				out[key] = redactValue(value);
+			}
+		}
+		return out;
+	}
+
+	private entrySnapshot(entry: ContentEntry): Record<string, unknown> {
+		return {
+			typeCode: entry.typeCode,
+			slug: entry.slug,
+			title: entry.title,
+			locale: entry.locale,
+			status: entry.status,
+			fields: this.maskedFields(entry.fields),
+			categoryIds: [...(entry.categoryIds ?? [])],
+			tagIds: [...(entry.tagIds ?? [])],
+			relatedProductIds: [...(entry.relatedProductIds ?? [])],
+			isFeatured: entry.isFeatured === true,
+			featuredImage: entry.featuredImage ?? null,
+			excerpt: entry.excerpt ?? null,
+			seoTitle: entry.seo?.title ?? null,
+			seoIndex: entry.seo?.index ?? null,
+			publishedBy: entry.publishedBy ?? null,
+		};
+	}
+
+	private categorySnapshot(
+		category: BlogCategory,
+	): Record<string, unknown> {
+		return {
+			slug: category.slug,
+			name: category.name,
+			parentId: category.parentId ?? null,
+			description: category.description ?? null,
+			image: category.image ?? null,
+			seoTitle: category.seo?.title ?? null,
+		};
+	}
+
+	private tagSnapshot(tag: BlogTag): Record<string, unknown> {
+		return {
+			slug: tag.slug,
+			name: tag.name,
+			description: tag.description ?? null,
+			image: tag.image ?? null,
+			seoTitle: tag.seo?.title ?? null,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1275,7 +1398,9 @@ export class ContentCmsService {
 			action,
 			objectType: "content-cms",
 			objectId,
+			module: "content-cms",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

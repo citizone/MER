@@ -49,11 +49,12 @@ import { HrmPayrollController } from "./presentation/http/hrm-payroll.controller
 		},
 		{
 			provide: HrmUp26Service,
-			inject: [InMemoryHrmPayrollStore, HrmPayrollService],
+			inject: [InMemoryHrmPayrollStore, HrmPayrollService, AuditStore],
 			useFactory: (
 				store: InMemoryHrmPayrollStore,
 				main: HrmPayrollService,
-			) => new HrmUp26Service(store, main),
+				audit: AuditStore,
+			) => new HrmUp26Service(store, main, { audit }),
 		},
 	],
 	exports: [HrmPayrollService, HrmUp26Service, InMemoryHrmPayrollStore],

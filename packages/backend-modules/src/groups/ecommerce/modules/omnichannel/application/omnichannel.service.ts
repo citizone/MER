@@ -237,21 +237,14 @@ export class OmnichannelService {
 			updatedAt: now,
 		};
 		this.store.insertChannel(channel);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: channel.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.channel-created",
-				objectType: "sales-channel",
-				objectId: channel.id,
-				correlationId: options.correlationId,
-				after: {
-					type: channel.type,
-					name: channel.name,
-					warehouseId: channel.warehouseId,
-				},
-			});
-		}
+		this.audit(
+			options,
+			channel.tenantId,
+			"omni.channel-created",
+			"sales-channel",
+			channel.id,
+			this.channelSnapshot(channel),
+		);
 		return channel;
 	}
 
@@ -307,6 +300,7 @@ export class OmnichannelService {
 			stockBuffer?: number;
 			active?: boolean;
 		},
+		options: CallOptions = {},
 	): SalesChannel {
 		const channel = this.getChannel(tenantId, channelId);
 		if (patch.warehouseId !== undefined)
@@ -335,6 +329,15 @@ export class OmnichannelService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateChannel(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"omni.channel-updated",
+			"sales-channel",
+			updated.id,
+			this.channelSnapshot(updated),
+			this.channelSnapshot(channel),
+		);
 		return updated;
 	}
 
@@ -580,19 +583,29 @@ export class OmnichannelService {
 					})),
 				},
 			});
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.order-imported",
-				objectType: "omni-order",
-				objectId: order.id,
-				correlationId,
-				after: {
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"omni.order-imported",
+				"omni-order",
+				order.id,
+				{
 					channelId: channel.id,
 					externalOrderId,
+					customerId: order.customerId,
+					warehouseId: order.warehouseId,
+					status: order.status,
+					subtotal: order.subtotal,
+					vatAmount: order.vatAmount,
 					total: order.total,
+					lineCount: order.lines.length,
+					lines: order.lines.map((line) => ({
+						sku: line.sku,
+						quantity: line.quantity,
+						unitPrice: line.unitPrice,
+					})),
 				},
-			});
+			);
 		}
 		return { order, duplicated: false };
 	}
@@ -714,25 +727,14 @@ export class OmnichannelService {
 			updatedAt: now,
 		};
 		this.store.insertPreOrder(preOrder);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: preOrder.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.preorder-created",
-				objectType: "omni-preorder",
-				objectId: preOrder.id,
-				correlationId: options.correlationId,
-				after: {
-					customerId: preOrder.customerId,
-					warehouseId: preOrder.warehouseId,
-					sku: preOrder.sku,
-					quantity: preOrder.quantity,
-					depositAmount: preOrder.depositAmount,
-					fulfillment: preOrder.fulfillment,
-					holdUntil: preOrder.holdUntil,
-				},
-			});
-		}
+		this.audit(
+			options,
+			preOrder.tenantId,
+			"omni.preorder-created",
+			"omni-preorder",
+			preOrder.id,
+			this.preOrderSnapshot(preOrder),
+		);
 		return this.tryReserve(preOrder, options);
 	}
 
@@ -849,17 +851,15 @@ export class OmnichannelService {
 			updatedAt: Date.now(),
 		};
 		this.store.updatePreOrder(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.preorder-cancelled",
-				objectType: "omni-preorder",
-				objectId: updated.id,
-				correlationId: options.correlationId,
-				after: { status: updated.status },
-			});
-		}
+		this.audit(
+			options,
+			updated.tenantId,
+			"omni.preorder-cancelled",
+			"omni-preorder",
+			updated.id,
+			this.preOrderSnapshot(updated),
+			this.preOrderSnapshot(preOrder),
+		);
 		return updated;
 	}
 
@@ -931,15 +931,15 @@ export class OmnichannelService {
 					quantity: updated.quantity,
 				},
 			});
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.preorder-picked-up",
-				objectType: "omni-preorder",
-				objectId: updated.id,
-				correlationId,
-				after: { status: updated.status },
-			});
+			this.audit(
+				{ ...options, correlationId },
+				updated.tenantId,
+				"omni.preorder-picked-up",
+				"omni-preorder",
+				updated.id,
+				this.preOrderSnapshot(updated),
+				this.preOrderSnapshot(preOrder),
+			);
 		}
 		return updated;
 	}
@@ -974,17 +974,15 @@ export class OmnichannelService {
 			};
 			this.store.updatePreOrder(updated);
 			expired.push(updated);
-			if (options.emitSideEffects !== false) {
-				this.deps.audit?.append({
-					tenantId: updated.tenantId,
-					actorId: options.actorId ?? "system",
-					action: "omni.preorder-expired",
-					objectType: "omni-preorder",
-					objectId: updated.id,
-					correlationId: options.correlationId,
-					after: { status: updated.status },
-				});
-			}
+			this.audit(
+				options,
+				updated.tenantId,
+				"omni.preorder-expired",
+				"omni-preorder",
+				updated.id,
+				this.preOrderSnapshot(updated),
+				this.preOrderSnapshot(preOrder),
+			);
 		}
 		return expired;
 	}
@@ -1025,20 +1023,15 @@ export class OmnichannelService {
 		};
 		this.store.updatePreOrder(updated);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omni.preorder-reserved",
-				objectType: "omni-preorder",
-				objectId: updated.id,
-				correlationId,
-				after: {
-					status: updated.status,
-					warehouseId: updated.warehouseId,
-					sku: updated.sku,
-					quantity: updated.quantity,
-				},
-			});
+			this.audit(
+				{ ...options, correlationId },
+				updated.tenantId,
+				"omni.preorder-reserved",
+				"omni-preorder",
+				updated.id,
+				this.preOrderSnapshot(updated),
+				this.preOrderSnapshot(preOrder),
+			);
 			if (isPickup) {
 				this.deps.outbox?.append({
 					eventId: `omni.order-ready-for-pickup:${updated.id}`,
@@ -1265,23 +1258,27 @@ export class OmnichannelService {
 			unmatched: count("unmatched"),
 			statements,
 		};
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omnichannel.fee-statement-imported",
-				objectType: "sales-channel",
-				objectId: channel.id,
-				correlationId: options.correlationId,
-				after: {
-					imported: result.imported,
-					duplicated: result.duplicated,
-					matched: result.matched,
-					discrepancy: result.discrepancy,
-					unmatched: result.unmatched,
-				},
-			});
-		}
+		this.audit(
+			options,
+			channel.tenantId,
+			"omnichannel.fee-statement-imported",
+			"sales-channel",
+			channel.id,
+			{
+				channelId: channel.id,
+				imported: result.imported,
+				duplicated: result.duplicated,
+				matched: result.matched,
+				discrepancy: result.discrepancy,
+				unmatched: result.unmatched,
+				toleranceAmount: tolerance,
+				totalFees: statements.reduce((sum, row) => sum + row.feeAmount, 0),
+				totalPayout: statements.reduce(
+					(sum, row) => sum + row.payoutAmount,
+					0,
+				),
+			},
+		);
 		return result;
 	}
 
@@ -1379,17 +1376,15 @@ export class OmnichannelService {
 				createdAt: now,
 			});
 		}
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: record.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omnichannel.channel-price-set",
-				objectType: "channel-price",
-				objectId: record.id,
-				correlationId,
-				after: { channelId: channel.id, sku, price: input.price },
-			});
-		}
+		this.audit(
+			{ ...options, correlationId },
+			record.tenantId,
+			"omnichannel.channel-price-set",
+			"channel-price",
+			record.id,
+			{ channelId: channel.id, sku, price: input.price },
+			{ channelId: channel.id, sku, price: existing?.price ?? null },
+		);
 		return record;
 	}
 
@@ -1447,18 +1442,17 @@ export class OmnichannelService {
 				400,
 			);
 		}
+		const previousPolicy = this.getPriceSyncPolicy(tenantId);
 		this.store.setPriceSyncPolicy(tenantId, policy);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: tenantId.trim().toLowerCase(),
-				actorId: options.actorId ?? "system",
-				action: "omnichannel.price-sync-policy-set",
-				objectType: "price-sync-policy",
-				objectId: tenantId.trim().toLowerCase(),
-				correlationId: options.correlationId,
-				after: { ...policy },
-			});
-		}
+		this.audit(
+			options,
+			tenantId.trim().toLowerCase(),
+			"omnichannel.price-sync-policy-set",
+			"price-sync-policy",
+			tenantId.trim().toLowerCase(),
+			{ ...policy },
+			{ ...previousPolicy },
+		);
 		return policy;
 	}
 
@@ -1585,27 +1579,45 @@ export class OmnichannelService {
 					});
 					run.corrected += 1;
 					evaluated.status = "corrected";
+					this.audit(
+						{ ...options, correlationId },
+						run.tenantId,
+						"omnichannel.channel-price-corrected",
+						"channel-price",
+						entry.id,
+						{
+							channelId: entry.channelId,
+							sku: entry.sku,
+							price: evaluated.masterPrice!,
+							runId: run.id,
+						},
+						{
+							channelId: entry.channelId,
+							sku: entry.sku,
+							price: entry.price,
+							runId: run.id,
+						},
+					);
 				}
 			}
 			run.entries.push(evaluated);
 		}
 		this.store.insertPriceSyncRun(run);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: run.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "omnichannel.price-sync-run",
-				objectType: "price-sync-run",
-				objectId: run.id,
-				correlationId,
-				after: {
-					checked: run.checked,
-					drifted: run.drifted,
-					corrected: run.corrected,
-					mode: policy.mode,
-				},
-			});
-		}
+		this.audit(
+			{ ...options, correlationId },
+			run.tenantId,
+			"omnichannel.price-sync-run",
+			"price-sync-run",
+			run.id,
+			{
+				channelId: run.channelId ?? null,
+				checked: run.checked,
+				drifted: run.drifted,
+				corrected: run.corrected,
+				mode: policy.mode,
+				driftThresholdPercent: policy.driftThresholdPercent,
+			},
+		);
 		return run;
 	}
 
@@ -1634,5 +1646,60 @@ export class OmnichannelService {
 			matched.length,
 			query,
 		);
+	}
+
+	// ── Audit (before/after allowlist snapshots) ────────────────────
+
+	/** Allowlist snapshot: no tenant/timestamps, no secrets. */
+	private channelSnapshot(channel: SalesChannel): Record<string, unknown> {
+		return {
+			type: channel.type,
+			name: channel.name,
+			warehouseId: channel.warehouseId,
+			stockBuffer: channel.stockBuffer,
+			active: channel.active,
+		};
+	}
+
+	/**
+	 * Allowlist snapshot. `pickupCode` is a customer credential and is
+	 * deliberately never written to the audit trail.
+	 */
+	private preOrderSnapshot(preOrder: PreOrder): Record<string, unknown> {
+		return {
+			status: preOrder.status,
+			customerId: preOrder.customerId,
+			warehouseId: preOrder.warehouseId,
+			channelId: preOrder.channelId ?? null,
+			sku: preOrder.sku,
+			quantity: preOrder.quantity,
+			unitPrice: preOrder.unitPrice,
+			depositAmount: preOrder.depositAmount,
+			fulfillment: preOrder.fulfillment,
+			holdUntil: preOrder.holdUntil,
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "omnichannel",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 }

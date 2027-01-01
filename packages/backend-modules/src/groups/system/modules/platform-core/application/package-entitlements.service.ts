@@ -134,6 +134,7 @@ export class PackageEntitlementsService {
 		action: string,
 		objectId: string,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		this.deps.audit?.append({
 			tenantId,
@@ -141,8 +142,53 @@ export class PackageEntitlementsService {
 			action,
 			objectType: "package-entitlements",
 			objectId,
+			module: "platform-core",
+			// Who granted/revoked the entitlement or saved the solution.
+			grantedById: actorId,
+			before,
 			after,
 		});
+	}
+
+	/**
+	 * Allowlist snapshot of the EFFECTIVE entitlement set (tier +
+	 * overrides resolved), so a grant/revoke reads as before → after
+	 * module and quota values, not just the raw override maps. The
+	 * tier itself is operator-owned (platform-admin) and is recorded
+	 * with its source so a tier change made there is visible next to
+	 * the override change made here.
+	 */
+	private entitlementSnapshot(
+		effective: EffectiveEntitlements,
+	): Record<string, unknown> {
+		return {
+			packageTier: effective.packageTier,
+			packageTierSource: effective.packageTierSource,
+			entitledModules: effective.modules
+				.filter((entry) => entry.entitled)
+				.map((entry) => entry.slug)
+				.sort(),
+			entitledCount: effective.entitledCount,
+			moduleOverrides: { ...effective.moduleOverrides },
+			quotaOverrides: { ...effective.quotaOverrides },
+			quotas: { ...effective.quotas },
+			version: effective.version,
+			updatedBy: effective.updatedBy,
+		};
+	}
+
+	private solutionSnapshot(saved: SavedSolution): Record<string, unknown> {
+		return {
+			name: saved.name,
+			industryPackCode: saved.solution.industryPackCode,
+			scale: saved.solution.scale,
+			branches: saved.solution.branches,
+			users: saved.solution.users,
+			recommendedTier: saved.solution.recommendedTier,
+			modules: saved.solution.modules.length,
+			moduleSlugs: [...saved.solution.modules],
+			crmLeadId: saved.crmLeadId,
+		};
 	}
 
 	// ── Entitlements ─────────────────────────────────────────────────
@@ -285,6 +331,7 @@ export class PackageEntitlementsService {
 			}
 		}
 		validator.throwIfInvalid();
+		const effectiveBefore = this.effective(tenant);
 		const previous = this.store.getEntitlements(tenant);
 		const record: TenantEntitlementRecord = {
 			tenantId: tenant,
@@ -295,12 +342,34 @@ export class PackageEntitlementsService {
 			version: (previous?.version ?? 0) + 1,
 		};
 		this.store.putEntitlements(record);
-		this.audit(tenant, options.actorId, "entitlements.updated", tenant, {
-			moduleOverrides,
-			quotaOverrides,
-			version: record.version,
-		});
-		return this.effective(tenant);
+		const effectiveAfter = this.effective(tenant);
+		const entitledBefore = new Set(
+			effectiveBefore.modules
+				.filter((entry) => entry.entitled)
+				.map((entry) => entry.slug),
+		);
+		const entitledAfter = new Set(
+			effectiveAfter.modules
+				.filter((entry) => entry.entitled)
+				.map((entry) => entry.slug),
+		);
+		this.audit(
+			tenant,
+			options.actorId,
+			"entitlements.updated",
+			tenant,
+			{
+				...this.entitlementSnapshot(effectiveAfter),
+				grantedModules: [...entitledAfter]
+					.filter((slug) => !entitledBefore.has(slug))
+					.sort(),
+				revokedModules: [...entitledBefore]
+					.filter((slug) => !entitledAfter.has(slug))
+					.sort(),
+			},
+			this.entitlementSnapshot(effectiveBefore),
+		);
+		return effectiveAfter;
 	}
 
 	// ── Solution composer ────────────────────────────────────────────
@@ -687,12 +756,13 @@ export class PackageEntitlementsService {
 			saved.crmCustomerId = lead.customerId;
 		}
 		this.store.putSolution(saved);
-		this.audit(tenant, options.actorId, "solution.saved", saved.id, {
-			name,
-			recommendedTier: solution.recommendedTier,
-			modules: solution.modules.length,
-			crmLeadId: saved.crmLeadId,
-		});
+		this.audit(
+			tenant,
+			options.actorId,
+			"solution.saved",
+			saved.id,
+			this.solutionSnapshot(saved),
+		);
 		return saved;
 	}
 
@@ -745,9 +815,14 @@ export class PackageEntitlementsService {
 		const tenant = this.tenant(tenantId);
 		const found = this.getSolution(tenant, id);
 		this.store.deleteSolution(tenant, found.id);
-		this.audit(tenant, options.actorId, "solution.deleted", found.id, {
-			name: found.name,
-		});
+		this.audit(
+			tenant,
+			options.actorId,
+			"solution.deleted",
+			found.id,
+			{ ...this.solutionSnapshot(found), deleted: true },
+			this.solutionSnapshot(found),
+		);
 		return { deleted: true, id: found.id };
 	}
 }

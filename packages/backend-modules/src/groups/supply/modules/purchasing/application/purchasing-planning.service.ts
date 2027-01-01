@@ -130,11 +130,15 @@ export class PurchasingPlanningService {
 			});
 		if (input.leadTimeDays !== undefined)
 			validator.check(() => {
-				leadTimeDays = assertNumber(input.leadTimeDays, "leadTimeDays", {
-					integer: true,
-					min: 0,
-					max: 365,
-				});
+				leadTimeDays = assertNumber(
+					input.leadTimeDays,
+					"leadTimeDays",
+					{
+						integer: true,
+						min: 0,
+						max: 365,
+					},
+				);
 			});
 		if (input.validUntil !== undefined)
 			validator.check(() => {
@@ -156,11 +160,14 @@ export class PurchasingPlanningService {
 			createdAt: Date.now(),
 		};
 		this.store.insertQuote(quote);
-		this.audit(options, quote.tenantId, "purchasing.quote-created", "supplier-quote", quote.id, {
-			supplierId: quote.supplierId,
-			sku: quote.sku,
-			unitCost: quote.unitCost,
-		});
+		this.audit(
+			options,
+			quote.tenantId,
+			"purchasing.quote-created",
+			"supplier-quote",
+			quote.id,
+			this.quoteSnapshot(quote),
+		);
 		return quote;
 	}
 
@@ -214,7 +221,10 @@ export class PurchasingPlanningService {
 			const expired =
 				quote.validUntil !== undefined && quote.validUntil < now;
 			if (expired && input.includeExpired !== true) continue;
-			const supplier = this.store.findSupplier(tenantId, quote.supplierId);
+			const supplier = this.store.findSupplier(
+				tenantId,
+				quote.supplierId,
+			);
 			const previous = this.previousPrice(tenantId, quote);
 			const priced = priceLine(quantity, quote.unitCost, quote.vatRate);
 			rows.push({
@@ -299,7 +309,10 @@ export class PurchasingPlanningService {
 			);
 			if (increasePercent < thresholdPercent || increasePercent <= 0)
 				continue;
-			const supplier = this.store.findSupplier(tenantId, quote.supplierId);
+			const supplier = this.store.findSupplier(
+				tenantId,
+				quote.supplierId,
+			);
 			alerts.push({
 				supplierId: quote.supplierId,
 				supplierCode: supplier?.code ?? "",
@@ -343,11 +356,15 @@ export class PurchasingPlanningService {
 		let coverDays = 14;
 		if (input.leadTimeDays !== undefined)
 			validator.check(() => {
-				leadTimeDays = assertNumber(input.leadTimeDays, "leadTimeDays", {
-					integer: true,
-					min: 0,
-					max: 90,
-				});
+				leadTimeDays = assertNumber(
+					input.leadTimeDays,
+					"leadTimeDays",
+					{
+						integer: true,
+						min: 0,
+						max: 90,
+					},
+				);
 			});
 		if (input.coverDays !== undefined)
 			validator.check(() => {
@@ -362,9 +379,13 @@ export class PurchasingPlanningService {
 			validator.add("forecast", "INVALID", "forecast must be a list");
 		forecast.forEach((line, index) => {
 			validator.check(() =>
-				assertNumber(line?.dailyDemand, `forecast[${index}].dailyDemand`, {
-					min: 0.0001,
-				}),
+				assertNumber(
+					line?.dailyDemand,
+					`forecast[${index}].dailyDemand`,
+					{
+						min: 0.0001,
+					},
+				),
 			);
 			if (!line?.warehouseId && !input.warehouseId)
 				validator.add(
@@ -374,11 +395,15 @@ export class PurchasingPlanningService {
 				);
 			if (line?.leadTimeDays !== undefined)
 				validator.check(() =>
-					assertNumber(line.leadTimeDays, `forecast[${index}].leadTimeDays`, {
-						integer: true,
-						min: 0,
-						max: 90,
-					}),
+					assertNumber(
+						line.leadTimeDays,
+						`forecast[${index}].leadTimeDays`,
+						{
+							integer: true,
+							min: 0,
+							max: 90,
+						},
+					),
 				);
 		});
 		validator.throwIfInvalid();
@@ -465,7 +490,12 @@ export class PurchasingPlanningService {
 				suggestedQuantity,
 				demandSource: row.demandSource,
 			};
-			const price = this.bestPrice(tenantId, row.sku, suggestedQuantity, now);
+			const price = this.bestPrice(
+				tenantId,
+				row.sku,
+				suggestedQuantity,
+				now,
+			);
 			if (price) {
 				const priced = priceLine(
 					suggestedQuantity,
@@ -568,31 +598,52 @@ export class PurchasingPlanningService {
 			let unitCost = 0;
 			let vatRate = 0.1;
 			validator.check(() => {
-				quantity = assertNumber(line?.quantity, `lines[${index}].quantity`, {
-					integer: true,
-					min: 1,
-				});
+				quantity = assertNumber(
+					line?.quantity,
+					`lines[${index}].quantity`,
+					{
+						integer: true,
+						min: 1,
+					},
+				);
 			});
 			validator.check(() => {
-				unitCost = assertNumber(line?.unitCost, `lines[${index}].unitCost`, {
-					integer: true,
-					min: 0,
-				});
+				unitCost = assertNumber(
+					line?.unitCost,
+					`lines[${index}].unitCost`,
+					{
+						integer: true,
+						min: 0,
+					},
+				);
 			});
 			if (line?.vatRate !== undefined)
 				validator.check(() => {
-					vatRate = assertNumber(line.vatRate, `lines[${index}].vatRate`, {
-						min: 0,
-						max: 1,
-					});
+					vatRate = assertNumber(
+						line.vatRate,
+						`lines[${index}].vatRate`,
+						{
+							min: 0,
+							max: 1,
+						},
+					);
 				});
-			return { sku: normalizeSku(line?.sku), quantity, unitCost, vatRate };
+			return {
+				sku: normalizeSku(line?.sku),
+				quantity,
+				unitCost,
+				vatRate,
+			};
 		});
 		validator.throwIfInvalid();
 		let subtotal = 0;
 		let vatAmount = 0;
 		for (const line of lines) {
-			const priced = priceLine(line.quantity, line.unitCost, line.vatRate);
+			const priced = priceLine(
+				line.quantity,
+				line.unitCost,
+				line.vatRate,
+			);
 			subtotal += priced.subtotal;
 			vatAmount += priced.vatAmount;
 		}
@@ -612,11 +663,14 @@ export class PurchasingPlanningService {
 			createdAt: Date.now(),
 		};
 		this.store.insertInvoice(invoice);
-		this.audit(options, invoice.tenantId, "purchasing.invoice-recorded", "supplier-invoice", invoice.id, {
-			invoiceNumber,
-			purchaseOrderId: order.id,
-			total: invoice.total,
-		});
+		this.audit(
+			options,
+			invoice.tenantId,
+			"purchasing.invoice-recorded",
+			"supplier-invoice",
+			invoice.id,
+			this.invoiceSnapshot(invoice),
+		);
 		const match = this.matchInvoice(
 			tenantId,
 			invoice.id,
@@ -809,15 +863,27 @@ export class PurchasingPlanningService {
 		}
 		const status = discrepancies.length === 0 ? "matched" : "discrepancy";
 		const matchedAt = Date.now();
-		this.store.updateInvoice({
+		const updatedInvoice: SupplierInvoice = {
 			...invoice,
 			matchStatus: status,
 			matchedAt,
-		});
-		this.audit(options, invoice.tenantId, "purchasing.invoice-matched", "supplier-invoice", invoice.id, {
-			status,
-			discrepancies: discrepancies.length,
-		});
+		};
+		this.store.updateInvoice(updatedInvoice);
+		this.audit(
+			options,
+			invoice.tenantId,
+			"purchasing.invoice-matched",
+			"supplier-invoice",
+			invoice.id,
+			{
+				...this.invoiceSnapshot(updatedInvoice),
+				// mismatch*: "discrepancy*" keys trip the /pan/i redactor.
+				mismatchCount: discrepancies.length,
+				mismatchCodes: discrepancies.map((entry) => entry.code),
+				priceTolerancePercent,
+			},
+			this.invoiceSnapshot(invoice),
+		);
 		return {
 			invoiceId: invoice.id,
 			invoiceNumber: invoice.invoiceNumber,
@@ -933,7 +999,8 @@ export class PurchasingPlanningService {
 			.filter(
 				(quote) =>
 					quote.sku === sku &&
-					(quote.validUntil === undefined || quote.validUntil >= now) &&
+					(quote.validUntil === undefined ||
+						quote.validUntil >= now) &&
 					quantity >= quote.minQuantity &&
 					this.store.findSupplier(tenantId, quote.supplierId)?.active,
 			)
@@ -964,13 +1031,44 @@ export class PurchasingPlanningService {
 			.sort((a, b) => b.createdAt - a.createdAt)[0];
 		const line = lastOrder?.lines.find((entry) => entry.sku === sku);
 		if (!lastOrder || !line) return undefined;
-		const supplier = this.store.findSupplier(tenantId, lastOrder.supplierId);
+		const supplier = this.store.findSupplier(
+			tenantId,
+			lastOrder.supplierId,
+		);
 		return {
 			supplierId: lastOrder.supplierId,
 			supplierCode: supplier?.code,
 			unitCost: line.unitCost,
 			vatRate: line.vatRate,
 			source: "last-purchase-order",
+		};
+	}
+
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps). */
+	private quoteSnapshot(quote: SupplierQuote): Record<string, unknown> {
+		return {
+			supplierId: quote.supplierId,
+			sku: quote.sku,
+			unitCost: quote.unitCost,
+			vatRate: quote.vatRate,
+			minQuantity: quote.minQuantity,
+			leadTimeDays: quote.leadTimeDays,
+			validUntil: quote.validUntil ?? null,
+			note: quote.note ?? null,
+		};
+	}
+
+	private invoiceSnapshot(invoice: SupplierInvoice): Record<string, unknown> {
+		return {
+			supplierId: invoice.supplierId,
+			purchaseOrderId: invoice.purchaseOrderId,
+			invoiceNumber: invoice.invoiceNumber,
+			lines: invoice.lines.map((line) => ({ ...line })),
+			subtotal: invoice.subtotal,
+			vatAmount: invoice.vatAmount,
+			total: invoice.total,
+			issuedAt: invoice.issuedAt ?? null,
+			matchStatus: invoice.matchStatus,
 		};
 	}
 
@@ -981,6 +1079,7 @@ export class PurchasingPlanningService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -989,7 +1088,9 @@ export class PurchasingPlanningService {
 			action,
 			objectType,
 			objectId,
+			module: "purchasing",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

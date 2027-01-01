@@ -255,25 +255,16 @@ export class FinanceReceivablesService {
 			createdAt: Date.now(),
 		};
 		this.store.insertDocument(document);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: document.tenantId,
-				actorId: options.actorId ?? "system",
-				action:
-					direction === "receivable"
-						? "finance.receivable-created"
-						: "finance.payable-created",
-				objectType: "finance-document",
-				objectId: document.id,
-				correlationId: options.correlationId,
-				after: {
-					sourceType,
-					sourceId,
-					total: document.total,
-					dueDate: document.dueDate,
-				},
-			});
-		}
+		this.audit(
+			options,
+			document.tenantId,
+			direction === "receivable"
+				? "finance.receivable-created"
+				: "finance.payable-created",
+			"finance-document",
+			document.id,
+			this.documentSnapshot(document),
+		);
 		return document;
 	}
 
@@ -478,18 +469,25 @@ export class FinanceReceivablesService {
 	 * the accounting module itself is never modified. Returns false when
 	 * the account cannot be made available.
 	 */
-	private ensureInputVatAccount(tenantId: string): boolean {
+	private ensureInputVatAccount(
+		tenantId: string,
+		options: CallOptions = {},
+	): boolean {
 		try {
 			this.deps.accounting.getAccount(tenantId, INPUT_VAT_ACCOUNT);
 			return true;
 		} catch {
 			try {
-				this.deps.accounting.createAccount(tenantId, {
-					code: INPUT_VAT_ACCOUNT,
-					name: "VAT deductible (input VAT)",
-					type: "asset",
-					normalSide: "debit",
-				});
+				this.deps.accounting.createAccount(
+					tenantId,
+					{
+						code: INPUT_VAT_ACCOUNT,
+						name: "VAT deductible (input VAT)",
+						type: "asset",
+						normalSide: "debit",
+					},
+					options,
+				);
 				return true;
 			} catch (error) {
 				if (
@@ -522,7 +520,8 @@ export class FinanceReceivablesService {
 		const lines: { accountCode: string; debit: number; credit: number }[] =
 			[];
 		const vatSeparated =
-			input.vatAmount > 0 && this.ensureInputVatAccount(tenantId);
+			input.vatAmount > 0 &&
+			this.ensureInputVatAccount(tenantId, options);
 		if (vatSeparated) {
 			lines.push({
 				accountCode: "156",
@@ -549,7 +548,7 @@ export class FinanceReceivablesService {
 			{
 				actorId: options.actorId,
 				correlationId: options.correlationId,
-				emitSideEffects: false,
+				emitSideEffects: options.emitSideEffects,
 			},
 		);
 	}
@@ -634,42 +633,42 @@ export class FinanceReceivablesService {
 		}
 		const documents = [...aggregated.entries()].map(
 			([documentId, allocated]) => {
-			const document = this.getDocument(tenantId, documentId);
-			if (document.counterpartyId !== counterpartyId) {
-				throw new ApiError(
-					"ALLOCATION_COUNTERPARTY_MISMATCH",
-					`Document ${document.id} belongs to a different counterparty`,
-					409,
-					{ documentId: document.id },
-				);
-			}
-			if (document.direction !== expectedDirection) {
-				throw new ApiError(
-					"ALLOCATION_DIRECTION_MISMATCH",
-					`Document ${document.id} is a ${document.direction}`,
-					400,
-				);
-			}
-			if (document.status === "paid" || document.status === "void") {
-				throw new ApiError(
-					"DOCUMENT_NOT_PAYABLE",
-					`Document ${document.id} is ${document.status}`,
-					409,
-				);
-			}
-			if (allocated > outstandingOf(document)) {
-				throw new ApiError(
-					"ALLOCATION_EXCEEDS_OUTSTANDING",
-					`Allocation exceeds the outstanding balance of document ${document.id}`,
-					409,
-					{
-						documentId: document.id,
-						outstanding: outstandingOf(document),
-						requested: allocated,
-					},
-				);
-			}
-			return { document, amount: allocated };
+				const document = this.getDocument(tenantId, documentId);
+				if (document.counterpartyId !== counterpartyId) {
+					throw new ApiError(
+						"ALLOCATION_COUNTERPARTY_MISMATCH",
+						`Document ${document.id} belongs to a different counterparty`,
+						409,
+						{ documentId: document.id },
+					);
+				}
+				if (document.direction !== expectedDirection) {
+					throw new ApiError(
+						"ALLOCATION_DIRECTION_MISMATCH",
+						`Document ${document.id} is a ${document.direction}`,
+						400,
+					);
+				}
+				if (document.status === "paid" || document.status === "void") {
+					throw new ApiError(
+						"DOCUMENT_NOT_PAYABLE",
+						`Document ${document.id} is ${document.status}`,
+						409,
+					);
+				}
+				if (allocated > outstandingOf(document)) {
+					throw new ApiError(
+						"ALLOCATION_EXCEEDS_OUTSTANDING",
+						`Allocation exceeds the outstanding balance of document ${document.id}`,
+						409,
+						{
+							documentId: document.id,
+							outstanding: outstandingOf(document),
+							requested: allocated,
+						},
+					);
+				}
+				return { document, amount: allocated };
 			},
 		);
 		const allocatedTotal = documents.reduce(
@@ -691,7 +690,9 @@ export class FinanceReceivablesService {
 		// The cash journal posts after the payment/document writes, so a
 		// locked period must be refused up front — otherwise the caller
 		// sees an error while the debt was already settled (no rollback).
-		if (this.deps.accounting.isPeriodLocked(tenantId, periodOf(Date.now()))) {
+		if (
+			this.deps.accounting.isPeriodLocked(tenantId, periodOf(Date.now()))
+		) {
 			throw new ApiError(
 				"PERIOD_LOCKED",
 				"The current accounting period is locked",
@@ -716,6 +717,7 @@ export class FinanceReceivablesService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPayment(payment);
+		const updatedDocuments: FinanceDocument[] = [];
 		for (const entry of documents) {
 			const updated: FinanceDocument = {
 				...entry.document,
@@ -723,6 +725,7 @@ export class FinanceReceivablesService {
 			};
 			updated.status = statusFor(updated);
 			this.store.updateDocument(updated);
+			updatedDocuments.push(updated);
 		}
 
 		const cashAccount = input.method === "cash" ? "111" : "112";
@@ -787,18 +790,33 @@ export class FinanceReceivablesService {
 					},
 				});
 			}
-			this.deps.audit?.append({
-				tenantId: payment.tenantId,
-				actorId: options.actorId ?? "system",
-				action:
-					input.direction === "in"
-						? "finance.payment-received"
-						: "finance.payment-made",
-				objectType: "finance-payment",
-				objectId: payment.id,
-				correlationId,
-				after: { amount, allocations: payment.allocations },
-			});
+			this.audit(
+				{ ...options, correlationId },
+				payment.tenantId,
+				input.direction === "in"
+					? "finance.payment-received"
+					: "finance.payment-made",
+				"finance-payment",
+				payment.id,
+				{
+					direction: payment.direction,
+					counterpartyId: payment.counterpartyId,
+					method: payment.method,
+					amount,
+					reference: payment.reference ?? null,
+					allocations: payment.allocations.map((allocation) => ({
+						...allocation,
+					})),
+					documents: updatedDocuments.map((document) =>
+						this.documentSnapshot(document),
+					),
+				},
+				{
+					documents: documents.map((entry) =>
+						this.documentSnapshot(entry.document),
+					),
+				},
+			);
 			// Deliver to subscribers (B2B invoice status, supplier
 			// portal notifications) on the shared outbox.
 			void this.deps.outbox?.dispatchPending();
@@ -848,7 +866,11 @@ export class FinanceReceivablesService {
 	/** Open-balance aging over both subledgers at a point in time. */
 	getAging(tenantId: string, input: { asOf?: number } = {}): AgingReport {
 		if (input.asOf !== undefined && !Number.isFinite(input.asOf)) {
-			throw new ApiError("INVALID_AS_OF", "asOf must be a valid number", 400);
+			throw new ApiError(
+				"INVALID_AS_OF",
+				"asOf must be a valid number",
+				400,
+			);
 		}
 		const asOf = input.asOf ?? Date.now();
 		const empty = (): Record<AgingBucket, number> & { total: number } => ({
@@ -1051,6 +1073,15 @@ export class FinanceReceivablesService {
 				updatedAt: now,
 			};
 			this.store.updateReminderRule(updated);
+			this.audit(
+				options,
+				updated.tenantId,
+				"finance.debt-reminder-rule-upserted",
+				"debt-reminder-rule",
+				updated.id,
+				this.reminderRuleSnapshot(updated),
+				this.reminderRuleSnapshot(existing),
+			);
 			return updated;
 		}
 		const rule: DebtReminderRule = {
@@ -1066,22 +1097,14 @@ export class FinanceReceivablesService {
 			updatedAt: now,
 		};
 		this.store.insertReminderRule(rule);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: rule.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.debt-reminder-rule-upserted",
-				objectType: "debt-reminder-rule",
-				objectId: rule.id,
-				correlationId: options.correlationId,
-				after: {
-					direction,
-					tier: rule.tier,
-					offsetDays,
-					channel: rule.channel,
-				},
-			});
-		}
+		this.audit(
+			options,
+			rule.tenantId,
+			"finance.debt-reminder-rule-upserted",
+			"debt-reminder-rule",
+			rule.id,
+			this.reminderRuleSnapshot(rule),
+		);
 		return rule;
 	}
 
@@ -1199,20 +1222,22 @@ export class FinanceReceivablesService {
 			this.store.insertReminderLog(log);
 			sent.push(log);
 			if (options.emitSideEffects !== false) {
-				this.deps.audit?.append({
-					tenantId: log.tenantId,
-					actorId: options.actorId ?? "system",
-					action: "finance.debt-reminder-sent",
-					objectType: "finance-document",
-					objectId: document.id,
-					correlationId,
-					after: {
+				this.audit(
+					{ ...options, correlationId },
+					log.tenantId,
+					"finance.debt-reminder-sent",
+					"finance-document",
+					document.id,
+					{
+						ruleId: rule.id,
+						counterpartyId: document.counterpartyId,
+						direction: document.direction,
 						tier,
 						channel: rule.channel,
 						outstanding,
 						status: log.status,
 					},
-				});
+				);
 				this.deps.outbox?.append({
 					eventId: `finance.debt-reminder-sent:${log.id}`,
 					type: "finance.debt-reminder-sent",
@@ -1280,6 +1305,7 @@ export class FinanceReceivablesService {
 			reference?: string;
 			description?: string;
 		}[],
+		options: CallOptions = {},
 	): BankStatementLine[] {
 		if (!Array.isArray(lines) || lines.length === 0) {
 			throw new ApiError(
@@ -1323,6 +1349,14 @@ export class FinanceReceivablesService {
 				createdAt: Date.now(),
 			};
 			this.store.insertBankLine(record);
+			this.audit(
+				options,
+				record.tenantId,
+				"finance.statement-line-imported",
+				"bank-statement-line",
+				record.id,
+				this.statementLineSnapshot(record),
+			);
 			return record;
 		});
 	}
@@ -1364,6 +1398,7 @@ export class FinanceReceivablesService {
 		tenantId: string,
 		lineId: string,
 		paymentId: string,
+		options: CallOptions = {},
 	): BankStatementLine {
 		const line = this.getStatementLine(tenantId, lineId);
 		if (line.status === "matched") {
@@ -1391,6 +1426,15 @@ export class FinanceReceivablesService {
 			matchedPaymentId: payment.id,
 		};
 		this.store.updateBankLine(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"finance.statement-line-matched",
+			"bank-statement-line",
+			updated.id,
+			{ ...this.statementLineSnapshot(updated), matchSource: "manual" },
+			{ ...this.statementLineSnapshot(line), matchSource: null },
+		);
 		return updated;
 	}
 
@@ -1400,7 +1444,10 @@ export class FinanceReceivablesService {
 	 * whose id — or whose allocated documents' source ids — appear in
 	 * the line's reference.
 	 */
-	autoMatchStatement(tenantId: string): {
+	autoMatchStatement(
+		tenantId: string,
+		options: CallOptions = {},
+	): {
 		matched: { lineId: string; paymentId: string }[];
 		unmatchedCount: number;
 	} {
@@ -1436,11 +1483,27 @@ export class FinanceReceivablesService {
 				});
 			});
 			if (candidate) {
-				this.store.updateBankLine({
+				const updatedLine: BankStatementLine = {
 					...line,
 					status: "matched",
 					matchedPaymentId: candidate.id,
-				});
+				};
+				this.store.updateBankLine(updatedLine);
+				this.audit(
+					options,
+					updatedLine.tenantId,
+					"finance.statement-line-matched",
+					"bank-statement-line",
+					updatedLine.id,
+					{
+						...this.statementLineSnapshot(updatedLine),
+						matchSource: "auto",
+					},
+					{
+						...this.statementLineSnapshot(line),
+						matchSource: null,
+					},
+				);
 				usedPaymentIds.add(candidate.id);
 				matched.push({ lineId: line.id, paymentId: candidate.id });
 			}
@@ -1568,23 +1631,17 @@ export class FinanceReceivablesService {
 			this.store.insertInstallmentPeriod(period);
 			periods.push(period);
 		}
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: contract.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.installment-created",
-				objectType: "installment-contract",
-				objectId: contract.id,
-				correlationId,
-				after: {
-					source: contract.source,
-					provider: contract.provider,
-					orderReference: contract.orderReference,
-					totalPayable,
-					termMonths: contract.termMonths,
-				},
-			});
-		}
+		this.audit(
+			{ ...options, correlationId },
+			contract.tenantId,
+			"finance.installment-created",
+			"installment-contract",
+			contract.id,
+			{
+				...this.contractSnapshot(contract),
+				periods: periods.map((period) => this.periodSnapshot(period)),
+			},
+		);
 		return { contract, periods };
 	}
 
@@ -1653,19 +1710,17 @@ export class FinanceReceivablesService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateInstallmentContract(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action:
-					decision === "approve"
-						? "finance.installment-approved"
-						: "finance.installment-rejected",
-				objectType: "installment-contract",
-				objectId: updated.id,
-				correlationId: options.correlationId,
-			});
-		}
+		this.audit(
+			options,
+			updated.tenantId,
+			decision === "approve"
+				? "finance.installment-approved"
+				: "finance.installment-rejected",
+			"installment-contract",
+			updated.id,
+			this.contractSnapshot(updated),
+			this.contractSnapshot(contract),
+		);
 		return updated;
 	}
 
@@ -1701,16 +1756,15 @@ export class FinanceReceivablesService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateInstallmentContract(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.installment-cancelled",
-				objectType: "installment-contract",
-				objectId: updated.id,
-				correlationId: options.correlationId,
-			});
-		}
+		this.audit(
+			options,
+			updated.tenantId,
+			"finance.installment-cancelled",
+			"installment-contract",
+			updated.id,
+			this.contractSnapshot(updated),
+			this.contractSnapshot(contract),
+		);
 		return updated;
 	}
 
@@ -1745,12 +1799,22 @@ export class FinanceReceivablesService {
 					period.id,
 				);
 				if (existing) {
-					this.store.updateInstallmentPeriod({
+					const updatedPeriod: InstallmentPeriod = {
 						...period,
 						status: "receivable-generated",
 						documentId: existing.id,
 						updatedAt: Date.now(),
-					});
+					};
+					this.store.updateInstallmentPeriod(updatedPeriod);
+					this.audit(
+						options,
+						updatedPeriod.tenantId,
+						"finance.installment-period-generated",
+						"installment-period",
+						updatedPeriod.id,
+						this.periodSnapshot(updatedPeriod),
+						this.periodSnapshot(period),
+					);
 					continue;
 				}
 				const document = this.createReceivable(
@@ -1766,12 +1830,22 @@ export class FinanceReceivablesService {
 					},
 					options,
 				);
-				this.store.updateInstallmentPeriod({
+				const updatedPeriod: InstallmentPeriod = {
 					...period,
 					status: "receivable-generated",
 					documentId: document.id,
 					updatedAt: Date.now(),
-				});
+				};
+				this.store.updateInstallmentPeriod(updatedPeriod);
+				this.audit(
+					options,
+					updatedPeriod.tenantId,
+					"finance.installment-period-generated",
+					"installment-period",
+					updatedPeriod.id,
+					this.periodSnapshot(updatedPeriod),
+					this.periodSnapshot(period),
+				);
 				generated.push(document);
 			}
 		}
@@ -1789,6 +1863,7 @@ export class FinanceReceivablesService {
 	syncInstallmentStatuses(
 		tenantId: string,
 		input: { asOf?: number } = {},
+		options: CallOptions = {},
 	): { contracts: InstallmentContract[] } {
 		const asOf = input.asOf ?? Date.now();
 		const touched: InstallmentContract[] = [];
@@ -1811,12 +1886,22 @@ export class FinanceReceivablesService {
 							period.id,
 						);
 				if (document && document.status === "paid") {
-					this.store.updateInstallmentPeriod({
+					const updatedPeriod: InstallmentPeriod = {
 						...period,
 						status: "paid",
 						documentId: document.id,
 						updatedAt: Date.now(),
-					});
+					};
+					this.store.updateInstallmentPeriod(updatedPeriod);
+					this.audit(
+						options,
+						updatedPeriod.tenantId,
+						"finance.installment-period-paid",
+						"installment-period",
+						updatedPeriod.id,
+						this.periodSnapshot(updatedPeriod),
+						this.periodSnapshot(period),
+					);
 					continue;
 				}
 				allPaid = false;
@@ -1834,6 +1919,15 @@ export class FinanceReceivablesService {
 					updatedAt: Date.now(),
 				};
 				this.store.updateInstallmentContract(updated);
+				this.audit(
+					options,
+					updated.tenantId,
+					"finance.installment-status-synced",
+					"installment-contract",
+					updated.id,
+					this.contractSnapshot(updated),
+					this.contractSnapshot(contract),
+				);
 				touched.push(updated);
 			}
 		}
@@ -1886,20 +1980,14 @@ export class FinanceReceivablesService {
 			updatedAt: now,
 		};
 		this.store.insertAgencyPartner(partner);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: partner.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.agency-partner-created",
-				objectType: "agency-partner",
-				objectId: partner.id,
-				correlationId: options.correlationId,
-				after: {
-					code: partner.code,
-					commissionPercent: partner.commissionPercent,
-				},
-			});
-		}
+		this.audit(
+			options,
+			partner.tenantId,
+			"finance.agency-partner-created",
+			"agency-partner",
+			partner.id,
+			this.agencyPartnerSnapshot(partner),
+		);
 		return partner;
 	}
 
@@ -1942,6 +2030,7 @@ export class FinanceReceivablesService {
 		options: CallOptions = {},
 	): AgencyPartner {
 		const partner = this.getAgencyPartner(tenantId, partnerId);
+		const before = this.agencyPartnerSnapshot(partner);
 		if (patch.commissionPercent !== undefined) {
 			if (
 				typeof patch.commissionPercent !== "number" ||
@@ -1971,20 +2060,15 @@ export class FinanceReceivablesService {
 		}
 		partner.updatedAt = Date.now();
 		this.store.updateAgencyPartner(partner);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: partner.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.agency-partner-updated",
-				objectType: "agency-partner",
-				objectId: partner.id,
-				correlationId: options.correlationId,
-				after: {
-					commissionPercent: partner.commissionPercent,
-					status: partner.status,
-				},
-			});
-		}
+		this.audit(
+			options,
+			partner.tenantId,
+			"finance.agency-partner-updated",
+			"agency-partner",
+			partner.id,
+			this.agencyPartnerSnapshot(partner),
+			before,
+		);
 		return partner;
 	}
 
@@ -2091,22 +2175,25 @@ export class FinanceReceivablesService {
 		};
 		this.store.insertAgencyCollection(collection);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: collection.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.agency-collection-recorded",
-				objectType: "agency-collection",
-				objectId: collection.id,
-				correlationId,
-				after: {
+			this.audit(
+				{ ...options, correlationId },
+				collection.tenantId,
+				"finance.agency-collection-recorded",
+				"agency-collection",
+				collection.id,
+				{
 					partnerId: partner.id,
 					externalReference,
+					customerReference: collection.customerReference ?? null,
+					posOrderId: collection.posOrderId ?? null,
+					method: input.method ?? "cash",
 					amount,
 					commissionAmount,
 					payableAmount,
 					payableDocumentId: payable.id,
+					status: collection.status,
 				},
-			});
+			);
 			this.deps.outbox?.append({
 				eventId: `fin.agency-collection-recorded:${collection.id}`,
 				type: "fin.agency-collection-recorded",
@@ -2214,21 +2301,31 @@ export class FinanceReceivablesService {
 			});
 		}
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: run.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "finance.agency-settled",
-				objectType: "agency-settlement-run",
-				objectId: run.id,
-				correlationId,
-				after: {
+			this.audit(
+				{ ...options, correlationId },
+				run.tenantId,
+				"finance.agency-settled",
+				"agency-settlement-run",
+				run.id,
+				{
 					partnerId: partner.id,
+					collectionIds: [...run.collectionIds],
 					collectionCount: run.collectionCount,
 					totalCollected: run.totalCollected,
 					totalCommission: run.totalCommission,
 					totalPayable: run.totalPayable,
+					collectionStatus: "settled",
 				},
-			});
+				{
+					partnerId: partner.id,
+					collectionIds: [...run.collectionIds],
+					collectionCount: run.collectionCount,
+					totalCollected: run.totalCollected,
+					totalCommission: run.totalCommission,
+					totalPayable: run.totalPayable,
+					collectionStatus: "collected",
+				},
+			);
 			this.deps.outbox?.append({
 				eventId: `fin.agency-settled:${run.id}`,
 				type: "fin.agency-settled",
@@ -2260,6 +2357,120 @@ export class FinanceReceivablesService {
 					run.partnerId === filter.partnerId,
 			)
 			.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	// ── Internals ───────────────────────────────────────────────────────
+
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps,
+	 * no rendered reminder text, no statement-line description). */
+	private documentSnapshot(
+		document: FinanceDocument,
+	): Record<string, unknown> {
+		return {
+			direction: document.direction,
+			sourceType: document.sourceType,
+			sourceId: document.sourceId,
+			counterpartyId: document.counterpartyId,
+			issueDate: document.issueDate,
+			dueDate: document.dueDate,
+			subtotal: document.subtotal,
+			vatAmount: document.vatAmount,
+			total: document.total,
+			paidAmount: document.paidAmount,
+			outstanding: outstandingOf(document),
+			status: document.status,
+		};
+	}
+
+	private reminderRuleSnapshot(
+		rule: DebtReminderRule,
+	): Record<string, unknown> {
+		return {
+			direction: rule.direction,
+			tier: rule.tier,
+			offsetDays: rule.offsetDays,
+			channel: rule.channel,
+			template: rule.template,
+			active: rule.active,
+		};
+	}
+
+	private statementLineSnapshot(
+		line: BankStatementLine,
+	): Record<string, unknown> {
+		return {
+			date: line.date,
+			amount: line.amount,
+			reference: line.reference ?? null,
+			status: line.status,
+			// matchedId: "*PaymentId" keys trip the sensitive-key redactor.
+			matchedId: line.matchedPaymentId ?? null,
+		};
+	}
+
+	private contractSnapshot(
+		contract: InstallmentContract,
+	): Record<string, unknown> {
+		return {
+			source: contract.source,
+			provider: contract.provider,
+			flatFeePercent: contract.flatFeePercent,
+			orderReference: contract.orderReference,
+			customerId: contract.customerId,
+			goodsAmount: contract.goodsAmount,
+			// upfrontAmount: "*Payment" keys trip the sensitive-key redactor.
+			upfrontAmount: contract.downPayment,
+			financedAmount: contract.financedAmount,
+			feeAmount: contract.feeAmount,
+			totalPayable: contract.totalPayable,
+			termMonths: contract.termMonths,
+			status: contract.status,
+		};
+	}
+
+	private periodSnapshot(period: InstallmentPeriod): Record<string, unknown> {
+		return {
+			contractId: period.contractId,
+			periodIndex: period.periodIndex,
+			dueDate: period.dueDate,
+			amount: period.amount,
+			status: period.status,
+			documentId: period.documentId ?? null,
+		};
+	}
+
+	private agencyPartnerSnapshot(
+		partner: AgencyPartner,
+	): Record<string, unknown> {
+		return {
+			code: partner.code,
+			name: partner.name,
+			commissionPercent: partner.commissionPercent,
+			status: partner.status,
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "finance-receivables",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 
 	private requireInstallmentContract(
