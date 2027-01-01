@@ -122,6 +122,7 @@ export class AccountingService {
 			type: AccountType;
 			normalSide: NormalSide;
 		},
+		options: CallOptions = {},
 	): LedgerAccount {
 		const code = assertNonEmptyString(input.code, "code");
 		if (this.store.findAccount(tenantId, code)) {
@@ -141,6 +142,14 @@ export class AccountingService {
 			system: false,
 		};
 		this.store.insertAccount(account);
+		this.audit(
+			options,
+			account.tenantId,
+			"accounting.account-created",
+			"ledger-account",
+			account.code,
+			this.accountSnapshot(account),
+		);
 		return account;
 	}
 
@@ -247,21 +256,28 @@ export class AccountingService {
 		const entry: JournalEntry = Object.freeze(entryData);
 		this.store.appendEntry(entry);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: entry.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "accounting.journal-posted",
-				objectType: "journal-entry",
-				objectId: entry.id,
-				correlationId: options.correlationId,
-				after: {
+			this.audit(
+				options,
+				entry.tenantId,
+				"accounting.journal-posted",
+				"journal-entry",
+				entry.id,
+				{
+					status: entry.status,
+					date: entry.date,
 					period: entry.period,
+					memo: entry.memo,
+					referenceType: entry.referenceType ?? null,
+					referenceId: entry.referenceId ?? null,
 					totalDebit: entry.totalDebit,
 					totalCredit: entry.totalCredit,
-					referenceType: entry.referenceType,
-					referenceId: entry.referenceId,
+					lines: entry.lines.map((line) => ({
+						accountCode: line.accountCode,
+						debit: line.debit,
+						credit: line.credit,
+					})),
 				},
-			});
+			);
 			if (this.deps.outbox && options.correlationId) {
 				this.deps.outbox.append({
 					eventId: `journal-entry:${entry.id}:posted`,
@@ -502,7 +518,8 @@ export class AccountingService {
 					messageKey: "mer.system.accounting.missingReference",
 					suggestion:
 						"Add source document reference or state the reason for the manual posting in the description",
-					suggestionKey: "mer.system.accounting.missingReferenceSuggestion",
+					suggestionKey:
+						"mer.system.accounting.missingReferenceSuggestion",
 				});
 			} else {
 				const key = `${entry.referenceType}:${entry.referenceId}`;
@@ -514,10 +531,14 @@ export class AccountingService {
 						severity: "error",
 						message: `Reference ${key} has already been posted in journal entry ${firstEntryId}`,
 						messageKey: "mer.system.accounting.duplicateReference",
-						messageParams: { v0: entry.referenceId ?? "", v1: firstEntryId },
+						messageParams: {
+							v0: entry.referenceId ?? "",
+							v1: firstEntryId,
+						},
 						suggestion:
 							"Check the source document; if duplicated, create a journal entry reversal for the journal entry excess entry instead of editing the ledger",
-					suggestionKey: "mer.system.accounting.duplicateReferenceSuggestion",
+						suggestionKey:
+							"mer.system.accounting.duplicateReferenceSuggestion",
 					});
 				} else {
 					seenReferences.set(key, entry.id);
@@ -544,7 +565,8 @@ export class AccountingService {
 					messageParams: { v0: accountCode },
 					suggestion:
 						"Create account in the chart of accounts or create a journal entry adjustment to the account correct",
-					suggestionKey: "mer.system.accounting.unknownAccountSuggestion",
+					suggestionKey:
+						"mer.system.accounting.unknownAccountSuggestion",
 				});
 			}
 			if (
@@ -560,7 +582,8 @@ export class AccountingService {
 					messageParams: { v0: entry.period },
 					suggestion:
 						"Move journal entry to the open period with an journal entry adjustment; do not unlock the old period without does not have approval",
-					suggestionKey: "mer.system.accounting.postedIntoLockedPeriodSuggestion",
+					suggestionKey:
+						"mer.system.accounting.postedIntoLockedPeriodSuggestion",
 				});
 			}
 			if (revenueNet < 0) {
@@ -573,7 +596,8 @@ export class AccountingService {
 					messageParams: { v0: revenueNet },
 					suggestion:
 						"Check whether this is a sales return/discount or revenue posted in the wrong direction",
-					suggestionKey: "mer.system.accounting.negativeRevenueSuggestion",
+					suggestionKey:
+						"mer.system.accounting.negativeRevenueSuggestion",
 				});
 			}
 		}
@@ -605,17 +629,17 @@ export class AccountingService {
 				400,
 			);
 		}
+		const wasLocked = this.store.isPeriodLocked(tenantId, period);
 		this.store.lockPeriod(tenantId, period);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: tenantId.trim().toLowerCase(),
-				actorId: options.actorId ?? "system",
-				action: "accounting.period-locked",
-				objectType: "accounting-period",
-				objectId: period,
-				correlationId: options.correlationId,
-			});
-		}
+		this.audit(
+			options,
+			tenantId.trim().toLowerCase(),
+			"accounting.period-locked",
+			"accounting-period",
+			period,
+			{ period, locked: true },
+			{ period, locked: wasLocked },
+		);
 		return { period, locked: true };
 	}
 
@@ -685,11 +709,20 @@ export class AccountingService {
 				issues.push({
 					code: "supplier-on-risk-list",
 					message: `Supplier ${supplierTaxCode} is on the configured risk list; invoices from this supplier need manual review before posting`,
-					messageKey: "mer.system.accounting.invoiceSupplierOnRiskList",
+					messageKey:
+						"mer.system.accounting.invoiceSupplierOnRiskList",
 					messageParams: { v0: supplierTaxCode },
 				});
 			}
 		}
+		const existingRecord =
+			invoiceNumber.length > 0 && isValidTaxCode(supplierTaxCode)
+				? this.store.findInputInvoice(
+						tenantId,
+						invoiceNumber,
+						supplierTaxCode,
+					)
+				: undefined;
 		const valid = issues.length === 0;
 		if (valid) {
 			this.store.recordInputInvoice({
@@ -702,20 +735,29 @@ export class AccountingService {
 				recordedAt: Date.now(),
 			});
 		}
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: tenantId.trim().toLowerCase(),
-				actorId: options.actorId ?? "system",
-				action: "accounting.input-invoice-validated",
-				objectType: "input-invoice",
-				objectId: invoiceNumber || "(missing)",
-				correlationId: options.correlationId,
-				after: {
-					valid,
-					issueCodes: issues.map((issue) => issue.code),
-				},
-			});
-		}
+		this.audit(
+			options,
+			tenantId.trim().toLowerCase(),
+			"accounting.input-invoice-validated",
+			"input-invoice",
+			invoiceNumber || "(missing)",
+			{
+				invoiceNumber: invoiceNumber || null,
+				supplierTaxCode: supplierTaxCode || null,
+				supplierName: input.supplierName ?? null,
+				totalAmount: input.totalAmount ?? null,
+				valid,
+				recorded: valid,
+				alreadyRecorded: existingRecord !== undefined,
+				issueCodes: issues.map((issue) => issue.code),
+			},
+			{
+				invoiceNumber: invoiceNumber || null,
+				supplierTaxCode: supplierTaxCode || null,
+				alreadyRecorded: existingRecord !== undefined,
+				recordedTotalAmount: existingRecord?.totalAmount ?? null,
+			},
+		);
 		return { valid, invoiceNumber, supplierTaxCode, issues };
 	}
 
@@ -729,17 +771,19 @@ export class AccountingService {
 			supplierTaxCode,
 			"supplierTaxCode",
 		);
+		const wasRiskListed = this.store
+			.listRiskSuppliers(tenantId)
+			.includes(taxCode);
 		this.store.addRiskSupplier(tenantId, taxCode);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: tenantId.trim().toLowerCase(),
-				actorId: options.actorId ?? "system",
-				action: "accounting.supplier-risk-flagged",
-				objectType: "supplier",
-				objectId: taxCode,
-				correlationId: options.correlationId,
-			});
-		}
+		this.audit(
+			options,
+			tenantId.trim().toLowerCase(),
+			"accounting.supplier-risk-flagged",
+			"supplier",
+			taxCode,
+			{ supplierTaxCode: taxCode, riskListed: true },
+			{ supplierTaxCode: taxCode, riskListed: wasRiskListed },
+		);
 		return { supplierTaxCode: taxCode, riskListed: true };
 	}
 
@@ -845,5 +889,42 @@ export class AccountingService {
 			},
 			options,
 		);
+	}
+
+	// ── Internals ───────────────────────────────────────────────────────
+
+	/** Allowlist snapshot for the audit trail (no tenant/timestamps). */
+	private accountSnapshot(account: LedgerAccount): Record<string, unknown> {
+		return {
+			code: account.code,
+			name: account.name,
+			type: account.type,
+			normalSide: account.normalSide,
+			active: account.active,
+			system: account.system,
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "accounting",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 }

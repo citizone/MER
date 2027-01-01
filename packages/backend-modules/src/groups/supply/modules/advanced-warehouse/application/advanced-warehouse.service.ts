@@ -83,12 +83,19 @@ export class AdvancedWarehouseService {
 		outbox.subscribe("inventory.stock-adjusted", (envelope) => {
 			const payload = envelope.payload as InventoryStockAdjustedPayload;
 			if (payload.movementType !== "receipt") return;
-			this.recordPutawaySuggestion(envelope.tenantId, {
-				warehouseId: payload.warehouseId,
-				sku: payload.sku,
-				quantity: payload.quantityDelta,
-				movementId: payload.movementId,
-			});
+			this.recordPutawaySuggestion(
+				envelope.tenantId,
+				{
+					warehouseId: payload.warehouseId,
+					sku: payload.sku,
+					quantity: payload.quantityDelta,
+					movementId: payload.movementId,
+				},
+				{
+					actorId: envelope.actorId,
+					correlationId: envelope.correlationId,
+				},
+			);
 		});
 
 		outbox.subscribe("omni.order-imported", (envelope) => {
@@ -118,6 +125,7 @@ export class AdvancedWarehouseService {
 	createZone(
 		tenantId: string,
 		input: { warehouseId: string; code: string; name: string },
+		options: CallOptions = {},
 	): WarehouseZone {
 		this.deps.inventory.getWarehouse(tenantId, input.warehouseId);
 		const code = assertNonEmptyString(input.code, "code").toUpperCase();
@@ -145,6 +153,14 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertZone(zone);
+		this.audit(
+			options,
+			zone.tenantId,
+			"warehouse.zone-created",
+			"warehouse-zone",
+			zone.id,
+			this.zoneSnapshot(zone),
+		);
 		return zone;
 	}
 
@@ -172,6 +188,7 @@ export class AdvancedWarehouseService {
 		tenantId: string,
 		zoneId: string,
 		patch: { code?: string; name?: string },
+		options: CallOptions = {},
 	): WarehouseZone {
 		const zone = this.getZone(tenantId, zoneId);
 		const code =
@@ -203,10 +220,23 @@ export class AdvancedWarehouseService {
 					: assertNonEmptyString(patch.name, "name"),
 		};
 		this.store.updateZone(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"warehouse.zone-updated",
+			"warehouse-zone",
+			updated.id,
+			this.zoneSnapshot(updated),
+			this.zoneSnapshot(zone),
+		);
 		return updated;
 	}
 
-	deleteZone(tenantId: string, zoneId: string): WarehouseZone {
+	deleteZone(
+		tenantId: string,
+		zoneId: string,
+		options: CallOptions = {},
+	): WarehouseZone {
 		const zone = this.getZone(tenantId, zoneId);
 		if (
 			this.store.listBins(tenantId).some((bin) => bin.zoneId === zone.id)
@@ -218,12 +248,22 @@ export class AdvancedWarehouseService {
 			);
 		}
 		this.store.deleteZone(tenantId, zone.id);
+		this.audit(
+			options,
+			zone.tenantId,
+			"warehouse.zone-deleted",
+			"warehouse-zone",
+			zone.id,
+			{ ...this.zoneSnapshot(zone), deleted: true },
+			this.zoneSnapshot(zone),
+		);
 		return zone;
 	}
 
 	createBin(
 		tenantId: string,
 		input: { zoneId: string; code: string },
+		options: CallOptions = {},
 	): StorageBin {
 		const zone = this.getZone(tenantId, input.zoneId);
 		const code = assertNonEmptyString(input.code, "code").toUpperCase();
@@ -247,6 +287,14 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertBin(bin);
+		this.audit(
+			options,
+			bin.tenantId,
+			"warehouse.bin-created",
+			"storage-bin",
+			bin.id,
+			this.binSnapshot(bin),
+		);
 		return bin;
 	}
 
@@ -279,6 +327,7 @@ export class AdvancedWarehouseService {
 		tenantId: string,
 		binId: string,
 		patch: { code?: string; zoneId?: string },
+		options: CallOptions = {},
 	): StorageBin {
 		const bin = this.getBin(tenantId, binId);
 		const zone =
@@ -313,10 +362,23 @@ export class AdvancedWarehouseService {
 			warehouseId: zone?.warehouseId ?? bin.warehouseId,
 		};
 		this.store.updateBin(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"warehouse.bin-updated",
+			"storage-bin",
+			updated.id,
+			this.binSnapshot(updated),
+			this.binSnapshot(bin),
+		);
 		return updated;
 	}
 
-	deleteBin(tenantId: string, binId: string): StorageBin {
+	deleteBin(
+		tenantId: string,
+		binId: string,
+		options: CallOptions = {},
+	): StorageBin {
 		const bin = this.getBin(tenantId, binId);
 		if (
 			this.store
@@ -330,12 +392,22 @@ export class AdvancedWarehouseService {
 			);
 		}
 		this.store.deleteBin(tenantId, bin.id);
+		this.audit(
+			options,
+			bin.tenantId,
+			"warehouse.bin-deleted",
+			"storage-bin",
+			bin.id,
+			{ ...this.binSnapshot(bin), deleted: true },
+			this.binSnapshot(bin),
+		);
 		return bin;
 	}
 
 	assignBin(
 		tenantId: string,
 		input: { binId: string; sku: string },
+		options: CallOptions = {},
 	): BinAssignment {
 		const bin = this.getBin(tenantId, input.binId);
 		const sku = normalizeSku(input.sku);
@@ -355,6 +427,18 @@ export class AdvancedWarehouseService {
 			assignedAt: Date.now(),
 		};
 		this.store.insertAssignment(assignment);
+		this.audit(
+			options,
+			assignment.tenantId,
+			"warehouse.bin-assigned",
+			"bin-assignment",
+			assignment.id,
+			{
+				warehouseId: assignment.warehouseId,
+				binId: assignment.binId,
+				sku: assignment.sku,
+			},
+		);
 		return assignment;
 	}
 
@@ -447,6 +531,7 @@ export class AdvancedWarehouseService {
 			quantity: number;
 			movementId: string;
 		},
+		options: CallOptions = {},
 	): PutawaySuggestion {
 		const suggestion: PutawaySuggestion = {
 			id: randomUUID(),
@@ -463,6 +548,20 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPutawaySuggestion(suggestion);
+		this.audit(
+			options,
+			suggestion.tenantId,
+			"warehouse.putaway-suggested",
+			"putaway-suggestion",
+			suggestion.id,
+			{
+				warehouseId: suggestion.warehouseId,
+				sku: suggestion.sku,
+				quantity: suggestion.quantity,
+				suggestedBinId: suggestion.suggestedBinId ?? null,
+				movementId: suggestion.movementId,
+			},
+		);
 		return suggestion;
 	}
 
@@ -579,21 +678,14 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPickTask(task);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: task.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "warehouse.pick-task-created",
-				objectType: "pick-task",
-				objectId: task.id,
-				correlationId: options.correlationId,
-				after: {
-					referenceType: task.referenceType,
-					referenceId: task.referenceId,
-					lineCount: task.lines.length,
-				},
-			});
-		}
+		this.audit(
+			options,
+			task.tenantId,
+			"warehouse.pick-task-created",
+			"pick-task",
+			task.id,
+			this.pickTaskSnapshot(task),
+		);
 		return task;
 	}
 
@@ -668,24 +760,23 @@ export class AdvancedWarehouseService {
 			pickedAt: Date.now(),
 		};
 		this.store.updatePickTask(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: task.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "warehouse.pick-task-confirmed",
-				objectType: "pick-task",
-				objectId: task.id,
-				correlationId: options.correlationId,
-				after: {
-					referenceType: task.referenceType,
-					referenceId: task.referenceId,
-				},
-			});
-		}
+		this.audit(
+			options,
+			task.tenantId,
+			"warehouse.pick-task-confirmed",
+			"pick-task",
+			task.id,
+			this.pickTaskSnapshot(updated),
+			this.pickTaskSnapshot(task),
+		);
 		return updated;
 	}
 
-	cancelPickTask(tenantId: string, taskId: string): PickTask {
+	cancelPickTask(
+		tenantId: string,
+		taskId: string,
+		options: CallOptions = {},
+	): PickTask {
 		const task = this.getPickTask(tenantId, taskId);
 		if (task.status !== "pending") {
 			throw new ApiError(
@@ -696,6 +787,15 @@ export class AdvancedWarehouseService {
 		}
 		const updated: PickTask = { ...task, status: "cancelled" };
 		this.store.updatePickTask(updated);
+		this.audit(
+			options,
+			task.tenantId,
+			"warehouse.pick-task-cancelled",
+			"pick-task",
+			task.id,
+			this.pickTaskSnapshot(updated),
+			this.pickTaskSnapshot(task),
+		);
 		return updated;
 	}
 
@@ -743,21 +843,14 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertCountSession(session);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: session.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "warehouse.count-session-created",
-				objectType: "count-session",
-				objectId: session.id,
-				correlationId: options.correlationId,
-				after: {
-					number: session.number,
-					warehouseId: session.warehouseId,
-					lineCount: session.lines.length,
-				},
-			});
-		}
+		this.audit(
+			options,
+			session.tenantId,
+			"warehouse.count-session-created",
+			"count-session",
+			session.id,
+			this.countSessionSnapshot(session),
+		);
 		return session;
 	}
 
@@ -806,6 +899,7 @@ export class AdvancedWarehouseService {
 		tenantId: string,
 		sessionId: string,
 		input: { sku: string; countedQuantity: number },
+		options: CallOptions = {},
 	): CountSession {
 		const session = this.getCountSession(tenantId, sessionId);
 		if (session.status !== "open") {
@@ -847,6 +941,15 @@ export class AdvancedWarehouseService {
 			),
 		};
 		this.store.updateCountSession(updated);
+		this.audit(
+			options,
+			session.tenantId,
+			"warehouse.count-recorded",
+			"count-session",
+			session.id,
+			this.countSessionSnapshot(updated),
+			this.countSessionSnapshot(session),
+		);
 		return updated;
 	}
 
@@ -914,22 +1017,20 @@ export class AdvancedWarehouseService {
 			closedAt: Date.now(),
 		};
 		this.store.updateCountSession(closed);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: session.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "warehouse.count-session-closed",
-				objectType: "count-session",
-				objectId: session.id,
-				correlationId,
-				after: {
-					number: session.number,
-					variances: session.lines.filter(
-						(line) => (line.variance ?? 0) !== 0,
-					).length,
-				},
-			});
-		}
+		this.audit(
+			{ ...options, correlationId },
+			session.tenantId,
+			"warehouse.count-session-closed",
+			"count-session",
+			session.id,
+			{
+				...this.countSessionSnapshot(closed),
+				variances: session.lines.filter(
+					(line) => (line.variance ?? 0) !== 0,
+				).length,
+			},
+			this.countSessionSnapshot(session),
+		);
 		return closed;
 	}
 
@@ -939,6 +1040,7 @@ export class AdvancedWarehouseService {
 	createPickWave(
 		tenantId: string,
 		input: { warehouseId: string; taskIds?: string[] },
+		options: CallOptions = {},
 	): PickWave {
 		this.deps.inventory.getWarehouse(tenantId, input.warehouseId);
 		const tasks = this.store
@@ -995,6 +1097,14 @@ export class AdvancedWarehouseService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPickWave(wave);
+		this.audit(
+			options,
+			wave.tenantId,
+			"warehouse.pick-wave-created",
+			"pick-wave",
+			wave.id,
+			this.pickWaveSnapshot(wave),
+		);
 		return wave;
 	}
 
@@ -1013,6 +1123,7 @@ export class AdvancedWarehouseService {
 				404,
 			);
 		if (wave.status === "picked") return wave;
+		const before = this.pickWaveSnapshot(wave);
 		const code = assertNonEmptyString(input.scannedCode, "scannedCode")
 			.trim()
 			.toUpperCase();
@@ -1035,6 +1146,15 @@ export class AdvancedWarehouseService {
 			wave.status = "picked";
 		}
 		this.store.updatePickWave(wave);
+		this.audit(
+			options,
+			wave.tenantId,
+			"warehouse.pick-wave-scanned",
+			"pick-wave",
+			wave.id,
+			{ ...this.pickWaveSnapshot(wave), scannedCode: code },
+			before,
+		);
 		return wave;
 	}
 
@@ -1096,7 +1216,11 @@ export class AdvancedWarehouseService {
 			.listBins(tenantId)
 			.filter((b) => b.warehouseId === input.warehouseId);
 		if (!bins.length)
-			throw new ApiError("NO_BINS", "Warehouse has no bin locations", 409);
+			throw new ApiError(
+				"NO_BINS",
+				"Warehouse has no bin locations",
+				409,
+			);
 		const lastCounted = new Map<string, number>();
 		for (const session of this.store.listCountSessions(tenantId))
 			for (const line of session.lines)
@@ -1150,5 +1274,98 @@ export class AdvancedWarehouseService {
 			locations: chosen.map((b) => ({ binId: b.id, binCode: b.code })),
 			salesBlocked: false,
 		};
+	}
+
+	// ── Audit (allowlist snapshots, before/after) ─────────────────────
+
+	private zoneSnapshot(zone: WarehouseZone): Record<string, unknown> {
+		return {
+			warehouseId: zone.warehouseId,
+			code: zone.code,
+			name: zone.name,
+		};
+	}
+
+	private binSnapshot(bin: StorageBin): Record<string, unknown> {
+		return {
+			warehouseId: bin.warehouseId,
+			zoneId: bin.zoneId,
+			code: bin.code,
+		};
+	}
+
+	private pickTaskSnapshot(task: PickTask): Record<string, unknown> {
+		return {
+			warehouseId: task.warehouseId,
+			referenceType: task.referenceType,
+			referenceId: task.referenceId,
+			status: task.status,
+			lineCount: task.lines.length,
+			lines: task.lines.map((line) => ({
+				sku: line.sku,
+				quantity: line.quantity,
+				binId: line.binId ?? null,
+			})),
+			pickedBy: task.pickedBy ?? null,
+		};
+	}
+
+	private countSessionSnapshot(
+		session: CountSession,
+	): Record<string, unknown> {
+		return {
+			number: session.number,
+			warehouseId: session.warehouseId,
+			status: session.status,
+			lineCount: session.lines.length,
+			lines: session.lines.map((line) => ({
+				sku: line.sku,
+				binId: line.binId ?? null,
+				expectedQuantity: line.expectedQuantity,
+				countedQuantity: line.countedQuantity ?? null,
+				variance: line.variance ?? null,
+			})),
+		};
+	}
+
+	private pickWaveSnapshot(wave: PickWave): Record<string, unknown> {
+		return {
+			warehouseId: wave.warehouseId,
+			status: wave.status,
+			taskIds: [...wave.taskIds],
+			stopCount: wave.route.length,
+			pickedStopCount: wave.route.filter((stop) => stop.picked).length,
+			route: wave.route.map((stop) => ({
+				seq: stop.seq,
+				binId: stop.binId ?? null,
+				binCode: stop.binCode ?? null,
+				sku: stop.sku,
+				quantity: stop.quantity,
+				picked: stop.picked,
+			})),
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "advanced-warehouse",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 }

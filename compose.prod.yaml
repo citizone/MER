@@ -184,6 +184,58 @@ services:
       resources:
         limits: { cpus: "${MER_FRONTEND_CPU:-0.5}", memory: "${MER_FRONTEND_MEM:-1280M}" }
 
+  # Nuxt storefront (@mer/storefront) — OPT-IN profile "nuxt" only:
+  #   docker compose -f compose.yaml -f compose.prod.yaml --profile nuxt up -d storefront-nuxt
+  # The owner has NOT picked Next or Nuxt as the official storefront
+  # yet, so this service never starts by default, nginx routing is
+  # untouched and the Next.js `web` service keeps serving the apex.
+  # It binds only 127.0.0.1:${MER_NUXT_PORT:-13003} (web/api/admin
+  # local ports are 13000/13001/13002) for side-by-side checks on the
+  # VPS; nothing here is reachable from the public internet.
+  # Defined here (not compose.yaml) like `frontend`, because its
+  # public API base depends on DOMAIN. NUXT_PUBLIC_* is the app's own
+  # convention (apps/storefront/nuxt.config.ts): the browser must be
+  # able to reach the API, so the default is the public api host,
+  # never the internal api:3001. depends_on api keeps SSR/settings
+  # fetches from racing a cold API.
+  storefront-nuxt:
+    container_name: mer-cms-storefront-nuxt
+    image: mer-cms-storefront-nuxt:latest
+    profiles: ["nuxt"]
+    build:
+      context: .
+      dockerfile: apps/storefront/Dockerfile
+      args:
+        NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.${DOMAIN:-mercms.shop}/api/v1}
+        NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-https://${DOMAIN:-mercms.shop}}
+        NUXT_PUBLIC_SITE_KEY: ${NUXT_PUBLIC_SITE_KEY:-mercms}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://api.${DOMAIN:-mercms.shop}/api/v1}
+      NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-https://${DOMAIN:-mercms.shop}}
+      NUXT_PUBLIC_SITE_KEY: ${NUXT_PUBLIC_SITE_KEY:-mercms}
+      HEALTHCHECK_URL: "http://127.0.0.1:3000/"
+    ports: ["127.0.0.1:${MER_NUXT_PORT:-13003}:3000"]
+    expose: ["3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    # Same cold-start window rationale as web/frontend: the homepage
+    # SSR render under the CPU cap can exceed a 5s probe.
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/', { signal: AbortSignal.timeout(8000) }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+    logging: *default-logging
+    networks: [mer-net]
+    deploy:
+      resources:
+        limits: { cpus: "${MER_NUXT_CPU:-0.5}", memory: "${MER_NUXT_MEM:-768M}" }
+
   # Reverse proxy (ARCH-13). The only public entry point.
   # Config: infra/nginx/nginx.conf + infra/nginx/templates/mer.conf.template.
   # The wrapper command below renders the template EXPLICITLY with

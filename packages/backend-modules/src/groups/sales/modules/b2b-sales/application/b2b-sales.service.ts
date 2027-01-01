@@ -149,9 +149,14 @@ export class B2bSalesService {
 			sku: string;
 			unitPrice: number;
 		},
+		options: CallOptions = {},
 	): PriceListEntry {
 		const sku = normalizeSku(input.sku);
-		if (!Number.isInteger(input.unitPrice) || input.unitPrice < 0 || input.unitPrice > 999_999_999_999) {
+		if (
+			!Number.isInteger(input.unitPrice) ||
+			input.unitPrice < 0 ||
+			input.unitPrice > 999_999_999_999
+		) {
 			throw new ApiError(
 				"INVALID_AMOUNT",
 				"unitPrice must be a non-negative integer amount (VND)",
@@ -202,6 +207,15 @@ export class B2bSalesService {
 			updatedAt: now,
 		};
 		this.store.upsertPriceListEntry(entry);
+		this.audit(
+			options,
+			entry.tenantId,
+			"b2b.price-list-entry-set",
+			"b2b-price-list-entry",
+			entry.id,
+			this.priceEntrySnapshot(entry),
+			existing ? this.priceEntrySnapshot(existing) : undefined,
+		);
 		return entry;
 	}
 
@@ -328,7 +342,11 @@ export class B2bSalesService {
 		}
 		const lines = input.lines.map((line) => {
 			if (!line || typeof line !== "object") {
-				throw new ApiError("INVALID_LINE", "Each quotation line must be an object", 400);
+				throw new ApiError(
+					"INVALID_LINE",
+					"Each quotation line must be an object",
+					400,
+				);
 			}
 			const sku = normalizeSku(line.sku);
 			if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
@@ -349,7 +367,11 @@ export class B2bSalesService {
 					{ sku },
 				);
 			}
-			if (!Number.isInteger(unitPrice) || unitPrice < 0 || unitPrice > 999_999_999_999) {
+			if (
+				!Number.isInteger(unitPrice) ||
+				unitPrice < 0 ||
+				unitPrice > 999_999_999_999
+			) {
 				throw new ApiError(
 					"INVALID_AMOUNT",
 					"unitPrice must be a non-negative integer amount (VND)",
@@ -385,21 +407,14 @@ export class B2bSalesService {
 			updatedAt: now,
 		};
 		this.store.insertQuotation(quotation);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: quotation.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.quotation-created",
-				objectType: "b2b-quotation",
-				objectId: quotation.id,
-				correlationId: options.correlationId,
-				after: {
-					number: quotation.number,
-					customerId: customer.id,
-					total: quotation.total,
-				},
-			});
-		}
+		this.audit(
+			options,
+			quotation.tenantId,
+			"b2b.quotation-created",
+			"b2b-quotation",
+			quotation.id,
+			this.quotationSnapshot(quotation),
+		);
 		return quotation;
 	}
 
@@ -464,6 +479,15 @@ export class B2bSalesService {
 				updatedAt: Date.now(),
 			};
 			this.store.updateQuotation(expired);
+			this.audit(
+				options,
+				quotation.tenantId,
+				"b2b.quotation-expired",
+				"b2b-quotation",
+				quotation.id,
+				this.quotationSnapshot(expired),
+				this.quotationSnapshot(quotation),
+			);
 			throw new ApiError(
 				"QUOTATION_EXPIRED",
 				"Quotation validity has already passed",
@@ -477,6 +501,15 @@ export class B2bSalesService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateQuotation(sent);
+		this.audit(
+			options,
+			quotation.tenantId,
+			"b2b.quotation-sent",
+			"b2b-quotation",
+			quotation.id,
+			this.quotationSnapshot(sent),
+			this.quotationSnapshot(quotation),
+		);
 		return sent;
 	}
 
@@ -500,6 +533,15 @@ export class B2bSalesService {
 				updatedAt: Date.now(),
 			};
 			this.store.updateQuotation(expired);
+			this.audit(
+				options,
+				quotation.tenantId,
+				"b2b.quotation-expired",
+				"b2b-quotation",
+				quotation.id,
+				this.quotationSnapshot(expired),
+				this.quotationSnapshot(quotation),
+			);
 			throw new ApiError(
 				"QUOTATION_EXPIRED",
 				"Quotation validity has passed; it can no longer be accepted",
@@ -513,17 +555,15 @@ export class B2bSalesService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateQuotation(accepted);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: quotation.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.quotation-accepted",
-				objectType: "b2b-quotation",
-				objectId: quotation.id,
-				correlationId: options.correlationId,
-				after: { number: quotation.number, total: quotation.total },
-			});
-		}
+		this.audit(
+			options,
+			quotation.tenantId,
+			"b2b.quotation-accepted",
+			"b2b-quotation",
+			quotation.id,
+			this.quotationSnapshot(accepted),
+			this.quotationSnapshot(quotation),
+		);
 		return accepted;
 	}
 
@@ -591,19 +631,14 @@ export class B2bSalesService {
 					total: order.total,
 				},
 			});
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.order-confirmed",
-				objectType: "b2b-order",
-				objectId: order.id,
-				correlationId,
-				after: {
-					number: order.number,
-					quotationId: quotation.id,
-					total: order.total,
-				},
-			});
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"b2b.order-confirmed",
+				"b2b-order",
+				order.id,
+				this.orderSnapshot(order),
+			);
 			void this.deps.outbox?.dispatchPending();
 		}
 		return order;
@@ -701,17 +736,15 @@ export class B2bSalesService {
 			deliveredAt: Date.now(),
 		};
 		this.store.updateOrder(delivered);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.order-delivered",
-				objectType: "b2b-order",
-				objectId: order.id,
-				correlationId,
-				after: { number: order.number },
-			});
-		}
+		this.audit(
+			{ ...options, correlationId },
+			order.tenantId,
+			"b2b.order-delivered",
+			"b2b-order",
+			order.id,
+			this.orderSnapshot(delivered),
+			this.orderSnapshot(order),
+		);
 		return delivered;
 	}
 
@@ -801,13 +834,14 @@ export class B2bSalesService {
 			financeDocumentId: document.id,
 		};
 		this.store.updateInvoice(withDocument);
-		this.store.updateOrder({
+		const invoicedOrder: B2bOrder = {
 			...order,
 			status: "invoiced",
 			invoiceId: invoice.id,
 			financeDocumentId: document.id,
 			invoicedAt: now,
-		});
+		};
+		this.store.updateOrder(invoicedOrder);
 
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
@@ -826,20 +860,23 @@ export class B2bSalesService {
 					total: invoice.total,
 				},
 			});
-			this.deps.audit?.append({
-				tenantId: invoice.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.invoice-issued",
-				objectType: "b2b-invoice",
-				objectId: invoice.id,
-				correlationId,
-				after: {
-					number: invoice.number,
-					orderId: order.id,
-					total: invoice.total,
-					dueDate: invoice.dueDate,
-				},
-			});
+			this.audit(
+				{ ...options, correlationId },
+				invoice.tenantId,
+				"b2b.invoice-issued",
+				"b2b-invoice",
+				invoice.id,
+				this.invoiceSnapshot(withDocument),
+			);
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"b2b.order-invoiced",
+				"b2b-order",
+				order.id,
+				this.orderSnapshot(invoicedOrder),
+				this.orderSnapshot(order),
+			);
 			void this.deps.outbox?.dispatchPending();
 		}
 		return withDocument;
@@ -934,11 +971,21 @@ export class B2bSalesService {
 		});
 		const now = Date.now();
 		if (now > quotation.validUntil) {
-			this.store.updateQuotation({
+			const expired: Quotation = {
 				...quotation,
 				status: "expired",
 				updatedAt: now,
-			});
+			};
+			this.store.updateQuotation(expired);
+			this.audit(
+				{ ...options, actorId: options.actorId ?? decidedBy },
+				quotation.tenantId,
+				"b2b.quotation-expired",
+				"b2b-quotation",
+				quotation.id,
+				this.quotationSnapshot(expired),
+				this.quotationSnapshot(quotation),
+			);
 			throw new ApiError(
 				"QUOTATION_EXPIRED",
 				"Quotation validity has passed; it can no longer be decided",
@@ -985,22 +1032,15 @@ export class B2bSalesService {
 			};
 		}
 		this.store.updateQuotation(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: quotation.tenantId,
-				actorId: options.actorId ?? decidedBy,
-				action: `b2b.quotation-customer-${decision}`,
-				objectType: "b2b-quotation",
-				objectId: quotation.id,
-				correlationId: options.correlationId,
-				after: {
-					number: quotation.number,
-					decidedBy,
-					status: updated.status,
-					signatureStatus: updated.signature?.status,
-				},
-			});
-		}
+		this.audit(
+			{ ...options, actorId: options.actorId ?? decidedBy },
+			quotation.tenantId,
+			`b2b.quotation-customer-${decision}`,
+			"b2b-quotation",
+			quotation.id,
+			this.quotationSnapshot(updated),
+			this.quotationSnapshot(quotation),
+		);
 		return updated;
 	}
 
@@ -1036,21 +1076,15 @@ export class B2bSalesService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateQuotation(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: quotation.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.quotation-signature-requested",
-				objectType: "b2b-quotation",
-				objectId: quotation.id,
-				correlationId: options.correlationId,
-				after: {
-					number: quotation.number,
-					signatureStatus: "awaiting-provider",
-					provider: null,
-				},
-			});
-		}
+		this.audit(
+			options,
+			quotation.tenantId,
+			"b2b.quotation-signature-requested",
+			"b2b-quotation",
+			quotation.id,
+			this.quotationSnapshot(updated),
+			this.quotationSnapshot(quotation),
+		);
 		return updated;
 	}
 
@@ -1100,22 +1134,15 @@ export class B2bSalesService {
 			updatedAt: now,
 		};
 		this.store.upsertCreditTerms(terms);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: terms.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.credit-terms-set",
-				objectType: "b2b-credit-terms",
-				objectId: terms.id,
-				correlationId: options.correlationId,
-				after: {
-					customerId: customer.id,
-					creditLimit,
-					paymentTermDays,
-					status: terms.status,
-				},
-			});
-		}
+		this.audit(
+			options,
+			terms.tenantId,
+			"b2b.credit-terms-set",
+			"b2b-credit-terms",
+			terms.id,
+			this.creditTermsSnapshot(terms),
+			existing ? this.creditTermsSnapshot(existing) : undefined,
+		);
 		return terms;
 	}
 
@@ -1332,20 +1359,14 @@ export class B2bSalesService {
 					total: order.total,
 				},
 			});
-			this.deps.audit?.append({
-				tenantId: order.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "b2b.dealer-order-confirmed",
-				objectType: "b2b-order",
-				objectId: order.id,
-				correlationId,
-				after: {
-					number: order.number,
-					customerId: customer.id,
-					clientOrderId,
-					total: order.total,
-				},
-			});
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"b2b.dealer-order-confirmed",
+				"b2b-order",
+				order.id,
+				this.orderSnapshot(order),
+			);
 			void this.deps.outbox?.dispatchPending();
 		}
 		return order;
@@ -1382,7 +1403,20 @@ export class B2bSalesService {
 			const status: B2bInvoiceStatus =
 				outstandingOf(document) <= 0 ? "paid" : "partially-paid";
 			if (invoice.status !== status) {
-				this.store.updateInvoice({ ...invoice, status });
+				const updatedInvoice = { ...invoice, status };
+				this.store.updateInvoice(updatedInvoice);
+				this.audit(
+					{
+						actorId: envelope.actorId,
+						correlationId: envelope.correlationId,
+					},
+					invoice.tenantId,
+					"b2b.invoice-payment-status",
+					"b2b-invoice",
+					invoice.id,
+					this.invoiceSnapshot(updatedInvoice),
+					this.invoiceSnapshot(invoice),
+				);
 			}
 			const order = this.store.findOrder(
 				envelope.tenantId,
@@ -1396,9 +1430,131 @@ export class B2bSalesService {
 				const orderStatus: B2bOrderStatus =
 					status === "paid" ? "paid" : "partially-paid";
 				if (order.status !== orderStatus) {
-					this.store.updateOrder({ ...order, status: orderStatus });
+					const updatedOrder = { ...order, status: orderStatus };
+					this.store.updateOrder(updatedOrder);
+					this.audit(
+						{
+							actorId: envelope.actorId,
+							correlationId: envelope.correlationId,
+						},
+						order.tenantId,
+						"b2b.order-payment-status",
+						"b2b-order",
+						order.id,
+						this.orderSnapshot(updatedOrder),
+						this.orderSnapshot(order),
+					);
 				}
 			}
 		}
+	}
+
+	// ── Audit allowlist snapshots ─────────────────────────────────────
+	// Free-text notes/comments stay out of the trail (presence only).
+
+	private linesSnapshot(lines: B2bLine[]): Record<string, unknown>[] {
+		return lines.map((line) => ({
+			sku: line.sku,
+			quantity: line.quantity,
+			unitPrice: line.unitPrice,
+			vatRate: line.vatRate,
+			total: line.total,
+		}));
+	}
+
+	private priceEntrySnapshot(entry: PriceListEntry): Record<string, unknown> {
+		return {
+			segmentId: entry.segmentId,
+			customerId: entry.customerId ?? null,
+			sku: entry.sku,
+			unitPrice: entry.unitPrice,
+		};
+	}
+
+	private quotationSnapshot(quotation: Quotation): Record<string, unknown> {
+		return {
+			number: quotation.number,
+			customerId: quotation.customerId,
+			warehouseId: quotation.warehouseId,
+			status: quotation.status,
+			subtotal: quotation.subtotal,
+			vatAmount: quotation.vatAmount,
+			total: quotation.total,
+			validUntil: quotation.validUntil,
+			lineCount: quotation.lines.length,
+			lines: this.linesSnapshot(quotation.lines),
+			decision: quotation.customerDecision?.decision ?? null,
+			decidedBy: quotation.customerDecision?.decidedBy ?? null,
+			hasDecisionComment:
+				quotation.customerDecision?.comment !== undefined,
+			signatureStatus: quotation.signature?.status ?? null,
+		};
+	}
+
+	private orderSnapshot(order: B2bOrder): Record<string, unknown> {
+		return {
+			number: order.number,
+			quotationId: order.quotationId || null,
+			source: order.source,
+			clientOrderId: order.clientOrderId ?? null,
+			customerId: order.customerId,
+			warehouseId: order.warehouseId,
+			status: order.status,
+			subtotal: order.subtotal,
+			vatAmount: order.vatAmount,
+			total: order.total,
+			invoiceId: order.invoiceId ?? null,
+			lineCount: order.lines.length,
+			lines: this.linesSnapshot(order.lines),
+		};
+	}
+
+	private invoiceSnapshot(invoice: B2bInvoice): Record<string, unknown> {
+		return {
+			number: invoice.number,
+			orderId: invoice.orderId,
+			customerId: invoice.customerId,
+			status: invoice.status,
+			subtotal: invoice.subtotal,
+			vatAmount: invoice.vatAmount,
+			total: invoice.total,
+			dueDate: invoice.dueDate,
+			financeDocumentId: invoice.financeDocumentId ?? null,
+		};
+	}
+
+	private creditTermsSnapshot(
+		terms: CustomerCreditTerms,
+	): Record<string, unknown> {
+		return {
+			customerId: terms.customerId,
+			creditLimit: terms.creditLimit,
+			paymentTermDays: terms.paymentTermDays,
+			status: terms.status,
+			hasNote: terms.note !== undefined,
+		};
+	}
+
+	private audit(
+		options: CallOptions,
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "b2b-sales",
+			correlationId: options.correlationId,
+			before,
+			after,
+		});
 	}
 }

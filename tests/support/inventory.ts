@@ -212,6 +212,7 @@ export function listFrontendCalls(): FrontendCall[] {
 						const h = helpers.get(fn);
 						return h ? h : whole;
 					});
+					tpl = tpl.replace(/\$\{encodeURIComponent\([^}]*\)\}/g, ":param");
 					if (!tpl.includes("${") || /\$\{[^}]*\(/.test(tpl) === false) {
 						path = normalizePath(tpl);
 					} else if (!/\$\{\w+\(/.test(tpl)) {
@@ -237,7 +238,13 @@ export function listFrontendCalls(): FrontendCall[] {
 				});
 				calls.push({
 					method: m[1]!.toUpperCase(),
-					path: /\$\{\w+\(/.test(tpl) ? null : normalizePath(tpl),
+					path: /\$\{\w+\(/.test(
+					tpl.replace(/\$\{encodeURIComponent\([^}]*\)\}/g, ":param"),
+				)
+					? null
+					: normalizePath(
+							tpl.replace(/\$\{encodeURIComponent\([^}]*\)\}/g, ":param"),
+						),
 					file: relative(REPO_ROOT, file),
 					raw: m[2]!.slice(0, 120),
 				});

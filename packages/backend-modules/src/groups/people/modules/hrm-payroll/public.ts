@@ -47,3 +47,7 @@ export type {
 } from "./domain/hrm-payroll";
 export { HRM_PAYROLL_PERMISSION } from "./presentation/http/permission";
 export { HrmUp26Service } from "./application/up26-p1.service";
+export type {
+	HrmUp26CallOptions,
+	HrmUp26ServiceDeps,
+} from "./application/up26-p1.service";

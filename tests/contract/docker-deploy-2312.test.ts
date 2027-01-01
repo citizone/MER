@@ -33,6 +33,30 @@ function parseCompose(file: string): Record<string, any> {
 		defineSequenceTag: (tag: string, opts: unknown) => unknown;
 	};
 	// js-yaml 5: Schema + defineSequenceTag (DEFAULT_SCHEMA/Type gone).
+	// js-yaml 4 (stale hoisted install): Type + DEFAULT_SCHEMA.extend.
+	const legacy = yaml as unknown as {
+		Type?: new (
+			tag: string,
+			opts: { kind: string; construct: (data: unknown) => unknown },
+		) => unknown;
+		DEFAULT_SCHEMA?: { extend: (types: unknown[]) => unknown };
+	};
+	if (!yaml.YAML11_SCHEMA && legacy.Type && legacy.DEFAULT_SCHEMA) {
+		const schema = legacy.DEFAULT_SCHEMA.extend([
+			new legacy.Type("!reset", {
+				kind: "sequence",
+				construct: () => [],
+			}),
+			new legacy.Type("!override", {
+				kind: "sequence",
+				construct: (data) => data,
+			}),
+		]);
+		return yaml.load(readFileSync(file, "utf8"), { schema }) as Record<
+			string,
+			any
+		>;
+	}
 	const sequenceTag = (tag: string, finalize: (data: unknown[]) => unknown) =>
 		yaml.defineSequenceTag(tag, {
 			create: () => [] as unknown[],
@@ -170,4 +194,43 @@ test("manage.sh: up failure names the service, full-stack up converges once, mar
 		assert.ok(healthAt >= 0, `${fn}: health gate present`);
 		assert.ok(markerAt > healthAt, `${fn}: marker only after health`);
 	}
+});
+
+test("nuxt storefront: opt-in profile only, Next web untouched, loopback port", () => {
+	const prod = parseCompose("compose.prod.yaml");
+	const nuxt = prod.services["storefront-nuxt"];
+	assert.ok(nuxt, "storefront-nuxt service exists in compose.prod.yaml");
+	// Never starts by default: profile-gated, while web/nginx keep
+	// their always-on shape and nginx does not depend on Nuxt.
+	assert.deepEqual(nuxt.profiles, ["nuxt"]);
+	assert.equal(prod.services.web.profiles, undefined);
+	assert.equal(prod.services.nginx.depends_on["storefront-nuxt"], undefined);
+	// Loopback-only side-by-side port, distinct from web/api/admin
+	// local ports (13000/13001/13002); no public publish.
+	assert.deepEqual(nuxt.ports, ["127.0.0.1:${MER_NUXT_PORT:-13003}:3000"]);
+	assert.equal(nuxt.depends_on.api.condition, "service_healthy");
+	assert.equal(nuxt.healthcheck.interval, "15s");
+	assert.ok(nuxt.healthcheck.retries >= 12);
+	// App convention: NUXT_PUBLIC_API_BASE, public api host default
+	// (browser-reachable), never the internal api:3001.
+	assert.match(
+		nuxt.environment.NUXT_PUBLIC_API_BASE,
+		/https:\/\/api\.\$\{DOMAIN/
+	);
+	assert.doesNotMatch(nuxt.environment.NUXT_PUBLIC_API_BASE, /api:3001/);
+	// Image: repo-root context (pnpm workspace lockfile), Nuxt build
+	// output served by Nitro as the non-root node user.
+	assert.equal(nuxt.build.context, ".");
+	assert.equal(nuxt.build.dockerfile, "apps/storefront/Dockerfile");
+	const dockerfile = readFileSync("apps/storefront/Dockerfile", "utf8");
+	assert.match(dockerfile, /pnpm --filter @mer\/storefront build/);
+	assert.match(
+		dockerfile,
+		/CMD \["node", "apps\/storefront\/\.output\/server\/index\.mjs"\]/,
+	);
+	assert.match(dockerfile, /^USER node$/m);
+	assert.doesNotMatch(dockerfile, /^USER root$/m);
+	assert.doesNotMatch(dockerfile, /chmod\s+(-R\s+)?777/);
+	const pkg = JSON.parse(readFileSync("apps/storefront/package.json", "utf8"));
+	assert.equal(pkg.scripts.build, "nuxt build");
 });

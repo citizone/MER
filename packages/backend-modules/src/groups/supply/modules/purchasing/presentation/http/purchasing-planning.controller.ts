@@ -81,11 +81,13 @@ export class PurchasingPlanningController {
 			validUntil?: number;
 			note?: string;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.planning.createQuote(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -151,11 +153,13 @@ export class PurchasingPlanningController {
 			issuedAt?: number;
 			priceTolerancePercent?: number;
 			actorId?: string;
+			correlationId?: string;
 		},
 	) {
 		return {
 			data: this.planning.createInvoice(orgId, body, {
 				actorId: body.actorId,
+				correlationId: body.correlationId,
 			}),
 		};
 	}
@@ -194,14 +198,21 @@ export class PurchasingPlanningController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("invoiceId", new ParseUUIDPipe()) invoiceId: string,
 		@Body()
-		body: { priceTolerancePercent?: number; actorId?: string },
+		body: {
+			priceTolerancePercent?: number;
+			actorId?: string;
+			correlationId?: string;
+		},
 	) {
 		return {
 			data: this.planning.matchInvoice(
 				orgId,
 				invoiceId,
 				{ priceTolerancePercent: body?.priceTolerancePercent },
-				{ actorId: body?.actorId },
+				{
+					actorId: body?.actorId,
+					correlationId: body?.correlationId,
+				},
 			),
 		};
 	}

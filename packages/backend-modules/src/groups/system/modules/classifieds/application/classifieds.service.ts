@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	FieldValidator,
+	REDACTED,
 	assertNonEmptyString,
 	assertPhoneVN,
+	isSensitiveKey,
 	paginate,
 	parsePageQuery,
 	matchesSearch,
 	normalizeSearchText,
+	redactValue,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -379,12 +382,13 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.insertCategory(category);
-		this.audit(tenant, options, "classifieds.category-created", code, {
+		this.audit(
+			tenant,
+			options,
+			"classifieds.category-created",
 			code,
-			name,
-			parentCode,
-			attributeCount: attributes.length,
-		});
+			this.categorySnapshot(category),
+		);
 		return category;
 	}
 
@@ -756,12 +760,13 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.insertListing(listing);
-		this.audit(tenant, options, "classifieds.listing-created", listing.id, {
-			categoryCode,
-			posterId,
-			province,
-			priceVnd,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.listing-created",
+			listing.id,
+			this.listingSnapshot(listing),
+		);
 		return listing;
 	}
 
@@ -1085,22 +1090,26 @@ export class ClassifiedsService {
 		this.ensurePublicCategories(tenant);
 		const phone =
 			typeof input?.posterPhone === "string" ? input.posterPhone.trim() : "";
-		const listing = this.createListing(tenant, {
-			categoryCode:
-				typeof input?.categoryCode === "string"
-					? input.categoryCode.trim().toLowerCase()
-					: input?.categoryCode,
-			title: input?.title,
-			description: input?.description,
-			priceVnd: input?.priceVnd,
-			province: input?.province,
-			images: input?.images,
-			attributes: input?.attributes,
-			posterId: phone ? `phone:${phone.replace(/[\s.()-]/g, "")}` : "",
-			posterName: input?.posterName,
-			posterPhone: input?.posterPhone,
-			sourceSubmissionId: input?.sourceSubmissionId,
-		});
+		const listing = this.createListing(
+			tenant,
+			{
+				categoryCode:
+					typeof input?.categoryCode === "string"
+						? input.categoryCode.trim().toLowerCase()
+						: input?.categoryCode,
+				title: input?.title,
+				description: input?.description,
+				priceVnd: input?.priceVnd,
+				province: input?.province,
+				images: input?.images,
+				attributes: input?.attributes,
+				posterId: phone ? `phone:${phone.replace(/[\s.()-]/g, "")}` : "",
+				posterName: input?.posterName,
+				posterPhone: input?.posterPhone,
+				sourceSubmissionId: input?.sourceSubmissionId,
+			},
+			{ actorId: "public" },
+		);
 		return { id: listing.id, slug: listingSlug(listing), status: listing.status };
 	}
 
@@ -1142,11 +1151,15 @@ export class ClassifiedsService {
 				},
 			);
 		}
-		const report = this.createReport(tenant, {
-			listingId: listing.id,
-			reporterId,
-			reason,
-		});
+		const report = this.createReport(
+			tenant,
+			{
+				listingId: listing.id,
+				reporterId,
+				reason,
+			},
+			{ actorId: "public" },
+		);
 		return { id: report.id, status: report.status };
 	}
 
@@ -1181,11 +1194,8 @@ export class ClassifiedsService {
 			options,
 			"classifieds.listing-approved",
 			listing.id,
-			{
-				categoryCode: listing.categoryCode,
-				posterId: listing.posterId,
-				expiresAt: updated.expiresAt,
-			},
+			this.listingSnapshot(updated),
+			this.listingSnapshot(listing),
 		);
 		return updated;
 	}
@@ -1234,11 +1244,8 @@ export class ClassifiedsService {
 			options,
 			"classifieds.listing-rejected",
 			listing.id,
-			{
-				categoryCode: listing.categoryCode,
-				posterId: listing.posterId,
-				reason,
-			},
+			{ ...this.listingSnapshot(updated), reason },
+			this.listingSnapshot(listing),
 		);
 		return updated;
 	}
@@ -1274,10 +1281,14 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.updateListing(updated);
-		this.audit(tenant, options, "classifieds.listing-renewed", listing.id, {
-			posterId: listing.posterId,
-			expiresAt: updated.expiresAt,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.listing-renewed",
+			listing.id,
+			this.listingSnapshot(updated),
+			this.listingSnapshot(listing),
+		);
 		return updated;
 	}
 
@@ -1324,10 +1335,8 @@ export class ClassifiedsService {
 			options,
 			"classifieds.listing-refreshed",
 			listing.id,
-			{
-				posterId: listing.posterId,
-				refreshedAt: now,
-			},
+			this.listingSnapshot(updated),
+			this.listingSnapshot(listing),
 		);
 		return updated;
 	}
@@ -1350,9 +1359,14 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.updateListing(updated);
-		this.audit(tenant, options, "classifieds.listing-hidden", listing.id, {
-			posterId: listing.posterId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.listing-hidden",
+			listing.id,
+			this.listingSnapshot(updated),
+			this.listingSnapshot(listing),
+		);
 		return updated;
 	}
 
@@ -1374,9 +1388,14 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.updateListing(updated);
-		this.audit(tenant, options, "classifieds.listing-shown", listing.id, {
-			posterId: listing.posterId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.listing-shown",
+			listing.id,
+			this.listingSnapshot(updated),
+			this.listingSnapshot(listing),
+		);
 		return updated;
 	}
 
@@ -1521,12 +1540,18 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.updateListing(updated);
-		this.audit(tenant, options, "classifieds.listing-updated", existing.id, {
-			categoryCode,
-			posterId: existing.posterId,
-			fromStatus: existing.status,
-			backToPending,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.listing-updated",
+			existing.id,
+			{
+				...this.listingSnapshot(updated),
+				fromStatus: existing.status,
+				backToPending,
+			},
+			this.listingSnapshot(existing),
+		);
 		return updated;
 	}
 
@@ -1667,11 +1692,13 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.insertReport(report);
-		this.audit(tenant, options, "classifieds.report-created", report.id, {
-			listingId,
-			reporterId,
-			reason,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.report-created",
+			report.id,
+			this.reportSnapshot(report),
+		);
 		return report;
 	}
 
@@ -1795,10 +1822,14 @@ export class ClassifiedsService {
 			updatedAt: now,
 		};
 		this.store.updateReport(updated);
-		this.audit(tenant, options, "classifieds.report-resolved", report.id, {
-			listingId: report.listingId,
-			status: target,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.report-resolved",
+			report.id,
+			this.reportSnapshot(updated),
+			this.reportSnapshot(report),
+		);
 		return updated;
 	}
 
@@ -1822,11 +1853,16 @@ export class ClassifiedsService {
 			blockedBy: options.actorId ?? "system",
 			updatedAt: now,
 		};
+		const previousBlock = this.getPosterBlock(tenant, poster);
 		this.store.upsertPosterBlock(block);
-		this.audit(tenant, options, "classifieds.poster-blocked", poster, {
-			posterId: poster,
-			reason: reason || undefined,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.poster-blocked",
+			poster,
+			this.blockSnapshot(block),
+			this.blockSnapshot(previousBlock),
+		);
 		return block;
 	}
 
@@ -1843,10 +1879,16 @@ export class ClassifiedsService {
 			blocked: false,
 			updatedAt: this.now(),
 		};
+		const previousBlock = this.getPosterBlock(tenant, poster);
 		this.store.upsertPosterBlock(block);
-		this.audit(tenant, options, "classifieds.poster-unblocked", poster, {
-			posterId: poster,
-		});
+		this.audit(
+			tenant,
+			options,
+			"classifieds.poster-unblocked",
+			poster,
+			this.blockSnapshot(block),
+			this.blockSnapshot(previousBlock),
+		);
 		return block;
 	}
 
@@ -1886,7 +1928,8 @@ export class ClassifiedsService {
 				{},
 				"classifieds.listing-expired",
 				listing.id,
-				{ posterId: listing.posterId, expiresAt: listing.expiresAt },
+				this.listingSnapshot(expired),
+				this.listingSnapshot(listing),
 			);
 			return expired;
 		}
@@ -1992,12 +2035,84 @@ export class ClassifiedsService {
 		return values;
 	}
 
+	// ── Audit (before/after allowlist snapshots) ────────────────────
+
+	private categorySnapshot(
+		category: ListingCategory,
+	): Record<string, unknown> {
+		return {
+			code: category.code,
+			name: category.name,
+			parentCode: category.parentCode ?? null,
+			attributeCount: category.attributes.length,
+			attributeKeys: category.attributes.map((attribute) => attribute.key),
+		};
+	}
+
+	/**
+	 * Allowlist snapshot: the poster's phone is masked to its last
+	 * three digits, internal attributes (cost/warehouse/supplier…)
+	 * are dropped and credential-shaped attribute keys are masked
+	 * before anything reaches the trail.
+	 */
+	private listingSnapshot(listing: Listing): Record<string, unknown> {
+		const attributes: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(
+			publicAttributes(listing.attributes),
+		)) {
+			attributes[key] =
+				isSensitiveKey(key) || /credential|private|auth/i.test(key)
+					? REDACTED
+					: redactValue(value);
+		}
+		return {
+			status: listing.status,
+			categoryCode: listing.categoryCode,
+			title: listing.title,
+			priceVnd: listing.priceVnd ?? null,
+			province: listing.province,
+			posterId: listing.posterId,
+			posterPhoneMasked: listing.posterPhone
+				? `***${listing.posterPhone.slice(-3)}`
+				: null,
+			imageCount: listing.images.length,
+			attributes,
+			expiresAt: listing.expiresAt ?? null,
+			refreshedAt: listing.refreshedAt ?? null,
+			hiddenAt: listing.hiddenAt ?? null,
+			approvedBy: listing.approvedBy ?? null,
+			rejectedBy: listing.rejectedBy ?? null,
+			rejectReason: listing.rejectReason ?? null,
+		};
+	}
+
+	private reportSnapshot(report: ListingReport): Record<string, unknown> {
+		return {
+			listingId: report.listingId,
+			reporterId: report.reporterId,
+			reason: report.reason,
+			status: report.status,
+			resolvedBy: report.resolvedBy ?? null,
+			resolutionNote: report.resolutionNote ?? null,
+		};
+	}
+
+	private blockSnapshot(block: PosterBlock): Record<string, unknown> {
+		return {
+			posterId: block.posterId,
+			blocked: block.blocked,
+			reason: block.reason ?? null,
+			blockedBy: block.blockedBy ?? null,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -2006,7 +2121,9 @@ export class ClassifiedsService {
 			action,
 			objectType: "classifieds",
 			objectId,
+			module: "classifieds",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}
