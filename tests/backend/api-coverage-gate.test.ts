@@ -20,7 +20,7 @@ import { REPO_ROOT } from "../support/inventory";
  *  - a non-public route declares no permission (write routes included:
  *    the session guard 403s everyone when metadata is missing, and the
  *    staff-denial matrix check is skipped, so this must be caught here);
- *  - docs/api-test-coverage.md is stale (regenerate with
+ *  - template_admin/docs/api-test-coverage.md is stale (regenerate with
  *    `node --import tsx scripts/generate-api-coverage.ts`).
  */
 const report = analyzeCoverage();
@@ -88,15 +88,15 @@ test("coverage gate: non-public routes declare a permission", () => {
 	}
 });
 
-test("coverage gate: docs/api-test-coverage.md is up to date", () => {
+test("coverage gate: template_admin/docs/api-test-coverage.md is up to date", () => {
 	const expected = renderCoverageMarkdown(report);
 	const actual = readFileSync(
-		join(REPO_ROOT, "docs/api-test-coverage.md"),
+		join(REPO_ROOT, "template_admin/docs/api-test-coverage.md"),
 		"utf8",
 	);
 	assert.equal(
 		actual,
 		expected,
-		"docs/api-test-coverage.md is stale: run node --import tsx scripts/generate-api-coverage.ts",
+		"template_admin/docs/api-test-coverage.md is stale: run node --import tsx scripts/generate-api-coverage.ts",
 	);
 });

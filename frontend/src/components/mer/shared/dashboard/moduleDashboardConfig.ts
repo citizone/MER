@@ -144,6 +144,11 @@ export const MODULE_DASHBOARDS: Record<string, ModuleDashboardConfig> = {
   "extension-sdk": {
     sources: ["plugins", "installed", "hooks", "admin-extensions"],
   },
+  multivendor: { sources: ["sellers", "sub-orders", "returns", "payouts"] },
+  "customer-delivery": { sources: ["projects", "milestones", "handovers"] },
+  "data-migration": { sources: ["jobs", "mappings", "runs"] },
+  "frontend-delivery-kit": { sources: ["kits", "pages", "components"] },
+  "product-insights": { sources: ["snapshots", "insights"] },
   "site-operations": { sources: ["operations", "upgrade-waves"] },
   "platform-core": {
     sources: ["modules", "site-modules", "flags", "history"],

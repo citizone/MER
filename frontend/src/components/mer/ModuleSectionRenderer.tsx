@@ -53,6 +53,10 @@ import WebsitePacksSection from "@/components/mer/platform/WebsitePacksSection";
 import CustomizationEngineSection from "@/components/mer/platform/CustomizationEngineSection";
 import HeadlessApiSection from "@/components/mer/platform/HeadlessApiSection";
 import ExtensionSdkSection from "@/components/mer/platform/ExtensionSdkSection";
+import CustomerDeliverySection from "@/components/mer/platform/CustomerDeliverySection";
+import DataMigrationSection from "@/components/mer/platform/DataMigrationSection";
+import FrontendDeliveryKitSection from "@/components/mer/platform/FrontendDeliveryKitSection";
+import ProductInsightsSection from "@/components/mer/platform/ProductInsightsSection";
 import SiteOperationsSection from "@/components/mer/platform/SiteOperationsSection";
 import MediaPublishingSection from "@/components/mer/platform/MediaPublishingSection";
 import RealEstateSection from "@/components/mer/platform/RealEstateSection";
@@ -247,6 +251,18 @@ export function ModuleSectionRenderer({
   }
   if (slug === "extension-sdk") {
     return <ExtensionSdkSection section={section} />;
+  }
+  if (slug === "customer-delivery") {
+    return <CustomerDeliverySection section={section} />;
+  }
+  if (slug === "data-migration") {
+    return <DataMigrationSection section={section} />;
+  }
+  if (slug === "frontend-delivery-kit") {
+    return <FrontendDeliveryKitSection section={section} />;
+  }
+  if (slug === "product-insights") {
+    return <ProductInsightsSection section={section} />;
   }
   if (slug === "site-operations") {
     return <SiteOperationsSection section={section} />;

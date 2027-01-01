@@ -15,6 +15,10 @@ import {
     CommerceOrdersModule,
     CommerceTransactionsModule,
     CustomerSelfServiceModule,
+    CustomerDeliveryModule,
+    DataMigrationModule,
+    FrontendDeliveryKitModule,
+    ProductInsightsModule,
     DeliveryCodModule,
     DocumentsApprovalsModule,
     ExecutiveWorkspaceModule,
@@ -100,8 +104,11 @@ test("group folders match the catalog classification", () => {
             "automation-api",
             "classifieds",
             "content-cms",
+            "customer-delivery",
             "customization-engine",
+            "data-migration",
             "extension-sdk",
+            "frontend-delivery-kit",
             "growth-ai",
             "headless-api",
             "industry-packs",
@@ -112,6 +119,7 @@ test("group folders match the catalog classification", () => {
             "platform-admin",
             "platform-core",
             "platform-seo",
+            "product-insights",
             "real-estate",
             "site-builder",
             "site-operations",
@@ -325,6 +333,13 @@ test("group barrels export the module classes of their group", () => {
         CommercePromotionsModule,
     assert.equal(ecommerceGroup.CommerceReviewsModule, CommerceReviewsModule)
     assert.equal(systemGroup.IndustryPacksModule, IndustryPacksModule)
+    assert.equal(systemGroup.CustomerDeliveryModule, CustomerDeliveryModule)
+    assert.equal(systemGroup.DataMigrationModule, DataMigrationModule)
+    assert.equal(
+        systemGroup.FrontendDeliveryKitModule,
+        FrontendDeliveryKitModule,
+    )
+    assert.equal(systemGroup.ProductInsightsModule, ProductInsightsModule)
     assert.equal(systemGroup.AutomationApiModule, AutomationApiModule)
     // A barrel never leaks the other group's modules.
     assert.equal(
@@ -383,6 +398,8 @@ interface RouteEntry {
     | "STOREFRONT-01"
     | "CATALOG-FIX-2012"
     | "TECH-P0-2112"
+    | "MV31"
+    | "group-i"
 }
 
 const route = (
@@ -5253,6 +5270,82 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/commerce-reviews/compare", "commerce-reviews.manage", "commerce-plus"),
         route("DELETE", "/orgs/:orgId/commerce-reviews/compare", "commerce-reviews.manage", "commerce-plus"),
         route("POST", "/orgs/:orgId/commerce-reviews/compare/clear", "commerce-reviews.manage", "commerce-plus"),
+    ],
+    "customer-delivery": [
+        route("GET", "/orgs/:orgId/customer-delivery/summary", "customer-delivery.read", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/options", "customer-delivery.read", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/projects", "customer-delivery.read", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/projects/:id", "customer-delivery.read", "group-i"),
+        route("POST", "/orgs/:orgId/customer-delivery/projects", "customer-delivery.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/customer-delivery/projects/:id", "customer-delivery.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/customer-delivery/projects/:id", "customer-delivery.manage", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/milestones", "customer-delivery.read", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/milestones/:id", "customer-delivery.read", "group-i"),
+        route("POST", "/orgs/:orgId/customer-delivery/milestones", "customer-delivery.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/customer-delivery/milestones/:id", "customer-delivery.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/customer-delivery/milestones/:id", "customer-delivery.manage", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/handovers", "customer-delivery.read", "group-i"),
+        route("GET", "/orgs/:orgId/customer-delivery/handovers/:id", "customer-delivery.read", "group-i"),
+        route("POST", "/orgs/:orgId/customer-delivery/handovers", "customer-delivery.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/customer-delivery/handovers/:id", "customer-delivery.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/customer-delivery/handovers/:id", "customer-delivery.manage", "group-i"),
+    ],
+    "data-migration": [
+        route("GET", "/orgs/:orgId/data-migration/summary", "data-migration.read", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/options", "data-migration.read", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/jobs", "data-migration.read", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/jobs/:id", "data-migration.read", "group-i"),
+        route("POST", "/orgs/:orgId/data-migration/jobs", "data-migration.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/data-migration/jobs/:id", "data-migration.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/data-migration/jobs/:id", "data-migration.manage", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/mappings", "data-migration.read", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/mappings/:id", "data-migration.read", "group-i"),
+        route("POST", "/orgs/:orgId/data-migration/mappings", "data-migration.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/data-migration/mappings/:id", "data-migration.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/data-migration/mappings/:id", "data-migration.manage", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/runs", "data-migration.read", "group-i"),
+        route("GET", "/orgs/:orgId/data-migration/runs/:id", "data-migration.read", "group-i"),
+        route("POST", "/orgs/:orgId/data-migration/runs", "data-migration.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/data-migration/runs/:id", "data-migration.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/data-migration/runs/:id", "data-migration.manage", "group-i"),
+    ],
+    "frontend-delivery-kit": [
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/summary", "frontend-delivery-kit.read", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/options", "frontend-delivery-kit.read", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/kits", "frontend-delivery-kit.read", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/kits/:id", "frontend-delivery-kit.read", "group-i"),
+        route("POST", "/orgs/:orgId/frontend-delivery-kit/kits", "frontend-delivery-kit.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/frontend-delivery-kit/kits/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/frontend-delivery-kit/kits/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/pages", "frontend-delivery-kit.read", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/pages/:id", "frontend-delivery-kit.read", "group-i"),
+        route("POST", "/orgs/:orgId/frontend-delivery-kit/pages", "frontend-delivery-kit.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/frontend-delivery-kit/pages/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/frontend-delivery-kit/pages/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/components", "frontend-delivery-kit.read", "group-i"),
+        route("GET", "/orgs/:orgId/frontend-delivery-kit/components/:id", "frontend-delivery-kit.read", "group-i"),
+        route("POST", "/orgs/:orgId/frontend-delivery-kit/components", "frontend-delivery-kit.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/frontend-delivery-kit/components/:id", "frontend-delivery-kit.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/frontend-delivery-kit/components/:id", "frontend-delivery-kit.manage", "group-i"),
+    ],
+    "product-insights": [
+        route("GET", "/orgs/:orgId/product-insights/summary", "product-insights.read", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/options", "product-insights.read", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/metrics", "product-insights.read", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/metrics/:id", "product-insights.read", "group-i"),
+        route("POST", "/orgs/:orgId/product-insights/metrics", "product-insights.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/product-insights/metrics/:id", "product-insights.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/product-insights/metrics/:id", "product-insights.manage", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/snapshots", "product-insights.read", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/snapshots/:id", "product-insights.read", "group-i"),
+        route("POST", "/orgs/:orgId/product-insights/snapshots", "product-insights.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/product-insights/snapshots/:id", "product-insights.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/product-insights/snapshots/:id", "product-insights.manage", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/insights", "product-insights.read", "group-i"),
+        route("GET", "/orgs/:orgId/product-insights/insights/:id", "product-insights.read", "group-i"),
+        route("POST", "/orgs/:orgId/product-insights/insights", "product-insights.manage", "group-i"),
+        route("PATCH", "/orgs/:orgId/product-insights/insights/:id", "product-insights.manage", "group-i"),
+        route("DELETE", "/orgs/:orgId/product-insights/insights/:id", "product-insights.manage", "group-i"),
     ],
 }
 test("route inventory covers every catalog module with the ARCH-18 minimum surface", () => {
