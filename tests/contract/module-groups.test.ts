@@ -4687,6 +4687,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/platform/dev-console/modules", "platform.tenants.read", "DEV-CONSOLE"),
         route("GET", "/platform/dev-console/routes", "platform.tenants.read", "DEV-CONSOLE"),
         route("GET", "/platform/dev-console/requests", "platform.tenants.read", "DEV-CONSOLE"),
+        route("GET", "/platform/dev-console/insights", "platform.tenants.read", "DEV-CONSOLE"),
         route("POST", "/platform/dev-console/requests/clear", "platform.tenants.manage", "DEV-CONSOLE"),
         route("POST", "/platform/tenants", "platform.tenants.manage", "phase-2"),
         route("GET", "/platform/tenants", "platform.tenants.read", "phase-2"),

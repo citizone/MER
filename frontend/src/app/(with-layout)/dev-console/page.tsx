@@ -19,6 +19,7 @@ import { getStoredSession, userFacingErrorText } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
   clearDevConsoleRequests,
+  getDevConsoleInsights,
   getDevConsoleStatus,
   listDevConsoleModules,
   listDevConsoleRequests,
@@ -27,6 +28,7 @@ import {
   type DevConsoleRequest,
   type DevConsoleRequestStats,
   type DevConsoleRoute,
+  type DevConsoleInsights,
   type DevConsoleStatus,
   type TryItResult,
 } from "@/lib/mer/devConsole";
@@ -79,18 +81,28 @@ export default function DevConsolePage() {
   const [requests, setRequests] = useState<DevConsoleRequest[]>([]);
   const [stats, setStats] = useState<DevConsoleRequestStats | null>(null);
   const [liveTail, setLiveTail] = useState(true);
+  const [insights, setInsights] = useState<DevConsoleInsights | null>(null);
+  const [logMethod, setLogMethod] = useState("");
+  const [logStatusClass, setLogStatusClass] = useState("");
+  const [logSearch, setLogSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const session = typeof window !== "undefined" ? getStoredSession() : null;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadRequests = useCallback(() => {
-    listDevConsoleRequests({ limit: 100 })
+    getDevConsoleInsights().then(setInsights).catch(() => undefined);
+    listDevConsoleRequests({
+      limit: 100,
+      method: logMethod || undefined,
+      statusClass: logStatusClass || undefined,
+      search: logSearch || undefined,
+    })
       .then(data => {
         setRequests(data.items);
         setStats(data.stats);
       })
       .catch(() => undefined);
-  }, []);
+  }, [logMethod, logStatusClass, logSearch]);
 
   const loadRoutes = useCallback(() => {
     listDevConsoleRoutes({
@@ -216,6 +228,118 @@ export default function DevConsolePage() {
           </Card>
         </Col>
       </Row>
+
+
+      {insights && (
+        <Row>
+          <Col xl={4}>
+            <Card>
+              <CardHeader>
+                <h5 className="mb-0">{t("mer.devConsole.health")}</h5>
+              </CardHeader>
+              <CardBody className="text-center">
+                <div
+                  className="fw-bold"
+                  style={{
+                    fontSize: 44,
+                    color:
+                      insights.healthScore >= 90
+                        ? "#2ab57d"
+                        : insights.healthScore >= 70
+                          ? "#f1b44c"
+                          : "#f46a6a",
+                  }}
+                >
+                  {insights.healthScore}
+                </div>
+                <div className="text-muted small">
+                  {t("mer.devConsole.requestsPerMinute")}: {insights.requestsPerMinute}
+                </div>
+                <div className="d-flex align-items-end justify-content-center gap-1 mt-3" style={{ height: 64 }}>
+                  {insights.throughput.map(point => {
+                    const max = Math.max(1, ...insights.throughput.map(p => p.count));
+                    return (
+                      <div
+                        key={point.at}
+                        title={`${new Date(point.at).toLocaleTimeString()} · ${point.count} · ${point.errors} err`}
+                        style={{
+                          width: 8,
+                          height: `${Math.max(4, (point.count / max) * 64)}px`,
+                          background: point.errors > 0 ? "#f46a6a" : "#556ee6",
+                          borderRadius: 2,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="text-muted small mt-1">
+                  {t("mer.devConsole.throughput30m")}
+                </div>
+              </CardBody>
+            </Card>
+          </Col>
+          <Col xl={4}>
+            <Card>
+              <CardHeader>
+                <h5 className="mb-0">{t("mer.devConsole.topRoutes")}</h5>
+              </CardHeader>
+              <CardBody>
+                <Table size="sm">
+                  <tbody>
+                    {insights.topRoutes.map(route => (
+                      <tr key={`${route.method} ${route.path}`}>
+                        <td>
+                          <Badge color={METHOD_COLOR[route.method] ?? "secondary"}>
+                            {route.method}
+                          </Badge>
+                        </td>
+                        <td>
+                          <code style={{ fontSize: 11 }}>{route.path}</code>
+                          <div className="text-muted small">
+                            {route.count} · {route.errors} err · p95 {route.p95DurationMs}ms
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </CardBody>
+            </Card>
+          </Col>
+          <Col xl={4}>
+            <Card>
+              <CardHeader>
+                <h5 className="mb-0">{t("mer.devConsole.moduleStats")}</h5>
+              </CardHeader>
+              <CardBody>
+                <Table size="sm">
+                  <tbody>
+                    {insights.modules.slice(0, 10).map(row => (
+                      <tr key={row.module}>
+                        <td>{row.module}</td>
+                        <td className="text-end">
+                          {row.count}
+                          <div className="text-muted small">
+                            {row.errorRatePercent}% err · p95 {row.p95DurationMs}ms
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+                <h6 className="mt-3">{t("mer.devConsole.topSlow")}</h6>
+                {insights.topSlow.slice(0, 5).map((row, index) => (
+                  <div key={`${row.requestId}-${index}`} className="small py-1 border-bottom">
+                    <Badge color={statusColor(row.status)}>{row.status}</Badge>{" "}
+                    <code style={{ fontSize: 11 }}>{row.method} {row.path}</code>{" "}
+                    <span className="text-muted">{row.durationMs}ms</span>
+                  </div>
+                ))}
+              </CardBody>
+            </Card>
+          </Col>
+        </Row>
+      )}
 
       <Row>
         <Col xl={7}>
@@ -403,6 +527,38 @@ export default function DevConsolePage() {
               </span>
             </CardHeader>
             <CardBody>
+              <Row className="g-2 mb-3">
+                <Col md={3}>
+                  <Input type="select" value={logMethod} onChange={e => setLogMethod(e.target.value)}>
+                    {METHODS.map(m => (
+                      <option key={m} value={m}>
+                        {m || t("mer.devConsole.allMethods")}
+                      </option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col md={3}>
+                  <Input
+                    type="select"
+                    value={logStatusClass}
+                    onChange={e => setLogStatusClass(e.target.value)}
+                  >
+                    <option value="">{t("mer.devConsole.allStatuses")}</option>
+                    {["2xx", "3xx", "4xx", "5xx"].map(cls => (
+                      <option key={cls} value={cls}>
+                        {cls}
+                      </option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col md={6}>
+                  <Input
+                    placeholder={t("mer.devConsole.searchLogs")}
+                    value={logSearch}
+                    onChange={e => setLogSearch(e.target.value)}
+                  />
+                </Col>
+              </Row>
               <div style={{ maxHeight: 420, overflowY: "auto", fontFamily: "monospace", fontSize: 12 }}>
                 {requests.length === 0 && (
                   <p className="text-muted">{t("mer.devConsole.noRequests")}</p>

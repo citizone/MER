@@ -3,6 +3,7 @@ import {
 	clearRequestTraces,
 	listRequestTraces,
 	normalizeSearchText,
+	requestTraceInsights,
 	requestTraceTotalSeen,
 	routeRegistry,
 } from "@mer/backend-platform";
@@ -128,6 +129,10 @@ export class DevConsoleService {
 			statusClass: input.statusClass,
 			search: input.search,
 		});
+	}
+
+	getInsights() {
+		return requestTraceInsights();
 	}
 
 	clearRequests() {
