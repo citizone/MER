@@ -93,9 +93,12 @@ test("navigation: sidebar, header and profile-dropdown links resolve to real rou
 	assert.ok(menus.length >= 50, `menus: ${menus.length}`);
 	for (const menu of menus) {
 		for (const submenu of menu.submenus) {
+			// Dev Console lives at its own top-level route.
 			assert.equal(
 				submenu.path,
-				`/modules/${menu.slug}/${submenu.id}`,
+				menu.slug === "dev-console" && submenu.id === "console"
+					? "/dev-console"
+					: `/modules/${menu.slug}/${submenu.id}`,
 				`${menu.slug}/${submenu.id} path drifted`,
 			);
 			assert.ok(

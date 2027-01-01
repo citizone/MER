@@ -226,6 +226,76 @@ export class DevConsoleDatabase {
 		}
 	}
 
+	/** Settings delete (reset to defaults). False when unavailable. */
+	async deleteSetting(key: string): Promise<boolean> {
+		if (!(await this.ensure()) || !this.dataSource) return false;
+		try {
+			await this.dataSource.query(
+				"DELETE FROM dev_console_settings WHERE key = $1",
+				[key],
+			);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	/**
+	 * Retention dry-run count: persisted traces older than the
+	 * cutoff. Null when the own database is unavailable — callers
+	 * must fail honestly instead of reporting zero.
+	 */
+	async countTracesBefore(cutoffMs: number): Promise<number | null> {
+		if (!(await this.ensure()) || !this.dataSource) return null;
+		try {
+			const rows = await this.dataSource.query(
+				`SELECT count(*)::int AS count FROM dev_console_request_traces
+				  WHERE at < to_timestamp($1 / 1000.0)`,
+				[cutoffMs],
+			);
+			return rows[0]?.count ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * Retention cleanup, one bounded batch: deletes at most `limit`
+	 * oldest traces older than the cutoff (never settings or
+	 * collections) and reports how many expired rows remain, so a
+	 * huge backlog drains over repeated runs instead of one
+	 * unbounded DELETE. Null when unavailable.
+	 */
+	async deleteTracesBefore(
+		cutoffMs: number,
+		limit: number,
+	): Promise<{ deleted: number; remaining: number } | null> {
+		if (!(await this.ensure()) || !this.dataSource) return null;
+		const bounded = Math.min(Math.max(Math.floor(limit) || 1, 1), 50_000);
+		try {
+			const rows = await this.dataSource.query(
+				`WITH doomed AS (
+					SELECT id FROM dev_console_request_traces
+					 WHERE at < to_timestamp($1 / 1000.0)
+					 ORDER BY at ASC
+					 LIMIT $2
+				), deleted AS (
+					DELETE FROM dev_console_request_traces
+					 WHERE id IN (SELECT id FROM doomed)
+					RETURNING id
+				)
+				SELECT count(*)::int AS deleted FROM deleted`,
+				[cutoffMs, bounded],
+			);
+			const deleted = rows[0]?.deleted ?? 0;
+			const remaining = await this.countTracesBefore(cutoffMs);
+			if (remaining === null) return null;
+			return { deleted, remaining };
+		} catch {
+			return null;
+		}
+	}
+
 	async status(): Promise<{
 		configured: boolean;
 		connected: boolean;
