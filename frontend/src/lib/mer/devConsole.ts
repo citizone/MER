@@ -130,3 +130,31 @@ export async function tryItRequest(input: {
     };
   }
 }
+
+export interface DevConsoleInsights {
+  throughput: { at: number; count: number; errors: number; avgDurationMs: number }[];
+  topSlow: DevConsoleRequest[];
+  topRoutes: {
+    method: string;
+    path: string;
+    count: number;
+    errors: number;
+    avgDurationMs: number;
+    p95DurationMs: number;
+    maxDurationMs: number;
+  }[];
+  modules: {
+    module: string;
+    count: number;
+    errors: number;
+    errorRatePercent: number;
+    avgDurationMs: number;
+    p95DurationMs: number;
+  }[];
+  healthScore: number;
+  requestsPerMinute: number;
+}
+
+export async function getDevConsoleInsights(): Promise<DevConsoleInsights> {
+  return merGet<DevConsoleInsights>(`/platform/dev-console/insights`);
+}

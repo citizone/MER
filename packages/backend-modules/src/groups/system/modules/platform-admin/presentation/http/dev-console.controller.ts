@@ -62,6 +62,12 @@ export class DevConsoleController {
 		};
 	}
 
+	@Get("insights")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsRead)
+	async getInsights() {
+		return { data: this.devConsole.getInsights() };
+	}
+
 	@Post("requests/clear")
 	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
 	async clearRequests() {
