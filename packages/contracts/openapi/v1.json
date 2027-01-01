@@ -15973,6 +15973,95 @@
             "bearerAuth": []
           }
         ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCartAdminCarts",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-cart/admin/carts (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}": {
@@ -16049,6 +16138,665 @@
           },
           {
             "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteOrgsByOrgIdCommerceCartAdminCartsByCartId",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/clear": {
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCartAdminCartsByCartIdClear",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/clear (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/coupon": {
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/items": {
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCartAdminCartsByCartIdItems",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/items (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/items/{itemId}": {
+      "patch": {
+        "operationId": "patchOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "PATCH /orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId",
+        "tags": [
+          "commerce-cart"
+        ],
+        "summary": "DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId (permission: commerce-cart.manage)",
+        "x-mer-module": "commerce-cart",
+        "x-mer-permission": "commerce-cart.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
             "in": "path",
             "required": true,
             "schema": {
@@ -17320,6 +18068,454 @@
             "name": "status",
             "in": "query",
             "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCheckoutAdminSessions",
+        "tags": [
+          "commerce-checkout"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-checkout/admin/sessions (permission: commerce-checkout.manage)",
+        "x-mer-module": "commerce-checkout",
+        "x-mer-permission": "commerce-checkout.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-checkout/admin/sessions/{sessionId}": {
+      "get": {
+        "operationId": "getOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId",
+        "tags": [
+          "commerce-checkout"
+        ],
+        "summary": "GET /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.read)",
+        "x-mer-module": "commerce-checkout",
+        "x-mer-permission": "commerce-checkout.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "patchOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId",
+        "tags": [
+          "commerce-checkout"
+        ],
+        "summary": "PATCH /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.manage)",
+        "x-mer-module": "commerce-checkout",
+        "x-mer-permission": "commerce-checkout.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId",
+        "tags": [
+          "commerce-checkout"
+        ],
+        "summary": "DELETE /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.manage)",
+        "x-mer-module": "commerce-checkout",
+        "x-mer-permission": "commerce-checkout.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/commerce-checkout/admin/sessions/{sessionId}/cancel": {
+      "post": {
+        "operationId": "postOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionIdCancel",
+        "tags": [
+          "commerce-checkout"
+        ],
+        "summary": "POST /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId/cancel (permission: commerce-checkout.manage)",
+        "x-mer-module": "commerce-checkout",
+        "x-mer-permission": "commerce-checkout.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -148032,6 +149228,173 @@
             "bearerAuth": []
           }
         ]
+      },
+      "patch": {
+        "operationId": "patchPlatformTenantsByTenantId",
+        "tags": [
+          "platform-admin"
+        ],
+        "summary": "PATCH /platform/tenants/:tenantId (permission: platform.tenants.manage)",
+        "x-mer-module": "platform-admin",
+        "x-mer-permission": "platform.tenants.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlatformTenantsByTenantId",
+        "tags": [
+          "platform-admin"
+        ],
+        "summary": "DELETE /platform/tenants/:tenantId (permission: platform.tenants.manage)",
+        "x-mer-module": "platform-admin",
+        "x-mer-permission": "platform.tenants.manage",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/platform/tenants/{tenantId}/activate": {
@@ -154207,6 +155570,6 @@
       }
     }
   },
-  "x-mer-route-count": 1659,
+  "x-mer-route-count": 1674,
   "x-mer-module-count": 69
 }

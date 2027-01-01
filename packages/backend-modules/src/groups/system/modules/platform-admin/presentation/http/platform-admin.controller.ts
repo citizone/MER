@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Headers,
 	Inject,
@@ -201,6 +202,38 @@ export class PlatformAdminController {
 	) {
 		return {
 			data: this.platform.activateTenant(
+				platformActor(actorId, permissions),
+				tenantId,
+			),
+		};
+	}
+
+	@Patch(":tenantId")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
+	async update(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+		@Body() body: { name?: unknown; packageTier?: unknown },
+	) {
+		return {
+			data: this.platform.updateTenant(
+				platformActor(actorId, permissions),
+				tenantId,
+				body ?? {},
+			),
+		};
+	}
+
+	@Delete(":tenantId")
+	@SetMetadata(PLATFORM_ADMIN_PERMISSION, PLATFORM_PERMISSIONS.tenantsManage)
+	async delete(
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Headers("x-actor-permissions") permissions: string | undefined,
+		@Param("tenantId", new ParseUUIDPipe()) tenantId: string,
+	) {
+		return {
+			data: this.platform.deleteTenant(
 				platformActor(actorId, permissions),
 				tenantId,
 			),

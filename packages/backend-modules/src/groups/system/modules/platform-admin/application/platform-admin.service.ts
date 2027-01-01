@@ -310,7 +310,10 @@ export class PlatformAdminService {
 				409,
 			);
 		}
-		const ownerEmail = assertNonEmptyString(input?.ownerEmail, "ownerEmail");
+		const ownerEmail = assertNonEmptyString(
+			input?.ownerEmail,
+			"ownerEmail",
+		);
 		if (!ownerEmail.includes("@")) {
 			throw new ApiError(
 				"INVALID_OWNER_EMAIL",
@@ -318,7 +321,9 @@ export class PlatformAdminService {
 				400,
 			);
 		}
-		const ownerName = assertString(input?.ownerName, "ownerName", { maxLength: 200 });
+		const ownerName = assertString(input?.ownerName, "ownerName", {
+			maxLength: 200,
+		});
 		const packageTier = input?.packageTier ?? "starter";
 		if (!ALL_PACKAGE_TIERS.includes(packageTier)) {
 			throw new ApiError(
@@ -533,6 +538,80 @@ export class PlatformAdminService {
 
 	activateTenant(actor: PlatformActor, tenantId: string): PlatformTenant {
 		return this.setTenantStatus(actor, tenantId, "active");
+	}
+
+	/**
+	 * PATCH /platform/tenants/:tenantId — rename and/or change the
+	 * package tier in one validated update (slug/owner stay immutable:
+	 * they are FK anchors for org routes and the owner account).
+	 * All field errors are reported together.
+	 */
+	updateTenant(
+		actor: PlatformActor,
+		tenantId: string,
+		input: { name?: unknown; packageTier?: unknown },
+	): PlatformTenant {
+		assertPlatformPermission(actor, PLATFORM_PERMISSIONS.tenantsManage);
+		const validator = new FieldValidator();
+		let name: string | undefined;
+		let packageTier: PackageTier | undefined;
+		if (input?.name !== undefined) {
+			validator.check(() => {
+				name = assertString(input.name, "name", { maxLength: 200 });
+			});
+		}
+		if (input?.packageTier !== undefined) {
+			if (
+				typeof input.packageTier !== "string" ||
+				!(ALL_PACKAGE_TIERS as readonly string[]).includes(
+					input.packageTier,
+				)
+			) {
+				validator.add(
+					"packageTier",
+					"INVALID_ENUM",
+					`packageTier must be one of: ${ALL_PACKAGE_TIERS.join(", ")}`,
+				);
+			} else {
+				packageTier = input.packageTier as PackageTier;
+			}
+		}
+		validator.throwIfInvalid();
+		const tenant = this.requireTenant(tenantId);
+		const updated: PlatformTenant = {
+			...tenant,
+			name: name ?? tenant.name,
+			packageTier: packageTier ?? tenant.packageTier,
+			updatedAt: Date.now(),
+		};
+		if (
+			updated.name === tenant.name &&
+			updated.packageTier === tenant.packageTier
+		) {
+			return tenant;
+		}
+		this.store.updateTenant(updated);
+		this.audit(
+			tenantId,
+			actor.actorId?.trim() || "platform-console",
+			"platform.tenant-updated",
+			tenantId,
+			{
+				slug: tenant.slug,
+				from: { name: tenant.name, packageTier: tenant.packageTier },
+				to: { name: updated.name, packageTier: updated.packageTier },
+			},
+		);
+		return updated;
+	}
+
+	/**
+	 * DELETE /platform/tenants/:tenantId — soft delete only: the tenant
+	 * is suspended (org APIs reject with TENANT_SUSPENDED) and every
+	 * record stays for audit/billing history. Reactivate to restore.
+	 */
+	deleteTenant(actor: PlatformActor, tenantId: string): PlatformTenant {
+		return this.setTenantStatus(actor, tenantId, "suspended");
 	}
 
 	private setTenantStatus(
@@ -873,9 +952,13 @@ export class PlatformAdminService {
 		}
 		if (input?.storageMb !== undefined) {
 			validator.check(() => {
-				metrics.storageMb = assertNumber(input?.storageMb, "storageMb", {
-					min: 0,
-				});
+				metrics.storageMb = assertNumber(
+					input?.storageMb,
+					"storageMb",
+					{
+						min: 0,
+					},
+				);
 			});
 		}
 		const now = Date.now();
@@ -1070,8 +1153,8 @@ export class PlatformAdminService {
 					code: "tenant-inactive",
 					severity: "critical",
 					message: `The store has been inactive for ${inactiveDays} days`,
-				messageKey: "mer.system.platformHealth.tenantInactive",
-				messageParams: { v0: inactiveDays },
+					messageKey: "mer.system.platformHealth.tenantInactive",
+					messageParams: { v0: inactiveDays },
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});
@@ -1081,8 +1164,8 @@ export class PlatformAdminService {
 					code: "tenant-inactive",
 					severity: "warning",
 					message: `The store has been inactive for ${inactiveDays} days`,
-				messageKey: "mer.system.platformHealth.tenantInactive",
-				messageParams: { v0: inactiveDays },
+					messageKey: "mer.system.platformHealth.tenantInactive",
+					messageParams: { v0: inactiveDays },
 					metric: "lastActiveAt",
 					value: latestUsage.lastActiveAt,
 				});

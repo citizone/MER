@@ -709,7 +709,11 @@ export class CommerceCartService {
 				403,
 			);
 		}
-		const guest = this.resolveCartForMutation(tenantId, guestCartId, options);
+		const guest = this.resolveCartForMutation(
+			tenantId,
+			guestCartId,
+			options,
+		);
 		const v = new FieldValidator();
 		let parsedCustomerId: string | undefined;
 		v.check(() => {
@@ -852,6 +856,28 @@ export class CommerceCartService {
 		cart.updatedAt = this.now();
 		this.store.update(cart);
 		this.audit(cart, "commerce-cart.converted", options, { orderId });
+		return cart;
+	}
+
+	/**
+	 * Staff soft-delete (DELETE admin/carts/:cartId): an open cart is
+	 * expired, never hard-deleted, so order/audit history stays intact.
+	 * Converted/merged carts are already closed and stay untouched.
+	 * Idempotent for an already-expired cart.
+	 */
+	deleteCart(
+		tenantId: string,
+		cartId: string,
+		options: CallOptions = {},
+	): Cart {
+		const cart = this.requireCart(tenantId, cartId);
+		if (cart.status === "active" || cart.status === "abandoned") {
+			cart.status = "expired";
+			cart.recoveryToken = undefined;
+			cart.updatedAt = this.now();
+			this.store.update(cart);
+			this.audit(cart, "commerce-cart.deleted", options, {});
+		}
 		return cart;
 	}
 

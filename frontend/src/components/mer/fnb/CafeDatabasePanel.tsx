@@ -14,10 +14,12 @@ import { notifyError, notifySuccess } from "@/components/mer/shared/CrudToast";
 import {
   fnbOrgId,
   listCafeDebts,
+  listCafeDishCosts,
   listCafeIngredients,
   saveCafeBankSettings,
   upsertCafeIngredient,
   type CafeDebt,
+  type CafeDishCost,
   type CafeIngredient,
 } from "@/lib/mer/fnb";
 
@@ -31,6 +33,7 @@ const CafeDatabasePanel = () => {
   const orgId = useOrgId(fnbOrgId);
   const [ingredients, setIngredients] = useState<CafeIngredient[]>([]);
   const [debts, setDebts] = useState<CafeDebt[]>([]);
+  const [dishCosts, setDishCosts] = useState<CafeDishCost[]>([]);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     code: "",
@@ -48,12 +51,14 @@ const CafeDatabasePanel = () => {
   const load = useCallback(async () => {
     if (!orgId) return;
     try {
-      const [ings, dbs] = await Promise.all([
+      const [ings, dbs, costs] = await Promise.all([
         listCafeIngredients(orgId),
         listCafeDebts(orgId),
+        listCafeDishCosts(orgId),
       ]);
       setIngredients(ings);
       setDebts(dbs);
+      setDishCosts(costs);
       setError("");
     } catch (e) {
       setError(errText(e));
@@ -74,7 +79,13 @@ const CafeDatabasePanel = () => {
         unitCostVnd: Number(form.unitCostVnd) || 0,
       });
       notifySuccess(t("mer.fnb.cafeIngredientSaved"));
-      setForm({ code: "", name: "", unit: "g", stockQuantity: "", unitCostVnd: "" });
+      setForm({
+        code: "",
+        name: "",
+        unit: "g",
+        stockQuantity: "",
+        unitCostVnd: "",
+      });
       await load();
     } catch (e) {
       notifyError(errText(e));
@@ -196,13 +207,38 @@ const CafeDatabasePanel = () => {
           </Card>
           <Card>
             <CardBody>
+              <h5 className="card-title mb-3">{t("mer.fnb.cafeDishCost")}</h5>
+              {dishCosts.length === 0 ? (
+                <p className="text-muted mb-0">{t("mer.fnb.cafeNoDishCost")}</p>
+              ) : (
+                dishCosts.map(d => (
+                  <div
+                    key={d.dish_sku}
+                    className="d-flex justify-content-between py-2 border-bottom"
+                  >
+                    <span>
+                      {d.dish_name}
+                      <span className="text-muted"> · {d.dish_sku}</span>
+                    </span>
+                    <strong>
+                      {fmtVnd(Number(d.ingredient_cost_per_dish_vnd))}
+                    </strong>
+                  </div>
+                ))
+              )}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardBody>
               <h5 className="card-title mb-3">{t("mer.fnb.cafeBank")}</h5>
               <Row className="g-2">
                 <Col md={4}>
                   <Input
-                    placeholder="BIN"
+                    placeholder={t("mer.fnb.cafeBankBin")}
                     value={bank.bankBin}
-                    onChange={e => setBank({ ...bank, bankBin: e.target.value })}
+                    onChange={e =>
+                      setBank({ ...bank, bankBin: e.target.value })
+                    }
                   />
                 </Col>
                 <Col md={8}>

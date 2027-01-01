@@ -1,6 +1,7 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	Headers,
 	Inject,
@@ -131,6 +132,94 @@ export class CommerceCheckoutController {
 		};
 	}
 
+	// ── Admin CRUD (staff channel, commerce-checkout.manage) ─────────
+	// Detail/update/cancel/delete for the admin detail page; staff act
+	// through the internal staff channel, never the guest token, and
+	// every response strips the session access token. DELETE is the
+	// soft-delete form of cancel (placed/expired sessions untouched).
+
+	@Post("admin/sessions")
+	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.manage")
+	async createSessionAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: CreateSessionInput,
+	) {
+		return {
+			data: stripSessionTokens(
+				await this.checkout.createSession(orgId, body ?? {}, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Get("admin/sessions/:sessionId")
+	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.read")
+	async getSessionAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+	) {
+		return {
+			data: stripSessionTokens(
+				this.checkout.getSession(orgId, sessionId),
+			),
+		};
+	}
+
+	@Patch("admin/sessions/:sessionId")
+	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.manage")
+	async updateSessionAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+		@Body() body: CheckoutDetailsInput,
+	) {
+		return {
+			data: stripSessionTokens(
+				this.checkout.updateSession(orgId, sessionId, body ?? {}, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Post("admin/sessions/:sessionId/cancel")
+	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.manage")
+	async cancelSessionAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripSessionTokens(
+				this.checkout.cancelSession(orgId, sessionId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
+	@Delete("admin/sessions/:sessionId")
+	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.manage")
+	async deleteSessionAdmin(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+		@Headers("x-actor-id") actorId: string | undefined,
+	) {
+		return {
+			data: stripSessionTokens(
+				this.checkout.cancelSession(orgId, sessionId, {
+					actorId,
+					channel: "staff",
+				}),
+			),
+		};
+	}
+
 	@Get("admin/dashboard")
 	@SetMetadata(COMMERCE_CHECKOUT_PERMISSION, "commerce-checkout.read")
 	async dashboard(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
@@ -147,7 +236,10 @@ function stripSessionTokens<T>(value: T): T {
 			return rest as T;
 		}
 		if (Array.isArray(record.items)) {
-			return { ...record, items: record.items.map(stripSessionTokens) } as T;
+			return {
+				...record,
+				items: record.items.map(stripSessionTokens),
+			} as T;
 		}
 	}
 	return value;
