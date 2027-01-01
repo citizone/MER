@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { ApiError, assertNumber } from "@mer/backend-platform";
 import type { AccountingService } from "../../../../finance/modules/accounting/application/accounting.service";
 import type { PosSalesService } from "../../../../sales/modules/pos-sales/application/pos-sales.service";
@@ -38,7 +39,87 @@ export class Up26BiService {
 			accounting?: AccountingService;
 			posSales?: PosSalesService;
 		} = {},
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"bodyLines",
+					"subject",
+					"subjectParams",
+					"recipients",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"imageRef",
+					"extractedFields",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "bi-budgeting",
+			objectId,
+			module: "bi-budgeting",
+			result,
+			before,
+			after,
+		});
+	}
 
 	// ── Three-scenario forecast ─────────────────────────────────────────
 
@@ -82,6 +163,20 @@ export class Up26BiService {
 			)
 			.reduce((sum, line) => sum + line.amount, 0);
 		if (baseRevenue === 0 && baseCost === 0) {
+			this.audit(
+				tenantId,
+				"bi-budgeting.forecast-generated",
+				budget.id,
+				{
+					months,
+					openingCash,
+					baseRevenue,
+					baseCost,
+					reasonCode: "FORECAST_NO_BASE",
+				},
+				this.snapshot(budget),
+				"denied",
+			);
 			throw new ApiError(
 				"FORECAST_NO_BASE",
 				"Budget has no revenue (5/7) or expense (6/8) lines to forecast",
@@ -144,6 +239,27 @@ export class Up26BiService {
 				),
 			};
 		});
+		this.audit(
+			tenantId,
+			"bi-budgeting.forecast-generated",
+			budget.id,
+			{
+				basePeriod: budget.period,
+				months,
+				openingCash,
+				baseRevenue,
+				baseCost,
+				scenarios: scenarios.map((s) => ({
+					name: s.name,
+					assumptions: s.assumptions,
+					totalRevenue: s.totalRevenue,
+					totalCost: s.totalCost,
+					endingCash: s.endingCash,
+					minimumCash: s.minimumCash,
+				})),
+			},
+			this.snapshot(budget),
+		);
 		return {
 			budgetId: budget.id,
 			basePeriod: budget.period,

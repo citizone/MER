@@ -15,10 +15,15 @@ import {
   Table,
 } from "reactstrap";
 import { useTranslation } from "react-i18next";
-import { getStoredSession, userFacingErrorText } from "@/lib/mer/api";
+import { getStoredSession, MER_API_URL, userFacingErrorText } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
   clearDevConsoleRequests,
+  createDevConsoleCollection,
+  deleteDevConsoleCollection,
+  listDevConsoleAudit,
+  listDevConsoleCollections,
+  replaceDevConsoleCollection,
   connectDevConsoleStream,
   exportDevConsoleRequests,
   getDevConsoleInsights,
@@ -32,6 +37,9 @@ import {
   type DevConsoleRoute,
   type DevConsoleInsights,
   type DevConsoleStatus,
+  type DevConsoleAuditItem,
+  type DevConsoleCollection,
+  type DevConsoleSavedRequest,
   type TryItResult,
 } from "@/lib/mer/devConsole";
 
@@ -55,6 +63,31 @@ function statusColor(status: number): string {
   if (status >= 400) return "warning";
   if (status >= 300) return "info";
   return "success";
+}
+
+// Try-it history (browser-local, max 20): request shape + outcome
+// only — never tokens/secrets. Replay reloads the form.
+interface TryItHistoryEntry {
+  at: number;
+  route: DevConsoleRoute;
+  pathValues: Record<string, string>;
+  queryText: string;
+  bodyText: string;
+  expectedStatus: string;
+  status: number;
+  durationMs: number;
+  pass: boolean | null;
+}
+const TRY_IT_HISTORY_KEY = "dev-console-try-it-history-v1";
+const TRY_IT_HISTORY_MAX = 20;
+
+function loadTryItHistory(): TryItHistoryEntry[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TRY_IT_HISTORY_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.slice(0, TRY_IT_HISTORY_MAX) : [];
+  } catch {
+    return [];
+  }
 }
 
 function fmtUptime(seconds: number): string {
@@ -88,12 +121,29 @@ export default function DevConsolePage() {
   const [logStatusClass, setLogStatusClass] = useState("");
   const [logSearch, setLogSearch] = useState("");
   const [streamConnected, setStreamConnected] = useState(false);
+  const [windowHours, setWindowHours] = useState(24);
+  const [copiedCurl, setCopiedCurl] = useState(false);
+  const [orgVar, setOrgVar] = useState("");
+  const [expectedStatus, setExpectedStatus] = useState("");
+  const [assertError, setAssertError] = useState<string | null>(null);
+  const [tryItHistory, setTryItHistory] = useState<TryItHistoryEntry[]>([]);
+  const [collections, setCollections] = useState<DevConsoleCollection[]>([]);
+  const [collectionsError, setCollectionsError] = useState<string | null>(null);
+  const [collectionName, setCollectionName] = useState("");
+  const [targetCollectionId, setTargetCollectionId] = useState("");
+  const [collectionMsg, setCollectionMsg] = useState<string | null>(null);
+  const [auditItems, setAuditItems] = useState<DevConsoleAuditItem[]>([]);
+  const [auditModule, setAuditModule] = useState("");
+  const [auditAction, setAuditAction] = useState("");
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditLoaded, setAuditLoaded] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const session = typeof window !== "undefined" ? getStoredSession() : null;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadRequests = useCallback(() => {
-    getDevConsoleInsights().then(setInsights).catch(() => undefined);
+    getDevConsoleInsights(windowHours).then(setInsights).catch(() => undefined);
     listDevConsoleRequests({
       limit: 100,
       method: logMethod || undefined,
@@ -105,7 +155,7 @@ export default function DevConsolePage() {
         setStats(data.stats);
       })
       .catch(() => undefined);
-  }, [logMethod, logStatusClass, logSearch]);
+  }, [logMethod, logStatusClass, logSearch, windowHours]);
 
   const loadRoutes = useCallback(() => {
     listDevConsoleRoutes({
@@ -127,6 +177,9 @@ export default function DevConsolePage() {
       .then(setStatus)
       .catch(e => setError(userFacingErrorText(e)));
     listDevConsoleModules().then(setModules).catch(() => undefined);
+    listDevConsoleCollections()
+      .then(data => setCollections(data.items))
+      .catch(e => setCollectionsError(userFacingErrorText(e)));
     loadRequests();
   }, [loadRequests]);
 
@@ -134,6 +187,20 @@ export default function DevConsolePage() {
     const handle = setTimeout(loadRoutes, 300);
     return () => clearTimeout(handle);
   }, [loadRoutes]);
+
+  useEffect(() => {
+    setTryItHistory(loadTryItHistory());
+    setOrgVar(getDefaultOrgId());
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (liveTail) {
@@ -149,7 +216,23 @@ export default function DevConsolePage() {
     return connectDevConsoleStream({
       onRequest: entry =>
         setRequests(prev => [entry, ...prev].slice(0, 100)),
-      onInsights: setInsights,
+      // Stream ticks carry only live rollups; keep the smart panels.
+      onInsights: next =>
+        setInsights(prev =>
+          prev
+            ? {
+                ...next,
+                windowHours: prev.windowHours,
+                granularity: prev.granularity,
+                source: prev.source,
+                generatedAt: prev.generatedAt,
+                sampleSize: prev.sampleSize,
+                history: prev.history,
+                routeHealth: prev.routeHealth,
+                diagnostics: prev.diagnostics,
+              }
+            : next
+        ),
       onState: setStreamConnected,
     });
   }, [liveTail]);
@@ -165,21 +248,42 @@ export default function DevConsolePage() {
     setBodyText(route.hasBody ? "{\n  \n}" : "");
   };
 
-  const send = async () => {
-    if (!selected) return;
+  // {{orgId}} variable substitution (path params, query, body, cURL).
+  const applyOrgVar = (text: string) =>
+    orgVar ? text.split("{{orgId}}").join(orgVar) : text;
+
+  const resolvedPath = () => {
+    if (!selected) return "";
     let path = selected.path.replace(/^\/api\/v1/, "");
     for (const [key, value] of Object.entries(pathValues)) {
-      path = path.replace(`:${key}`, encodeURIComponent(value));
+      path = path.replace(`:${key}`, encodeURIComponent(applyOrgVar(value)));
     }
+    return applyOrgVar(path);
+  };
+
+  const send = async () => {
+    if (!selected) return;
+    const expected = expectedStatus.trim()
+      ? Number(expectedStatus.trim())
+      : null;
+    if (
+      expected !== null &&
+      (!Number.isInteger(expected) || expected < 100 || expected > 599)
+    ) {
+      setAssertError("expected status: 100..599");
+      return;
+    }
+    setAssertError(null);
+    const path = resolvedPath();
     const query: Record<string, string> = {};
-    for (const pair of queryText.split("&")) {
+    for (const pair of applyOrgVar(queryText).split("&")) {
       const [k, v] = pair.split("=");
       if (k?.trim()) query[k.trim()] = (v ?? "").trim();
     }
     let body: unknown;
     if (bodyText.trim()) {
       try {
-        body = JSON.parse(bodyText);
+        body = JSON.parse(applyOrgVar(bodyText));
       } catch {
         setResult({ status: 0, durationMs: 0, body: { error: t("mer.devConsole.invalidJson") } });
         return;
@@ -187,10 +291,211 @@ export default function DevConsolePage() {
     }
     setSending(true);
     try {
-      setResult(await tryItRequest({ method: selected.method, path, query, body }));
+      const outcome = await tryItRequest({ method: selected.method, path, query, body });
+      setResult(outcome);
+      const entry: TryItHistoryEntry = {
+        at: Date.now(),
+        route: selected,
+        pathValues,
+        queryText,
+        bodyText,
+        expectedStatus,
+        status: outcome.status,
+        durationMs: outcome.durationMs,
+        pass: expected === null ? null : outcome.status === expected,
+      };
+      setTryItHistory(prev => {
+        const next = [entry, ...prev].slice(0, TRY_IT_HISTORY_MAX);
+        try {
+          localStorage.setItem(TRY_IT_HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // Storage full/blocked: history stays in memory only.
+        }
+        return next;
+      });
       loadRequests();
     } finally {
       setSending(false);
+    }
+  };
+
+  const replayHistory = (entry: TryItHistoryEntry) => {
+    setSelected(entry.route);
+    setPathValues(entry.pathValues);
+    setQueryText(entry.queryText);
+    setBodyText(entry.bodyText);
+    setExpectedStatus(entry.expectedStatus);
+    setResult(null);
+    setAssertError(null);
+  };
+
+  const clearTryItHistory = () => {
+    setTryItHistory([]);
+    try {
+      localStorage.removeItem(TRY_IT_HISTORY_KEY);
+    } catch {
+      // Ignore storage errors; in-memory history is already cleared.
+    }
+  };
+
+  // Click a route in Route health / Diagnostics → filter the log.
+  const filterLogByRoute = (methodValue: string, path: string) => {
+    setLogMethod(methodValue);
+    setLogSearch(path);
+  };
+
+  // Copy the current Try-it as cURL. Token stays a placeholder —
+  // the real session token never leaves the browser via clipboard.
+  const copyCurl = async () => {
+    if (!selected) return;
+    const path = resolvedPath();
+    const query = queryText.trim() ? `?${applyOrgVar(queryText.trim())}` : "";
+    const lines = [
+      `curl -X ${selected.method} '${MER_API_URL}${path}${query}'`,
+      `  -H 'Authorization: Bearer $MER_TOKEN'`,
+    ];
+    if (selected.hasBody && bodyText.trim()) {
+      lines.push(`  -H 'Content-Type: application/json'`);
+      lines.push(`  -d '${applyOrgVar(bodyText.trim()).replace(/'/g, "'\\''")}'`);
+    }
+    await navigator.clipboard?.writeText(lines.join(" \\\n"));
+    setCopiedCurl(true);
+    setTimeout(() => setCopiedCurl(false), 2000);
+  };
+
+
+  const currentSavedRequest = (): DevConsoleSavedRequest | null => {
+    if (!selected) return null;
+    let body: unknown = null;
+    if (bodyText.trim()) {
+      try {
+        body = JSON.parse(bodyText);
+      } catch {
+        setCollectionMsg(t("mer.devConsole.invalidJson"));
+        return null;
+      }
+    }
+    const expected = expectedStatus.trim()
+      ? Number(expectedStatus.trim())
+      : null;
+    return {
+      name: `${selected.method} ${selected.path}`,
+      method: selected.method,
+      path: selected.path,
+      query: queryText,
+      body,
+      expectedStatus:
+        expected !== null && Number.isInteger(expected) ? expected : null,
+      pathValues,
+    };
+  };
+
+  const saveToCollection = async () => {
+    const request = currentSavedRequest();
+    if (!request) return;
+    setCollectionMsg(null);
+    try {
+      if (targetCollectionId) {
+        const existing = collections.find(c => c.id === targetCollectionId);
+        if (!existing) return;
+        const updated = await replaceDevConsoleCollection(existing.id, {
+          name: existing.name,
+          requests: [...existing.requests, request],
+        });
+        setCollections(prev =>
+          prev.map(c => (c.id === updated.id ? updated : c))
+        );
+      } else {
+        const name = collectionName.trim();
+        if (!name) {
+          setCollectionMsg(t("mer.devConsole.collectionName"));
+          return;
+        }
+        const created = await createDevConsoleCollection({
+          name,
+          requests: [request],
+        });
+        setCollections(prev => [...prev, created]);
+        setCollectionName("");
+      }
+      setCollectionsError(null);
+      setCollectionMsg(t("mer.devConsole.saved"));
+    } catch (e) {
+      setCollectionMsg(userFacingErrorText(e));
+    }
+  };
+
+  const loadSavedRequest = (request: DevConsoleSavedRequest) => {
+    const pathParams = request.path
+      .split("/")
+      .filter(segment => segment.startsWith(":"))
+      .map(segment => segment.slice(1));
+    setSelected({
+      module: "",
+      method: request.method,
+      path: request.path,
+      permission: null,
+      publicRoute: false,
+      pathParams,
+      queryParams: [],
+      hasBody: request.body !== null,
+      file: "",
+    });
+    setPathValues(request.pathValues ?? {});
+    setQueryText(request.query ?? "");
+    setBodyText(
+      request.body === null ? "" : JSON.stringify(request.body, null, 2)
+    );
+    setExpectedStatus(
+      request.expectedStatus ? String(request.expectedStatus) : ""
+    );
+    setResult(null);
+    setAssertError(null);
+  };
+
+  const removeCollection = async (id: string) => {
+    try {
+      await deleteDevConsoleCollection(id);
+      setCollections(prev => prev.filter(c => c.id !== id));
+    } catch (e) {
+      setCollectionMsg(userFacingErrorText(e));
+    }
+  };
+
+  const removeSavedRequest = async (
+    collection: DevConsoleCollection,
+    index: number
+  ) => {
+    try {
+      const updated = await replaceDevConsoleCollection(collection.id, {
+        name: collection.name,
+        requests: collection.requests.filter((_, i) => i !== index),
+      });
+      setCollections(prev =>
+        prev.map(c => (c.id === updated.id ? updated : c))
+      );
+    } catch (e) {
+      setCollectionMsg(userFacingErrorText(e));
+    }
+  };
+
+  const loadAudit = async () => {
+    setAuditError(null);
+    if (!orgVar.trim()) {
+      setAuditError(t("mer.devConsole.auditOrgRequired"));
+      return;
+    }
+    try {
+      const data = await listDevConsoleAudit({
+        orgId: orgVar.trim(),
+        module: auditModule.trim() || undefined,
+        action: auditAction.trim() || undefined,
+        limit: 50,
+      });
+      setAuditItems(data.items);
+      setAuditLoaded(true);
+    } catch (e) {
+      setAuditError(userFacingErrorText(e));
     }
   };
 
@@ -230,6 +535,32 @@ export default function DevConsolePage() {
                     [
                       t("mer.devConsole.memory"),
                       `${status.memoryMb.heapUsed}/${status.memoryMb.heapTotal} MB`,
+                    ],
+                    [
+                      "RSS",
+                      `${status.memory?.rssMb ?? status.memoryMb.rss} MB`,
+                    ],
+                    [
+                      t("mer.devConsole.ownDatabase"),
+                      status.database
+                        ? status.database.ok
+                          ? `ok · ${status.database.latencyMs ?? "?"}ms`
+                          : status.database.configured
+                            ? "error"
+                            : "off"
+                        : "—",
+                    ],
+                    [
+                      t("mer.devConsole.traceBuffer"),
+                      status.traceBuffer
+                        ? `${status.traceBuffer.size}/${status.traceBuffer.capacity}`
+                        : "—",
+                    ],
+                    [
+                      t("mer.devConsole.eventLoop"),
+                      status.eventLoopLagMs !== undefined
+                        ? `${status.eventLoopLagMs}ms`
+                        : "—",
                     ],
                     [t("mer.devConsole.node"), status.nodeVersion],
                   ].map(([label, value]) => (
@@ -374,6 +705,272 @@ export default function DevConsolePage() {
         </Row>
       )}
 
+      {insights?.history && (
+        <Row>
+          <Col xl={12}>
+            <Card>
+              <CardHeader className="d-flex justify-content-between align-items-center">
+                <h5 className="mb-0">
+                  {t("mer.devConsole.history")} · {insights.windowHours}h · {insights.granularity} ·{" "}
+                  {insights.sampleSize} req
+                </h5>
+                <span className="d-flex align-items-center gap-2">
+                  <Badge color={insights.source === "database" ? "success" : "warning"}>
+                    {insights.source}
+                  </Badge>
+                  <Input
+                    type="select"
+                    bsSize="sm"
+                    style={{ width: 90 }}
+                    value={windowHours}
+                    onChange={e => setWindowHours(Number(e.target.value))}
+                  >
+                    {[1, 6, 24, 72, 168].map(hours => (
+                      <option key={hours} value={hours}>
+                        {hours}h
+                      </option>
+                    ))}
+                  </Input>
+                </span>
+              </CardHeader>
+              <CardBody>
+                <div className="d-flex align-items-end gap-1" style={{ height: 90 }}>
+                  {insights.history.map(bucket => {
+                    const max = Math.max(
+                      1,
+                      ...insights.history!.map(b => b.total)
+                    );
+                    const okHeight = ((bucket.total - bucket.errors) / max) * 90;
+                    const errHeight = (bucket.errors / max) * 90;
+                    return (
+                      <div
+                        key={bucket.bucketStart}
+                        className="d-flex flex-column justify-content-end flex-grow-1"
+                        style={{ height: 90, minWidth: 3 }}
+                        title={`${new Date(bucket.bucketStart).toLocaleString()} · ${bucket.total} req · ${bucket.errors} err · avg ${bucket.avgMs}ms · p95 ${bucket.p95Ms}ms`}
+                      >
+                        <div style={{ height: Math.max(bucket.errors ? 3 : 0, errHeight), background: "#f46a6a" }} />
+                        <div style={{ height: Math.max(bucket.total ? 3 : 1, okHeight), background: "#556ee6", borderRadius: 2 }} />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="text-muted small mt-1">
+                  max p95 {Math.max(0, ...insights.history.map(b => b.p95Ms))}ms
+                </div>
+              </CardBody>
+            </Card>
+          </Col>
+        </Row>
+      )}
+
+      {insights?.routeHealth && insights.diagnostics && (
+        <Row>
+          <Col xl={7}>
+            <Card>
+              <CardHeader>
+                <h5 className="mb-0">{t("mer.devConsole.routeHealth")} · p50 / p95 / p99</h5>
+              </CardHeader>
+              <CardBody>
+                <div style={{ maxHeight: 420, overflowY: "auto" }}>
+                  <Table size="sm" hover>
+                    <thead>
+                      <tr>
+                        <th>Route</th>
+                        <th className="text-end">Req</th>
+                        <th className="text-end">Err %</th>
+                        <th className="text-end">p50</th>
+                        <th className="text-end">p95</th>
+                        <th className="text-end">p99</th>
+                        <th className="text-end">Last</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.routeHealth.map(row => (
+                        <tr
+                          key={`${row.method} ${row.path}`}
+                          onClick={() => filterLogByRoute(row.method, row.path)}
+                          style={{ cursor: "pointer" }}
+                          title="filter log"
+                        >
+                          <td>
+                            <Badge color={METHOD_COLOR[row.method] ?? "secondary"} className="me-1">
+                              {row.method}
+                            </Badge>
+                            <code style={{ fontSize: 11 }}>{row.path}</code>
+                            {row.module && (
+                              <div className="text-muted small">{row.module}</div>
+                            )}
+                          </td>
+                          <td className="text-end">{row.count}</td>
+                          <td className="text-end">
+                            <Badge color={row.errorRatePercent >= 20 ? "danger" : row.errorRatePercent > 0 ? "warning" : "success"}>
+                              {row.errorRatePercent}%
+                            </Badge>
+                          </td>
+                          <td className="text-end">{row.p50Ms}ms</td>
+                          <td className="text-end">{row.p95Ms}ms</td>
+                          <td className="text-end">{row.p99Ms}ms</td>
+                          <td className="text-end">
+                            <Badge color={statusColor(row.lastStatus)}>{row.lastStatus}</Badge>
+                          </td>
+                        </tr>
+                      ))}
+                      {insights.routeHealth.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="text-muted">
+                            {t("mer.devConsole.noRequests")}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </Table>
+                </div>
+              </CardBody>
+            </Card>
+          </Col>
+          <Col xl={5}>
+            <Card>
+              <CardHeader>
+                <h5 className="mb-0">{t("mer.devConsole.diagnostics")}</h5>
+              </CardHeader>
+              <CardBody>
+                <h6>{t("mer.devConsole.errorClusters")} · status</h6>
+                {insights.diagnostics.errorClusters.length === 0 && (
+                  <p className="text-muted small">—</p>
+                )}
+                {insights.diagnostics.errorClusters.map(cluster => (
+                  <div
+                    key={`${cluster.method} ${cluster.path} ${cluster.status}`}
+                    className="small py-1 border-bottom"
+                    onClick={() => filterLogByRoute(cluster.method, cluster.path)}
+                    style={{ cursor: "pointer" }}
+                    title="filter log"
+                  >
+                    <Badge color={statusColor(cluster.status)} className="me-1">{cluster.status}</Badge>
+                    <code style={{ fontSize: 11 }}>{cluster.method} {cluster.path}</code>{" "}
+                    <span className="text-muted">×{cluster.count}</span>
+                  </div>
+                ))}
+                <h6 className="mt-3">{t("mer.devConsole.slowRegressions")} · p95</h6>
+                {insights.diagnostics.slowRegressions.length === 0 && (
+                  <p className="text-muted small">—</p>
+                )}
+                {insights.diagnostics.slowRegressions.map(row => (
+                  <div key={`${row.method} ${row.path}`} className="small py-1 border-bottom">
+                    <Badge color="warning" className="me-1">+{row.deltaPercent}%</Badge>
+                    <code style={{ fontSize: 11 }}>{row.method} {row.path}</code>
+                    <div className="text-muted">
+                      {row.previousP95Ms}ms → {row.recentP95Ms}ms · {row.previousCount}/{row.recentCount} req
+                    </div>
+                  </div>
+                ))}
+                <h6 className="mt-3">
+                  {t("mer.devConsole.unusedRoutes")} · {insights.diagnostics.unusedRoutes.count} /{" "}
+                  {t("mer.devConsole.publicRoute")} · {insights.diagnostics.publicRoutes.count}
+                </h6>
+                {insights.diagnostics.publicRoutes.sample.slice(0, 5).map(route => (
+                  <div key={`pub-${route.method} ${route.path}`} className="small py-1 border-bottom">
+                    <Badge color="info" className="me-1">{route.method}</Badge>
+                    <code style={{ fontSize: 11 }}>{route.path}</code>{" "}
+                    <span className="text-muted">{route.module}</span>
+                  </div>
+                ))}
+                {insights.diagnostics.routesByMethod && (
+                  <>
+                    <h6 className="mt-3">
+                      {t("mer.devConsole.routesByMethod")} · {t("mer.devConsole.statusFacets")}
+                    </h6>
+                    <div className="small">
+                      {Object.entries(insights.diagnostics.routesByMethod).map(
+                        ([m, count]) => (
+                          <Badge key={m} color={METHOD_COLOR[m] ?? "secondary"} className="me-1">
+                            {m} {count}
+                          </Badge>
+                        )
+                      )}
+                    </div>
+                    {insights.diagnostics.statusFacets && (
+                      <div className="small mt-1">
+                        {Object.entries(insights.diagnostics.statusFacets.classes).map(
+                          ([cls, count]) => (
+                            <Badge key={cls} color="secondary" className="me-1">
+                              {cls} {count}
+                            </Badge>
+                          )
+                        )}
+                        {insights.diagnostics.statusFacets.topStatuses
+                          .slice(0, 5)
+                          .map(row => (
+                            <Badge key={row.status} color={statusColor(row.status)} className="me-1">
+                              {row.status} ×{row.count}
+                            </Badge>
+                          ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                {insights.diagnostics.duplicateRoutes && (
+                  <>
+                    <h6 className="mt-3">
+                      {t("mer.devConsole.duplicateRoutes")} · {insights.diagnostics.duplicateRoutes.count}
+                      {" / "}{t("mer.devConsole.permissionlessRoutes")} ·{" "}
+                      {insights.diagnostics.permissionlessRoutes?.count ?? 0}
+                    </h6>
+                    {insights.diagnostics.duplicateRoutes.sample.slice(0, 5).map(route => (
+                      <div
+                        key={`dup-${route.method} ${route.path}`}
+                        className="small py-1 border-bottom"
+                        onClick={() => filterLogByRoute(route.method, route.path)}
+                        style={{ cursor: "pointer" }}
+                        title="filter log"
+                      >
+                        <Badge color="danger" className="me-1">×{route.count}</Badge>
+                        <code style={{ fontSize: 11 }}>{route.method} {route.path}</code>{" "}
+                        <span className="text-muted">{route.modules.join(", ")}</span>
+                      </div>
+                    ))}
+                    {insights.diagnostics.permissionlessRoutes?.sample.slice(0, 5).map(route => (
+                      <div
+                        key={`noperm-${route.method} ${route.path}`}
+                        className="small py-1 border-bottom"
+                        onClick={() => filterLogByRoute(route.method, route.path)}
+                        style={{ cursor: "pointer" }}
+                        title="filter log"
+                      >
+                        <Badge color="warning" className="me-1">{route.method}</Badge>
+                        <code style={{ fontSize: 11 }}>{route.path}</code>{" "}
+                        <span className="text-muted">{route.module}</span>
+                      </div>
+                    ))}
+                  </>
+                )}
+                <h6 className="mt-3">{t("mer.devConsole.crudCoverage")}</h6>
+                <div style={{ maxHeight: 220, overflowY: "auto" }}>
+                  <Table size="sm">
+                    <tbody>
+                      {insights.diagnostics.crudCoverage
+                        .filter(row => row.missing.length > 0)
+                        .slice(0, 15)
+                        .map(row => (
+                          <tr key={row.module}>
+                            <td>{row.module}</td>
+                            <td className="text-end">
+                              {row.missing.map(m => (
+                                <Badge key={m} color="secondary" className="ms-1">{m}</Badge>
+                              ))}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </Table>
+                </div>
+              </CardBody>
+            </Card>
+          </Col>
+        </Row>
+      )}
+
       <Row>
         <Col xl={7}>
           <Card>
@@ -386,7 +983,8 @@ export default function DevConsolePage() {
               <Row className="g-2 mb-3">
                 <Col md={5}>
                   <Input
-                    placeholder={t("mer.devConsole.searchRoutes")}
+                    innerRef={searchInputRef}
+                    placeholder={`${t("mer.devConsole.searchRoutes")} (Ctrl+K)`}
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                   />
@@ -501,15 +1099,56 @@ export default function DevConsolePage() {
                       />
                     </div>
                   )}
+                  <Row className="g-2 mb-2">
+                    <Col md={7}>
+                      <label className="form-label small">{"{{orgId}}"}</label>
+                      <Input
+                        value={orgVar}
+                        onChange={e => setOrgVar(e.target.value)}
+                      />
+                    </Col>
+                    <Col md={5}>
+                      <label className="form-label small">{t("mer.devConsole.expectedStatus")}</label>
+                      <Input
+                        type="number"
+                        min={100}
+                        max={599}
+                        value={expectedStatus}
+                        onChange={e => setExpectedStatus(e.target.value)}
+                        placeholder="200"
+                        invalid={Boolean(assertError)}
+                      />
+                      {assertError && (
+                        <div className="text-danger small">{assertError}</div>
+                      )}
+                    </Col>
+                  </Row>
                   <Button color="primary" onClick={send} disabled={sending}>
                     {sending ? <Spinner size="sm" /> : t("mer.devConsole.send")}
+                  </Button>{" "}
+                  <Button color="secondary" outline onClick={copyCurl}>
+                    {copiedCurl ? "cURL ✓" : t("mer.devConsole.copyCurl")}
                   </Button>
                   {result && (
                     <div className="mt-3">
                       <Badge color={statusColor(result.status)} className="me-2">
                         {result.status || "ERR"}
                       </Badge>
-                      <span className="text-muted small">{result.durationMs} ms</span>
+                      <span className="text-muted small">{result.durationMs} ms</span>{" "}
+                      {expectedStatus.trim() &&
+                        Number.isInteger(Number(expectedStatus)) && (
+                          <Badge
+                            color={
+                              result.status === Number(expectedStatus)
+                                ? "success"
+                                : "danger"
+                            }
+                          >
+                            {result.status === Number(expectedStatus)
+                              ? "PASS"
+                              : `FAIL ≠ ${expectedStatus.trim()}`}
+                          </Badge>
+                        )}
                       <pre
                         className="mt-2 p-2 bg-light"
                         style={{ maxHeight: 360, overflow: "auto", fontSize: 12 }}
@@ -522,6 +1161,234 @@ export default function DevConsolePage() {
               ) : (
                 <p className="text-muted mb-0">{t("mer.devConsole.pickRoute")}</p>
               )}
+              {tryItHistory.length > 0 && (
+                <div className="mt-3">
+                  <div className="d-flex justify-content-between align-items-center">
+                    <h6 className="mb-0">
+                      {t("mer.devConsole.tryItHistory")} · {tryItHistory.length}/{TRY_IT_HISTORY_MAX}
+                    </h6>
+                    <Button size="sm" color="danger" outline onClick={clearTryItHistory}>
+                      {t("mer.devConsole.clearLogs")}
+                    </Button>
+                  </div>
+                  <div style={{ maxHeight: 260, overflowY: "auto" }}>
+                    {tryItHistory.map((entry, index) => (
+                      <div
+                        key={`${entry.at}-${index}`}
+                        className="small py-1 border-bottom"
+                        onClick={() => replayHistory(entry)}
+                        style={{ cursor: "pointer" }}
+                        title="replay"
+                      >
+                        <span className="text-muted">
+                          {new Date(entry.at).toLocaleTimeString()}
+                        </span>{" "}
+                        <Badge color={METHOD_COLOR[entry.route.method] ?? "secondary"} className="me-1">
+                          {entry.route.method}
+                        </Badge>
+                        <Badge color={statusColor(entry.status)} className="me-1">
+                          {entry.status || "ERR"}
+                        </Badge>
+                        {entry.pass !== null && (
+                          <Badge color={entry.pass ? "success" : "danger"} className="me-1">
+                            {entry.pass ? "PASS" : "FAIL"}
+                          </Badge>
+                        )}
+                        <code style={{ fontSize: 11 }}>{entry.route.path}</code>{" "}
+                        <span className="text-muted">{entry.durationMs}ms</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col xl={6}>
+          <Card>
+            <CardHeader>
+              <h5 className="mb-0">{t("mer.devConsole.collections")}</h5>
+            </CardHeader>
+            <CardBody>
+              {collectionsError && (
+                <Alert color="warning" className="py-2">{collectionsError}</Alert>
+              )}
+              <Row className="g-2 mb-2">
+                <Col md={5}>
+                  <Input
+                    type="select"
+                    value={targetCollectionId}
+                    onChange={e => setTargetCollectionId(e.target.value)}
+                  >
+                    <option value="">{t("mer.devConsole.newCollection")}</option>
+                    {collections.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.requests.length})
+                      </option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col md={4}>
+                  <Input
+                    placeholder={t("mer.devConsole.collectionName")}
+                    value={collectionName}
+                    disabled={Boolean(targetCollectionId)}
+                    onChange={e => setCollectionName(e.target.value)}
+                  />
+                </Col>
+                <Col md={3}>
+                  <Button
+                    color="primary"
+                    outline
+                    disabled={!selected}
+                    onClick={saveToCollection}
+                  >
+                    {t("mer.devConsole.saveToCollection")}
+                  </Button>
+                </Col>
+              </Row>
+              {collectionMsg && <p className="small text-muted">{collectionMsg}</p>}
+              {collections.length === 0 && !collectionsError && (
+                <p className="text-muted small">{t("mer.devConsole.noCollections")}</p>
+              )}
+              <div style={{ maxHeight: 360, overflowY: "auto" }}>
+                {collections.map(collection => (
+                  <div key={collection.id} className="border-bottom py-2">
+                    <div className="d-flex justify-content-between align-items-center">
+                      <strong className="small">{collection.name}</strong>
+                      <Button
+                        size="sm"
+                        color="danger"
+                        outline
+                        onClick={() => removeCollection(collection.id)}
+                      >
+                        {t("mer.devConsole.deleteCollection")}
+                      </Button>
+                    </div>
+                    {collection.requests.map((request, index) => (
+                      <div
+                        key={`${collection.id}-${index}`}
+                        className="small py-1 d-flex justify-content-between align-items-center"
+                      >
+                        <span
+                          onClick={() => loadSavedRequest(request)}
+                          style={{ cursor: "pointer" }}
+                          title={t("mer.devConsole.loadRequest")}
+                        >
+                          <Badge color={METHOD_COLOR[request.method] ?? "secondary"} className="me-1">
+                            {request.method}
+                          </Badge>
+                          <code style={{ fontSize: 11 }}>{request.path}</code>
+                          {request.expectedStatus && (
+                            <span className="text-muted"> · {request.expectedStatus}</span>
+                          )}
+                        </span>
+                        <Button
+                          size="sm"
+                          color="secondary"
+                          outline
+                          onClick={() => removeSavedRequest(collection, index)}
+                        >
+                          {t("mer.devConsole.deleteRequest")}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col xl={6}>
+          <Card>
+            <CardHeader>
+              <h5 className="mb-0">{t("mer.devConsole.audit")}</h5>
+            </CardHeader>
+            <CardBody>
+              <Row className="g-2 mb-2">
+                <Col md={4}>
+                  <Input
+                    placeholder={t("mer.devConsole.auditModule")}
+                    value={auditModule}
+                    onChange={e => setAuditModule(e.target.value)}
+                  />
+                </Col>
+                <Col md={4}>
+                  <Input
+                    placeholder={t("mer.devConsole.auditAction")}
+                    value={auditAction}
+                    onChange={e => setAuditAction(e.target.value)}
+                  />
+                </Col>
+                <Col md={4}>
+                  <Button color="primary" outline onClick={loadAudit}>
+                    {t("mer.devConsole.loadAudit")}
+                  </Button>
+                </Col>
+              </Row>
+              {auditError && (
+                <Alert color="warning" className="py-2">{auditError}</Alert>
+              )}
+              {auditLoaded && auditItems.length === 0 && (
+                <p className="text-muted small">{t("mer.devConsole.noAudit")}</p>
+              )}
+              <div style={{ maxHeight: 360, overflowY: "auto" }}>
+                <Table size="sm" hover>
+                  <thead>
+                    <tr>
+                      <th>{t("mer.devConsole.auditTime")}</th>
+                      <th>{t("mer.devConsole.auditActor")}</th>
+                      <th>{t("mer.devConsole.auditAction")}</th>
+                      <th>{t("mer.devConsole.auditObject")}</th>
+                      <th>{t("mer.devConsole.auditResult")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditItems.map(item => (
+                      <tr
+                        key={item.id}
+                        onClick={() =>
+                          item.requestId && setLogSearch(item.requestId)
+                        }
+                        style={{ cursor: item.requestId ? "pointer" : undefined }}
+                        title={item.requestId ?? undefined}
+                      >
+                        <td className="small">
+                          {new Date(item.timestamp).toLocaleString()}
+                        </td>
+                        <td className="small">{item.actorName ?? item.actorId}</td>
+                        <td className="small">
+                          <code style={{ fontSize: 11 }}>{item.action}</code>
+                          {item.module && (
+                            <div className="text-muted">{item.module}</div>
+                          )}
+                          {item.changedFields.length > 0 && (
+                            <div className="text-muted">
+                              {t("mer.devConsole.changedFields")}:{" "}
+                              {item.changedFields.join(", ")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="small">
+                          {item.objectType}/{item.objectName ?? item.objectId}
+                        </td>
+                        <td>
+                          {item.result && (
+                            <Badge
+                              color={item.result === "success" ? "success" : "warning"}
+                            >
+                              {item.result}
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
             </CardBody>
           </Card>
         </Col>

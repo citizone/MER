@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
@@ -79,7 +80,103 @@ export class Up26SelfServiceService {
 	private readonly uses: BenefitUse[] = [];
 	private readonly reorders = new Map<string, ReorderDraft[]>();
 
-	constructor(private readonly selfService: CustomerSelfServiceService) {}
+	constructor(
+		private readonly selfService: CustomerSelfServiceService,
+		private readonly auditStore?: AuditStore,
+	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"label",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"idempotencyKey",
+					"dedupeKey",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (
+				(key === "voucherCode" || key === "code") &&
+				typeof entry === "string"
+			) {
+				out[`${key}Last4`] = entry.slice(-4);
+				continue;
+			}
+			if (key === "steps" && Array.isArray(entry)) {
+				out.steps = entry.map((step) => {
+					const { template, ...rest } = step as Record<
+						string,
+						unknown
+					>;
+					return {
+						...rest,
+						templateLength:
+							typeof template === "string" ? template.length : 0,
+					};
+				});
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "customer-self-service",
+			objectId,
+			module: "customer-self-service",
+			result,
+			before,
+			after,
+		});
+	}
 
 	// ── Portal summary ──────────────────────────────────────────────────
 
@@ -152,6 +249,20 @@ export class Up26SelfServiceService {
 		const list = this.reorders.get(draft.tenantId) ?? [];
 		list.push(draft);
 		this.reorders.set(draft.tenantId, list);
+		this.audit(
+			tenantId,
+			"customer-self-service.reorder-created",
+			draft.id,
+			this.snapshot(draft),
+			{
+				sourceOrderId: order.id,
+				source,
+				total: order.total,
+				lineCount: order.lines.length,
+			},
+			"allowed",
+			userId,
+		);
 		return draft;
 	}
 
@@ -175,22 +286,36 @@ export class Up26SelfServiceService {
 				entry.customerId === account.customerId,
 		);
 		if (!draft)
-			throw new ApiError(
-				"REORDER_NOT_FOUND",
-				"Not found: reorder",
-				404,
-			);
+			throw new ApiError("REORDER_NOT_FOUND", "Not found: reorder", 404);
 		if (draft.status === "confirmed") return draft;
 		if (draft.status === "cancelled") {
+			this.audit(
+				tenantId,
+				"customer-self-service.reorder-confirmed",
+				draft.id,
+				{ status: "confirmed", reasonCode: "REORDER_CANCELLED" },
+				this.snapshot(draft),
+				"denied",
+				options.actorId ?? userId,
+			);
 			throw new ApiError(
 				"REORDER_CANCELLED",
 				"This reorder has been cancelled",
 				409,
 			);
 		}
+		const beforeDraft = this.snapshot(draft);
 		draft.status = "confirmed";
 		draft.confirmedAt = Date.now();
-		void options;
+		this.audit(
+			tenantId,
+			"customer-self-service.reorder-confirmed",
+			draft.id,
+			this.snapshot(draft),
+			beforeDraft,
+			"allowed",
+			options.actorId ?? userId,
+		);
 		return draft;
 	}
 
@@ -269,6 +394,12 @@ export class Up26SelfServiceService {
 		const list = this.balances.get(balance.tenantId) ?? [];
 		list.push(balance);
 		this.balances.set(balance.tenantId, list);
+		this.audit(
+			tenantId,
+			"customer-self-service.benefit-issued",
+			balance.id,
+			this.snapshot(balance),
+		);
 		return balance;
 	}
 
@@ -359,6 +490,19 @@ export class Up26SelfServiceService {
 				existingUse.balanceId !== balanceId ||
 				existingUse.customerId !== account.customerId
 			) {
+				this.audit(
+					tenantId,
+					"customer-self-service.benefit-used",
+					balance.id,
+					{
+						amount: input.amount,
+						sessions: input.sessions,
+						reasonCode: "IDEMPOTENCY_KEY_REUSED",
+					},
+					this.snapshot(balance),
+					"denied",
+					userId,
+				);
 				throw new ApiError(
 					"IDEMPOTENCY_KEY_REUSED",
 					"Idempotency key was already used for a different benefit",
@@ -369,12 +513,26 @@ export class Up26SelfServiceService {
 		}
 		this.refreshStatus(balance);
 		if (balance.status !== "active") {
+			this.audit(
+				tenantId,
+				"customer-self-service.benefit-used",
+				balance.id,
+				{
+					amount: input.amount,
+					sessions: input.sessions,
+					reasonCode: "BENEFIT_NOT_ACTIVE",
+				},
+				this.snapshot(balance),
+				"denied",
+				userId,
+			);
 			throw new ApiError(
 				"BENEFIT_NOT_ACTIVE",
 				`Offer is in status ${balance.status}`,
 				409,
 			);
 		}
+		const beforeBalance = this.snapshot(balance);
 		if (balance.kind === "treatment") {
 			const sessions = assertNumber(input.sessions ?? 1, "sessions", {
 				integer: true,
@@ -383,6 +541,15 @@ export class Up26SelfServiceService {
 			const remaining =
 				(balance.sessionsTotal ?? 0) - (balance.sessionsUsed ?? 0);
 			if (sessions > remaining) {
+				this.audit(
+					tenantId,
+					"customer-self-service.benefit-used",
+					balance.id,
+					{ sessions, remaining, reasonCode: "BENEFIT_INSUFFICIENT" },
+					beforeBalance,
+					"denied",
+					userId,
+				);
 				throw new ApiError(
 					"BENEFIT_INSUFFICIENT",
 					`The treatment package has only ${remaining} sessions left`,
@@ -396,6 +563,19 @@ export class Up26SelfServiceService {
 				min: 1,
 			});
 			if (amount > (balance.balanceAmount ?? 0)) {
+				this.audit(
+					tenantId,
+					"customer-self-service.benefit-used",
+					balance.id,
+					{
+						amount,
+						balanceAmount: balance.balanceAmount ?? 0,
+						reasonCode: "BENEFIT_INSUFFICIENT",
+					},
+					beforeBalance,
+					"denied",
+					userId,
+				);
 				throw new ApiError(
 					"BENEFIT_INSUFFICIENT",
 					`The balance is only ${balance.balanceAmount ?? 0}đ`,
@@ -420,6 +600,20 @@ export class Up26SelfServiceService {
 			createdAt: Date.now(),
 		};
 		this.uses.push(use);
+		this.audit(
+			tenantId,
+			"customer-self-service.benefit-used",
+			balance.id,
+			{
+				...this.snapshot(balance),
+				useId: use.id,
+				amount: use.amount,
+				sessions: use.sessions,
+			},
+			beforeBalance,
+			"allowed",
+			userId,
+		);
 		return { balance, use };
 	}
 }

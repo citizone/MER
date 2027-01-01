@@ -14,6 +14,20 @@ function price(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 const SEED_SKU = /^MER-[A-Z]+-\d{4}$/i;
+// Seed/demo markers mirroring the Next.js gate (isSeedSlug /
+// isSeedTitle in apps/web/components/site/pillars-data.ts): seed
+// rows are never public or indexable. Applied to detail fetches
+// too, not just lists, so a direct URL cannot surface them.
+const SEED_SLUG = /(^|-)(seed|demo)(-|$)/;
+function isSeedRow(slug: string, title: string, sku = ""): boolean {
+  return SEED_SKU.test(sku) || SEED_SLUG.test(slug)
+    || /^\[(demo|seed)\]/i.test(title)
+    || /\((demo|seed)\)\s*$/i.test(title);
+}
+function cover(v: unknown): string {
+  const url = text(v);
+  return /^https?:\/\//i.test(url) || url.startsWith("/") ? url : "";
+}
 export function useMerApi() {
   const config = useRuntimeConfig();
   const siteKey = String(config.public.siteKey || "mercms");
@@ -30,12 +44,11 @@ export function useMerApi() {
     return items.flatMap((row: any) => {
       const slug = text(row?.slug).toLowerCase();
       const name = text(row?.name);
-      if (!slug || !name || SEED_SKU.test(text(row?.sku))) return [];
-      if (/^\[demo\]/i.test(name) || /\(seed\)\s*$/i.test(name)) return [];
+      if (!slug || !name || isSeedRow(slug, name, text(row?.sku))) return [];
       return [{
         slug, name, priceVnd: price(row?.priceVnd),
         compareAtPriceVnd: price(row?.compareAtPriceVnd),
-        coverUrl: text(row?.coverUrl) || text(row?.imageUrl),
+        coverUrl: cover(row?.coverUrl) || cover(row?.imageUrl),
         stockStatus: text(row?.stockStatus),
         categorySlug: text(row?.categorySlug), sku: text(row?.sku),
       }];
@@ -47,9 +60,9 @@ export function useMerApi() {
     return items.flatMap((row: any) => {
       const slug = text(row?.slug).toLowerCase();
       const title = text(row?.title) || text(row?.name);
-      if (!slug || !title) return [];
+      if (!slug || !title || isSeedRow(slug, title)) return [];
       return [{ slug, title, priceVnd: price(row?.priceVnd ?? row?.price),
-        coverUrl: text(row?.coverUrl) || text(row?.imageUrl) }];
+        coverUrl: cover(row?.coverUrl) || cover(row?.imageUrl) }];
     });
   }
   async function trackOrder(code: string, phone: string) {
@@ -82,18 +95,23 @@ export function useMerApi() {
   async function fetchProduct(slug: string) {
     const row = await getData(`/catalog/products/${encodeURIComponent(slug)}`);
     if (!row || !text(row.name)) return null;
-    return { slug: text(row.slug) || slug, name: text(row.name),
+    const rowSlug = (text(row.slug) || slug).toLowerCase();
+    if (isSeedRow(rowSlug, text(row.name), text(row.sku))) return null;
+    return { slug: rowSlug, name: text(row.name),
       priceVnd: price(row.priceVnd), compareAtPriceVnd: price(row.compareAtPriceVnd),
-      coverUrl: text(row.coverUrl) || text(row.imageUrl),
+      coverUrl: cover(row.coverUrl) || cover(row.imageUrl),
       description: text(row.description), stockStatus: text(row.stockStatus),
       sku: text(row.sku), categorySlug: text(row.categorySlug) };
   }
   async function fetchListing(slug: string) {
     const row = await getData(`/classifieds/listings/${encodeURIComponent(slug)}`);
     if (!row || !(text(row.title) || text(row.name))) return null;
-    return { slug: text(row.slug) || slug, title: text(row.title) || text(row.name),
+    const rowSlug = (text(row.slug) || slug).toLowerCase();
+    const title = text(row.title) || text(row.name);
+    if (isSeedRow(rowSlug, title)) return null;
+    return { slug: rowSlug, title,
       priceVnd: price(row.priceVnd ?? row.price),
-      coverUrl: text(row.coverUrl) || text(row.imageUrl),
+      coverUrl: cover(row.coverUrl) || cover(row.imageUrl),
       description: text(row.description) };
   }
   async function submitContact(input: { name: string; phone: string;

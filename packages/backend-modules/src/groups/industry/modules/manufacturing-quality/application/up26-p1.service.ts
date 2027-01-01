@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import { ApiError, assertNumber, assertString } from "@mer/backend-platform";
 import type { ManufacturingQualityService } from "./manufacturing-quality.service";
@@ -23,7 +24,81 @@ export class ManufacturingUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly manufacturing: ManufacturingQualityService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "manufacturing-quality",
+			objectId,
+			module: "manufacturing-quality",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/**
 	 * Explodes a BOM recursively: a line whose SKU has its own active
@@ -248,6 +323,12 @@ export class ManufacturingUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "lot-traces", trace);
+		this.audit(
+			tenantId,
+			"manufacturing-quality.lot-trace-registered",
+			trace.id,
+			this.snapshot(trace),
+		);
 		return trace;
 	}
 

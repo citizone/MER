@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { ApiError, assertNumber, assertString } from "@mer/backend-platform";
 import type { DeliveryCodService } from "./delivery-cod.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
@@ -20,7 +21,81 @@ export class DeliveryCodUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly delivery: DeliveryCodService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "delivery-cod",
+			objectId,
+			module: "delivery-cod",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/**
 	 * Reconciles a carrier/shipper COD batch line by line. Matching
@@ -126,6 +201,32 @@ export class DeliveryCodUp26Service {
 				),
 			});
 		}
+		this.audit(
+			tenantId,
+			"delivery-cod.batch-reconciled",
+			remittance?.id ?? "",
+			{
+				shipperId: input.shipperId,
+				hasShipperName: Boolean(input.shipperName),
+				lineCount: input.lines.length,
+				matchedCount: matched.length,
+				matchedAmount: matched.reduce(
+					(sum, entry) => sum + entry.amount,
+					0,
+				),
+				exceptionCount: exceptions.length,
+				exceptions,
+				settleMatched: Boolean(input.settleMatched),
+				remittanceId: remittance?.id,
+			},
+			{
+				lineCount: input.lines.length,
+				declaredTotal: input.lines.reduce(
+					(sum, line) => sum + line.collectedAmount,
+					0,
+				),
+			},
+		);
 		return {
 			matchedCount: matched.length,
 			matchedAmount: matched.reduce(
@@ -157,7 +258,18 @@ export class DeliveryCodUp26Service {
 			}),
 			updatedAt: Date.now(),
 		};
+		const previous = this.store.up26List<SettlementSchedule>(
+			tenantId,
+			"settlement-schedule",
+		)[0];
 		this.store.up26Update(tenantId, "settlement-schedule", schedule);
+		this.audit(
+			tenantId,
+			"delivery-cod.settlement-schedule-set",
+			schedule.id,
+			this.snapshot(schedule),
+			previous ? this.snapshot(previous) : undefined,
+		);
 		return schedule;
 	}
 

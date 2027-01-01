@@ -44,18 +44,24 @@ import { DocumentsApprovalsController } from "./presentation/http/documents-appr
 				outbox: OutboxStore,
 				accounts: UserAccountsService,
 			) =>
-				new DocumentsApprovalsService(store, { audit, outbox, accounts }),
+				new DocumentsApprovalsService(store, {
+					audit,
+					outbox,
+					accounts,
+				}),
 		},
 		{
 			provide: DocumentsUp26Service,
 			inject: [
 				InMemoryDocumentsApprovalsStore,
 				DocumentsApprovalsService,
+				AuditStore,
 			],
 			useFactory: (
 				store: InMemoryDocumentsApprovalsStore,
 				main: DocumentsApprovalsService,
-			) => new DocumentsUp26Service(store, main),
+				audit: AuditStore,
+			) => new DocumentsUp26Service(store, main, audit),
 		},
 	],
 	exports: [

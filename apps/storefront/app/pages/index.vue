@@ -1,7 +1,8 @@
 <script setup lang="ts">
-useSeoMeta({
+useMerSeo({
   title: "MER Team — Hệ thống website, MER Tech, MER Market",
-  description: "Leader team dev MER code tay theo Figma, team Design/Dev/QA, bao tri dai han o Sài Gòn.",
+  description: "Leader team dev MER code tay theo Figma, team Design/Dev/QA, bảo trì dài hạn, gặp trực tiếp tại Sài Gòn.",
+  path: "/",
 });
 const areas = [
   { title: "Hệ thống Website", text: "Website doanh nghiệp, bán hàng, ERP/CRM theo Figma, quản trị trong admin, bảo trì dài hạn.", to: "/giai-phap" },

@@ -107,7 +107,9 @@ export class HeadlessApiService {
 		let rateLimitPerMinute = DEFAULT_RATE_LIMIT_PER_MINUTE;
 		validator
 			.check(() => {
-				siteId = assertString(input.siteId, "siteId", { maxLength: 200 });
+				siteId = assertString(input.siteId, "siteId", {
+					maxLength: 200,
+				});
 			})
 			.check(() => {
 				if (input.name !== undefined) {
@@ -127,7 +129,11 @@ export class HeadlessApiService {
 					rateLimitPerMinute = assertNumber(
 						input.rateLimitPerMinute,
 						"rateLimitPerMinute",
-						{ min: 1, max: MAX_RATE_LIMIT_PER_MINUTE, integer: true },
+						{
+							min: 1,
+							max: MAX_RATE_LIMIT_PER_MINUTE,
+							integer: true,
+						},
 					);
 				}
 			});
@@ -198,10 +204,17 @@ export class HeadlessApiService {
 			);
 		}
 		if (record.revokedAt === undefined) {
+			const before = this.keySnapshot(record);
 			record.revokedAt = this.now();
 			record.revokedBy = options.actorId;
 			this.store.putKey(record);
-			this.audit(tenant, options, "headless-api.key-revoked", record);
+			this.audit(
+				tenant,
+				options,
+				"headless-api.key-revoked",
+				record,
+				before,
+			);
 		}
 		return toPublicApiKey(record);
 	}
@@ -294,6 +307,16 @@ export class HeadlessApiService {
 			throw new ApiError("API_KEY_INVALID", "API key is invalid", 401);
 		}
 		if (record.revokedAt !== undefined) {
+			this.audit(
+				record.tenantId,
+				{},
+				"headless-api.key-authenticated",
+				record,
+				this.keySnapshot(record),
+				"denied",
+				"API_KEY_REVOKED",
+				requiredScope,
+			);
 			throw new ApiError(
 				"API_KEY_REVOKED",
 				"API key has been revoked",
@@ -302,6 +325,16 @@ export class HeadlessApiService {
 			);
 		}
 		if (record.siteId !== site) {
+			this.audit(
+				record.tenantId,
+				{},
+				"headless-api.key-authenticated",
+				record,
+				this.keySnapshot(record),
+				"denied",
+				"API_KEY_SITE_MISMATCH",
+				requiredScope,
+			);
 			throw new ApiError(
 				"API_KEY_SITE_MISMATCH",
 				"API key does not belong to this site",
@@ -310,6 +343,16 @@ export class HeadlessApiService {
 			);
 		}
 		if (!record.scopes.includes(requiredScope)) {
+			this.audit(
+				record.tenantId,
+				{},
+				"headless-api.key-authenticated",
+				record,
+				this.keySnapshot(record),
+				"denied",
+				"API_KEY_SCOPE_DENIED",
+				requiredScope,
+			);
 			throw new ApiError(
 				"API_KEY_SCOPE_DENIED",
 				`API key is missing scope ${requiredScope}`,
@@ -317,13 +360,16 @@ export class HeadlessApiService {
 				{ keyId: record.id, requiredScope, scopes: record.scopes },
 			);
 		}
-		this.consumeRateLimit(record);
+		this.consumeRateLimit(record, requiredScope);
 		record.lastUsedAt = this.now();
 		this.store.putKey(record);
 		return record;
 	}
 
-	private consumeRateLimit(record: ApiKeyRecord): void {
+	private consumeRateLimit(
+		record: ApiKeyRecord,
+		requiredScope?: HeadlessScope,
+	): void {
 		const now = this.now();
 		const windowStart = Math.floor(now / 60_000) * 60_000;
 		const current = this.rateWindows.get(record.id);
@@ -335,6 +381,16 @@ export class HeadlessApiService {
 			const retryAfterSeconds = Math.max(
 				1,
 				Math.ceil((windowStart + 60_000 - now) / 1000),
+			);
+			this.audit(
+				record.tenantId,
+				{},
+				"headless-api.key-authenticated",
+				record,
+				this.keySnapshot(record),
+				"denied",
+				"RATE_LIMITED",
+				requiredScope,
 			);
 			throw new ApiError(
 				"RATE_LIMITED",
@@ -359,26 +415,45 @@ export class HeadlessApiService {
 		);
 	}
 
+	/** Never the raw key, never the hash: id + prefix identify the key. */
+	private keySnapshot(record: ApiKeyRecord) {
+		return {
+			keyId: record.id,
+			siteId: record.siteId,
+			name: record.name,
+			environment: record.environment,
+			scopes: record.scopes,
+			rateLimitPerMinute: record.rateLimitPerMinute,
+			prefix: record.prefix,
+			revokedAt: record.revokedAt,
+			revokedBy: record.revokedBy,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: { actorId?: string; correlationId?: string },
 		action: string,
 		record: ApiKeyRecord,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		reasonCode?: string,
+		requiredScope?: HeadlessScope,
 	): void {
-		// Never the raw key, never the hash: id + prefix identify the key.
 		this.deps.audit?.append({
 			tenantId,
 			actorId: options.actorId ?? "system",
 			action,
 			objectType: "headless-api",
 			objectId: record.id,
+			module: "headless-api",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after: {
-				keyId: record.id,
-				siteId: record.siteId,
-				environment: record.environment,
-				scopes: record.scopes,
-				prefix: record.prefix,
+				...this.keySnapshot(record),
+				...(reasonCode ? { reasonCode } : {}),
+				...(requiredScope ? { requiredScope } : {}),
 			},
 		});
 	}

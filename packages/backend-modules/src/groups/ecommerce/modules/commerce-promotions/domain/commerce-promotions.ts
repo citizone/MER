@@ -72,6 +72,12 @@ export interface CouponRedeemResult {
 	alreadyRedeemed: boolean;
 }
 
+export interface CouponUnredeemResult {
+	/** Redemptions removed for the order (0 when already un-redeemed). */
+	removed: number;
+	redemptions: CouponRedemption[];
+}
+
 /** CATALOG-FIX-2012 promotion scope: whole order or catalog refs. */
 export type PromotionScopeType = "all" | "product" | "category" | "brand" | "variant";
 export interface PromotionScope {

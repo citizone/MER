@@ -56,11 +56,11 @@ import { Up26AutomationService } from "./application/up26-automation.service";
 		},
 		{
 			provide: Up26AutomationService,
-			inject: [AutomationApiService],
-			useFactory: (automation: AutomationApiService) =>
+			inject: [AutomationApiService, AuditStore],
+			useFactory: (automation: AutomationApiService, audit: AuditStore) =>
 				registerPersistentStore(
 					"automation-api:Up26AutomationService",
-					new Up26AutomationService(automation),
+					new Up26AutomationService(automation, audit),
 				),
 		},
 	],

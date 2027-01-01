@@ -105,10 +105,7 @@ function assertEnumValue<T extends string>(
 	return value as T;
 }
 
-function assertOptionalText(
-	value: unknown,
-	field: string,
-): string | undefined {
+function assertOptionalText(value: unknown, field: string): string | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
 	return assertNonEmptyString(value as string, field);
 }
@@ -164,6 +161,19 @@ export class StrategyOkrService {
 		if (input.parentObjectiveId) {
 			parent = this.requireObjective(tenant, input.parentObjectiveId);
 			if (parent.cycleId !== cycleId) {
+				this.audit(
+					tenant,
+					options,
+					"okr.objective-created",
+					parent.id,
+					{
+						cycleId,
+						parentObjectiveId: parent.id,
+						reasonCode: "OBJECTIVE_PARENT_CYCLE_MISMATCH",
+					},
+					this.snapshot(parent),
+					"denied",
+				);
 				throw new ApiError(
 					"OBJECTIVE_PARENT_CYCLE_MISMATCH",
 					"A child objective must sit in the same cycle as its parent",
@@ -202,10 +212,14 @@ export class StrategyOkrService {
 			updatedAt: now,
 		};
 		this.store.insertObjective(objective);
-		this.audit(tenant, options, "okr.objective-created", objective.id, {
-			cycleId: objective.cycleId,
-			parentObjectiveId: objective.parentObjectiveId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.objective-created",
+			objective.id,
+			this.snapshot(objective),
+			parent ? this.snapshot(parent) : undefined,
+		);
 		return objective;
 	}
 
@@ -288,6 +302,18 @@ export class StrategyOkrService {
 					patch.parentObjectiveId,
 				);
 				if (parent.cycleId !== objective.cycleId) {
+					this.audit(
+						tenant,
+						options,
+						"okr.objective-updated",
+						objective.id,
+						{
+							parentObjectiveId: parent.id,
+							reasonCode: "OBJECTIVE_PARENT_CYCLE_MISMATCH",
+						},
+						this.snapshot(objective),
+						"denied",
+					);
 					throw new ApiError(
 						"OBJECTIVE_PARENT_CYCLE_MISMATCH",
 						"A child objective must sit in the same cycle as its parent",
@@ -298,6 +324,18 @@ export class StrategyOkrService {
 				let cursor: OkrObjective | undefined = parent;
 				while (cursor) {
 					if (cursor.id === objective.id) {
+						this.audit(
+							tenant,
+							options,
+							"okr.objective-updated",
+							objective.id,
+							{
+								parentObjectiveId: parent.id,
+								reasonCode: "OBJECTIVE_ALIGNMENT_CYCLE",
+							},
+							this.snapshot(objective),
+							"denied",
+						);
 						throw new ApiError(
 							"OBJECTIVE_ALIGNMENT_CYCLE",
 							"An objective cannot be aligned under itself or a descendant",
@@ -316,9 +354,14 @@ export class StrategyOkrService {
 		}
 		updated.updatedAt = Date.now();
 		this.store.updateObjective(updated);
-		this.audit(tenant, options, "okr.objective-updated", updated.id, {
-			cycleId: updated.cycleId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.objective-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(objective),
+		);
 		return updated;
 	}
 
@@ -333,6 +376,18 @@ export class StrategyOkrService {
 			.listObjectives(tenant)
 			.filter((entry) => entry.parentObjectiveId === objective.id);
 		if (children.length > 0) {
+			this.audit(
+				tenant,
+				options,
+				"okr.objective-deleted",
+				objective.id,
+				{
+					childIds: children.map((child) => child.id),
+					reasonCode: "OBJECTIVE_HAS_CHILDREN",
+				},
+				this.snapshot(objective),
+				"denied",
+			);
 			throw new ApiError(
 				"OBJECTIVE_HAS_CHILDREN",
 				"Realign or delete the child objectives first",
@@ -346,9 +401,14 @@ export class StrategyOkrService {
 		this.store.deleteKeyResultsOfObjective(tenant, objective.id);
 		this.store.deleteInitiativesOfObjective(tenant, objective.id);
 		this.store.deleteObjective(tenant, objective.id);
-		this.audit(tenant, options, "okr.objective-deleted", objective.id, {
-			cycleId: objective.cycleId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.objective-deleted",
+			objective.id,
+			{ deleted: true, keyResultIds },
+			this.snapshot(objective),
+		);
 	}
 
 	// ── Key results (STR-01/03) ────────────────────────────────────────
@@ -402,10 +462,14 @@ export class StrategyOkrService {
 			updatedAt: now,
 		};
 		this.store.insertKeyResult(keyResult);
-		this.audit(tenant, options, "okr.key-result-created", keyResult.id, {
-			objectiveId: objective.id,
-			target: keyResult.target,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.key-result-created",
+			keyResult.id,
+			this.snapshot(keyResult),
+			this.snapshot(objective),
+		);
 		return keyResult;
 	}
 
@@ -472,6 +536,15 @@ export class StrategyOkrService {
 					? patch.targetChangeReason.trim()
 					: undefined;
 			if (!reason) {
+				this.audit(
+					tenant,
+					options,
+					"okr.key-result-updated",
+					keyResult.id,
+					{ target, reasonCode: "TARGET_CHANGE_REASON_REQUIRED" },
+					this.snapshot(keyResult),
+					"denied",
+				);
 				throw new ApiError(
 					"TARGET_CHANGE_REASON_REQUIRED",
 					"A mid-cycle target change must record its reason",
@@ -488,10 +561,14 @@ export class StrategyOkrService {
 		}
 		updated.updatedAt = Date.now();
 		this.store.updateKeyResult(updated);
-		this.audit(tenant, options, "okr.key-result-updated", updated.id, {
-			objectiveId: updated.objectiveId,
-			target: updated.target,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.key-result-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(keyResult),
+		);
 		return updated;
 	}
 
@@ -541,11 +618,14 @@ export class StrategyOkrService {
 			currentValue: value,
 			updatedAt: checkIn.createdAt,
 		});
-		this.audit(tenant, options, "okr.check-in-recorded", checkIn.id, {
-			keyResultId: keyResult.id,
-			value,
-			confidence: input.confidence,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.check-in-recorded",
+			checkIn.id,
+			this.snapshot(checkIn),
+			this.snapshot(keyResult),
+		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `okr.check-in-recorded:${checkIn.id}`,
@@ -680,7 +760,10 @@ export class StrategyOkrService {
 				input.linkedProjectId,
 				"linkedProjectId",
 			),
-			linkedTaskId: assertOptionalText(input.linkedTaskId, "linkedTaskId"),
+			linkedTaskId: assertOptionalText(
+				input.linkedTaskId,
+				"linkedTaskId",
+			),
 			linkedCampaignId: assertOptionalText(
 				input.linkedCampaignId,
 				"linkedCampaignId",
@@ -689,9 +772,14 @@ export class StrategyOkrService {
 			updatedAt: now,
 		};
 		this.store.insertInitiative(initiative);
-		this.audit(tenant, options, "okr.initiative-created", initiative.id, {
-			objectiveId: objective.id,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.initiative-created",
+			initiative.id,
+			this.snapshot(initiative),
+			this.snapshot(objective),
+		);
 		return initiative;
 	}
 
@@ -728,7 +816,9 @@ export class StrategyOkrService {
 		const tenant = normalizeTenant(tenantId);
 		const title = assertNonEmptyString(input?.title, "title");
 		const ownerId =
-			typeof input.ownerId === "string" ? input.ownerId.trim() : undefined;
+			typeof input.ownerId === "string"
+				? input.ownerId.trim()
+				: undefined;
 		const reviewCycle =
 			typeof input.reviewCycle === "string"
 				? input.reviewCycle.trim()
@@ -782,11 +872,13 @@ export class StrategyOkrService {
 			updatedAt: now,
 		};
 		this.store.insertDecision(decision);
-		this.audit(tenant, options, "okr.decision-created", decision.id, {
-			reviewCycle: decision.reviewCycle,
-			keyResultId: decision.keyResultId,
-			kpiMetric: decision.kpiMetric,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.decision-created",
+			decision.id,
+			this.snapshot(decision),
+		);
 		return decision;
 	}
 
@@ -836,6 +928,18 @@ export class StrategyOkrService {
 			throw new ApiError("DECISION_NOT_FOUND", "Decision not found", 404);
 		}
 		if (decision.status !== "open") {
+			this.audit(
+				tenant,
+				options,
+				"okr.decision-reviewed",
+				decision.id,
+				{
+					outcome: input?.outcome,
+					reasonCode: "DECISION_ALREADY_REVIEWED",
+				},
+				this.snapshot(decision),
+				"denied",
+			);
 			throw new ApiError(
 				"DECISION_ALREADY_REVIEWED",
 				`Decision already reviewed: ${decision.status}`,
@@ -897,11 +1001,19 @@ export class StrategyOkrService {
 			updated.followUpDecisionId = followUp.id;
 		}
 		this.store.updateDecision(updated);
-		this.audit(tenant, options, "okr.decision-reviewed", updated.id, {
-			outcome: input.outcome,
-			status,
-			followUpDecisionId: followUp?.id,
-		});
+		this.audit(
+			tenant,
+			options,
+			"okr.decision-reviewed",
+			updated.id,
+			{
+				...this.snapshot(updated),
+				outcome: input.outcome,
+				status,
+				followUpDecisionId: followUp?.id,
+			},
+			this.snapshot(decision),
+		);
 		return { decision: updated, followUp };
 	}
 
@@ -978,76 +1090,181 @@ export class StrategyOkrService {
 		return keyResult;
 	}
 
-
 	// ── STR-UP26-P1 ────────────────────────────────────────────────────
 
 	/** OKR auto-update from real KPIs: match metricKey, record sourced check-ins. */
-	syncKeyResultsFromKpis(tenantId: string,
-		input: { metrics: { metricKey: string; value: number }[]; confidence?: number },
-		options: CallOptions = {}) {
+	syncKeyResultsFromKpis(
+		tenantId: string,
+		input: {
+			metrics: { metricKey: string; value: number }[];
+			confidence?: number;
+		},
+		options: CallOptions = {},
+	) {
 		const tenant = normalizeTenant(tenantId);
 		if (!Array.isArray(input?.metrics) || input.metrics.length === 0)
-			throw new ApiError("VALIDATION_FAILED", "metrics must be a non-empty array", 400);
-		const confidence = input.confidence === undefined ? 0.8
-			: assertValidNumber(input.confidence, "confidence", { min: 0, max: 1 });
-		const updated = []; const unmatched: string[] = [];
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"metrics must be a non-empty array",
+				400,
+			);
+		const confidence =
+			input.confidence === undefined
+				? 0.8
+				: assertValidNumber(input.confidence, "confidence", {
+						min: 0,
+						max: 1,
+					});
+		const updated = [];
+		const unmatched: string[] = [];
 		for (const metric of input.metrics) {
 			const key = assertNonEmptyString(metric?.metricKey, "metricKey");
 			const value = assertValidNumber(metric?.value, `metrics.${key}`);
-			const krs = this.store.listKeyResults(tenant).filter((kr) => kr.metricKey === key);
-			if (!krs.length) { unmatched.push(key); continue; }
+			const krs = this.store
+				.listKeyResults(tenant)
+				.filter((kr) => kr.metricKey === key);
+			if (!krs.length) {
+				unmatched.push(key);
+				continue;
+			}
 			for (const kr of krs) {
-				const checkIn = this.recordCheckIn(tenant, kr.id,
-					{ value, confidence, note: `Auto-updated from KPI ${key}` }, options);
-				updated.push({ keyResultId: kr.id, metricKey: key, value,
-					progress: keyResultProgress({ ...kr, currentValue: value }), checkInId: checkIn.id });
+				const checkIn = this.recordCheckIn(
+					tenant,
+					kr.id,
+					{ value, confidence, note: `Auto-updated from KPI ${key}` },
+					options,
+				);
+				updated.push({
+					keyResultId: kr.id,
+					metricKey: key,
+					value,
+					progress: keyResultProgress({ ...kr, currentValue: value }),
+					checkInId: checkIn.id,
+				});
 			}
 		}
 		return { syncedAt: Date.now(), updated, unmatched };
 	}
 
 	/** Simulate revenue/expense scenarios by % change without writing data. */
-	simulateScenario(_tenantId: string, input: {
-		baseRevenue: number; baseCost: number;
-		scenarios: { name: string; revenueChangePct: number; costChangePct: number }[];
-	}) {
-		const baseRevenue = assertValidNumber(input?.baseRevenue, "baseRevenue", { min: 0 });
-		const baseCost = assertValidNumber(input?.baseCost, "baseCost", { min: 0 });
+	simulateScenario(
+		_tenantId: string,
+		input: {
+			baseRevenue: number;
+			baseCost: number;
+			scenarios: {
+				name: string;
+				revenueChangePct: number;
+				costChangePct: number;
+			}[];
+		},
+	) {
+		const baseRevenue = assertValidNumber(
+			input?.baseRevenue,
+			"baseRevenue",
+			{ min: 0 },
+		);
+		const baseCost = assertValidNumber(input?.baseCost, "baseCost", {
+			min: 0,
+		});
 		if (!Array.isArray(input.scenarios) || !input.scenarios.length)
-			throw new ApiError("VALIDATION_FAILED", "scenarios must be a non-empty array", 400);
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"scenarios must be a non-empty array",
+				400,
+			);
 		const round = (n: number) => Math.round(n);
 		const scenarios = input.scenarios.map((sc) => {
-			const revenue = round(baseRevenue * (1 + assertValidNumber(sc?.revenueChangePct, "revenueChangePct", { min: -100 }) / 100));
-			const cost = round(baseCost * (1 + assertValidNumber(sc?.costChangePct, "costChangePct", { min: -100 }) / 100));
+			const revenue = round(
+				baseRevenue *
+					(1 +
+						assertValidNumber(
+							sc?.revenueChangePct,
+							"revenueChangePct",
+							{ min: -100 },
+						) /
+							100),
+			);
+			const cost = round(
+				baseCost *
+					(1 +
+						assertValidNumber(sc?.costChangePct, "costChangePct", {
+							min: -100,
+						}) /
+							100),
+			);
 			const profit = revenue - cost;
-			return { name: assertNonEmptyString(sc?.name, "name"), revenue, cost, profit,
-				marginPct: revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0,
-				profitDeltaVsBase: profit - (baseRevenue - baseCost) };
+			return {
+				name: assertNonEmptyString(sc?.name, "name"),
+				revenue,
+				cost,
+				profit,
+				marginPct:
+					revenue > 0
+						? Math.round((profit / revenue) * 10000) / 100
+						: 0,
+				profitDeltaVsBase: profit - (baseRevenue - baseCost),
+			};
 		});
-		return { base: { revenue: baseRevenue, cost: baseCost, profit: baseRevenue - baseCost },
-			scenarios: scenarios.sort((a, b) => b.profit - a.profit) };
+		return {
+			base: {
+				revenue: baseRevenue,
+				cost: baseCost,
+				profit: baseRevenue - baseCost,
+			},
+			scenarios: scenarios.sort((a, b) => b.profit - a.profit),
+		};
 	}
 
 	/** Track decisions to verification: status + current KR value vs snapshot. */
-	decisionVerificationBoard(tenantId: string, input: { cycleId?: string } = {}) {
+	decisionVerificationBoard(
+		tenantId: string,
+		input: { cycleId?: string } = {},
+	) {
 		const tenant = normalizeTenant(tenantId);
-		const rows = this.store.listDecisions(tenant)
+		const rows = this.store
+			.listDecisions(tenant)
 			.filter((d) => !input.cycleId || d.reviewCycle === input.cycleId)
 			.map((d, index) => ({ d, index }))
 			.sort((a, b) => b.d.createdAt - a.d.createdAt || b.index - a.index)
 			.map(({ d }) => d)
 			.map((d) => {
-				const kr = d.keyResultId ? this.store.findKeyResult(tenant, d.keyResultId) : undefined;
-				return { decisionId: d.id, title: d.title, status: d.status, outcome: d.outcome,
-					reviewCycle: d.reviewCycle, ownerId: d.ownerId,
+				const kr = d.keyResultId
+					? this.store.findKeyResult(tenant, d.keyResultId)
+					: undefined;
+				return {
+					decisionId: d.id,
+					title: d.title,
+					status: d.status,
+					outcome: d.outcome,
+					reviewCycle: d.reviewCycle,
+					ownerId: d.ownerId,
 					needsVerification: d.status === "open",
 					targetSnapshot: d.targetSnapshot,
-					currentValue: kr?.currentValue, target: kr?.target,
+					currentValue: kr?.currentValue,
+					target: kr?.target,
 					progress: kr ? keyResultProgress(kr) : undefined,
-					followUpDecisionId: d.followUpDecisionId, reviewedAt: d.reviewedAt };
+					followUpDecisionId: d.followUpDecisionId,
+					reviewedAt: d.reviewedAt,
+				};
 			});
-		return { generatedAt: Date.now(), total: rows.length,
-			awaitingVerification: rows.filter((r) => r.needsVerification).length, rows };
+		return {
+			generatedAt: Date.now(),
+			total: rows.length,
+			awaitingVerification: rows.filter((r) => r.needsVerification)
+				.length,
+			rows,
+		};
+	}
+
+	private snapshot(entity: object): Record<string, unknown> {
+		const {
+			tenantId: _t,
+			createdAt: _c,
+			updatedAt: _u,
+			...rest
+		} = entity as Record<string, unknown>;
+		return rest;
 	}
 
 	private audit(
@@ -1056,6 +1273,8 @@ export class StrategyOkrService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1064,7 +1283,10 @@ export class StrategyOkrService {
 			action,
 			objectType: "strategy-okr",
 			objectId,
+			module: "strategy-okr",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

@@ -150,7 +150,17 @@ export class MediaPublishingService {
 		const active = this.parseActive(input?.active, validator);
 		validator.throwIfInvalid();
 
-		if (this.store.getCategory(tenant, code)) {
+		const existingCategory = this.store.getCategory(tenant, code);
+		if (existingCategory) {
+			this.audit(
+				tenant,
+				options,
+				"media-publishing.category-created",
+				code,
+				{ code, name, parentCode, reasonCode: "CATEGORY_EXISTS" },
+				this.snapshot(existingCategory),
+				"denied",
+			);
 			throw new ApiError(
 				"CATEGORY_EXISTS",
 				`Category ${code} already exists in this newsroom`,
@@ -171,11 +181,13 @@ export class MediaPublishingService {
 			updatedAt: now,
 		};
 		this.store.insertCategory(category);
-		this.audit(tenant, options, "media-publishing.category-created", code, {
+		this.audit(
+			tenant,
+			options,
+			"media-publishing.category-created",
 			code,
-			name,
-			parentCode,
-		});
+			this.snapshot(category),
+		);
 		return category;
 	}
 
@@ -187,9 +199,7 @@ export class MediaPublishingService {
 		return this.store
 			.listCategories(tenant)
 			.filter((category) => query.includeInactive || category.active)
-			.sort(
-				(a, b) => a.order - b.order || a.code.localeCompare(b.code),
-			);
+			.sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
 	}
 
 	getCategory(tenantId: string, code: string): NewsCategory {
@@ -254,12 +264,14 @@ export class MediaPublishingService {
 		if (parentCode) updated.parentCode = parentCode;
 		else delete updated.parentCode;
 		this.store.updateCategory(updated);
-		this.audit(tenant, options, "media-publishing.category-updated", code, {
+		this.audit(
+			tenant,
+			options,
+			"media-publishing.category-updated",
 			code,
-			name,
-			parentCode,
-			active,
-		});
+			this.snapshot(updated),
+			this.snapshot(existing),
+		);
 		return updated;
 	}
 
@@ -297,7 +309,8 @@ export class MediaPublishingService {
 			options,
 			"media-publishing.breaking-marked",
 			articleRef,
-			{ articleRef, priority, expiresAt },
+			this.snapshot(breaking),
+			existing ? this.snapshot(existing) : undefined,
 		);
 		return breaking;
 	}
@@ -323,6 +336,7 @@ export class MediaPublishingService {
 	): { articleRef: string; removed: boolean } {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		const ref = assertNonEmptyString(articleRef, "articleRef");
+		const existingBreaking = this.store.getBreaking(tenant, ref);
 		if (!this.store.deleteBreaking(tenant, ref)) {
 			throw new ApiError(
 				"BREAKING_NOT_FOUND",
@@ -331,9 +345,14 @@ export class MediaPublishingService {
 				{ articleRef: ref },
 			);
 		}
-		this.audit(tenant, options, "media-publishing.breaking-removed", ref, {
-			articleRef: ref,
-		});
+		this.audit(
+			tenant,
+			options,
+			"media-publishing.breaking-removed",
+			ref,
+			{ articleRef: ref, removed: true },
+			existingBreaking ? this.snapshot(existingBreaking) : undefined,
+		);
 		return { articleRef: ref, removed: true };
 	}
 
@@ -383,9 +402,9 @@ export class MediaPublishingService {
 		}
 		validator.throwIfInvalid();
 
-		const items = (this.store.getSlot(tenant, slotName)?.items ?? []).filter(
-			(ref) => ref !== articleRef,
-		);
+		const items = (
+			this.store.getSlot(tenant, slotName)?.items ?? []
+		).filter((ref) => ref !== articleRef);
 		const at = Math.min(position ?? items.length, items.length);
 		items.splice(at, 0, articleRef);
 		return this.saveSlot(tenant, slotName, items, options);
@@ -475,7 +494,12 @@ export class MediaPublishingService {
 		);
 		const slots: HomepageSlot[] = DEFAULT_HOMEPAGE_SLOTS.map(
 			(name) =>
-				stored.get(name) ?? { tenantId: tenant, slot: name, items: [], updatedAt: 0 },
+				stored.get(name) ?? {
+					tenantId: tenant,
+					slot: name,
+					items: [],
+					updatedAt: 0,
+				},
 		);
 		for (const slot of [...stored.values()]
 			.filter((slot) => !DEFAULT_HOMEPAGE_SLOTS.includes(slot.slot))
@@ -503,7 +527,11 @@ export class MediaPublishingService {
 		const editorId =
 			input?.editorId === undefined
 				? undefined
-				: this.parseRequiredString(input.editorId, "editorId", validator);
+				: this.parseRequiredString(
+						input.editorId,
+						"editorId",
+						validator,
+					);
 		const dueAt = this.parseTimestamp(input?.dueAt, "dueAt", validator);
 		const scheduledAt = this.parseTimestamp(
 			input?.scheduledAt,
@@ -532,7 +560,7 @@ export class MediaPublishingService {
 			options,
 			"media-publishing.assignment-created",
 			assignment.id,
-			{ articleRef, authorId, editorId },
+			this.snapshot(assignment),
 		);
 		return assignment;
 	}
@@ -559,10 +587,13 @@ export class MediaPublishingService {
 			.filter(
 				(assignment) =>
 					(!query.status || assignment.status === query.status) &&
-					(!query.authorId || assignment.authorId === query.authorId) &&
+					(!query.authorId ||
+						assignment.authorId === query.authorId) &&
 					(!query.editorId || assignment.editorId === query.editorId),
 			)
-			.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+			.sort(
+				(a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),
+			);
 	}
 
 	getAssignment(tenantId: string, assignmentId: string): EditorialAssignment {
@@ -637,6 +668,19 @@ export class MediaPublishingService {
 		const target = to as AssignmentStatus;
 		const allowed = ASSIGNMENT_TRANSITIONS[assignment.status];
 		if (!allowed.includes(target)) {
+			this.audit(
+				tenant,
+				options,
+				"media-publishing.assignment-transitioned",
+				assignment.id,
+				{
+					...this.snapshot(assignment),
+					to: target,
+					reasonCode: "INVALID_TRANSITION",
+				},
+				this.snapshot(assignment),
+				"denied",
+			);
 			throw new ApiError(
 				"INVALID_TRANSITION",
 				`Cannot transition assignment from ${assignment.status} sang ${target}`,
@@ -673,12 +717,12 @@ export class MediaPublishingService {
 			"media-publishing.assignment-transitioned",
 			assignment.id,
 			{
-				articleRef: assignment.articleRef,
+				...this.snapshot(updated),
 				from: assignment.status,
 				to: target,
-				scheduledAt: updated.scheduledAt,
 				reason: target === "rejected" ? reason : undefined,
 			},
+			this.snapshot(assignment),
 		);
 		return updated;
 	}
@@ -730,11 +774,8 @@ export class MediaPublishingService {
 				options,
 				"media-publishing.assignment-published",
 				assignment.id,
-				{
-					articleRef: assignment.articleRef,
-					scheduledAt: assignment.scheduledAt,
-					publishedAt: now,
-				},
+				this.snapshot(updated),
+				this.snapshot(assignment),
 			);
 			published.push(updated);
 		}
@@ -750,14 +791,29 @@ export class MediaPublishingService {
 	 */
 	registerBlueprint(): RegisterBlueprintResult {
 		if (!this.deps.packs) {
-			return { code: NEWS_BLUEPRINT.code, registered: false, skipped: true };
+			return {
+				code: NEWS_BLUEPRINT.code,
+				registered: false,
+				skipped: true,
+			};
 		}
 		try {
 			this.deps.packs.registerBlueprint(structuredClone(NEWS_BLUEPRINT));
-			return { code: NEWS_BLUEPRINT.code, registered: true, skipped: false };
+			return {
+				code: NEWS_BLUEPRINT.code,
+				registered: true,
+				skipped: false,
+			};
 		} catch (error) {
-			if (error instanceof ApiError && error.code === "BLUEPRINT_EXISTS") {
-				return { code: NEWS_BLUEPRINT.code, registered: false, skipped: true };
+			if (
+				error instanceof ApiError &&
+				error.code === "BLUEPRINT_EXISTS"
+			) {
+				return {
+					code: NEWS_BLUEPRINT.code,
+					registered: false,
+					skipped: true,
+				};
 			}
 			throw error;
 		}
@@ -771,6 +827,7 @@ export class MediaPublishingService {
 		items: string[],
 		options: CallOptions,
 	): HomepageSlot {
+		const existingSlot = this.store.getSlot(tenant, slotName);
 		const slot: HomepageSlot = {
 			tenantId: tenant,
 			slot: slotName,
@@ -778,10 +835,16 @@ export class MediaPublishingService {
 			updatedAt: this.now(),
 		};
 		this.store.upsertSlot(slot);
-		this.audit(tenant, options, "media-publishing.homepage-slot-updated", slotName, {
-			slot: slotName,
-			items,
-		});
+		this.audit(
+			tenant,
+			options,
+			"media-publishing.homepage-slot-updated",
+			slotName,
+			{ slot: slotName, items },
+			existingSlot
+				? { slot: slotName, items: existingSlot.items }
+				: { slot: slotName, items: [] },
+		);
 		return slot;
 	}
 
@@ -865,7 +928,11 @@ export class MediaPublishingService {
 	private parseActive(raw: unknown, validator: FieldValidator): boolean {
 		if (raw === undefined) return true;
 		if (typeof raw !== "boolean") {
-			validator.add("active", "INVALID_BOOLEAN", "active must be a boolean");
+			validator.add(
+				"active",
+				"INVALID_BOOLEAN",
+				"active must be a boolean",
+			);
 			return true;
 		}
 		return raw;
@@ -964,7 +1031,11 @@ export class MediaPublishingService {
 
 	private parseItems(raw: unknown, validator: FieldValidator): string[] {
 		if (!Array.isArray(raw)) {
-			validator.add("items", "INVALID_ARRAY", "items must be an array articleRef");
+			validator.add(
+				"items",
+				"INVALID_ARRAY",
+				"items must be an array articleRef",
+			);
 			return [];
 		}
 		const items: string[] = [];
@@ -1025,12 +1096,24 @@ export class MediaPublishingService {
 		return undefined;
 	}
 
+	private snapshot(entity: object): Record<string, unknown> {
+		const {
+			tenantId: _t,
+			createdAt: _c,
+			updatedAt: _u,
+			...rest
+		} = entity as Record<string, unknown>;
+		return rest;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1039,9 +1122,11 @@ export class MediaPublishingService {
 			action,
 			objectType: "media-publishing",
 			objectId,
+			module: "media-publishing",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}
 }
-

@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import { ApiError, assertEnum, assertString } from "@mer/backend-platform";
 import type { MultiCompanyService } from "./multi-company.service";
@@ -24,7 +25,84 @@ export class MultiCompanyUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly companies: MultiCompanyService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"partnerName",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"url",
+					"qrPayload",
+					"errors",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "multi-company",
+			objectId,
+			module: "multi-company",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/**
 	 * Consolidated report generated on demand from the live trial
@@ -173,8 +251,18 @@ export class MultiCompanyUp26Service {
 				grant.status === "active",
 		);
 		if (existing) {
+			const beforeGrant = this.snapshot(existing);
 			existing.role = role;
 			this.store.up26Update(tenantId, "accountant-grants", existing);
+			this.audit(
+				tenantId,
+				"multi-company.accountant-access-granted",
+				existing.id,
+				this.snapshot(existing),
+				beforeGrant,
+				"allowed",
+				input.actorId,
+			);
 			return existing;
 		}
 		const grant: AccountantGrant = {
@@ -188,6 +276,19 @@ export class MultiCompanyUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "accountant-grants", grant);
+		this.audit(
+			tenantId,
+			"multi-company.accountant-access-granted",
+			grant.id,
+			this.snapshot(grant),
+			{
+				companyId: company.id,
+				companyCode: company.code,
+				companyStatus: company.status,
+			},
+			"allowed",
+			input.actorId,
+		);
 		return grant;
 	}
 
@@ -201,9 +302,17 @@ export class MultiCompanyUp26Service {
 				"Not found: access permission",
 				404,
 			);
+		const beforeGrant = this.snapshot(grant);
 		grant.status = "revoked";
 		grant.revokedAt = Date.now();
 		this.store.up26Update(tenantId, "accountant-grants", grant);
+		this.audit(
+			tenantId,
+			"multi-company.accountant-access-revoked",
+			grant.id,
+			this.snapshot(grant),
+			beforeGrant,
+		);
 		return grant;
 	}
 

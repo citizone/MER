@@ -122,6 +122,7 @@ export class Up26OperationsService {
 		before?: Record<string, unknown>,
 		after?: Record<string, unknown>,
 		metadata?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		try {
 			this.auditStore?.append({
@@ -130,6 +131,8 @@ export class Up26OperationsService {
 				action,
 				objectType,
 				objectId,
+				module: "architecture-operations",
+				result,
 				before,
 				after,
 				metadata,
@@ -344,6 +347,27 @@ export class Up26OperationsService {
 		}
 		if (record.status !== "accepted") {
 			if (record.status === status) return record; // idempotent replay
+			this.audit(
+				tenantId,
+				options?.actorId,
+				"architecture-operations.offline-operation.completed",
+				"offline-operation",
+				record.id,
+				{
+					clientOpId: record.clientOpId,
+					module: record.module,
+					operation: record.operation,
+					status: record.status,
+				},
+				{
+					status,
+					hasResultRef: Boolean(input.resultRef),
+					hasError: Boolean(input.error),
+					reasonCode: "OFFLINE_OPERATION_FINAL",
+				},
+				undefined,
+				"denied",
+			);
 			throw new ApiError(
 				"OFFLINE_OPERATION_FINAL",
 				`The operation is already in final status ${record.status}`,

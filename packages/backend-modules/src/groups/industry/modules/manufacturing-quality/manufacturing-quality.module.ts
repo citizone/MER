@@ -53,11 +53,13 @@ import { ManufacturingQualityController } from "./presentation/http/manufacturin
 			inject: [
 				InMemoryManufacturingQualityStore,
 				ManufacturingQualityService,
+				AuditStore,
 			],
 			useFactory: (
 				store: InMemoryManufacturingQualityStore,
 				main: ManufacturingQualityService,
-			) => new ManufacturingUp26Service(store, main),
+				audit: AuditStore,
+			) => new ManufacturingUp26Service(store, main, audit),
 		},
 	],
 	exports: [

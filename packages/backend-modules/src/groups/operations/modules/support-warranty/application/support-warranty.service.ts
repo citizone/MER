@@ -150,7 +150,7 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.center-created",
 			center.id,
-			{ name: center.name },
+			{ name: center.name, active: center.active },
 		);
 		return center;
 	}
@@ -229,7 +229,11 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.policy-updated",
 			policy.tenantId,
-			{ exchangeWindowDays },
+			{ exchangeWindowDays, categoryExchangeWindows },
+			{
+				exchangeWindowDays: current.exchangeWindowDays,
+				categoryExchangeWindows: current.categoryExchangeWindows,
+			},
 		);
 		return policy;
 	}
@@ -268,6 +272,20 @@ export class SupportWarrantyService {
 			) {
 				return existing;
 			}
+			this.audit(
+				tenantId,
+				options,
+				"support-warranty.serial-registered",
+				existing.id,
+				{
+					serialLast4: serial.slice(-4),
+					sku,
+					sourceId: input.sourceId,
+					reasonCode: "SERIAL_ALREADY_REGISTERED",
+				},
+				this.serialSnapshot(existing),
+				"denied",
+			);
 			throw new ApiError(
 				"SERIAL_ALREADY_REGISTERED",
 				`Serial ${serial} is already registered to another product or sale`,
@@ -326,7 +344,7 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.serial-registered",
 			record.id,
-			{ serial, sku, sourceId: input.sourceId },
+			this.serialSnapshot(record),
 		);
 		return record;
 	}
@@ -462,6 +480,20 @@ export class SupportWarrantyService {
 	): ExtendedWarrantyPack {
 		const record = this.getSerial(tenantId, serialId);
 		if (record.status !== "active") {
+			this.audit(
+				tenantId,
+				options,
+				"support-warranty.extended-pack-sold",
+				record.id,
+				{
+					...this.serialSnapshot(record),
+					extraMonths: input.extraMonths,
+					fee: input.fee,
+					reasonCode: "SERIAL_NOT_ACTIVE",
+				},
+				this.serialSnapshot(record),
+				"denied",
+			);
 			throw new ApiError(
 				"SERIAL_NOT_ACTIVE",
 				`Serial in status ${record.status} cannot take an extended pack`,
@@ -481,17 +513,24 @@ export class SupportWarrantyService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPack(pack);
-		this.store.updateSerial({
+		const updatedRecord: SerialRecord = {
 			...record,
 			warrantyExpiresAt: addMonths(record.warrantyExpiresAt, extraMonths),
 			updatedAt: Date.now(),
-		});
+		};
+		this.store.updateSerial(updatedRecord);
 		this.audit(
 			tenantId,
 			options,
 			"support-warranty.extended-pack-sold",
 			record.id,
-			{ extraMonths, fee },
+			{
+				...this.serialSnapshot(updatedRecord),
+				packId: pack.id,
+				extraMonths,
+				fee,
+			},
+			this.serialSnapshot(record),
 		);
 		return pack;
 	}
@@ -533,9 +572,21 @@ export class SupportWarrantyService {
 	): WarrantyClaim {
 		const serial = normalizeSerial(input?.serial);
 		const issue = assertNonEmptyString(input?.issue, "issue");
-		const issueTypes: IssueType[] = ["manufacturer-defect", "accidental", "wear", "other"];
-		if (input.issueType !== undefined && !issueTypes.includes(input.issueType)) {
-			throw new ApiError("VALIDATION_FAILED", `issueType must be one of: ${issueTypes.join(", ")}`, 400);
+		const issueTypes: IssueType[] = [
+			"manufacturer-defect",
+			"accidental",
+			"wear",
+			"other",
+		];
+		if (
+			input.issueType !== undefined &&
+			!issueTypes.includes(input.issueType)
+		) {
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				`issueType must be one of: ${issueTypes.join(", ")}`,
+				400,
+			);
 		}
 		const record = this.store.findSerialByValue(tenantId, serial);
 		if (!record) {
@@ -547,6 +598,19 @@ export class SupportWarrantyService {
 			);
 		}
 		if (record.status !== "active") {
+			this.audit(
+				tenantId,
+				options,
+				"support-warranty.claim-created",
+				record.id,
+				{
+					...this.serialSnapshot(record),
+					issueType: input.issueType ?? "other",
+					reasonCode: "SERIAL_NOT_ACTIVE",
+				},
+				this.serialSnapshot(record),
+				"denied",
+			);
 			throw new ApiError(
 				"SERIAL_NOT_ACTIVE",
 				`Serial in status ${record.status} cannot open a claim`,
@@ -586,11 +650,8 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.claim-created",
 			claim.id,
-			{
-				number: claim.number,
-				serialId: record.id,
-				inWarranty: claim.inWarranty,
-			},
+			this.claimSnapshot(claim),
+			this.serialSnapshot(record),
 		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
@@ -670,6 +731,13 @@ export class SupportWarrantyService {
 	): WarrantyClaim {
 		const claim = this.getClaim(tenantId, claimId);
 		if (claim.status !== "reported") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.claim-diagnosed",
+				claim,
+				"CLAIM_NOT_DIAGNOSABLE",
+			);
 			throw new ApiError(
 				"CLAIM_NOT_DIAGNOSABLE",
 				`Claim in status ${claim.status} cannot be diagnosed`,
@@ -693,7 +761,8 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.claim-diagnosed",
 			updated.id,
-			{ estimatedCost: updated.estimatedCost },
+			this.claimSnapshot(updated),
+			this.claimSnapshot(claim),
 		);
 		return updated;
 	}
@@ -705,6 +774,13 @@ export class SupportWarrantyService {
 	): WarrantyClaim {
 		const claim = this.getClaim(tenantId, claimId);
 		if (claim.status !== "diagnosed") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.claim-repair-started",
+				claim,
+				"CLAIM_NOT_REPAIRABLE",
+			);
 			throw new ApiError(
 				"CLAIM_NOT_REPAIRABLE",
 				`Claim in status ${claim.status} cannot start repair`,
@@ -723,7 +799,8 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.claim-repair-started",
 			updated.id,
-			{},
+			this.claimSnapshot(updated),
+			this.claimSnapshot(claim),
 		);
 		return updated;
 	}
@@ -743,6 +820,13 @@ export class SupportWarrantyService {
 		const claim = this.getClaim(tenantId, claimId);
 		if (claim.status === "done") return claim;
 		if (claim.status !== "diagnosed" && claim.status !== "in-repair") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.claim-completed",
+				claim,
+				"CLAIM_NOT_COMPLETABLE",
+			);
 			throw new ApiError(
 				"CLAIM_NOT_COMPLETABLE",
 				`Claim in status ${claim.status} cannot be completed`,
@@ -763,7 +847,7 @@ export class SupportWarrantyService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateClaim(updated);
-		this.emitClaimCompleted(tenantId, options, updated);
+		this.emitClaimCompleted(tenantId, options, updated, undefined, claim);
 		return updated;
 	}
 
@@ -776,6 +860,13 @@ export class SupportWarrantyService {
 		const claim = this.getClaim(tenantId, claimId);
 		if (claim.status === "rejected") return claim;
 		if (claim.status === "done") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.claim-completed",
+				claim,
+				"CLAIM_ALREADY_DONE",
+			);
 			throw new ApiError(
 				"CLAIM_ALREADY_DONE",
 				"A completed claim cannot be rejected",
@@ -792,7 +883,7 @@ export class SupportWarrantyService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateClaim(updated);
-		this.emitClaimCompleted(tenantId, options, updated);
+		this.emitClaimCompleted(tenantId, options, updated, undefined, claim);
 		return updated;
 	}
 
@@ -814,6 +905,13 @@ export class SupportWarrantyService {
 			return claim;
 		}
 		if (claim.status === "done" || claim.status === "rejected") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.exchange-approved",
+				claim,
+				"CLAIM_ALREADY_CLOSED",
+			);
 			throw new ApiError(
 				"CLAIM_ALREADY_CLOSED",
 				`Claim in status ${claim.status} cannot be exchanged`,
@@ -823,6 +921,13 @@ export class SupportWarrantyService {
 		}
 		const record = this.getSerial(tenantId, claim.serialId);
 		if (claim.issueType !== "manufacturer-defect") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.exchange-approved",
+				claim,
+				"EXCHANGE_NOT_ELIGIBLE",
+			);
 			throw new ApiError(
 				"EXCHANGE_NOT_ELIGIBLE",
 				"Only manufacturer defects qualify for a 1-for-1 exchange",
@@ -837,6 +942,13 @@ export class SupportWarrantyService {
 				? policy.categoryExchangeWindows[record.category]!
 				: policy.exchangeWindowDays;
 		if (claim.reportedAt - record.soldAt > windowDays * DAY_MS) {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.exchange-approved",
+				claim,
+				"EXCHANGE_WINDOW_EXPIRED",
+			);
 			throw new ApiError(
 				"EXCHANGE_WINDOW_EXPIRED",
 				`The ${windowDays}-day exchange window for this unit has passed`,
@@ -890,7 +1002,14 @@ export class SupportWarrantyService {
 			options,
 			"support-warranty.exchange-approved",
 			updated.id,
-			{ serialId: record.id, replacementSerialId },
+			{
+				...this.claimSnapshot(updated),
+				serialStatus: "exchanged",
+			},
+			{
+				...this.claimSnapshot(claim),
+				serialStatus: record.status,
+			},
 		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
@@ -906,7 +1025,13 @@ export class SupportWarrantyService {
 				},
 			});
 		}
-		this.emitClaimCompleted(tenantId, options, updated, correlationId);
+		this.emitClaimCompleted(
+			tenantId,
+			options,
+			updated,
+			correlationId,
+			claim,
+		);
 		return updated;
 	}
 
@@ -917,18 +1042,15 @@ export class SupportWarrantyService {
 		options: CallOptions,
 		claim: WarrantyClaim,
 		correlationId?: string,
+		beforeClaim?: WarrantyClaim,
 	): void {
 		this.audit(
 			tenantId,
 			options,
 			"support-warranty.claim-completed",
 			claim.id,
-			{
-				outcome: claim.outcome,
-				actualCost: claim.actualCost,
-				coveredAmount: claim.coveredAmount,
-				customerCharge: claim.customerCharge,
-			},
+			this.claimSnapshot(claim),
+			beforeClaim ? this.claimSnapshot(beforeClaim) : undefined,
 		);
 		if (options.emitSideEffects === false) return;
 		this.deps.outbox?.append({
@@ -1041,7 +1163,11 @@ export class SupportWarrantyService {
 			{
 				number: ticket.number,
 				conversationId,
+				orderId: ticket.orderId,
+				customerId: ticket.customerId,
+				subject: ticket.subject,
 				priority,
+				status: ticket.status,
 				slaDueAt: ticket.slaDueAt,
 			},
 		);
@@ -1081,101 +1207,297 @@ export class SupportWarrantyService {
 		);
 	}
 
-
 	// ── SUP-UP26-P1 ────────────────────────────────────────────────────
 
 	/** Warranty lookup by phone / serial / QR content (URL, JSON or raw code). */
-	lookupWarranty(tenantId: string,
-		input: { phone?: string; serial?: string; qrPayload?: string; at?: number }) {
+	lookupWarranty(
+		tenantId: string,
+		input: {
+			phone?: string;
+			serial?: string;
+			qrPayload?: string;
+			at?: number;
+		},
+	) {
 		let serial = input.serial?.trim();
 		if (!serial && input.qrPayload?.trim()) {
 			const raw = input.qrPayload.trim();
-			try { serial = (JSON.parse(raw) as { serial?: string }).serial; } catch { /* not JSON */ }
+			try {
+				serial = (JSON.parse(raw) as { serial?: string }).serial;
+			} catch {
+				/* not JSON */
+			}
 			if (!serial) {
-				const match = raw.match(/[?&]serial=([^&#]+)/i) ?? raw.match(/serial[:=]\s*([A-Za-z0-9-]+)/i);
+				const match =
+					raw.match(/[?&]serial=([^&#]+)/i) ??
+					raw.match(/serial[:=]\s*([A-Za-z0-9-]+)/i);
 				serial = match ? decodeURIComponent(match[1] ?? raw) : raw;
 			}
 		}
-		if (serial) return { matchedBy: "serial" as const, results: [this.lookupSerial(tenantId, serial, { at: input.at })] };
+		if (serial)
+			return {
+				matchedBy: "serial" as const,
+				results: [
+					this.lookupSerial(tenantId, serial, { at: input.at }),
+				],
+			};
 		if (input.phone) {
 			const phone = assertPhoneVN(input.phone, "phone");
-			if (!this.deps.crm) throw new ApiError("CRM_NOT_WIRED", "CRM is not connected for phone lookup", 500);
-			const customers = this.deps.crm.listCustomers(tenantId, { search: phone }, { page: 1, pageSize: 100 }).items
-				.filter((c) => c.phone === phone);
+			if (!this.deps.crm)
+				throw new ApiError(
+					"CRM_NOT_WIRED",
+					"CRM is not connected for phone lookup",
+					500,
+				);
+			const customers = this.deps.crm
+				.listCustomers(
+					tenantId,
+					{ search: phone },
+					{ page: 1, pageSize: 100 },
+				)
+				.items.filter((c) => c.phone === phone);
 			const ids = new Set(customers.map((c) => c.id));
-			const serials = this.store.listSerials(tenantId).filter((r) => r.customerId && ids.has(r.customerId));
-			return { matchedBy: "phone" as const, phone,
-				results: serials.map((r) => this.lookupSerial(tenantId, r.serial, { at: input.at })) };
+			const serials = this.store
+				.listSerials(tenantId)
+				.filter((r) => r.customerId && ids.has(r.customerId));
+			return {
+				matchedBy: "phone" as const,
+				phone,
+				results: serials.map((r) =>
+					this.lookupSerial(tenantId, r.serial, { at: input.at }),
+				),
+			};
 		}
-		throw new ApiError("VALIDATION_FAILED", "Required: phone, serial or qrPayload", 400);
+		throw new ApiError(
+			"VALIDATION_FAILED",
+			"Required: phone, serial or qrPayload",
+			400,
+		);
 	}
 
 	/** Reply suggestions from similar handling history (accent-insensitive keyword match). */
 	suggestReply(tenantId: string, input: { issue: string; limit?: number }) {
 		const norm = (t: string) => normalizeSearchText(t);
-		const tokens = new Set(norm(assertNonEmptyString(input.issue, "issue")).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
-		const scored = this.store.listClaims(tenantId)
+		const tokens = new Set(
+			norm(assertNonEmptyString(input.issue, "issue"))
+				.split(/[^a-z0-9]+/)
+				.filter((w) => w.length > 2),
+		);
+		const scored = this.store
+			.listClaims(tenantId)
 			.filter((c) => c.status === "done" && c.diagnosis)
 			.map((c) => {
-				const words = new Set(norm(`${c.issue} ${c.diagnosis}`).split(/[^a-z0-9]+/));
+				const words = new Set(
+					norm(`${c.issue} ${c.diagnosis}`).split(/[^a-z0-9]+/),
+				);
 				const hits = [...tokens].filter((w) => words.has(w)).length;
-				return { claim: c, score: tokens.size ? hits / tokens.size : 0 };
-			}).filter((x) => x.score > 0).sort((a, b) => b.score - a.score)
+				return {
+					claim: c,
+					score: tokens.size ? hits / tokens.size : 0,
+				};
+			})
+			.filter((x) => x.score > 0)
+			.sort((a, b) => b.score - a.score)
 			.slice(0, Math.min(input.limit ?? 3, 10));
-		return { suggestions: scored.map(({ claim, score }) => ({
-			claimId: claim.id, number: claim.number, score: Math.round(score * 10000) / 10000,
-			issue: claim.issue, diagnosis: claim.diagnosis, outcome: claim.outcome,
-			suggestedReply: `Trường hợp tương tự (${claim.number}) đã xử lý: ${claim.diagnosis}. Chúng tôi sẽ kiểm tra và phản hồi kết quả cho anh/chị sớm nhất.`,
-		})) };
+		return {
+			suggestions: scored.map(({ claim, score }) => ({
+				claimId: claim.id,
+				number: claim.number,
+				score: Math.round(score * 10000) / 10000,
+				issue: claim.issue,
+				diagnosis: claim.diagnosis,
+				outcome: claim.outcome,
+				suggestedReply: `Trường hợp tương tự (${claim.number}) đã xử lý: ${claim.diagnosis}. Chúng tôi sẽ kiểm tra và phản hồi kết quả cho anh/chị sớm nhất.`,
+			})),
+		};
 	}
 
 	/** Alerts for tickets near/past their SLA commitment. */
-	slaAlerts(tenantId: string, input: { withinHours?: number; at?: number } = {}) {
+	slaAlerts(
+		tenantId: string,
+		input: { withinHours?: number; at?: number } = {},
+	) {
 		const at = input.at ?? Date.now();
-		const withinMs = (input.withinHours === undefined ? 4
-			: assertValidNumber(input.withinHours, "withinHours", { min: 0 })) * 3_600_000;
-		const alerts = this.store.listTickets(tenantId)
-			.filter((t) => (t.status === "open" || t.status === "in-progress") && t.slaDueAt <= at + withinMs)
+		const withinMs =
+			(input.withinHours === undefined
+				? 4
+				: assertValidNumber(input.withinHours, "withinHours", {
+						min: 0,
+					})) * 3_600_000;
+		const alerts = this.store
+			.listTickets(tenantId)
+			.filter(
+				(t) =>
+					(t.status === "open" || t.status === "in-progress") &&
+					t.slaDueAt <= at + withinMs,
+			)
 			.sort((a, b) => a.slaDueAt - b.slaDueAt)
-			.map((t) => ({ ticketId: t.id, number: t.number, subject: t.subject, priority: t.priority,
-				status: t.status, slaDueAt: t.slaDueAt, overdue: t.slaDueAt < at,
-				minutesRemaining: Math.round((t.slaDueAt - at) / 60000) }));
-		return { generatedAt: at, overdue: alerts.filter((a) => a.overdue).length, alerts };
+			.map((t) => ({
+				ticketId: t.id,
+				number: t.number,
+				subject: t.subject,
+				priority: t.priority,
+				status: t.status,
+				slaDueAt: t.slaDueAt,
+				overdue: t.slaDueAt < at,
+				minutesRemaining: Math.round((t.slaDueAt - at) / 60000),
+			}));
+		return {
+			generatedAt: at,
+			overdue: alerts.filter((a) => a.overdue).length,
+			alerts,
+		};
 	}
 
-	createSatisfactionSurvey(tenantId: string, claimId: string): SatisfactionSurvey {
+	createSatisfactionSurvey(
+		tenantId: string,
+		claimId: string,
+		options: CallOptions = {},
+	): SatisfactionSurvey {
 		const claim = this.getClaim(tenantId, claimId);
-		if (claim.status !== "done")
-			throw new ApiError("CLAIM_NOT_DONE", "Surveys are only allowed after processing is complete", 409);
-		const existing = this.store.listSurveys(tenantId).find((x) => x.claimId === claimId);
+		if (claim.status !== "done") {
+			this.auditDeniedClaim(
+				tenantId,
+				options,
+				"support-warranty.satisfaction-survey-created",
+				claim,
+				"CLAIM_NOT_DONE",
+			);
+			throw new ApiError(
+				"CLAIM_NOT_DONE",
+				"Surveys are only allowed after processing is complete",
+				409,
+			);
+		}
+		const existing = this.store
+			.listSurveys(tenantId)
+			.find((x) => x.claimId === claimId);
 		if (existing) return existing;
-		const survey: SatisfactionSurvey = { id: randomUUID(), tenantId, claimId,
-			customerId: claim.customerId, status: "pending", createdAt: Date.now() };
+		const survey: SatisfactionSurvey = {
+			id: randomUUID(),
+			tenantId,
+			claimId,
+			customerId: claim.customerId,
+			status: "pending",
+			createdAt: Date.now(),
+		};
 		this.store.insertSurvey(survey);
+		this.audit(
+			tenantId,
+			options,
+			"support-warranty.satisfaction-survey-created",
+			survey.id,
+			{
+				claimId: survey.claimId,
+				customerId: survey.customerId,
+				status: survey.status,
+			},
+			this.claimSnapshot(claim),
+		);
 		return survey;
 	}
 
-	submitSatisfactionSurvey(tenantId: string, surveyId: string,
-		input: { score: number; comment?: string }): SatisfactionSurvey {
+	submitSatisfactionSurvey(
+		tenantId: string,
+		surveyId: string,
+		input: { score: number; comment?: string },
+		options: CallOptions = {},
+	): SatisfactionSurvey {
 		const survey = this.store.findSurvey(tenantId, surveyId);
-		if (!survey) throw new ApiError("SURVEY_NOT_FOUND", "Survey not found", 404);
+		if (!survey)
+			throw new ApiError("SURVEY_NOT_FOUND", "Survey not found", 404);
 		// A submitted survey is immutable; re-submitting is idempotent.
 		if (survey.status === "submitted") return survey;
-		const score = assertValidNumber(input.score, "score", { min: 1, max: 5, integer: true });
-		const updated: SatisfactionSurvey = { ...survey, status: "submitted", score,
-			comment: input.comment?.trim() || undefined, submittedAt: Date.now() };
+		const score = assertValidNumber(input.score, "score", {
+			min: 1,
+			max: 5,
+			integer: true,
+		});
+		const updated: SatisfactionSurvey = {
+			...survey,
+			status: "submitted",
+			score,
+			comment: input.comment?.trim() || undefined,
+			submittedAt: Date.now(),
+		};
 		this.store.updateSurvey(updated);
+		this.audit(
+			tenantId,
+			options,
+			"support-warranty.satisfaction-survey-submitted",
+			updated.id,
+			{
+				claimId: updated.claimId,
+				customerId: updated.customerId,
+				status: updated.status,
+				score: updated.score,
+			},
+			{
+				claimId: survey.claimId,
+				customerId: survey.customerId,
+				status: survey.status,
+				score: survey.score,
+			},
+		);
 		return updated;
 	}
 
 	surveySummary(tenantId: string) {
 		const surveys = this.store.listSurveys(tenantId);
-		const submitted = surveys.filter((x) => x.status === "submitted" && x.score !== undefined);
-		return { total: surveys.length, submitted: submitted.length,
+		const submitted = surveys.filter(
+			(x) => x.status === "submitted" && x.score !== undefined,
+		);
+		return {
+			total: surveys.length,
+			submitted: submitted.length,
 			pending: surveys.length - submitted.length,
 			averageScore: submitted.length
-				? Math.round((submitted.reduce((a, x) => a + (x.score ?? 0), 0) / submitted.length) * 100) / 100 : null,
-			surveys };
+				? Math.round(
+						(submitted.reduce((a, x) => a + (x.score ?? 0), 0) /
+							submitted.length) *
+							100,
+					) / 100
+				: null,
+			surveys,
+		};
+	}
+
+	/** Allowlist snapshot: serial only as last 4. */
+	private serialSnapshot(record: SerialRecord) {
+		return {
+			serialLast4: record.serial.slice(-4),
+			sku: record.sku,
+			category: record.category,
+			customerId: record.customerId,
+			sourceType: record.sourceType,
+			sourceId: record.sourceId,
+			parentSerialId: record.parentSerialId,
+			soldAt: record.soldAt,
+			warrantyMonths: record.warrantyMonths,
+			warrantyExpiresAt: record.warrantyExpiresAt,
+			status: record.status,
+		};
+	}
+
+	private claimSnapshot(claim: WarrantyClaim) {
+		return {
+			number: claim.number,
+			serialId: claim.serialId,
+			customerId: claim.customerId,
+			centerId: claim.centerId,
+			issueType: claim.issueType,
+			status: claim.status,
+			inWarranty: claim.inWarranty,
+			diagnosis: claim.diagnosis,
+			estimatedCost: claim.estimatedCost,
+			actualCost: claim.actualCost,
+			coveredAmount: claim.coveredAmount,
+			customerCharge: claim.customerCharge,
+			outcome: claim.outcome,
+			rejectionReason: claim.rejectionReason,
+			replacementSerialId: claim.replacementSerialId,
+			reportedAt: claim.reportedAt,
+		};
 	}
 
 	private audit(
@@ -1184,6 +1506,8 @@ export class SupportWarrantyService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1192,8 +1516,29 @@ export class SupportWarrantyService {
 			action,
 			objectType: "support-warranty",
 			objectId,
+			module: "support-warranty",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
+	}
+
+	private auditDeniedClaim(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		claim: WarrantyClaim,
+		reasonCode: string,
+	): void {
+		this.audit(
+			tenantId,
+			options,
+			action,
+			claim.id,
+			{ ...this.claimSnapshot(claim), reasonCode },
+			this.claimSnapshot(claim),
+			"denied",
+		);
 	}
 }

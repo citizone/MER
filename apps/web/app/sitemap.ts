@@ -22,6 +22,7 @@ import { PROJECTS } from "../components/site/projects";
 import { MODULE_ARTICLES } from "../components/site/module-articles";
 import { SITE_MODIFIED_DATE, SITE_URL } from "../components/site/seo";
 import { fetchSitemapSlugs } from "../components/site/storefront-api";
+import { articleTotalPages } from "../components/site/article-pagination";
 
 /**
  * Every public, indexable route — and only those. /da-luu is
@@ -164,11 +165,41 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			images: img(lookupImage(exampleImage, item.slug).src),
 		})),
 		{ path: "/bai-viet", priority: 0.9, changeFrequency: "weekly" },
+		// Crawlable pagination pages are indexable with their own
+		// canonical (page 2+; page 1 is the listing itself), so the
+		// sitemap advertises them like every other indexable route.
+		...Array.from(
+			{ length: Math.max(0, articleTotalPages(ARTICLES.length) - 1) },
+			(_, index) => ({
+				path: `/bai-viet/trang/${index + 2}`,
+				priority: 0.6,
+				changeFrequency: "weekly" as const,
+			}),
+		),
 		...ARTICLE_CATEGORIES.map((item) => ({
 			path: `/bai-viet/danh-muc/${item.slug}`,
 			priority: 0.7,
 			changeFrequency: "weekly" as const,
 		})),
+		...ARTICLE_CATEGORIES.flatMap((item) =>
+			Array.from(
+				{
+					length: Math.max(
+						0,
+						articleTotalPages(
+							ARTICLES.filter(
+								(article) => article.categorySlug === item.slug,
+							).length,
+						) - 1,
+					),
+				},
+				(_, index) => ({
+					path: `/bai-viet/danh-muc/${item.slug}/trang/${index + 2}`,
+					priority: 0.5,
+					changeFrequency: "weekly" as const,
+				}),
+			),
+		),
 		...ARTICLES.map((item) => ({
 			path: `/bai-viet/${item.slug}`,
 			priority: 0.7,

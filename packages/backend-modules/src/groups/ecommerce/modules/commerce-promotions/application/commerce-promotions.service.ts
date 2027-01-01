@@ -15,6 +15,7 @@ import {
 	PROMOTION_KINDS,
 	type Coupon,
 	type CouponRedeemResult,
+	type CouponUnredeemResult,
 	type CouponValidation,
 	type DiscountType,
 	type FlashSale,
@@ -657,6 +658,61 @@ export class CommercePromotionsService {
 			this.couponSnapshot(coupon),
 		);
 		return { redemption, alreadyRedeemed: false };
+	}
+
+	/**
+	 * Coupon un-redeem: give the usage slot(s) back when the order
+	 * that redeemed the coupon is cancelled/returned or its checkout
+	 * rolls back. Idempotent per orderId — a second call removes
+	 * nothing and never drives usedCount below zero, so cancel +
+	 * rollback + retry can all call it safely. The redemption row is
+	 * removed (the audit trail keeps the redeem/un-redeem pair), so
+	 * per-customer and total usage limits count live orders only.
+	 */
+	unredeemCouponForOrder(
+		tenantId: string,
+		orderId: string,
+		options: CallOptions = {},
+	): CouponUnredeemResult {
+		const tenant = tenantKey(tenantId);
+		const v = new FieldValidator();
+		let parsedOrderId = "";
+		v.check(() => {
+			parsedOrderId = assertString(orderId, "orderId", {
+				maxLength: 128,
+			});
+		});
+		v.throwIfInvalid();
+		const redemptions = this.store
+			.listRedemptions(tenant)
+			.filter((redemption) => redemption.orderId === parsedOrderId);
+		for (const redemption of redemptions) {
+			if (!this.store.removeRedemption(tenant, redemption.id)) continue;
+			const coupon = this.store.getCoupon(tenant, redemption.couponId);
+			if (coupon) {
+				const usedCount = Math.max(0, coupon.usedCount - 1);
+				this.store.updateCoupon({
+					...coupon,
+					usedCount,
+					updatedAt: this.now(),
+				});
+				this.audit(
+					options,
+					tenant,
+					"commerce-promotions.coupon-unredeemed",
+					"coupon",
+					coupon.id,
+					{
+						...this.couponSnapshot(coupon),
+						usedCount,
+						orderId: parsedOrderId,
+						discountVnd: redemption.discountVnd,
+					},
+					this.couponSnapshot(coupon),
+				);
+			}
+		}
+		return { removed: redemptions.length, redemptions };
 	}
 
 	listRedemptions(tenantId: string, couponId?: string) {

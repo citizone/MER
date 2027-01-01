@@ -17,6 +17,7 @@ export type {
 	Coupon,
 	CouponRedemption,
 	CouponRedeemResult,
+	CouponUnredeemResult,
 	CouponValidation,
 	DiscountType,
 	FlashSale,

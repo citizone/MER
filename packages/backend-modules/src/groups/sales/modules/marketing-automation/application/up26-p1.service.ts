@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
@@ -71,7 +72,101 @@ export class MarketingUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly marketing: MarketingAutomationService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"label",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"idempotencyKey",
+					"dedupeKey",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (
+				(key === "voucherCode" || key === "code") &&
+				typeof entry === "string"
+			) {
+				out[`${key}Last4`] = entry.slice(-4);
+				continue;
+			}
+			if (key === "steps" && Array.isArray(entry)) {
+				out.steps = entry.map((step) => {
+					const { template, ...rest } = step as Record<
+						string,
+						unknown
+					>;
+					return {
+						...rest,
+						templateLength:
+							typeof template === "string" ? template.length : 0,
+					};
+				});
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "marketing-automation",
+			objectId,
+			module: "marketing-automation",
+			result,
+			before,
+			after,
+		});
+	}
 
 	createJourney(
 		tenantId: string,
@@ -114,6 +209,12 @@ export class MarketingUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "journeys", journey);
+		this.audit(
+			tenantId,
+			"marketing-automation.journey-created",
+			journey.id,
+			this.snapshot(journey),
+		);
 		return journey;
 	}
 
@@ -160,6 +261,17 @@ export class MarketingUp26Service {
 						3600000,
 			};
 			this.store.up26Insert(tenantId, "journey-enrollments", enrollment);
+			this.audit(
+				tenantId,
+				"marketing-automation.journey-enrolled",
+				enrollment.id,
+				this.snapshot(enrollment),
+				{
+					journeyId: journey.id,
+					trigger: journey.trigger,
+					status: journey.status,
+				},
+			);
 			enrollments.push(enrollment);
 		}
 		return {
@@ -182,12 +294,20 @@ export class MarketingUp26Service {
 			const journey = journeys.get(enrollment.journeyId);
 			if (!journey || journey.status !== "active") continue;
 			const step = journey.steps[enrollment.currentStep];
+			const beforeEnrollment = this.snapshot(enrollment);
 			if (!step) {
 				enrollment.status = "completed";
 				this.store.up26Update(
 					tenantId,
 					"journey-enrollments",
 					enrollment,
+				);
+				this.audit(
+					tenantId,
+					"marketing-automation.journey-step-advanced",
+					enrollment.id,
+					this.snapshot(enrollment),
+					beforeEnrollment,
 				);
 				continue;
 			}
@@ -213,6 +333,13 @@ export class MarketingUp26Service {
 					).delayHours *
 						3600000;
 			this.store.up26Update(tenantId, "journey-enrollments", enrollment);
+			this.audit(
+				tenantId,
+				"marketing-automation.journey-step-advanced",
+				enrollment.id,
+				this.snapshot(enrollment),
+				beforeEnrollment,
+			);
 		}
 		return {
 			processed: messages.length,
@@ -311,6 +438,17 @@ export class MarketingUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "personal-offers", offer);
+		this.audit(
+			tenantId,
+			"marketing-automation.personal-offer-created",
+			offer.id,
+			{
+				...this.snapshot(offer),
+				voucherId: voucher.id,
+				percentOff: input.percentOff,
+				maxDiscount: input.maxDiscount,
+			},
+		);
 		return { offer, voucher };
 	}
 
@@ -325,6 +463,7 @@ export class MarketingUp26Service {
 		);
 		if (!offer)
 			throw new ApiError("OFFER_NOT_FOUND", "Not found: offer", 404);
+		const beforeOffer = this.snapshot(offer);
 		offer.attributedRevenue += assertNumber(
 			input.orderRevenue,
 			"orderRevenue",
@@ -339,6 +478,13 @@ export class MarketingUp26Service {
 			{ min: 0, integer: true },
 		);
 		this.store.up26Update(tenantId, "personal-offers", offer);
+		this.audit(
+			tenantId,
+			"marketing-automation.offer-revenue-recorded",
+			offer.id,
+			this.snapshot(offer),
+			beforeOffer,
+		);
 		return this.offerReport(offer);
 	}
 
@@ -387,6 +533,20 @@ export class MarketingUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "outbound-messages", message);
+		this.audit(
+			tenantId,
+			"marketing-automation.message-queued",
+			message.id,
+			{
+				...this.snapshot(message),
+				contentLength: message.content.length,
+				consent: input.consent,
+			},
+			undefined,
+			message.status === "awaiting-messaging-provider"
+				? "allowed"
+				: "denied",
+		);
 		return message;
 	}
 

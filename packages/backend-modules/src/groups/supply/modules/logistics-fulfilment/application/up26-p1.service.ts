@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import { ApiError, assertString } from "@mer/backend-platform";
 import type { LogisticsService, RateQuoteInput } from "./logistics.service";
@@ -25,7 +26,101 @@ export class LogisticsUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly logistics: LogisticsService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"label",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"idempotencyKey",
+					"dedupeKey",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (
+				(key === "voucherCode" || key === "code") &&
+				typeof entry === "string"
+			) {
+				out[`${key}Last4`] = entry.slice(-4);
+				continue;
+			}
+			if (key === "steps" && Array.isArray(entry)) {
+				out.steps = entry.map((step) => {
+					const { template, ...rest } = step as Record<
+						string,
+						unknown
+					>;
+					return {
+						...rest,
+						templateLength:
+							typeof template === "string" ? template.length : 0,
+					};
+				});
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "logistics-fulfilment",
+			objectId,
+			module: "logistics-fulfilment",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/** Ranked carrier comparison: cheapest, fastest and best balanced. */
 	compareCarriers(tenantId: string, input: RateQuoteInput) {
@@ -92,6 +187,22 @@ export class LogisticsUp26Service {
 		const labelBatch = this.logistics.createLabelBatch(tenantId, {
 			shipmentIds,
 		});
+		this.audit(
+			tenantId,
+			"logistics-fulfilment.dispatch-and-label",
+			labelBatch.id,
+			{
+				shipmentIds,
+				dispatchedCount: dispatched.length,
+				shipments: dispatched.map((shipment) => ({
+					id: shipment.id,
+					number: shipment.number,
+					status: shipment.status,
+				})),
+				labelBatchId: labelBatch.id,
+			},
+			{ shipmentIds, shipmentCount: shipmentIds.length },
+		);
 		return {
 			dispatchedCount: dispatched.length,
 			shipments: dispatched.map((shipment) => ({
@@ -182,6 +293,22 @@ export class LogisticsUp26Service {
 					createdAt: Date.now(),
 				};
 				this.store.up26Insert(tenantId, "customer-notices", notice);
+				this.audit(
+					tenantId,
+					"logistics-fulfilment.customer-notice-queued",
+					notice.id,
+					{
+						...this.snapshot(notice),
+						messageLength: notice.message.length,
+						level: risk.level,
+						overdueHours: risk.overdueHours,
+					},
+					{
+						shipmentId: risk.shipmentId,
+						status: risk.status,
+						expectedAt: risk.expectedAt,
+					},
+				);
 				notices.push(notice);
 			}
 		}
@@ -212,16 +339,40 @@ export class LogisticsUp26Service {
 			(entry) => entry.id === noticeId,
 		);
 		if (!notice)
-			throw new ApiError(
-				"NOTICE_NOT_FOUND",
-				"Not found: notice",
-				404,
+			throw new ApiError("NOTICE_NOT_FOUND", "Not found: notice", 404);
+		if (notice.status !== "awaiting-messaging-provider") {
+			this.audit(
+				tenantId,
+				"logistics-fulfilment.customer-notice-result",
+				notice.id,
+				{ sent: input.sent, reasonCode: "NOTICE_FINISHED" },
+				{
+					...this.snapshot(notice),
+					messageLength: notice.message.length,
+				},
+				"denied",
 			);
-		if (notice.status !== "awaiting-messaging-provider")
-			throw new ApiError("NOTICE_FINISHED", "This notice has already been processed", 409);
+			throw new ApiError(
+				"NOTICE_FINISHED",
+				"This notice has already been processed",
+				409,
+			);
+		}
+		const beforeNotice = {
+			...this.snapshot(notice),
+			messageLength: notice.message.length,
+		};
 		notice.status = input.sent ? "sent" : "failed";
 		notice.sentAt = input.sent ? Date.now() : undefined;
 		this.store.up26Update(tenantId, "customer-notices", notice);
+		this.audit(
+			tenantId,
+			"logistics-fulfilment.customer-notice-result",
+			notice.id,
+			{ ...this.snapshot(notice), messageLength: notice.message.length },
+			beforeNotice,
+			input.sent ? "allowed" : "denied",
+		);
 		return notice;
 	}
 }

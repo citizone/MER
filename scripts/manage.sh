@@ -499,6 +499,23 @@ env_sanity() {
     if ! env_present SSL_EMAIL; then
         warn ".env: SSL_EMAIL trống — không chặn deploy (gateway giữ chứng chỉ); điền khi cần certbot riêng."
     fi
+    # Khoá mã hoá 32 byte (MFA/webhook/payment credentials): thiếu/rỗng
+    # thì tính năng tương ứng tự từ chối ở production (fail-closed),
+    # stack vẫn boot. Chỉ báo TÊN khoá thiếu/hỏng định dạng — không in
+    # giá trị, không tự sinh/xoay khoá (xoay khoá đang dùng = mất khả
+    # năng giải mã dữ liệu cũ). Chỉ sinh khi thiếu hẳn, trên VPS:
+    #   openssl rand -base64 32   (đặt vào .env, chmod 600)
+    local sk sv
+    for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
+        sv="$(env_get "$sk")"
+        if [[ -z "$sv" ]]; then
+            warn ".env: $sk thiếu/rỗng — tính năng liên quan sẽ từ chối ở production (fail-closed). Sinh mới CHỈ khi thiếu: openssl rand -base64 32"
+        elif [[ "$sv" == CHANGE_ME* ]]; then
+            warn ".env: $sk vẫn là giá trị mẫu CHANGE_ME — thay bằng khoá thật 32 byte (openssl rand -base64 32)."
+        elif [[ ! "$sv" =~ ^[0-9a-fA-F]{64}$ && ! "$sv" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+            warn ".env: $sk có mặt nhưng không đúng định dạng 32 byte (hex 64 ký tự hoặc base64 44 ký tự) — kiểm tra lại, KHÔNG tự xoay nếu đã dùng để mã hoá dữ liệu."
+        fi
+    done
     [[ "$quiet" == "1" ]] && return 0
     # Các cảnh báo không chặn deploy nhưng ảnh hưởng vận hành:
     if grep -Eq '^[[:space:]]*NEXT_PUBLIC_BASE_PATH=.+' "$ENV_FILE"; then
@@ -1230,7 +1247,16 @@ cmd_restore() {
 cmd_backup_verify() {
     local file="${1:-}"
     ensure_db_running
-    if [[ -n "$file" && -d "$file" ]]; then file="$file/db.sql.gz"; fi
+    if [[ -n "$file" && -d "$file" ]]; then
+        # Thư mục backup-full: kiểm checksum TOÀN BỘ (db+uploads+env+
+        # manifest) trước khi khôi phục thử DB — bản thiếu/hỏng
+        # SHA256SUMS là bản dở dang, fail-closed.
+        [[ -f "$file/SHA256SUMS" ]] || die "backup-verify: $file thiếu SHA256SUMS — bản backup dở dang, không dùng."
+        ( cd "$file" && sha256sum -c SHA256SUMS >/dev/null ) \
+            || die "backup-verify: SHA256SUMS không khớp — bản backup hỏng/bị sửa: $file"
+        ok "SHA256SUMS toàn bộ khớp."
+        file="$file/db.sql.gz"
+    fi
     if [[ -z "$file" ]]; then
         file="$(ls -1t "$BACKUP_DIR"/full/mer-full-*/db.sql.gz "$BACKUP_DIR"/mer-*.sql.gz "$PROJECT_DIR"/backups/full/mer-full-*/db.sql.gz "$PROJECT_DIR"/backups/mer-*.sql.gz 2>/dev/null | head -1 || true)"
     fi
@@ -1367,6 +1393,10 @@ cmd_backup_offsite() {
 
 cmd_backup_full() {
     local label="${1:-}"
+    # Nhãn đi thẳng vào tên thư mục: chặn path traversal/ký tự lạ.
+    if [[ -n "$label" && ! "$label" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        die "backup-full: nhãn chỉ gồm chữ/số/-/_ (nhận: $label)"
+    fi
     ensure_db_running
     warn_backup_dir_fs
     [[ "$MER_ENV" == "local" ]] && info ">> Backup LOCAL (DB container local + uploads local). Backup production thật + lịch tự động: chạy trên VPS."
@@ -1387,8 +1417,12 @@ cmd_backup_full() {
     # 2) Hình ảnh / uploads
     if [[ -d "$UPLOADS_DIR" ]]; then
         info ">> Nén uploads: $UPLOADS_DIR"
-        tar -czf "$dir/uploads.tar.gz" -C "$(dirname "$UPLOADS_DIR")" "$(basename "$UPLOADS_DIR")" \
-            || die "Nén uploads thất bại — bản backup dở dang tại $dir (không dùng để restore)."
+        if ! tar -czf "$dir/uploads.tar.gz" -C "$(dirname "$UPLOADS_DIR")" "$(basename "$UPLOADS_DIR")"; then
+            # Đổi tên .incomplete để restore-full/latest không chọn nhầm
+            # bản dở dang (chưa có SHA256SUMS) làm bản mới nhất.
+            mv "$dir" "$dir.incomplete" 2>/dev/null || true
+            die "Nén uploads thất bại — bản dở dang đã đổi tên $dir.incomplete (không dùng để restore)."
+        fi
     else
         warn "Thư mục uploads không tồn tại ($UPLOADS_DIR) — ghi nhận trống trong manifest."
         tar -czf "$dir/uploads.tar.gz" --files-from /dev/null
@@ -1458,9 +1492,9 @@ cmd_restore_full() {
             || die "restore-full: SHA256SUMS không khớp — bản backup hỏng/bị sửa, KHÔNG khôi phục."
         ok "Checksum toàn bộ khớp."
     else
-        warn "Bản backup không có SHA256SUMS — chỉ kiểm gzip DB."
-        gzip -t "$dir/db.sql.gz" 2>/dev/null || die "restore-full: db.sql.gz hỏng."
+        die "restore-full: bản backup thiếu SHA256SUMS — coi như dở dang/hỏng, KHÔNG khôi phục (fail-closed). Chọn bản khác: $0 backups-full"
     fi
+    gzip -t "$dir/db.sql.gz" 2>/dev/null || die "restore-full: db.sql.gz hỏng."
     warn "GHI ĐÈ database + uploads hiện tại. .env KHÔNG tự ghi đè (hỏi riêng ở cuối)."
     confirm_typed "restore-full" "Script tự backup-full trạng thái hiện tại TRƯỚC khi khôi phục." \
         || { info "Đã huỷ."; return 0; }
@@ -1472,7 +1506,14 @@ cmd_restore_full() {
         if tar -xzf "$dir/uploads.tar.gz" -C "$tmp" 2>/dev/null; then
             mkdir -p "$UPLOADS_DIR"
             local src="$tmp/$(basename "$UPLOADS_DIR")"
-            [[ -d "$src" ]] || src="$tmp"
+            if [[ ! -d "$src" ]]; then
+                # Backup tạo ở máy có basename uploads khác (vd local
+                # "uploads" vs VPS "mer-uploads"): tar chứa đúng 1 thư
+                # mục gốc — dùng nó, tránh chép lồng uploads/mer-uploads/.
+                local -a tops=()
+                mapfile -t tops < <(find "$tmp" -mindepth 1 -maxdepth 1 -type d)
+                if (( ${#tops[@]} == 1 )); then src="${tops[0]}"; else src="$tmp"; fi
+            fi
             cp -a "$src"/. "$UPLOADS_DIR"/ 2>/dev/null || warn "Chép uploads có lỗi — kiểm tra quyền $UPLOADS_DIR"
             ok "Đã khôi phục uploads vào $UPLOADS_DIR (bản trước: $pre)"
         else
@@ -1652,6 +1693,88 @@ cmd_rebuild_clean() {
     ok "Rebuild-clean xong. Dữ liệu (volume + uploads) nguyên vẹn."
 }
 
+
+# --------------------------------------------------------------------------
+# pilot-check — cổng sẵn sàng pilot 30 ngày / 1 chi nhánh (CHỈ ĐỌC:
+# không deploy, không sửa .env, không in giá trị secret). Exit 1 khi
+# còn mục chặn (⛔) để dùng được trong checklist/CI thủ công.
+# --------------------------------------------------------------------------
+cmd_pilot_check() {
+    local blockers=0 warns=0
+    sect "MER pilot-check — sẵn sàng pilot 30 ngày, 1 chi nhánh (chỉ đọc)"
+    info "Máy: $(hostname 2>/dev/null || echo '?')  Thư mục: $PROJECT_DIR  Env: $MER_ENV"
+
+    sect "Code / marker deploy"
+    local branch head deployed
+    branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    head="$(git rev-parse HEAD 2>/dev/null || echo '')"
+    deployed="$(deployed_revision)"
+    info "  Nhánh: $branch @ ${head:0:8} (nhánh deploy: $DEPLOY_BRANCH)"
+    if [[ "$branch" != "$DEPLOY_BRANCH" ]]; then
+        warn "  ⛔ Không ở nhánh deploy $DEPLOY_BRANCH — update sẽ dừng."; blockers=$((blockers+1))
+    fi
+    if git_dirty_tracked; then
+        warn "  ⛔ Cây thư mục có thay đổi tracked chưa commit — update sẽ dừng (script không stash/reset)."; blockers=$((blockers+1))
+    else ok "  Cây thư mục sạch (tracked)."; fi
+    if [[ -z "$deployed" ]]; then
+        warn "  ⛔ Marker deploy thiếu/không hợp lệ — chưa chứng minh container chạy bản code này. Chạy update rồi pilot-check lại."; blockers=$((blockers+1))
+    elif [[ "$deployed" == "$head" ]]; then
+        ok "  Marker deploy khớp HEAD (${deployed:0:8})."
+    else
+        warn "  ⛔ Marker deploy ${deployed:0:8} != HEAD ${head:0:8} — container chưa chạy bản code trên đĩa."; blockers=$((blockers+1))
+    fi
+
+    sect ".env / secret (chỉ tên khoá, không giá trị, không tự xoay khoá)"
+    env_sanity 0
+    if (( ENV_PROBLEMS > 0 )); then
+        warn "  ⛔ .env còn $ENV_PROBLEMS vấn đề bắt buộc (ở trên)."; blockers=$((blockers+1))
+    fi
+    local sk
+    for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
+        if env_present "$sk"; then ok "  $sk: đã có mặt."
+        else warn "  ⛔ $sk: thiếu/rỗng — sinh CHỈ khi thiếu (openssl rand -base64 32), đặt vào .env trên VPS, không gửi qua chat."; blockers=$((blockers+1)); fi
+    done
+    if env_present NEXT_PUBLIC_MER_ORG_ID; then ok "  NEXT_PUBLIC_MER_ORG_ID: đã có mặt (admin đúng tổ chức)."
+    else warn "  ⛔ NEXT_PUBLIC_MER_ORG_ID trống — admin báo 'Chưa cấu hình tổ chức' (chạy bootstrap, điền org id, rebuild frontend)."; blockers=$((blockers+1)); fi
+
+    sect "Backup / đường lui"
+    local latest=""
+    latest="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* "$PROJECT_DIR"/backups/full/mer-full-* 2>/dev/null | grep -v '\.incomplete$' | head -1 || true)"
+    if [[ -z "$latest" ]]; then
+        warn "  ⛔ Chưa có backup-full nào — chạy ./menu.sh backup rồi ./menu.sh verify trước pilot."; blockers=$((blockers+1))
+    elif [[ ! -f "$latest/SHA256SUMS" ]]; then
+        warn "  ⛔ Backup-full mới nhất thiếu SHA256SUMS (dở dang): $latest"; blockers=$((blockers+1))
+    else
+        ok "  Backup-full mới nhất: $latest (có SHA256SUMS; vẫn cần verify khôi phục thử định kỳ)."
+    fi
+    if [[ -n "${MER_BACKUP_OFFSITE_CMD:-$(env_get MER_BACKUP_OFFSITE_CMD)}" ]]; then
+        ok "  Offsite: đã cấu hình MER_BACKUP_OFFSITE_CMD."
+    else
+        warn "  ⚠ Offsite chưa cấu hình — backup chỉ trên máy này, mất VPS = mất backup."; warns=$((warns+1))
+    fi
+    local avail_gb
+    avail_gb=$(( $(df -Pk "$PROJECT_DIR" 2>/dev/null | awk 'NR==2 {print $4+0}') / 1024 / 1024 ))
+    if (( avail_gb < MIN_FREE_GB )); then
+        warn "  ⛔ Disk trống ${avail_gb}GB < ${MIN_FREE_GB}GB."; blockers=$((blockers+1))
+    else ok "  Disk trống: ${avail_gb}GB."; fi
+
+    sect "Checklist pilot thủ công (người vận hành xác nhận, script không tự kết luận)"
+    info "  [ ] Health 2 lớp xanh: ./menu.sh vps health (apex/admin/api/docs)"
+    info "  [ ] Demo 15 phút một luồng vàng với kế toán/quản lý chi nhánh pilot"
+    info "  [ ] 1 chi nhánh thật: hàng/giá/tồn thật nhập qua catalog (không seed/demo public — seed fail-closed, publishStatus thiếu = draft)"
+    info "  [ ] Đo hoàn vốn 30 ngày: KPI kho-tiền-công nợ trước/sau, chốt tiêu chí mở rộng"
+    info "  [ ] Đường lui: backup-full + verify đạt, biết lệnh restore (không down -v)"
+    info "  [ ] Kênh hỗ trợ pilot (Zalo) + SLA phản hồi đã thống nhất"
+
+    sect "Kết luận pilot-check"
+    if (( blockers > 0 )); then
+        err "Chưa sẵn sàng pilot: $blockers mục chặn ⛔, $warns cảnh báo. Xử lý mục chặn rồi chạy lại: $0 pilot-check"
+        return 1
+    fi
+    ok "Không còn mục chặn tự động ($warns cảnh báo). Hoàn tất checklist thủ công ở trên trước khi chào pilot."
+    return 0
+}
+
 # --------------------------------------------------------------------------
 # 13. help + menu tương tác
 # --------------------------------------------------------------------------
@@ -1666,6 +1789,7 @@ TỔNG QUAN & TRIỂN KHAI
   deploy                  Preflight -> kéo code an toàn -> build tất cả -> migrate -> up -> health 2 lớp
   update [dịch vụ]        Smart update: kéo code, chỉ build dịch vụ bị ảnh hưởng bởi file thay đổi
   pull                    Chỉ kéo code an toàn (fetch + ff-only), không build
+  pilot-check             Cổng sẵn sàng pilot 30 ngày/1 chi nhánh (chỉ đọc; exit 1 nếu còn mục chặn)
   health                  Kiểm tra 2 lớp: MER nginx trực tiếp (18443) + public qua panel; chỉ rõ lớp hỏng
 
 HẰNG NGÀY
@@ -1785,6 +1909,7 @@ main() {
         update) cmd_update "${1:-}" ;;
         pull|git-pull) require_docker; safe_pull ;;
         health) cmd_health ;;
+        pilot-check) cmd_pilot_check ;;
         up) cmd_up "${1:-}" ;;
         down) cmd_down ;;
         restart) cmd_restart "${1:-}" ;;

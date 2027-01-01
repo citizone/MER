@@ -33,11 +33,16 @@ import { IndustryPacksController } from "./presentation/http/industry-packs.cont
 		},
 		{
 			provide: IndustryPacksUp26Service,
-			inject: [InMemoryIndustryPacksStore, IndustryPacksService],
+			inject: [
+				InMemoryIndustryPacksStore,
+				IndustryPacksService,
+				AuditStore,
+			],
 			useFactory: (
 				store: InMemoryIndustryPacksStore,
 				main: IndustryPacksService,
-			) => new IndustryPacksUp26Service(store, main),
+				audit: AuditStore,
+			) => new IndustryPacksUp26Service(store, main, audit),
 		},
 	],
 	exports: [

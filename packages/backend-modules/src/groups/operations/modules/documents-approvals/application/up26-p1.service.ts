@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import { ApiError, assertEnum, assertString } from "@mer/backend-platform";
 import type { DocumentsApprovalsService } from "./documents-approvals.service";
@@ -43,7 +44,87 @@ export class DocumentsUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly documents: DocumentsApprovalsService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"bodyLines",
+					"subject",
+					"subjectParams",
+					"recipients",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"imageRef",
+					"extractedFields",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "documents-approvals",
+			objectId,
+			module: "documents-approvals",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/**
 	 * Approval inbox for one approver: every pending step they own, with
@@ -120,7 +201,10 @@ export class DocumentsUp26Service {
 		tenantId: string,
 		input: { documentIds: unknown; provider?: string; actorId?: string },
 	) {
-		if (!Array.isArray(input?.documentIds) || input.documentIds.length === 0)
+		if (
+			!Array.isArray(input?.documentIds) ||
+			input.documentIds.length === 0
+		)
 			throw new ApiError(
 				"SIGNING_DOCUMENTS_REQUIRED",
 				"Required: at least one document for batch signing",
@@ -129,13 +213,33 @@ export class DocumentsUp26Service {
 		const items = input.documentIds.map((raw) => {
 			const documentId = assertString(raw, "documentIds[]");
 			const document = this.documents.getDocument(tenantId, documentId);
-			if (document.status !== "approved")
+			if (document.status !== "approved") {
+				this.audit(
+					tenantId,
+					"documents-approvals.signing-requested",
+					document.id,
+					{
+						documentId: document.id,
+						status: document.status,
+						provider: input.provider,
+						reasonCode: "DOCUMENT_NOT_APPROVED",
+					},
+					{
+						documentId: document.id,
+						status: document.status,
+						documentType: document.documentType,
+						currentVersion: document.currentVersion,
+					},
+					"denied",
+					input.actorId,
+				);
 				throw new ApiError(
 					"DOCUMENT_NOT_APPROVED",
 					`Document ${document.title} has not been approved and cannot be signed`,
 					409,
 					{ documentId },
 				);
+			}
 			const version = this.documents.getVersion(
 				tenantId,
 				document.id,
@@ -161,6 +265,23 @@ export class DocumentsUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "signing-batches", batch);
+		this.audit(
+			tenantId,
+			"documents-approvals.signing-requested",
+			batch.id,
+			{
+				...this.snapshot(batch),
+				items: batch.items.map((item) => ({
+					documentId: item.documentId,
+					version: item.version,
+					status: item.status,
+					hasProviderRef: Boolean(item.providerRef),
+				})),
+			},
+			undefined,
+			"allowed",
+			input.actorId,
+		);
 		return batch;
 	}
 
@@ -189,12 +310,32 @@ export class DocumentsUp26Service {
 				"Not found: signing batch",
 				404,
 			);
-		if (batch.status !== "awaiting-provider")
+		if (batch.status !== "awaiting-provider") {
+			this.audit(
+				tenantId,
+				"documents-approvals.signing-result-recorded",
+				batch.id,
+				{
+					resultCount: input?.results?.length ?? 0,
+					reasonCode: "SIGNING_BATCH_FINISHED",
+				},
+				{
+					...this.snapshot(batch),
+					items: batch.items.map((item) => ({
+						documentId: item.documentId,
+						version: item.version,
+						status: item.status,
+						hasProviderRef: Boolean(item.providerRef),
+					})),
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"SIGNING_BATCH_FINISHED",
 				"The signing batch has ended",
 				409,
 			);
+		}
 		if (input?.results !== undefined && !Array.isArray(input.results)) {
 			throw new ApiError(
 				"SIGNING_RESULTS_INVALID",
@@ -202,6 +343,15 @@ export class DocumentsUp26Service {
 				400,
 			);
 		}
+		const beforeBatch = {
+			...this.snapshot(batch),
+			items: batch.items.map((item) => ({
+				documentId: item.documentId,
+				version: item.version,
+				status: item.status,
+				hasProviderRef: Boolean(item.providerRef),
+			})),
+		};
 		for (const result of input?.results ?? []) {
 			if (!result || typeof result !== "object") continue;
 			const item = batch.items.find(
@@ -218,6 +368,21 @@ export class DocumentsUp26Service {
 			batch.completedAt = Date.now();
 		}
 		this.store.up26Update(tenantId, "signing-batches", batch);
+		this.audit(
+			tenantId,
+			"documents-approvals.signing-result-recorded",
+			batch.id,
+			{
+				...this.snapshot(batch),
+				items: batch.items.map((item) => ({
+					documentId: item.documentId,
+					version: item.version,
+					status: item.status,
+					hasProviderRef: Boolean(item.providerRef),
+				})),
+			},
+			beforeBatch,
+		);
 		return batch;
 	}
 
@@ -235,6 +400,10 @@ export class DocumentsUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "ocr-jobs", job);
+		this.audit(tenantId, "documents-approvals.ocr-requested", job.id, {
+			...this.snapshot(job),
+			hasImageRef: Boolean(job.imageRef),
+		});
 		return job;
 	}
 
@@ -257,18 +426,53 @@ export class DocumentsUp26Service {
 				"Not found: OCR request",
 				404,
 			);
-		if (job.status !== "awaiting-provider")
+		if (job.status !== "awaiting-provider") {
+			this.audit(
+				tenantId,
+				"documents-approvals.ocr-result-recorded",
+				job.id,
+				{
+					failed: Boolean(input?.failed),
+					extractedFieldKeys: Object.keys(
+						input?.extractedFields ?? {},
+					),
+					reasonCode: "OCR_JOB_FINISHED",
+				},
+				{
+					...this.snapshot(job),
+					hasImageRef: Boolean(job.imageRef),
+					extractedFieldKeys: Object.keys(job.extractedFields ?? {}),
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"OCR_JOB_FINISHED",
 				"The OCR request has ended",
 				409,
 			);
+		}
+		const beforeJob = {
+			...this.snapshot(job),
+			hasImageRef: Boolean(job.imageRef),
+			extractedFieldKeys: Object.keys(job.extractedFields ?? {}),
+		};
 		job.status = input?.failed ? "failed" : "completed";
 		job.extractedFields = input?.failed
 			? undefined
 			: (input?.extractedFields ?? {});
 		job.completedAt = Date.now();
 		this.store.up26Update(tenantId, "ocr-jobs", job);
+		this.audit(
+			tenantId,
+			"documents-approvals.ocr-result-recorded",
+			job.id,
+			{
+				...this.snapshot(job),
+				hasImageRef: Boolean(job.imageRef),
+				extractedFieldKeys: Object.keys(job.extractedFields ?? {}),
+			},
+			beforeJob,
+		);
 		return job;
 	}
 }

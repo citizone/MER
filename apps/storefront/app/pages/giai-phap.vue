@@ -1,7 +1,8 @@
 <script setup lang="ts">
-useSeoMeta({
+useMerSeo({
   title: "Giải pháp hệ thống website — MER Team",
   description: "MER Platform: CORE bắt buộc + pack ngành + module chọn thêm, frontend riêng theo Figma, không xây lại backend/admin khi mở rộng.",
+  path: "/giai-phap",
 });
 const packs = [
   { title: "Bán lẻ / phân phối 3–10 điểm bán", text: "Kho, tiền, công nợ tập trung một hệ thống; pilot 30 ngày một chi nhánh đo hoàn vốn rồi mở rộng." },

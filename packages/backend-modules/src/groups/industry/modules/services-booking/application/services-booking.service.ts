@@ -149,11 +149,7 @@ export class ServicesBookingService {
 			options,
 			"services-booking.offering-created",
 			offering.id,
-			{
-				name,
-				durationMinutes,
-				price,
-			},
+			this.offeringSnapshot(offering),
 		);
 		return offering;
 	}
@@ -235,7 +231,8 @@ export class ServicesBookingService {
 			options,
 			"services-booking.offering-updated",
 			updated.id,
-			{},
+			this.offeringSnapshot(updated),
+			this.offeringSnapshot(offering),
 		);
 		return updated;
 	}
@@ -258,6 +255,20 @@ export class ServicesBookingService {
 	): Booking {
 		const offering = this.getOffering(tenantId, input.serviceId);
 		if (!offering.active) {
+			this.audit(
+				tenantId,
+				options,
+				"services-booking.booking-created",
+				offering.id,
+				{
+					serviceId: offering.id,
+					employeeId: input.employeeId,
+					startsAt: input.startsAt,
+					reasonCode: "OFFERING_INACTIVE",
+				},
+				this.offeringSnapshot(offering),
+				"denied",
+			);
 			throw new ApiError(
 				"OFFERING_INACTIVE",
 				"Service offering is not bookable",
@@ -290,12 +301,34 @@ export class ServicesBookingService {
 			);
 		}
 		const endsAt = startsAt + offering.durationMinutes * 60_000;
-		this.assertSlotFree(tenantId, {
-			employeeId: input.employeeId,
-			resourceId: input.resourceId,
-			startsAt,
-			endsAt,
-		});
+		try {
+			this.assertSlotFree(tenantId, {
+				employeeId: input.employeeId,
+				resourceId: input.resourceId,
+				startsAt,
+				endsAt,
+			});
+		} catch (error) {
+			if (error instanceof ApiError) {
+				this.audit(
+					tenantId,
+					options,
+					"services-booking.booking-created",
+					offering.id,
+					{
+						serviceId: offering.id,
+						employeeId: input.employeeId,
+						resourceId: input.resourceId,
+						startsAt,
+						endsAt,
+						reasonCode: error.code,
+					},
+					this.offeringSnapshot(offering),
+					"denied",
+				);
+			}
+			throw error;
+		}
 		const now = Date.now();
 		const sequence = this.store.nextBookingSequence(tenantId);
 		const booking: Booking = {
@@ -333,13 +366,7 @@ export class ServicesBookingService {
 			options,
 			"services-booking.booking-created",
 			booking.id,
-			{
-				number: booking.number,
-				serviceId: booking.serviceId,
-				employeeId: booking.employeeId,
-				startsAt,
-				endsAt,
-			},
+			this.bookingSnapshot(booking),
 		);
 		return booking;
 	}
@@ -487,6 +514,13 @@ export class ServicesBookingService {
 	): Booking {
 		const booking = this.getBooking(tenantId, bookingId);
 		if (booking.status !== "booked") {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.booking-confirmed",
+				booking,
+				"BOOKING_NOT_CONFIRMABLE",
+			);
 			throw new ApiError(
 				"BOOKING_NOT_CONFIRMABLE",
 				`Booking in status ${booking.status} cannot be confirmed`,
@@ -505,7 +539,8 @@ export class ServicesBookingService {
 			options,
 			"services-booking.booking-confirmed",
 			updated.id,
-			{},
+			this.bookingSnapshot(updated),
+			this.bookingSnapshot(booking),
 		);
 		return updated;
 	}
@@ -525,6 +560,13 @@ export class ServicesBookingService {
 		const booking = this.getBooking(tenantId, bookingId);
 		if (booking.status === "done") return booking;
 		if (!ACTIVE_BOOKING_STATUSES.includes(booking.status)) {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.booking-completed",
+				booking,
+				"BOOKING_NOT_COMPLETABLE",
+			);
 			throw new ApiError(
 				"BOOKING_NOT_COMPLETABLE",
 				`Booking in status ${booking.status} cannot be completed`,
@@ -577,11 +619,8 @@ export class ServicesBookingService {
 				options,
 				"services-booking.booking-completed",
 				updated.id,
-				{
-					price: updated.price,
-					vatAmount,
-					journalEntryId,
-				},
+				{ ...this.bookingSnapshot(updated), vatAmount },
+				this.bookingSnapshot(booking),
 			);
 			this.deps.outbox?.append({
 				eventId: `svc.booking-completed:${updated.id}`,
@@ -609,6 +648,13 @@ export class ServicesBookingService {
 	): Booking {
 		const booking = this.getBooking(tenantId, bookingId);
 		if (!ACTIVE_BOOKING_STATUSES.includes(booking.status)) {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.booking-cancelled",
+				booking,
+				"BOOKING_NOT_CANCELLABLE",
+			);
 			throw new ApiError(
 				"BOOKING_NOT_CANCELLABLE",
 				`Booking in status ${booking.status} cannot be cancelled`,
@@ -638,7 +684,8 @@ export class ServicesBookingService {
 			options,
 			"services-booking.booking-cancelled",
 			updated.id,
-			{},
+			this.bookingSnapshot(updated),
+			this.bookingSnapshot(booking),
 		);
 		return updated;
 	}
@@ -650,6 +697,13 @@ export class ServicesBookingService {
 	): Booking {
 		const booking = this.getBooking(tenantId, bookingId);
 		if (!ACTIVE_BOOKING_STATUSES.includes(booking.status)) {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.booking-no-show",
+				booking,
+				"BOOKING_NOT_MARKABLE",
+			);
 			throw new ApiError(
 				"BOOKING_NOT_MARKABLE",
 				`Booking in status ${booking.status} cannot be marked no-show`,
@@ -668,7 +722,8 @@ export class ServicesBookingService {
 			options,
 			"services-booking.booking-no-show",
 			updated.id,
-			{},
+			this.bookingSnapshot(updated),
+			this.bookingSnapshot(booking),
 		);
 		return updated;
 	}
@@ -717,6 +772,7 @@ export class ServicesBookingService {
 	): BookingReminder[] {
 		const at = input.at ?? Date.now();
 		const dispatched: BookingReminder[] = [];
+		const beforeReminders: Record<string, unknown>[] = [];
 		for (const reminder of this.store.listReminders(tenantId)) {
 			if (reminder.status !== "scheduled" || reminder.scheduledFor > at) {
 				continue;
@@ -733,6 +789,13 @@ export class ServicesBookingService {
 				status: "sent",
 				sentAt: at,
 			};
+			beforeReminders.push({
+				reminderId: reminder.id,
+				bookingId: reminder.bookingId,
+				status: reminder.status,
+				channel: reminder.channel,
+				scheduledFor: reminder.scheduledFor,
+			});
 			this.store.updateReminder(sent);
 			dispatched.push(sent);
 		}
@@ -742,7 +805,17 @@ export class ServicesBookingService {
 				options,
 				"services-booking.reminders-dispatched",
 				dispatched[0]!.bookingId,
-				{ count: dispatched.length },
+				{
+					count: dispatched.length,
+					reminders: dispatched.map((reminder) => ({
+						reminderId: reminder.id,
+						bookingId: reminder.bookingId,
+						status: reminder.status,
+						channel: reminder.channel,
+						scheduledFor: reminder.scheduledFor,
+					})),
+				},
+				{ count: 0, reminders: beforeReminders },
 			);
 		}
 		return dispatched;
@@ -794,103 +867,362 @@ export class ServicesBookingService {
 		}
 	}
 
-
 	// ── SVC-UP26-P1 ────────────────────────────────────────────────────
 
-	createBookingLink(tenantId: string, input: { serviceId: string; employeeId?: string }) {
+	createBookingLink(
+		tenantId: string,
+		input: { serviceId: string; employeeId?: string },
+		options: CallOptions = {},
+	) {
 		const offering = this.getOffering(tenantId, input.serviceId);
-		const link: BookingLink = { id: randomUUID(), tenantId, serviceId: offering.id,
-			employeeId: input.employeeId, token: randomUUID().replace(/-/g, ""),
-			active: true, createdAt: Date.now() };
+		const link: BookingLink = {
+			id: randomUUID(),
+			tenantId,
+			serviceId: offering.id,
+			employeeId: input.employeeId,
+			token: randomUUID().replace(/-/g, ""),
+			active: true,
+			createdAt: Date.now(),
+		};
 		this.store.insertBookingLink(link);
+		// Audit identifies the link by id/service only — never the token.
+		this.audit(
+			tenantId,
+			options,
+			"services-booking.booking-link-created",
+			link.id,
+			{
+				serviceId: link.serviceId,
+				employeeId: link.employeeId,
+				active: link.active,
+			},
+		);
 		const path = `/book/${link.token}`;
 		return { ...link, path, qrPayload: path };
 	}
 
 	/** Online 24/7 booking via link/QR — shares the schedule-conflict guard. */
-	bookViaLink(tenantId: string, token: string,
-		input: { employeeId?: string; customerId?: string; startsAt: number; notes?: string },
-		options: CallOptions = {}) {
-		const link = this.store.listBookingLinks(tenantId).find((l) => l.token === token && l.active);
-		if (!link) throw new ApiError("BOOKING_LINK_NOT_FOUND", "Booking link is invalid", 404);
+	bookViaLink(
+		tenantId: string,
+		token: string,
+		input: {
+			employeeId?: string;
+			customerId?: string;
+			startsAt: number;
+			notes?: string;
+		},
+		options: CallOptions = {},
+	) {
+		const link = this.store
+			.listBookingLinks(tenantId)
+			.find((l) => l.token === token && l.active);
+		if (!link)
+			throw new ApiError(
+				"BOOKING_LINK_NOT_FOUND",
+				"Booking link is invalid",
+				404,
+			);
 		const employeeId = input.employeeId ?? link.employeeId;
-		if (!employeeId) throw new ApiError("VALIDATION_FAILED", "Required: select a technician", 400);
-		return this.createBooking(tenantId, { serviceId: link.serviceId, employeeId,
-			customerId: input.customerId, startsAt: input.startsAt, notes: input.notes }, options);
+		if (!employeeId)
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"Required: select a technician",
+				400,
+			);
+		return this.createBooking(
+			tenantId,
+			{
+				serviceId: link.serviceId,
+				employeeId,
+				customerId: input.customerId,
+				startsAt: input.startsAt,
+				notes: input.notes,
+			},
+			options,
+		);
 	}
 
-	createTreatmentCard(tenantId: string, input: { customerId: string; serviceId: string;
-		totalSessions: number; price: number; expiresAt?: number }) {
+	createTreatmentCard(
+		tenantId: string,
+		input: {
+			customerId: string;
+			serviceId: string;
+			totalSessions: number;
+			price: number;
+			expiresAt?: number;
+		},
+		options: CallOptions = {},
+	) {
 		this.getOffering(tenantId, input.serviceId);
-		const card: TreatmentCard = { id: randomUUID(), tenantId,
+		const card: TreatmentCard = {
+			id: randomUUID(),
+			tenantId,
 			customerId: assertNonEmptyString(input.customerId, "customerId"),
 			serviceId: input.serviceId,
-			totalSessions: assertPositiveInt(input.totalSessions, "totalSessions"),
-			usedSessions: 0, price: assertMoney(input.price, "price"),
-			expiresAt: input.expiresAt, createdAt: Date.now(), updatedAt: Date.now() };
+			totalSessions: assertPositiveInt(
+				input.totalSessions,
+				"totalSessions",
+			),
+			usedSessions: 0,
+			price: assertMoney(input.price, "price"),
+			expiresAt: input.expiresAt,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+		};
 		this.store.insertTreatmentCard(card);
+		this.audit(
+			tenantId,
+			options,
+			"services-booking.treatment-card-created",
+			card.id,
+			{
+				customerId: card.customerId,
+				serviceId: card.serviceId,
+				totalSessions: card.totalSessions,
+				usedSessions: card.usedSessions,
+				price: card.price,
+				expiresAt: card.expiresAt,
+			},
+		);
 		return { ...card, remainingSessions: card.totalSessions };
 	}
 
-	redeemTreatmentSession(tenantId: string, cardId: string) {
+	redeemTreatmentSession(
+		tenantId: string,
+		cardId: string,
+		options: CallOptions = {},
+	) {
 		const card = this.store.findTreatmentCard(tenantId, cardId);
-		if (!card) throw new ApiError("CARD_NOT_FOUND", "Treatment card not found", 404);
-		if (card.expiresAt && card.expiresAt < Date.now())
-			throw new ApiError("CARD_EXPIRED", "The treatment card has expired", 409);
-		if (card.usedSessions >= card.totalSessions)
-			throw new ApiError("CARD_EXHAUSTED", "The treatment card has no sessions left", 409);
-		const updated = { ...card, usedSessions: card.usedSessions + 1, updatedAt: Date.now() };
+		if (!card)
+			throw new ApiError(
+				"CARD_NOT_FOUND",
+				"Treatment card not found",
+				404,
+			);
+		const cardSnapshot = (row: TreatmentCard) => ({
+			customerId: row.customerId,
+			serviceId: row.serviceId,
+			totalSessions: row.totalSessions,
+			usedSessions: row.usedSessions,
+			price: row.price,
+			expiresAt: row.expiresAt,
+		});
+		if (card.expiresAt && card.expiresAt < Date.now()) {
+			this.audit(
+				tenantId,
+				options,
+				"services-booking.treatment-session-redeemed",
+				card.id,
+				{ ...cardSnapshot(card), reasonCode: "CARD_EXPIRED" },
+				cardSnapshot(card),
+				"denied",
+			);
+			throw new ApiError(
+				"CARD_EXPIRED",
+				"The treatment card has expired",
+				409,
+			);
+		}
+		if (card.usedSessions >= card.totalSessions) {
+			this.audit(
+				tenantId,
+				options,
+				"services-booking.treatment-session-redeemed",
+				card.id,
+				{ ...cardSnapshot(card), reasonCode: "CARD_EXHAUSTED" },
+				cardSnapshot(card),
+				"denied",
+			);
+			throw new ApiError(
+				"CARD_EXHAUSTED",
+				"The treatment card has no sessions left",
+				409,
+			);
+		}
+		const updated = {
+			...card,
+			usedSessions: card.usedSessions + 1,
+			updatedAt: Date.now(),
+		};
 		this.store.updateTreatmentCard(updated);
-		return { ...updated, remainingSessions: updated.totalSessions - updated.usedSessions };
+		this.audit(
+			tenantId,
+			options,
+			"services-booking.treatment-session-redeemed",
+			card.id,
+			cardSnapshot(updated),
+			cardSnapshot(card),
+		);
+		return {
+			...updated,
+			remainingSessions: updated.totalSessions - updated.usedSessions,
+		};
 	}
 
 	/** Customers view remaining sessions on their cards. */
 	listCustomerTreatmentCards(tenantId: string, customerId: string) {
-		return this.store.listTreatmentCards(tenantId)
+		return this.store
+			.listTreatmentCards(tenantId)
 			.filter((c) => c.customerId === customerId)
-			.map((c) => ({ ...c, remainingSessions: c.totalSessions - c.usedSessions }));
+			.map((c) => ({
+				...c,
+				remainingSessions: c.totalSessions - c.usedSessions,
+			}));
 	}
 
 	/** Technician commission auto-computed from completed bookings. */
-	technicianCommissions(tenantId: string,
-		input: { from?: number; to?: number; ratePct: number }) {
-		const ratePct = assertValidNumber(input.ratePct, "ratePct", { min: 0, max: 100 });
-		const byEmployee = new Map<string, { employeeId: string; bookings: number; revenue: number; commission: number }>();
+	technicianCommissions(
+		tenantId: string,
+		input: { from?: number; to?: number; ratePct: number },
+	) {
+		const ratePct = assertValidNumber(input.ratePct, "ratePct", {
+			min: 0,
+			max: 100,
+		});
+		const byEmployee = new Map<
+			string,
+			{
+				employeeId: string;
+				bookings: number;
+				revenue: number;
+				commission: number;
+			}
+		>();
 		for (const b of this.store.listBookings(tenantId)) {
 			if (b.status !== "done") continue;
 			const at = b.completedAt ?? b.startsAt;
 			if (input.from && at < input.from) continue;
 			if (input.to && at >= input.to) continue;
-			const row = byEmployee.get(b.employeeId) ?? { employeeId: b.employeeId, bookings: 0, revenue: 0, commission: 0 };
-			row.bookings += 1; row.revenue += b.price;
-			row.commission += Math.round(b.price * ratePct / 100);
+			const row = byEmployee.get(b.employeeId) ?? {
+				employeeId: b.employeeId,
+				bookings: 0,
+				revenue: 0,
+				commission: 0,
+			};
+			row.bookings += 1;
+			row.revenue += b.price;
+			row.commission += Math.round((b.price * ratePct) / 100);
 			byEmployee.set(b.employeeId, row);
 		}
-		return { ratePct, rows: [...byEmployee.values()].sort((a, b) => b.commission - a.commission) };
+		return {
+			ratePct,
+			rows: [...byEmployee.values()].sort(
+				(a, b) => b.commission - a.commission,
+			),
+		};
 	}
 
-	createServiceReview(tenantId: string, bookingId: string,
-		input: { score: number; comment?: string }): ServiceReview {
+	createServiceReview(
+		tenantId: string,
+		bookingId: string,
+		input: { score: number; comment?: string },
+		options: CallOptions = {},
+	): ServiceReview {
 		const booking = this.getBooking(tenantId, bookingId);
-		if (booking.status !== "done")
-			throw new ApiError("BOOKING_NOT_DONE", "Reviews are only allowed after the service is completed", 409);
-		if (this.store.listReviews(tenantId).some((r) => r.bookingId === bookingId))
-			throw new ApiError("REVIEW_EXISTS", "This booking has already been reviewed", 409);
-		const review: ServiceReview = { id: randomUUID(), tenantId, bookingId,
-			serviceId: booking.serviceId, employeeId: booking.employeeId,
+		if (booking.status !== "done") {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.service-review-created",
+				booking,
+				"BOOKING_NOT_DONE",
+			);
+			throw new ApiError(
+				"BOOKING_NOT_DONE",
+				"Reviews are only allowed after the service is completed",
+				409,
+			);
+		}
+		if (
+			this.store
+				.listReviews(tenantId)
+				.some((r) => r.bookingId === bookingId)
+		) {
+			this.auditDeniedBooking(
+				tenantId,
+				options,
+				"services-booking.service-review-created",
+				booking,
+				"REVIEW_EXISTS",
+			);
+			throw new ApiError(
+				"REVIEW_EXISTS",
+				"This booking has already been reviewed",
+				409,
+			);
+		}
+		const review: ServiceReview = {
+			id: randomUUID(),
+			tenantId,
+			bookingId,
+			serviceId: booking.serviceId,
+			employeeId: booking.employeeId,
 			customerId: booking.customerId,
-			score: assertValidNumber(input.score, "score", { min: 1, max: 5, integer: true }),
-			comment: input.comment?.trim() || undefined, createdAt: Date.now() };
+			score: assertValidNumber(input.score, "score", {
+				min: 1,
+				max: 5,
+				integer: true,
+			}),
+			comment: input.comment?.trim() || undefined,
+			createdAt: Date.now(),
+		};
 		this.store.insertReview(review);
+		this.audit(
+			tenantId,
+			options,
+			"services-booking.service-review-created",
+			review.id,
+			{
+				bookingId: review.bookingId,
+				serviceId: review.serviceId,
+				employeeId: review.employeeId,
+				score: review.score,
+			},
+			this.bookingSnapshot(booking),
+		);
 		return review;
 	}
 
 	reviewSummary(tenantId: string) {
 		const reviews = this.store.listReviews(tenantId);
-		return { total: reviews.length,
+		return {
+			total: reviews.length,
 			averageScore: reviews.length
-				? Math.round((reviews.reduce((a, r) => a + r.score, 0) / reviews.length) * 100) / 100 : null,
-			reviews };
+				? Math.round(
+						(reviews.reduce((a, r) => a + r.score, 0) /
+							reviews.length) *
+							100,
+					) / 100
+				: null,
+			reviews,
+		};
+	}
+
+	private offeringSnapshot(offering: ServiceOffering) {
+		return {
+			name: offering.name,
+			durationMinutes: offering.durationMinutes,
+			price: offering.price,
+			vatRate: offering.vatRate,
+			active: offering.active,
+		};
+	}
+
+	/** Allowlist snapshot: never booking notes. */
+	private bookingSnapshot(booking: Booking) {
+		return {
+			number: booking.number,
+			serviceId: booking.serviceId,
+			employeeId: booking.employeeId,
+			customerId: booking.customerId,
+			resourceId: booking.resourceId,
+			startsAt: booking.startsAt,
+			endsAt: booking.endsAt,
+			status: booking.status,
+			price: booking.price,
+			vatRate: booking.vatRate,
+			journalEntryId: booking.journalEntryId,
+		};
 	}
 
 	private audit(
@@ -899,6 +1231,8 @@ export class ServicesBookingService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -907,8 +1241,29 @@ export class ServicesBookingService {
 			action,
 			objectType: "services-booking",
 			objectId,
+			module: "services-booking",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
+	}
+
+	private auditDeniedBooking(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		booking: Booking,
+		reasonCode: string,
+	): void {
+		this.audit(
+			tenantId,
+			options,
+			action,
+			booking.id,
+			{ status: booking.status, reasonCode },
+			this.bookingSnapshot(booking),
+			"denied",
+		);
 	}
 }
