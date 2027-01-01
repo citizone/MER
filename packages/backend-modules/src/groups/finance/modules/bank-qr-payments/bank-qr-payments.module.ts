@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { PaymentGatewaysModule } from "../payment-gateways/payment-gateways.module";
+import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { BankQrPaymentsController } from "./presentation/http/bank-qr-payments.controller";
 
 /**
@@ -8,7 +9,7 @@ import { BankQrPaymentsController } from "./presentation/http/bank-qr-payments.c
  * never duplicated between core and facades.
  */
 @Module({
-	imports: [PaymentGatewaysModule],
+	imports: [AuditActivityModule, PaymentGatewaysModule],
 	controllers: [BankQrPaymentsController],
 	exports: [PaymentGatewaysModule],
 })

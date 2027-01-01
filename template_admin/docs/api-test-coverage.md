@@ -9,7 +9,7 @@ public route lacks a bespoke test, or when a non-public route declares
 no permission.
 
 - Modules: 72
-- Routes: 1753 (covered 1752, uncovered 1)
+- Routes: 1757 (covered 1756, uncovered 1)
 - Public routes: 91 (bespoke-tested 91)
 - Routes without permission: 0
 
@@ -67,7 +67,7 @@ owner probe never 5xx); `bespoke` = a test literal calls the route;
 | supply | supplier-portal | 15 | 0 | yes | 5 | 0 | covered |
 | system | ai-copilot | 15 | 0 | yes | 8 | 0 | covered |
 | system | architecture-operations | 13 | 0 | yes | 7 | 0 | covered |
-| system | audit-activity | 9 | 0 | yes | 9 | 0 | covered |
+| system | audit-activity | 13 | 0 | yes | 11 | 0 | covered |
 | system | automation-api | 29 | 0 | yes | 14 | 0 | covered |
 | system | classifieds | 20 | 0 | yes | 19 | 0 | covered |
 | system | content-cms | 16 | 0 | yes | 13 | 0 | covered |

@@ -18,16 +18,39 @@ import {
 } from "../../application/query-audit-log";
 import { Up26AuditService } from "../../application/up26-audit.service";
 import { AUDIT_READ_PERMISSION } from "./permission";
+import { isAuditResult, isAuditSource } from "@mer/backend-platform";
+import type { AuditQueryFilter } from "@mer/backend-platform";
 
 interface AuditLogQuery {
 	actorId?: string;
 	action?: string;
 	objectType?: string;
 	objectId?: string;
+	module?: string;
+	source?: string;
+	result?: string;
+	q?: string;
 	from?: string;
 	to?: string;
 	page?: string;
 	pageSize?: string;
+}
+
+/** Shared list/export/history filter; unknown source/result values
+ * are ignored rather than erroring the read. */
+function toAuditFilter(query: AuditLogQuery): AuditQueryFilter {
+	return {
+		actorId: query.actorId,
+		action: query.action,
+		objectType: query.objectType,
+		objectId: query.objectId,
+		module: query.module,
+		source: isAuditSource(query.source) ? query.source : undefined,
+		result: isAuditResult(query.result) ? query.result : undefined,
+		q: query.q?.slice(0, 200),
+		from: parseTimestamp(query.from),
+		to: parseTimestamp(query.to),
+	};
 }
 
 function parseTimestamp(value?: string): number | undefined {
@@ -60,18 +83,10 @@ export class AuditLogsController {
 		@Query() query: AuditLogQuery,
 	) {
 		return {
-			data: this.queryLogs.execute(
-				orgId,
-				{
-					actorId: query.actorId,
-					action: query.action,
-					objectType: query.objectType,
-					objectId: query.objectId,
-					from: parseTimestamp(query.from),
-					to: parseTimestamp(query.to),
-				},
-				{ page: query.page, pageSize: query.pageSize },
-			),
+			data: this.queryLogs.execute(orgId, toAuditFilter(query), {
+				page: query.page,
+				pageSize: query.pageSize,
+			}),
 		};
 	}
 
@@ -133,25 +148,70 @@ export class AuditLogsController {
 	}
 
 	// CONT-BE-2112: filtered audit export (declared before :eventId).
+	// Permission stays audit-activity.read (the role catalog also has
+	// .manage, but read-only auditors legitimately export); every
+	// export is itself audit-logged as audit.export by the global
+	// AuditLogInterceptor. No xlsx library exists in deps, so CSV is
+	// the spreadsheet export.
 	@Get("export.csv")
 	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
 	@Header("Content-Type", "text/csv; charset=utf-8")
-	@Header(
-		"Content-Disposition",
-		'attachment; filename="mer-audit-logs.csv"',
-	)
+	@Header("Content-Disposition", 'attachment; filename="mer-audit-logs.csv"')
 	async exportCsv(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query() query: AuditLogQuery,
 	) {
-		return this.queryLogs.exportCsv(orgId, {
-			actorId: query.actorId,
-			action: query.action,
-			objectType: query.objectType,
-			objectId: query.objectId,
-			from: parseTimestamp(query.from),
-			to: parseTimestamp(query.to),
-		});
+		return this.queryLogs.exportCsv(orgId, toAuditFilter(query));
+	}
+
+	// Distinct filter values for the admin selects; source/result
+	// always carry the full seeded enum.
+	@Get("options")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async options(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.queryLogs.options(orgId) };
+	}
+
+	// History of one record, newest first (declared before :eventId).
+	@Get("records/:objectType/:objectId/history")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async recordHistory(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("objectType") objectType: string,
+		@Param("objectId") objectId: string,
+		@Query() query: AuditLogQuery,
+	) {
+		return {
+			data: this.queryLogs.recordHistory(
+				orgId,
+				objectType.slice(0, 128),
+				objectId.slice(0, 256),
+				toAuditFilter(query),
+				{ page: query.page, pageSize: query.pageSize },
+			),
+		};
+	}
+
+	@Get("retention")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async retention(@Param("orgId", new ParseUUIDPipe()) orgId: string) {
+		return { data: this.queryLogs.retention(orgId) };
+	}
+
+	// Retention sweep is a write (hot -> cold marking): manage.
+	// Append-only still holds — nothing is updated in place besides
+	// the tier marker and nothing is ever deleted.
+	@Post("retention/apply")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.manage")
+	async applyRetention(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Body() body: { hotRetentionDays?: number } | undefined,
+	) {
+		return {
+			data: this.queryLogs.applyRetention(orgId, {
+				hotRetentionDays: body?.hotRetentionDays,
+			}),
+		};
 	}
 
 	@Get("timeline/:userId")

@@ -75,9 +75,10 @@ import {
 	TradeInModule,
 	UserAccountsModule,
 } from "@mer/backend-modules";
-import { DATABASE, createDatabase } from "@mer/backend-platform";
+import { AuditStore, DATABASE, createDatabase } from "@mer/backend-platform";
 import { ApiErrorFilter } from "./api-error.filter";
 import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
+import { AuditLogInterceptor } from "./audit-log.interceptor";
 import { IndexNowInterceptor } from "./indexnow.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
 import { DemoAdminBootstrapService } from "./bootstrap/demo-admin-bootstrap.service";
@@ -173,6 +174,14 @@ class DatabaseModule {}
 	providers: [
 		{ provide: APP_GUARD, useClass: SessionGuard },
 		{ provide: APP_FILTER, useClass: ApiErrorFilter },
+		// Audit first: establishes the ambient audit context for the
+		// whole handler chain and generic-logs mutations the service
+		// did not already log.
+		{
+			provide: APP_INTERCEPTOR,
+			inject: [AuditStore],
+			useFactory: (store: AuditStore) => new AuditLogInterceptor(store),
+		},
 		{ provide: APP_INTERCEPTOR, useClass: ActorIdentityInterceptor },
 		// IndexNow auto-submission on public-content mutations
 		// (fire-and-forget; MER_INDEXNOW_ENABLED=0 disables). Factory

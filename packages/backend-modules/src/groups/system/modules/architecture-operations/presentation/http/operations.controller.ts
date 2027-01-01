@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -50,8 +51,10 @@ export class OperationsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
 		body: Parameters<Up26OperationsService["submitOfflineBatch"]>[1],
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.submitOfflineBatch(orgId, body) };
+		return { data: this.up26.submitOfflineBatch(orgId, body, { actorId }) };
 	}
 
 	@Get("offline-sync/operations")
@@ -73,9 +76,11 @@ export class OperationsController {
 		@Param("clientOpId") clientOpId: string,
 		@Body()
 		body: Parameters<Up26OperationsService["completeOfflineOperation"]>[2],
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.up26.completeOfflineOperation(orgId, clientOpId, body),
+			data: this.up26.completeOfflineOperation(orgId, clientOpId, body, { actorId }),
 		};
 	}
 
@@ -91,8 +96,10 @@ export class OperationsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
 		body: Parameters<Up26OperationsService["createBackupSchedule"]>[1],
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.createBackupSchedule(orgId, body) };
+		return { data: this.up26.createBackupSchedule(orgId, body, { actorId }) };
 	}
 
 	@Get("backup-schedules")
@@ -107,8 +114,10 @@ export class OperationsController {
 	@SetMetadata(TRACE_READ_PERMISSION, "architecture-operations.manage")
 	async runDueBackupDrills(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.runDueBackupDrills(orgId) };
+		return { data: this.up26.runDueBackupDrills(orgId, Date.now(), { actorId }) };
 	}
 
 	@Get("backup-drills")
@@ -124,7 +133,9 @@ export class OperationsController {
 		@Param("drillId", new ParseUUIDPipe()) drillId: string,
 		@Body()
 		body: Parameters<Up26OperationsService["completeBackupDrill"]>[2],
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.up26.completeBackupDrill(orgId, drillId, body) };
+		return { data: this.up26.completeBackupDrill(orgId, drillId, body, { actorId }) };
 	}
 }

@@ -1,4 +1,5 @@
 import { ApiError } from "@mer/backend-platform";
+import type { AuditStore } from "@mer/backend-platform";
 
 /**
  * Multivendor marketplace repository: normalized Postgres tables
@@ -58,10 +59,85 @@ function clampPercent(value: number): number {
 	return Math.min(100, Math.max(0, Number(value) || 0));
 }
 
-export class MultivendorRepository {
-	constructor(private readonly db: MultivendorDatabase) {}
+export interface MultivendorCallOptions {
+	actorId?: string;
+}
 
-	async registerSeller(tenantId: string, input: SellerInput) {
+export class MultivendorRepository {
+	constructor(
+		private readonly db: MultivendorDatabase,
+		private readonly auditStore?: AuditStore,
+	) {}
+
+	/**
+	 * Shared append-only audit trail (AuditActivityModule), in
+	 * addition to the mv_audit_log table below — decisions must be
+	 * visible in the same trail as every other module. Bank account
+	 * numbers are masked to last-4 before they reach the trail.
+	 */
+	private auditShared(
+		tenantId: string,
+		options: MultivendorCallOptions | undefined,
+		action: string,
+		objectType: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			this.auditStore?.append({
+				tenantId,
+				actorId: options?.actorId || "system",
+				action,
+				objectType,
+				objectId,
+				before,
+				after,
+				metadata,
+			});
+		} catch {
+			/* audit must never break a marketplace flow */
+		}
+	}
+
+	private sellerSnapshot(
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		const bank = cleanText(row.bank_account_number, 64);
+		return {
+			code: row.code ?? null,
+			shopName: row.shop_name ?? null,
+			kycStatus: row.kyc_status ?? null,
+			kycNote: row.kyc_note ?? null,
+			commissionPercent:
+				row.commission_percent == null
+					? null
+					: Number(row.commission_percent),
+			bankBin: row.bank_bin ?? null,
+			bankLast4: bank ? bank.slice(-4) : null,
+			vacationMode: row.vacation_mode ?? null,
+		};
+	}
+
+	/** Pre-read for before/after; only when the shared trail is wired. */
+	private async beforeRow(
+		sql: string,
+		params: unknown[],
+	): Promise<Record<string, unknown> | undefined> {
+		if (!this.auditStore) return undefined;
+		try {
+			return rows(await this.db.query(sql, params))[0];
+		} catch {
+			return undefined;
+		}
+	}
+
+	async registerSeller(
+		tenantId: string,
+		input: SellerInput,
+		options?: MultivendorCallOptions,
+	) {
 		if (!isValidMvCode(input?.code) || !cleanText(input?.shopName, 200)) {
 			return null;
 		}
@@ -69,6 +145,10 @@ export class MultivendorRepository {
 		if (slug && !SLUG_PATTERN.test(slug)) return null;
 		const accountId = cleanText(input.accountId, 36);
 		if (accountId && !UUID_PATTERN.test(accountId)) return null;
+		const beforeSeller = await this.beforeRow(
+			`SELECT * FROM mv_sellers WHERE tenant_id = $1 AND code = $2`,
+			[tenantId, input.code.trim()],
+		);
 		const result = await this.db.query(
 			`INSERT INTO mv_sellers
 			   (tenant_id, code, shop_name, owner_name, phone, email,
@@ -121,7 +201,22 @@ export class MultivendorRepository {
 					: cleanMoney(input.freeShippingThresholdVnd),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				beforeSeller
+					? "multivendor.seller.updated"
+					: "multivendor.seller.registered",
+				"mv-seller",
+				String(saved.id ?? saved.code ?? input.code.trim()),
+				beforeSeller ? this.sellerSnapshot(beforeSeller) : undefined,
+				this.sellerSnapshot(saved),
+				{ sellerCode: String(saved.code ?? input.code.trim()) },
+			);
+		}
+		return saved;
 	}
 
 	async audit(
@@ -182,10 +277,15 @@ export class MultivendorRepository {
 		code: string,
 		decision: "approved" | "rejected" | "suspended",
 		note?: string,
+		options?: MultivendorCallOptions,
 	) {
 		if (!["approved", "rejected", "suspended"].includes(decision)) {
 			return null;
 		}
+		const beforeSeller = await this.beforeRow(
+			`SELECT * FROM mv_sellers WHERE tenant_id = $1 AND code = $2`,
+			[tenantId, cleanText(code, 64)],
+		);
 		const result = await this.db.query(
 			`UPDATE mv_sellers
 			    SET kyc_status = $3, kyc_note = $4, updated_at = now()
@@ -193,13 +293,33 @@ export class MultivendorRepository {
 			  RETURNING *`,
 			[tenantId, cleanText(code, 64), decision, cleanText(note, 1000)],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.seller.kyc-decided",
+				"mv-seller",
+				String(saved.id ?? code),
+				beforeSeller
+					? this.sellerSnapshot(beforeSeller)
+					: { kycStatus: null },
+				this.sellerSnapshot(saved),
+				{
+					sellerCode: cleanText(code, 64),
+					decision,
+					reason: cleanText(note, 1000) || null,
+				},
+			);
+		}
+		return saved;
 	}
 
 	async setCommissionRule(
 		tenantId: string,
 		categorySlug: string,
 		commissionPercent: number,
+		options?: MultivendorCallOptions,
 	) {
 		const slug = cleanText(categorySlug, 120).toLowerCase();
 		const percent = Number(commissionPercent);
@@ -220,6 +340,11 @@ export class MultivendorRepository {
 				},
 			);
 		}
+		const beforeRule = await this.beforeRow(
+			`SELECT * FROM mv_commission_rules
+			  WHERE tenant_id = $1 AND category_slug = $2`,
+			[tenantId, slug],
+		);
 		const result = await this.db.query(
 			`INSERT INTO mv_commission_rules
 			   (tenant_id, category_slug, commission_percent)
@@ -230,7 +355,29 @@ export class MultivendorRepository {
 			 RETURNING *`,
 			[tenantId, slug, clampPercent(percent)],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.commission-rule.updated",
+				"mv-commission-rule",
+				String(saved.id ?? slug),
+				beforeRule
+					? {
+							categorySlug: slug,
+							commissionPercent: Number(
+								beforeRule.commission_percent,
+							),
+						}
+					: undefined,
+				{
+					categorySlug: slug,
+					commissionPercent: clampPercent(percent),
+				},
+			);
+		}
+		return saved;
 	}
 
 	async listCommissionRules(tenantId: string) {
@@ -257,6 +404,7 @@ export class MultivendorRepository {
 			grossVnd: number;
 			categorySlug?: string;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		const gross = cleanMoney(input?.grossVnd);
 		if (
@@ -298,7 +446,25 @@ export class MultivendorRepository {
 				cleanText(input.categorySlug, 120).toLowerCase(),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.ledger.sale-recorded",
+				"mv-ledger-entry",
+				String(saved.id ?? input.orderCode),
+				undefined,
+				{
+					sellerCode: input.sellerCode.trim(),
+					orderCode: cleanText(input.orderCode, 100),
+					grossVnd: Number(saved.gross_vnd ?? gross),
+					commissionVnd: Number(saved.commission_vnd ?? 0),
+					netVnd: Number(saved.net_vnd ?? 0),
+				},
+			);
+		}
+		return saved;
 	}
 
 	/**
@@ -315,6 +481,7 @@ export class MultivendorRepository {
 			amountVnd: number;
 			idempotencyKey?: string;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		const amount = cleanMoney(input.amountVnd);
 		if (!amount || !isValidMvCode(input.sellerCode)) return null;
@@ -346,7 +513,24 @@ export class MultivendorRepository {
 				cleanText(input.idempotencyKey, 120),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.ledger.refund-recorded",
+				"mv-ledger-entry",
+				String(saved.id ?? input.orderCode),
+				undefined,
+				{
+					sellerCode: input.sellerCode.trim(),
+					orderCode: cleanText(input.orderCode, 100),
+					amountVnd: amount,
+					netVnd: Number(saved.net_vnd ?? -amount),
+				},
+			);
+		}
+		return saved;
 	}
 
 	async sellerBalance(tenantId: string, sellerCode: string) {
@@ -386,6 +570,7 @@ export class MultivendorRepository {
 	async requestPayout(
 		tenantId: string,
 		input: { sellerCode: string; code: string; amountVnd: number },
+		options?: MultivendorCallOptions,
 	) {
 		const amount = cleanMoney(input?.amountVnd);
 		if (
@@ -420,7 +605,26 @@ export class MultivendorRepository {
 			 RETURNING *`,
 			[tenantId, input.sellerCode.trim(), input.code.trim(), amount],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			const bank = cleanText(saved.bank_account_number, 64);
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.payout.requested",
+				"mv-payout",
+				String(saved.id ?? input.code.trim()),
+				undefined,
+				{
+					code: input.code.trim(),
+					sellerCode: input.sellerCode.trim(),
+					amountVnd: amount,
+					status: String(saved.status ?? "pending"),
+					bankLast4: bank ? bank.slice(-4) : null,
+				},
+			);
+		}
+		return saved;
 	}
 
 	/** Approve then pay; paying writes the negative ledger entry. */
@@ -428,6 +632,7 @@ export class MultivendorRepository {
 		tenantId: string,
 		code: string,
 		decision: "approved" | "paid" | "rejected",
+		options?: MultivendorCallOptions,
 	) {
 		if (!["approved", "paid", "rejected"].includes(decision)) return null;
 		if (decision === "paid") {
@@ -450,7 +655,24 @@ export class MultivendorRepository {
 				 SELECT * FROM paid`,
 				[tenantId, cleanText(code, 64)],
 			);
-			return rows(result)[0] ?? null;
+			const savedPaid = rows(result)[0] ?? null;
+			if (savedPaid) {
+				this.auditShared(
+					tenantId,
+					options,
+					"multivendor.payout.decided",
+					"mv-payout",
+					String(savedPaid.id ?? code),
+					{ status: "approved" },
+					{
+						code: cleanText(code, 64),
+						status: "paid",
+						amountVnd: Number(savedPaid.amount_vnd ?? 0),
+					},
+					{ decision },
+				);
+			}
+			return savedPaid;
 		}
 		const from = decision === "approved" ? "pending" : "pending";
 		const result = await this.db.query(
@@ -459,7 +681,24 @@ export class MultivendorRepository {
 			  RETURNING *`,
 			[tenantId, cleanText(code, 64), decision, from],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.payout.decided",
+				"mv-payout",
+				String(saved.id ?? code),
+				{ status: from },
+				{
+					code: cleanText(code, 64),
+					status: decision,
+					amountVnd: Number(saved.amount_vnd ?? 0),
+				},
+				{ decision },
+			);
+		}
+		return saved;
 	}
 
 	async listPayouts(tenantId: string, status?: string) {
@@ -520,6 +759,7 @@ export class MultivendorRepository {
 	async submitSellerProduct(
 		tenantId: string,
 		input: { sellerCode: string; productSku: string },
+		options?: MultivendorCallOptions,
 	) {
 		if (!isValidMvCode(input.sellerCode)) return null;
 		const result = await this.db.query(
@@ -544,7 +784,26 @@ export class MultivendorRepository {
 				cleanText(input.productSku, 64).toUpperCase(),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.seller-product.submitted",
+				"mv-seller-product",
+				String(
+					saved.id ??
+						cleanText(input.productSku, 64).toUpperCase(),
+				),
+				undefined,
+				{
+					sellerCode: input.sellerCode.trim(),
+					productSku: cleanText(input.productSku, 64).toUpperCase(),
+					status: String(saved.status ?? "pending"),
+				},
+			);
+		}
+		return saved;
 	}
 
 	/** Marketplace decision on a listing; never by the seller itself
@@ -555,6 +814,7 @@ export class MultivendorRepository {
 		productSku: string,
 		decision: "approved" | "rejected" | "suspended",
 		note?: string,
+		options?: MultivendorCallOptions,
 	) {
 		if (!["approved", "rejected", "suspended"].includes(decision)) {
 			return null;
@@ -578,7 +838,25 @@ export class MultivendorRepository {
 				from,
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.seller-product.decided",
+				"mv-seller-product",
+				String(
+					saved.id ?? cleanText(productSku, 64).toUpperCase(),
+				),
+				{ status: from },
+				{
+					productSku: cleanText(productSku, 64).toUpperCase(),
+					status: decision,
+				},
+				{ decision, reason: cleanText(note) || null },
+			);
+		}
+		return saved;
 	}
 
 	async listSellerProducts(
@@ -726,6 +1004,7 @@ export class MultivendorRepository {
 			buyerPhone?: string;
 			shippingAddress?: string;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		const parent = cleanText(input.parentOrderCode, 100);
 		if (!parent || !Array.isArray(input.items) || !input.items.length) {
@@ -847,6 +1126,25 @@ export class MultivendorRepository {
 					],
 				);
 			}
+			if (inserted) {
+				this.auditShared(
+					tenantId,
+					options,
+					"multivendor.sub-order.created",
+					"mv-sub-order",
+					String(subOrder.id ?? code),
+					undefined,
+					{
+						code,
+						parentOrderCode: parent,
+						sellerCode,
+						subtotalVnd: subtotal,
+						shippingFeeVnd: shipping,
+						totalVnd: subtotal + shipping,
+						status: String(subOrder.status ?? "pending"),
+					},
+				);
+			}
 			subOrders.push({ ...subOrder, seller_code: sellerCode });
 		}
 		return {
@@ -923,6 +1221,7 @@ export class MultivendorRepository {
 			sellerCode?: string;
 			carrier?: string;
 			trackingCode?: string;
+			actorId?: string;
 		} = {},
 	) {
 		const allowed: Record<string, string[]> = {
@@ -961,12 +1260,32 @@ export class MultivendorRepository {
 			),
 		)[0];
 		if (!updated) return null;
+		this.auditShared(
+			tenantId,
+			options,
+			"multivendor.sub-order.transitioned",
+			"mv-sub-order",
+			String(updated.id ?? code),
+			{ status: from.length === 1 ? from[0] : from },
+			{
+				code: String(updated.code ?? code),
+				sellerCode: String(updated.seller_code ?? ""),
+				status: to,
+				carrier: cleanText(options.carrier, 100) || null,
+				trackingCode: cleanText(options.trackingCode, 100) || null,
+			},
+			{ decision: to },
+		);
 		if (to === "delivered") {
-			await this.recordSale(tenantId, {
-				sellerCode: String(updated.seller_code),
-				orderCode: String(updated.code),
-				grossVnd: Number(updated.subtotal_vnd),
-			});
+			await this.recordSale(
+				tenantId,
+				{
+					sellerCode: String(updated.seller_code),
+					orderCode: String(updated.code),
+					grossVnd: Number(updated.subtotal_vnd),
+				},
+				options,
+			);
 		}
 		return updated;
 	}
@@ -981,6 +1300,7 @@ export class MultivendorRepository {
 			reason?: string;
 			amountVnd: number;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		const amount = cleanMoney(input.amountVnd);
 		if (!amount || !isValidMvCode(input.code)) return null;
@@ -1002,7 +1322,25 @@ export class MultivendorRepository {
 				amount,
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.return.requested",
+				"mv-return",
+				String(saved.id ?? input.code.trim()),
+				undefined,
+				{
+					code: input.code.trim(),
+					subOrderCode: cleanText(input.subOrderCode, 100),
+					amountVnd: amount,
+					status: String(saved.status ?? "requested"),
+				},
+				{ reason: cleanText(input.reason) || null },
+			);
+		}
+		return saved;
 	}
 
 	/** requested -> approved -> received -> refunded | rejected.
@@ -1012,6 +1350,7 @@ export class MultivendorRepository {
 		code: string,
 		decision: "approved" | "received" | "refunded" | "rejected",
 		note?: string,
+		options?: MultivendorCallOptions,
 	) {
 		const from: Record<string, string> = {
 			approved: "requested",
@@ -1040,17 +1379,38 @@ export class MultivendorRepository {
 			),
 		)[0];
 		if (!updated) return null;
+		this.auditShared(
+			tenantId,
+			options,
+			"multivendor.return.decided",
+			"mv-return",
+			String(updated.id ?? code),
+			{ status: from[decision] },
+			{
+				code: cleanText(code, 64),
+				sellerCode: String(updated.seller_code ?? ""),
+				subOrderCode: String(updated.sub_order_code ?? ""),
+				amountVnd: Number(updated.amount_vnd ?? 0),
+				status: decision,
+			},
+			{ decision, reason: cleanText(note) || null },
+		);
 		if (decision === "refunded") {
-			await this.recordRefund(tenantId, {
-				sellerCode: String(updated.seller_code),
-				orderCode: String(updated.sub_order_code),
-				amountVnd: Number(updated.amount_vnd),
-				idempotencyKey: `return:${String(updated.code)}`,
-			});
+			await this.recordRefund(
+				tenantId,
+				{
+					sellerCode: String(updated.seller_code),
+					orderCode: String(updated.sub_order_code),
+					amountVnd: Number(updated.amount_vnd),
+					idempotencyKey: `return:${String(updated.code)}`,
+				},
+				options,
+			);
 			await this.transitionSubOrder(
 				tenantId,
 				String(updated.sub_order_code),
 				"returned",
+				options ?? {},
 			).catch(() => null);
 		}
 		return updated;
@@ -1081,6 +1441,7 @@ export class MultivendorRepository {
 			reason?: string;
 			amountVnd?: number;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		if (!isValidMvCode(input.code)) return null;
 		const openedBy = ["buyer", "seller", "platform"].includes(
@@ -1107,7 +1468,26 @@ export class MultivendorRepository {
 				cleanMoney(input.amountVnd),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.dispute.opened",
+				"mv-dispute",
+				String(saved.id ?? input.code.trim()),
+				undefined,
+				{
+					code: input.code.trim(),
+					subOrderCode: cleanText(input.subOrderCode, 100),
+					openedBy,
+					amountVnd: Number(saved.amount_vnd ?? cleanMoney(input.amountVnd)),
+					status: String(saved.status ?? "open"),
+				},
+				{ reason: cleanText(input.reason, 2000) || null },
+			);
+		}
+		return saved;
 	}
 
 	async respondDispute(
@@ -1115,6 +1495,7 @@ export class MultivendorRepository {
 		code: string,
 		sellerCode: string,
 		response: string,
+		options?: MultivendorCallOptions,
 	) {
 		const result = await this.db.query(
 			`UPDATE mv_disputes d
@@ -1132,7 +1513,23 @@ export class MultivendorRepository {
 				cleanText(response, 2000),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.dispute.responded",
+				"mv-dispute",
+				String(saved.id ?? code),
+				{ status: "open" },
+				{
+					code: cleanText(code, 64),
+					sellerCode: cleanText(sellerCode, 64),
+					status: "seller_responded",
+				},
+			);
+		}
+		return saved;
 	}
 
 	async resolveDispute(
@@ -1140,6 +1537,7 @@ export class MultivendorRepository {
 		code: string,
 		decision: "resolved_buyer" | "resolved_seller" | "closed",
 		note?: string,
+		options?: MultivendorCallOptions,
 	) {
 		if (!["resolved_buyer", "resolved_seller", "closed"].includes(decision)) {
 			return null;
@@ -1152,7 +1550,24 @@ export class MultivendorRepository {
 			  RETURNING *`,
 			[tenantId, cleanText(code, 64), decision, cleanText(note)],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.dispute.resolved",
+				"mv-dispute",
+				String(saved.id ?? code),
+				{ status: ["open", "seller_responded"] },
+				{
+					code: cleanText(code, 64),
+					status: decision,
+					amountVnd: Number(saved.amount_vnd ?? 0),
+				},
+				{ decision, reason: cleanText(note) || null },
+			);
+		}
+		return saved;
 	}
 
 	async listDisputes(tenantId: string, status?: string) {
@@ -1181,6 +1596,7 @@ export class MultivendorRepository {
 			comment?: string;
 			buyerName?: string;
 		},
+		options?: MultivendorCallOptions,
 	) {
 		const rating = Math.round(Number(input.rating));
 		if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
@@ -1204,7 +1620,22 @@ export class MultivendorRepository {
 				cleanText(input.buyerName, 100),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.seller-review.created",
+				"mv-seller-review",
+				String(saved.id ?? input.subOrderCode),
+				undefined,
+				{
+					subOrderCode: cleanText(input.subOrderCode, 100),
+					rating,
+				},
+			);
+		}
+		return saved;
 	}
 
 	async listSellerReviews(tenantId: string, sellerCode: string) {
@@ -1232,12 +1663,13 @@ export class MultivendorRepository {
 		tenantId: string,
 		periodStart: string,
 		periodEnd: string,
+		options?: MultivendorCallOptions,
 	) {
 		const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 		if (!datePattern.test(periodStart) || !datePattern.test(periodEnd)) {
 			return null;
 		}
-		return rows(
+		const generated = rows(
 			await this.db.query(
 				`INSERT INTO mv_settlements
 				   (tenant_id, code, seller_id, period_start, period_end,
@@ -1277,6 +1709,26 @@ export class MultivendorRepository {
 				[tenantId, periodStart, periodEnd],
 			),
 		);
+		for (const row of generated) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.settlement.generated",
+				"mv-settlement",
+				String(row.id ?? row.code ?? periodStart),
+				undefined,
+				{
+					code: row.code ?? null,
+					periodStart,
+					periodEnd,
+					status: String(row.status ?? "draft"),
+					grossVnd: Number(row.gross_vnd ?? 0),
+					commissionVnd: Number(row.commission_vnd ?? 0),
+					netVnd: Number(row.net_vnd ?? 0),
+				},
+			);
+		}
+		return generated;
 	}
 
 	async listSettlements(tenantId: string, status?: string) {
@@ -1298,6 +1750,7 @@ export class MultivendorRepository {
 		tenantId: string,
 		code: string,
 		decision: "finalized" | "paid",
+		options?: MultivendorCallOptions,
 	) {
 		if (!["finalized", "paid"].includes(decision)) return null;
 		const from = decision === "finalized" ? "draft" : "finalized";
@@ -1308,7 +1761,24 @@ export class MultivendorRepository {
 			  RETURNING *`,
 			[tenantId, cleanText(code, 120), decision, from],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"multivendor.settlement.decided",
+				"mv-settlement",
+				String(saved.id ?? code),
+				{ status: from },
+				{
+					code: cleanText(code, 120),
+					status: decision,
+					netVnd: Number(saved.net_vnd ?? 0),
+				},
+				{ decision },
+			);
+		}
+		return saved;
 	}
 
 	// ── Seller center (own data only, resolved by account) ─────────

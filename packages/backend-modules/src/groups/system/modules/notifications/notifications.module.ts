@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
-import { registerPersistentStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
+import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { UserAccountsModule } from "../user-accounts/user-accounts.module";
 import { UserAccountsService } from "../user-accounts/application/user-accounts.service";
 import { InMemoryNotificationsStore } from "./application/notifications-store";
@@ -15,7 +16,7 @@ import { NotificationsController } from "./presentation/http/notifications.contr
  * API restarts.
  */
 @Module({
-	imports: [UserAccountsModule],
+	imports: [AuditActivityModule, UserAccountsModule],
 	controllers: [NotificationsController],
 	providers: [
 		{
@@ -28,11 +29,12 @@ import { NotificationsController } from "./presentation/http/notifications.contr
 		},
 		{
 			provide: NotificationsService,
-			inject: [InMemoryNotificationsStore, UserAccountsService],
+			inject: [InMemoryNotificationsStore, UserAccountsService, AuditStore],
 			useFactory: (
 				store: InMemoryNotificationsStore,
 				accounts: UserAccountsService,
-			) => new NotificationsService(store, { accounts }),
+				audit: AuditStore,
+			) => new NotificationsService(store, { accounts, audit }),
 		},
 	],
 	exports: [NotificationsService, InMemoryNotificationsStore],

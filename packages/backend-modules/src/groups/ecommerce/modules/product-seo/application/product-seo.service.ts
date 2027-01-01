@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, assertNumber, paginate, parsePageQuery } from "@mer/backend-platform";
-import type { PaginatedResult } from "@mer/backend-platform";
+import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
 	buildCategoryBreadcrumb,
 	collectCategorySubtreeIds,
@@ -175,6 +175,10 @@ export type PublicProductLookup =
 	| { kind: "page"; page: PublicProductPage }
 	| { kind: "redirect"; toSlug: string; url: string };
 
+export interface ProductSeoCallOptions {
+	actorId?: string;
+}
+
 export class ProductSeoService {
 	private readonly storefronts = new Map<string, StorefrontConfig>();
 
@@ -185,9 +189,70 @@ export class ProductSeoService {
 		private readonly redirects: RedirectRegistry,
 		private readonly now: () => number = () => Date.now(),
 		private readonly landings: LandingPageStore = new InMemoryLandingPageStore(),
+		private readonly auditStore?: AuditStore,
 	) {}
 
-	registerStorefront(config: StorefrontConfig): StorefrontConfig {
+	private audit(
+		tenantId: string,
+		options: ProductSeoCallOptions | undefined,
+		action: string,
+		objectType: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			this.auditStore?.append({
+				tenantId,
+				actorId: options?.actorId || "system",
+				action,
+				objectType,
+				objectId,
+				before,
+				after,
+				metadata,
+			});
+		} catch {
+			/* audit must never break an SEO write */
+		}
+	}
+
+	private productSnapshot(
+		product: PublishedProduct,
+	): Record<string, unknown> {
+		return {
+			catalogProductId: product.catalogProductId,
+			status: product.status,
+			slug: product.slug,
+			name: product.name,
+			seoTitle: product.seoTitle ?? null,
+			seoDescription: product.seoDescription ?? null,
+			sku: product.sku,
+			priceAmount: product.price.amount,
+			priceCurrency: product.price.currency,
+			availability: product.availability,
+			categoryIds: [...product.categoryIds],
+			tagIds: [...product.tagIds],
+		};
+	}
+
+	private taxonomySnapshot(
+		item: Category | Tag,
+	): Record<string, unknown> {
+		return {
+			slug: item.slug,
+			name: item.name,
+			parentId: "parentId" in item ? (item.parentId ?? null) : null,
+			seoTitle: item.seoTitle ?? null,
+			seoDescription: item.seoDescription ?? null,
+		};
+	}
+
+	registerStorefront(
+		config: StorefrontConfig,
+		options?: ProductSeoCallOptions,
+	): StorefrontConfig {
 		const invalid = (field: string, message: string) =>
 			new ApiError("VALIDATION_FAILED", message, 400, {
 				fields: [{ field, code: "INVALID_VALUE", message }],
@@ -277,6 +342,35 @@ export class ProductSeoService {
 			locales,
 		};
 		this.storefronts.set(slug, normalized);
+		const before = existing
+			? {
+					slug: existing.slug,
+					name: existing.name,
+					baseUrl: existing.baseUrl,
+					defaultLocale: existing.defaultLocale,
+					locales: [...existing.locales],
+				}
+			: undefined;
+		const after = {
+			slug: normalized.slug,
+			name: normalized.name,
+			baseUrl: normalized.baseUrl,
+			defaultLocale: normalized.defaultLocale,
+			locales: [...normalized.locales],
+		};
+		if (JSON.stringify(before) !== JSON.stringify(after)) {
+			this.audit(
+				tenantId,
+				options,
+				existing
+					? "product-seo.storefront.updated"
+					: "product-seo.storefront.created",
+				"seo-storefront",
+				slug,
+				before,
+				after,
+			);
+		}
 		return normalized;
 	}
 
@@ -328,6 +422,7 @@ export class ProductSeoService {
 	createPublishedProduct(
 		tenantId: string,
 		input: PublishProductInput,
+		options?: ProductSeoCallOptions,
 	): PublishedProduct {
 		const body = (input ?? {}) as PublishProductInput;
 		const catalogProductId = this.requireText(
@@ -441,13 +536,43 @@ export class ProductSeoService {
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
 		};
+		const before = existing
+			? this.productSnapshot(existing)
+			: undefined;
 		if (existing && existing.slug !== slug) {
 			this.redirects.register(tenantId, existing.slug, slug);
 		}
-		return this.products.upsert(product);
+		const saved = this.products.upsert(product);
+		const after = this.productSnapshot(saved);
+		// Catalog projection sync runs on every catalog save; only a
+		// real SEO/publish change belongs in the trail.
+		if (JSON.stringify(before) !== JSON.stringify(after)) {
+			this.audit(
+				tenantId,
+				options,
+				existing
+					? "product-seo.product.updated"
+					: "product-seo.product.published",
+				"seo-product",
+				saved.id,
+				before,
+				after,
+				existing && existing.slug !== slug
+					? {
+							redirectFrom: existing.slug,
+							redirectTo: slug,
+						}
+					: undefined,
+			);
+		}
+		return saved;
 	}
 
-	createCategory(tenantId: string, input: CategoryInput): Category {
+	createCategory(
+		tenantId: string,
+		input: CategoryInput,
+		options?: ProductSeoCallOptions,
+	): Category {
 		const body = (input ?? {}) as CategoryInput;
 		const slug = this.requireSlug(body.slug);
 		if (this.categories.getBySlug(tenantId, slug)) {
@@ -462,7 +587,7 @@ export class ProductSeoService {
 			throw new ApiError("NOT_FOUND", "Parent category not found", 404);
 		}
 		const now = this.now();
-		return this.categories.upsert({
+		const created = this.categories.upsert({
 			id: randomUUID(),
 			tenantId,
 			parentId,
@@ -478,15 +603,27 @@ export class ProductSeoService {
 			createdAt: now,
 			updatedAt: now,
 		});
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.category.created",
+			"seo-category",
+			created.id,
+			undefined,
+			this.taxonomySnapshot(created),
+		);
+		return created;
 	}
 
 	updateCategory(
 		tenantId: string,
 		categoryId: string,
 		input: CategoryInput,
+		options?: ProductSeoCallOptions,
 	): Category {
 		const category = this.categories.getById(tenantId, categoryId);
 		if (!category) throw new ApiError("NOT_FOUND", "Category not found", 404);
+		const before = this.taxonomySnapshot(category);
 		const body = (input ?? {}) as CategoryInput;
 		if (body.slug !== undefined) {
 			const slug = this.requireSlug(body.slug);
@@ -527,10 +664,24 @@ export class ProductSeoService {
 		if (body.seoDescription !== undefined)
 			category.seoDescription = this.optionalText(body.seoDescription, "seoDescription", 1000);
 		category.updatedAt = this.now();
-		return this.categories.upsert(category);
+		const saved = this.categories.upsert(category);
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.category.updated",
+			"seo-category",
+			saved.id,
+			before,
+			this.taxonomySnapshot(saved),
+		);
+		return saved;
 	}
 
-	deleteCategory(tenantId: string, categoryId: string): void {
+	deleteCategory(
+		tenantId: string,
+		categoryId: string,
+		options?: ProductSeoCallOptions,
+	): void {
 		const category = this.categories.getById(tenantId, categoryId);
 		if (!category) throw new ApiError("NOT_FOUND", "Category not found", 404);
 		const hasChildren = this.categories
@@ -543,6 +694,7 @@ export class ProductSeoService {
 				409,
 			);
 		}
+		const before = this.taxonomySnapshot(category);
 		this.categories.delete(tenantId, categoryId);
 		// Unlink (set-null) instead of leaving orphan references on
 		// published products.
@@ -555,16 +707,29 @@ export class ProductSeoService {
 				this.products.upsert(product);
 			}
 		}
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.category.deleted",
+			"seo-category",
+			categoryId,
+			before,
+			{ deleted: true },
+		);
 	}
 
-	createTag(tenantId: string, input: TagInput): Tag {
+	createTag(
+		tenantId: string,
+		input: TagInput,
+		options?: ProductSeoCallOptions,
+	): Tag {
 		const body = (input ?? {}) as TagInput;
 		const slug = this.requireSlug(body.slug);
 		if (this.tags.getBySlug(tenantId, slug)) {
 			throw new ApiError("SLUG_TAKEN", `Tag slug ${slug} already exists`, 409);
 		}
 		const now = this.now();
-		return this.tags.upsert({
+		const created = this.tags.upsert({
 			id: randomUUID(),
 			tenantId,
 			slug,
@@ -575,11 +740,27 @@ export class ProductSeoService {
 			createdAt: now,
 			updatedAt: now,
 		});
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.tag.created",
+			"seo-tag",
+			created.id,
+			undefined,
+			this.taxonomySnapshot(created),
+		);
+		return created;
 	}
 
-	updateTag(tenantId: string, tagId: string, input: TagInput): Tag {
+	updateTag(
+		tenantId: string,
+		tagId: string,
+		input: TagInput,
+		options?: ProductSeoCallOptions,
+	): Tag {
 		const tag = this.tags.getById(tenantId, tagId);
 		if (!tag) throw new ApiError("NOT_FOUND", "Tag not found", 404);
+		const before = this.taxonomySnapshot(tag);
 		const body = (input ?? {}) as TagInput;
 		if (body.slug !== undefined) {
 			const slug = this.requireSlug(body.slug);
@@ -597,13 +778,29 @@ export class ProductSeoService {
 		if (body.seoDescription !== undefined)
 			tag.seoDescription = this.optionalText(body.seoDescription, "seoDescription", 1000);
 		tag.updatedAt = this.now();
-		return this.tags.upsert(tag);
+		const saved = this.tags.upsert(tag);
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.tag.updated",
+			"seo-tag",
+			saved.id,
+			before,
+			this.taxonomySnapshot(saved),
+		);
+		return saved;
 	}
 
-	deleteTag(tenantId: string, tagId: string): void {
-		if (!this.tags.getById(tenantId, tagId)) {
+	deleteTag(
+		tenantId: string,
+		tagId: string,
+		options?: ProductSeoCallOptions,
+	): void {
+		const existingTag = this.tags.getById(tenantId, tagId);
+		if (!existingTag) {
 			throw new ApiError("NOT_FOUND", "Tag not found", 404);
 		}
+		const before = this.taxonomySnapshot(existingTag);
 		this.tags.delete(tenantId, tagId);
 		for (const product of this.products.listByTenant(tenantId)) {
 			if (product.tagIds.includes(tagId)) {
@@ -614,6 +811,15 @@ export class ProductSeoService {
 				this.products.upsert(product);
 			}
 		}
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.tag.deleted",
+			"seo-tag",
+			tagId,
+			before,
+			{ deleted: true },
+		);
 	}
 
 	getTagOverview(tenantId: string, tagId: string): TagOverview {
@@ -694,18 +900,48 @@ export class ProductSeoService {
 		});
 	}
 
-	publishProduct(tenantId: string, productId: string): PublishedProduct {
+	publishProduct(
+		tenantId: string,
+		productId: string,
+		options?: ProductSeoCallOptions,
+	): PublishedProduct {
 		const product = this.requireProduct(tenantId, productId);
+		const before = this.productSnapshot(product);
 		product.status = "published";
 		product.updatedAt = this.now();
-		return this.products.upsert(product);
+		const saved = this.products.upsert(product);
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.product.published",
+			"seo-product",
+			saved.id,
+			before,
+			this.productSnapshot(saved),
+		);
+		return saved;
 	}
 
-	unpublishProduct(tenantId: string, productId: string): PublishedProduct {
+	unpublishProduct(
+		tenantId: string,
+		productId: string,
+		options?: ProductSeoCallOptions,
+	): PublishedProduct {
 		const product = this.requireProduct(tenantId, productId);
+		const before = this.productSnapshot(product);
 		product.status = "draft";
 		product.updatedAt = this.now();
-		return this.products.upsert(product);
+		const saved = this.products.upsert(product);
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.product.unpublished",
+			"seo-product",
+			saved.id,
+			before,
+			this.productSnapshot(saved),
+		);
+		return saved;
 	}
 
 	/**
@@ -718,17 +954,30 @@ export class ProductSeoService {
 		tenantId: string,
 		input: PublishProductInput | null,
 		catalogProductId: string,
+		options?: ProductSeoCallOptions,
 	): PublishedProduct | undefined {
 		const existing = this.products
 			.listByTenant(tenantId)
 			.find((product) => product.catalogProductId === catalogProductId);
 		if (!input) {
 			if (!existing || existing.status === "draft") return existing;
+			const before = this.productSnapshot(existing);
 			existing.status = "draft";
 			existing.updatedAt = this.now();
-			return this.products.upsert(existing);
+			const saved = this.products.upsert(existing);
+			this.audit(
+				tenantId,
+				options,
+				"product-seo.product.unpublished",
+				"seo-product",
+				saved.id,
+				before,
+				this.productSnapshot(saved),
+				{ catalogProductId },
+			);
+			return saved;
 		}
-		const published = this.createPublishedProduct(tenantId, input);
+		const published = this.createPublishedProduct(tenantId, input, options);
 		if (published.status !== "published") {
 			published.status = "published";
 			published.updatedAt = this.now();
@@ -746,6 +995,7 @@ export class ProductSeoService {
 		tenantId: string,
 		productId: string,
 		requestedSlug: string,
+		options?: ProductSeoCallOptions,
 	): PublishedProduct {
 		const product = this.requireProduct(tenantId, productId);
 		const base = slugifyVietnamese(
@@ -767,10 +1017,22 @@ export class ProductSeoService {
 		if (this.redirects.resolveFinal(tenantId, unique) === oldSlug) {
 			this.redirects.remove(tenantId, unique);
 		}
+		const before = this.productSnapshot(product);
 		this.redirects.register(tenantId, oldSlug, unique);
 		product.slug = unique;
 		product.updatedAt = this.now();
-		return this.products.upsert(product);
+		const saved = this.products.upsert(product);
+		this.audit(
+			tenantId,
+			options,
+			"product-seo.redirect.created",
+			"seo-product",
+			saved.id,
+			before,
+			this.productSnapshot(saved),
+			{ redirectFrom: oldSlug, redirectTo: unique, statusCode: 301 },
+		);
+		return saved;
 	}
 
 	getAuditReport(tenantId: string): SeoAuditReport {
@@ -1151,6 +1413,7 @@ export class ProductSeoService {
 			featuredProductIds?: string[];
 			status?: "draft" | "published";
 		},
+		options?: ProductSeoCallOptions,
 	): { landing: BrandLanding; warnings: string[] } {
 		const brand = input.brand?.trim();
 		if (!brand) throw new ApiError("VALIDATION", "brand is required", 400);
@@ -1205,6 +1468,31 @@ export class ProductSeoService {
 				: {}),
 		};
 		this.landings.saveBrandLanding(landing);
+		this.audit(
+			tenantId,
+			options,
+			existing
+				? "product-seo.brand-landing.updated"
+				: "product-seo.brand-landing.created",
+			"seo-brand-landing",
+			landing.id,
+			existing
+				? {
+						brand: existing.brand,
+						slug: existing.slug,
+						status: existing.status,
+						seoTitle: existing.seoTitle ?? null,
+						seoDescription: existing.seoDescription ?? null,
+					}
+				: undefined,
+			{
+				brand: landing.brand,
+				slug: landing.slug,
+				status: landing.status,
+				seoTitle: landing.seoTitle ?? null,
+				seoDescription: landing.seoDescription ?? null,
+			},
+		);
 		const warnings: string[] = [];
 		const storefront = this.storefrontForTenant(tenantId);
 		const title =
@@ -1332,6 +1620,7 @@ export class ProductSeoService {
 			priceRows?: TradeInPriceRow[];
 			status?: "draft" | "published";
 		},
+		options?: ProductSeoCallOptions,
 	): TradeInLandingConfig {
 		if (!input.title?.trim())
 			throw new ApiError("VALIDATION", "title is required", 400);
@@ -1356,7 +1645,29 @@ export class ProductSeoService {
 				? { usedCategoryPath: input.usedCategoryPath }
 				: {}),
 		};
+		const beforeConfig = this.landings.findTradeInConfig(tenantId);
 		this.landings.saveTradeInConfig(config);
+		this.audit(
+			tenantId,
+			options,
+			beforeConfig
+				? "product-seo.trade-in-landing.updated"
+				: "product-seo.trade-in-landing.created",
+			"seo-trade-in-landing",
+			tenantId,
+			beforeConfig
+				? {
+						title: beforeConfig.title,
+						status: beforeConfig.status,
+						priceRowCount: beforeConfig.priceRows.length,
+					}
+				: undefined,
+			{
+				title: config.title,
+				status: config.status,
+				priceRowCount: config.priceRows.length,
+			},
+		);
 		return config;
 	}
 
@@ -1497,6 +1808,7 @@ export class ProductSeoService {
 	bulkGenerateSeoMetadata(
 		tenantId: string,
 		input: { productIds?: string[]; overwrite?: boolean } = {},
+		options?: ProductSeoCallOptions,
 	) {
 		const categories = new Map(
 			this.categories.listByTenant(tenantId).map((c) => [c.id, c.name]),
@@ -1528,11 +1840,22 @@ export class ProductSeoService {
 			const changed = Boolean(input.overwrite) ||
 				!product.seoTitle?.trim() || !product.seoDescription?.trim();
 			if (changed) {
+				const before = this.productSnapshot(product);
 				if (input.overwrite || !product.seoTitle?.trim()) product.seoTitle = title;
 				if (input.overwrite || !product.seoDescription?.trim())
 					product.seoDescription = description;
 				product.updatedAt = this.now();
 				this.products.upsert(product);
+				this.audit(
+					tenantId,
+					options,
+					"product-seo.product.seo-updated",
+					"seo-product",
+					product.id,
+					before,
+					this.productSnapshot(product),
+					{ bulk: true },
+				);
 			}
 			results.push({ productId: product.id, slug: product.slug,
 				seoTitle: product.seoTitle ?? title,
@@ -1579,12 +1902,17 @@ export class ProductSeoService {
 	}
 
 	/** Auto-fix marketplace/ad-channel data errors fixable from existing data. */
-	autoFixFeedData(tenantId: string, input: { productIds?: string[] } = {}) {
+	autoFixFeedData(
+		tenantId: string,
+		input: { productIds?: string[] } = {},
+		options?: ProductSeoCallOptions,
+	) {
 		const results = [];
 		for (const product of this.products.listByTenant(tenantId)) {
 			if (product.status !== "published") continue;
 			if (input.productIds && !input.productIds.includes(product.id)) continue;
 			const errorsBefore = validateMerchantItem(product);
+			const before = this.productSnapshot(product);
 			const fixes: string[] = [];
 			if (!product.slug?.trim() && product.name.trim()) {
 				product.slug = ensureUniqueSlug(slugifyVietnamese(product.name),
@@ -1601,7 +1929,20 @@ export class ProductSeoService {
 			}
 			for (const image of product.images)
 				if (!image.alt?.trim()) { image.alt = product.name; fixes.push("image-alt"); break; }
-			if (fixes.length) { product.updatedAt = this.now(); this.products.upsert(product); }
+			if (fixes.length) {
+				product.updatedAt = this.now();
+				this.products.upsert(product);
+				this.audit(
+					tenantId,
+					options,
+					"product-seo.product.feed-fixed",
+					"seo-product",
+					product.id,
+					before,
+					this.productSnapshot(product),
+					{ fixes },
+				);
+			}
 			results.push({ productId: product.id, slug: product.slug, fixes,
 				errorsBefore, errorsAfter: validateMerchantItem(product) });
 		}

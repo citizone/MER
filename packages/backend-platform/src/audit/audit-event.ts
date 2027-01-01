@@ -5,6 +5,36 @@ export { REDACTED };
 /** Storage tier for retention: hot = fast query path, cold = archived. */
 export type AuditTier = "hot" | "cold";
 
+/** Surface the action came from (admin UI, raw API, POS, storefront, ...). */
+export type AuditSource =
+	"admin" | "api" | "pos" | "storefront" | "system" | "seed" | "job";
+
+export const AUDIT_SOURCES: readonly AuditSource[] = [
+	"admin",
+	"api",
+	"pos",
+	"storefront",
+	"system",
+	"seed",
+	"job",
+];
+
+export function isAuditSource(value: unknown): value is AuditSource {
+	return (
+		typeof value === "string" &&
+		(AUDIT_SOURCES as readonly string[]).includes(value)
+	);
+}
+
+/** Whether the audited action was allowed through or refused. */
+export type AuditResult = "allowed" | "denied";
+
+export const AUDIT_RESULTS: readonly AuditResult[] = ["allowed", "denied"];
+
+export function isAuditResult(value: unknown): value is AuditResult {
+	return value === "allowed" || value === "denied";
+}
+
 export interface FieldChange {
 	field: string;
 	from: unknown;
@@ -22,6 +52,23 @@ export interface AuditEvent {
 	id: string;
 	tenantId: string;
 	actorId: string;
+	/** Display name of the actor at action time, when known. */
+	actorName?: string;
+	actorRoles?: string[];
+	/** Permission set the actor held at action time. */
+	actorPermissions?: string[];
+	/** Branch the action was scoped to, when known. */
+	branchId?: string;
+	source?: AuditSource;
+	ip?: string;
+	userAgent?: string;
+	result?: AuditResult;
+	/** Owning module slug (e.g. "catalog"), when known. */
+	module?: string;
+	/** Human-readable name of the audited record, when known. */
+	objectName?: string;
+	/** For permission grants: who granted (actorId is the grantee). */
+	grantedById?: string;
 	action: string;
 	objectType: string;
 	objectId: string;
@@ -42,6 +89,17 @@ export interface AuditEventInput {
 	id?: string;
 	tenantId: string;
 	actorId: string;
+	actorName?: string;
+	actorRoles?: string[];
+	actorPermissions?: string[];
+	branchId?: string;
+	source?: AuditSource;
+	ip?: string;
+	userAgent?: string;
+	result?: AuditResult;
+	module?: string;
+	objectName?: string;
+	grantedById?: string;
 	action: string;
 	objectType: string;
 	objectId: string;

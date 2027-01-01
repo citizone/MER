@@ -6,7 +6,7 @@ import {
 	assertNumber,
 	assertString,
 } from "@mer/backend-platform";
-import type { MetricsRegistry } from "@mer/backend-platform";
+import type { AuditStore, MetricsRegistry } from "@mer/backend-platform";
 
 /**
  * ARCH-UP26 (P1): shared offline-sync standard, early-warning system
@@ -108,7 +108,36 @@ export class Up26OperationsService {
 	private readonly backupSchedules = new Map<string, BackupSchedule[]>();
 	private readonly backupDrills = new Map<string, BackupDrill[]>();
 
-	constructor(private readonly metrics?: MetricsRegistry) {}
+	constructor(
+		private readonly metrics?: MetricsRegistry,
+		private readonly auditStore?: AuditStore,
+	) {}
+
+	private audit(
+		tenantId: string,
+		actorId: string | undefined,
+		action: string,
+		objectType: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			this.auditStore?.append({
+				tenantId: tenantKey(tenantId),
+				actorId: actorId || "system",
+				action,
+				objectType,
+				objectId,
+				before,
+				after,
+				metadata,
+			});
+		} catch {
+			/* audit must never break an operations flow */
+		}
+	}
 
 	// ── Offline sync ────────────────────────────────────────────────────
 
@@ -124,6 +153,7 @@ export class Up26OperationsService {
 				clientCreatedAt?: number;
 			}[];
 		},
+		options?: { actorId?: string },
 	): { outcomes: OfflineBatchOutcome[]; summary: Record<string, number> } {
 		if (
 			!Array.isArray(input?.operations) ||
@@ -227,6 +257,29 @@ export class Up26OperationsService {
 			});
 		}
 		this.offlineOps.set(key, list);
+		for (const outcome of outcomes) {
+			if (outcome.outcome !== "accepted") continue;
+			const record = list.find(
+				(entry) => entry.id === outcome.operationId,
+			);
+			if (!record) continue;
+			this.audit(
+				key,
+				options?.actorId,
+				"architecture-operations.offline-operation.accepted",
+				"offline-operation",
+				record.id,
+				undefined,
+				{
+					clientOpId: record.clientOpId,
+					deviceId: record.deviceId ?? null,
+					module: record.module,
+					operation: record.operation,
+					status: record.status,
+					payloadHash: record.payloadHash,
+				},
+			);
+		}
 		const summary: Record<string, number> = {
 			accepted: 0,
 			duplicate: 0,
@@ -274,6 +327,7 @@ export class Up26OperationsService {
 			resultRef?: string;
 			error?: string;
 		},
+		options?: { actorId?: string },
 	): OfflineOperation {
 		const status = assertEnum(input?.status, "status", [
 			"applied",
@@ -296,10 +350,32 @@ export class Up26OperationsService {
 				409,
 			);
 		}
+		const before = {
+			clientOpId: record.clientOpId,
+			module: record.module,
+			operation: record.operation,
+			status: record.status,
+		};
 		record.status = status;
 		record.resultRef = input.resultRef;
 		record.error = input.error;
 		record.completedAt = Date.now();
+		this.audit(
+			tenantId,
+			options?.actorId,
+			"architecture-operations.offline-operation.completed",
+			"offline-operation",
+			record.id,
+			before,
+			{
+				clientOpId: record.clientOpId,
+				module: record.module,
+				operation: record.operation,
+				status: record.status,
+				resultRef: record.resultRef ?? null,
+				error: record.error ?? null,
+			},
+		);
 		return record;
 	}
 
@@ -434,6 +510,7 @@ export class Up26OperationsService {
 			retentionDays?: number;
 			nextRunAt?: number;
 		},
+		options?: { actorId?: string },
 	): BackupSchedule {
 		const validator = new FieldValidator();
 		let name = "";
@@ -482,6 +559,21 @@ export class Up26OperationsService {
 		const list = this.backupSchedules.get(schedule.tenantId) ?? [];
 		list.push(schedule);
 		this.backupSchedules.set(schedule.tenantId, list);
+		this.audit(
+			schedule.tenantId,
+			options?.actorId,
+			"architecture-operations.backup-schedule.created",
+			"backup-schedule",
+			schedule.id,
+			undefined,
+			{
+				name: schedule.name,
+				frequencyDays: schedule.frequencyDays,
+				retentionDays: schedule.retentionDays,
+				nextRunAt: schedule.nextRunAt,
+				enabled: schedule.enabled,
+			},
+		);
 		return schedule;
 	}
 
@@ -495,6 +587,7 @@ export class Up26OperationsService {
 	runDueBackupDrills(
 		tenantId: string,
 		now: number = Date.now(),
+		options?: { actorId?: string },
 	): BackupDrill[] {
 		const key = tenantKey(tenantId);
 		const drills = this.backupDrills.get(key) ?? [];
@@ -524,6 +617,21 @@ export class Up26OperationsService {
 			schedule.updatedAt = now;
 		}
 		this.backupDrills.set(key, drills);
+		for (const drill of created) {
+			this.audit(
+				key,
+				options?.actorId,
+				"architecture-operations.backup-drill.created",
+				"backup-drill",
+				drill.id,
+				undefined,
+				{
+					scheduleId: drill.scheduleId,
+					dueAt: drill.dueAt,
+					status: drill.status,
+				},
+			);
+		}
 		return created;
 	}
 
@@ -537,6 +645,7 @@ export class Up26OperationsService {
 			durationMs?: number;
 			note?: string;
 		},
+		options?: { actorId?: string },
 	): BackupDrill {
 		const backupRef = assertString(input?.backupRef, "backupRef", {
 			maxLength: 500,
@@ -557,6 +666,11 @@ export class Up26OperationsService {
 				404,
 			);
 		if (drill.status !== "awaiting-evidence") return drill;
+		const before = {
+			scheduleId: drill.scheduleId,
+			dueAt: drill.dueAt,
+			status: drill.status,
+		};
 		drill.backupRef = backupRef;
 		drill.checksumVerified = input.checksumVerified;
 		drill.recordCount = input.recordCount;
@@ -567,6 +681,22 @@ export class Up26OperationsService {
 				? "passed"
 				: "failed";
 		drill.completedAt = Date.now();
+		this.audit(
+			tenantId,
+			options?.actorId,
+			"architecture-operations.backup-drill.completed",
+			"backup-drill",
+			drill.id,
+			before,
+			{
+				scheduleId: drill.scheduleId,
+				status: drill.status,
+				backupRef: drill.backupRef ?? null,
+				checksumVerified: drill.checksumVerified ?? null,
+				recordCount: drill.recordCount ?? null,
+				durationMs: drill.durationMs ?? null,
+			},
+		);
 		return drill;
 	}
 
