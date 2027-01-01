@@ -958,6 +958,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "catalog-inventory.read",
         ),
         route(
+            "GET",
+            "/orgs/:orgId/inventory/movements/time-series",
+            "catalog-inventory.read",
+            "MER-002-003",
+        ),
+        route(
             "POST",
             "/orgs/:orgId/inventory/receipts",
             "catalog-inventory.manage",
@@ -1122,6 +1128,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/customers/leads", "customer-crm.read", "P0-3MANG"),
         route("GET", "/orgs/:orgId/customers/leads/:leadId", "customer-crm.read", "P0-3MANG"),
         route("PATCH", "/orgs/:orgId/customers/leads/:leadId", "customer-crm.manage", "P0-3MANG"),
+        route("GET", "/orgs/:orgId/customers/leads/charts/time-series", "customer-crm.read", "MER-002-004"),
+        route("GET", "/orgs/:orgId/customers/leads/charts/breakdown", "customer-crm.read", "MER-002-004"),
         route("POST", "/orgs/:orgId/customers/segments", "customer-crm.manage"),
         route("GET", "/orgs/:orgId/customers/segments", "customer-crm.read"),
         route("POST", "/orgs/:orgId/customers/merge", "customer-crm.manage"),
@@ -1328,6 +1336,9 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/reporting/runs/:runId", "reporting.read", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/metrics", "reporting.read", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/metrics/time-series", "reporting.read", "sprint-2"),
+        route("GET", "/orgs/:orgId/reporting/charts/time-series", "reporting.read", "MER-002-001"),
+        route("GET", "/orgs/:orgId/reporting/charts/breakdown", "reporting.read", "MER-002-001"),
+        route("GET", "/orgs/:orgId/reporting/charts/kpis", "reporting.read", "MER-002-001"),
         route("POST", "/orgs/:orgId/reporting/schedules", "reporting.manage", "phase-2"),
         route("GET", "/orgs/:orgId/reporting/schedules", "reporting.read", "phase-2"),
         route("POST", "/orgs/:orgId/reporting/schedules/run-due", "reporting.run", "phase-2"),
@@ -1567,6 +1578,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/purchasing/orders",
             "purchasing.read",
             "batch-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/purchasing/charts/time-series",
+            "purchasing.read",
+            "MER-002-006",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/purchasing/charts/breakdown",
+            "purchasing.read",
+            "MER-002-006",
         ),
         route(
             "GET",
@@ -1834,6 +1857,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "/orgs/:orgId/finance/aging",
             "finance-receivables.read",
             "batch-2",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/charts/time-series",
+            "finance-receivables.read",
+            "MER-002-005",
+        ),
+        route(
+            "GET",
+            "/orgs/:orgId/finance/charts/breakdown",
+            "finance-receivables.read",
+            "MER-002-005",
         ),
         route(
             "POST",
@@ -2651,6 +2686,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
             "batch-3",
         ),
         route("GET", "/orgs/:orgId/projects", "projects-tasks.read", "batch-3"),
+        route("GET", "/orgs/:orgId/projects/calendar/events", "projects-tasks.read", "MER-002-002"),
         route(
             "GET",
             "/orgs/:orgId/projects/tasks",
@@ -2874,6 +2910,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/companies/accountant-portfolio", "multi-company.read", "UP26"),
     ],
     "services-booking": [
+        route(
+            "GET",
+            "/orgs/:orgId/services/calendar/events",
+            "services-booking.read",
+            "MER-002-002",
+        ),
         route(
             "POST",
             "/orgs/:orgId/services/offerings",
