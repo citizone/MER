@@ -235,6 +235,8 @@ test("public routes stay within the audited allowlist", () => {
 		"groups/ecommerce/modules/commerce-cart/presentation/http/commerce-cart.controller.ts",
 		"groups/ecommerce/modules/commerce-checkout/presentation/http/commerce-checkout.controller.ts",
 		"groups/ecommerce/modules/commerce-orders/presentation/http/commerce-orders.controller.ts",
+		// Multivendor public shopfront: GET-only, fail-closed allowlist.
+		"groups/ecommerce/modules/multivendor/presentation/http/multivendor.controller.ts",
 		"groups/ecommerce/modules/product-seo/presentation/http/public-seo.controller.ts",
 		"groups/finance/modules/bank-qr-payments/presentation/http/bank-qr-payments.controller.ts",
 		"groups/finance/modules/payment-gateways/presentation/http/payment-gateways.controller.ts",

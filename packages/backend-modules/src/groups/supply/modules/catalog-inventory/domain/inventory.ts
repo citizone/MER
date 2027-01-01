@@ -51,6 +51,29 @@ export interface StockMovement {
 	createdAt: number;
 }
 
+/**
+ * Movement chart feed for admin report/dashboard components
+ * (ApexCharts line/bar/area): stock in/out/net per day/week/month/
+ * quarter/year bucket, folded from the immutable movement ledger.
+ * `in` sums positive quantityDelta, `out` the absolute negative,
+ * `net` is in - out; reservations (quantityDelta 0) count only in
+ * `movements`. Categories + series plug straight into the chart.
+ */
+export type MovementGranularity = "day" | "week" | "month" | "quarter" | "year";
+
+export interface MovementTimeSeries {
+	granularity: MovementGranularity;
+	timezone: "UTC";
+	range: { from: number; to: number };
+	categories: { key: string; label: string; bucketStart: number }[];
+	series: {
+		key: "in" | "out" | "net" | "movements";
+		unit: "units" | "count";
+		data: number[];
+	}[];
+	totals: { in: number; out: number; net: number; movements: number };
+}
+
 export interface StockBalance {
 	tenantId: string;
 	warehouseId: string;

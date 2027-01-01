@@ -23,6 +23,12 @@ import type {
 	TreatmentCard,
 } from "../domain/services-booking";
 import type { ServicesBookingStore } from "./services-booking-store";
+import {
+	calendarOverlaps,
+	resolveCalendarRange,
+	sortCalendarEvents,
+	type CalendarFeed,
+} from "../../../../../shared/calendar-feed";
 
 export interface ServicesBookingServiceDeps {
 	audit?: AuditStore;
@@ -381,6 +387,89 @@ export class ServicesBookingService {
 			matched.length,
 			query,
 		);
+	}
+
+	/**
+	 * FullCalendar feed (template_admin calendar component): real
+	 * bookings as timed events in the requested window, titled with
+	 * the offering name + booking number. Read-only.
+	 */
+	getCalendarEvents(
+		tenantId: string,
+		input: {
+			from?: string;
+			to?: string;
+			employeeId?: string;
+			serviceId?: string;
+			resourceId?: string;
+			status?: string;
+		} = {},
+	): CalendarFeed {
+		const range = resolveCalendarRange({ from: input.from, to: input.to });
+		if (
+			input.status !== undefined &&
+			!(
+				["booked", "confirmed", "done", "cancelled", "no-show"] as const
+			).includes(input.status as BookingStatus)
+		) {
+			throw new ApiError(
+				"INVALID_STATUS",
+				"status must be one of booked|confirmed|done|cancelled|no-show",
+				400,
+			);
+		}
+		const offeringById = new Map(
+			this.store.listOfferings(tenantId).map((o) => [o.id, o]),
+		);
+		const events = this.store
+			.listBookings(tenantId)
+			.filter((booking) => {
+				if (input.employeeId && booking.employeeId !== input.employeeId) {
+					return false;
+				}
+				if (input.serviceId && booking.serviceId !== input.serviceId) {
+					return false;
+				}
+				if (input.resourceId && booking.resourceId !== input.resourceId) {
+					return false;
+				}
+				if (input.status && booking.status !== input.status) return false;
+				return calendarOverlaps(booking.startsAt, booking.endsAt, range);
+			})
+			.map((booking) => {
+				const offering = offeringById.get(booking.serviceId);
+				return {
+					id: `booking:${booking.id}`,
+					title: offering
+						? `${offering.name} · ${booking.number}`
+						: booking.number,
+					start: new Date(booking.startsAt).toISOString(),
+					end: new Date(booking.endsAt).toISOString(),
+					allDay: false,
+					category: "booking",
+					className:
+						booking.status === "done"
+							? "bg-success"
+							: booking.status === "cancelled" ||
+								  booking.status === "no-show"
+								? "bg-secondary"
+								: booking.status === "confirmed"
+									? "bg-primary"
+									: "bg-info",
+					description: booking.notes,
+					extendedProps: {
+						bookingId: booking.id,
+						number: booking.number,
+						serviceId: booking.serviceId,
+						employeeId: booking.employeeId,
+						customerId: booking.customerId,
+						resourceId: booking.resourceId,
+						status: booking.status,
+						price: booking.price,
+					},
+				};
+			});
+		return { range, events: sortCalendarEvents(events) };
 	}
 
 	getBooking(tenantId: string, bookingId: string): Booking {

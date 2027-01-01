@@ -170,6 +170,37 @@ export async function listBalancesByCondition(
   });
 }
 
+// ── Movement chart (stock in/out/net by day/week/month/quarter/year) ──────
+export interface MovementTimeSeries {
+  granularity: "day" | "week" | "month" | "quarter" | "year";
+  timezone: "UTC";
+  range: { from: number; to: number };
+  categories: { key: string; label: string; bucketStart: number }[];
+  series: {
+    key: "in" | "out" | "net" | "movements";
+    unit: "units" | "count";
+    data: number[];
+  }[];
+  totals: { in: number; out: number; net: number; movements: number };
+}
+
+export async function getMovementTimeSeries(
+  orgId: string,
+  query: {
+    granularity?: MovementTimeSeries["granularity"];
+    /** yyyy-mm-dd (to inclusive), ISO datetime, or epoch ms. */
+    from?: string;
+    to?: string;
+    warehouseId?: string;
+    sku?: string;
+    type?: string;
+  } = {}
+): Promise<MovementTimeSeries> {
+  return merGet<MovementTimeSeries>(`${base(orgId)}/movements/time-series`, {
+    params: { ...query },
+  });
+}
+
 // ── Movements (the module's log / tracking surface) ───────────────────────
 export async function listMovements(
   orgId: string,

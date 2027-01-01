@@ -725,3 +725,57 @@ export async function updateCrmLead(
 ): Promise<CrmLead> {
   return merPatch<CrmLead>(`${base(orgId)}/leads/${encodeURIComponent(leadId)}`, body);
 }
+
+// ── Lead charts (CRM dashboard: series by day/week/month/quarter/year) ─────
+export interface LeadTimeSeries {
+  granularity: "day" | "week" | "month" | "quarter" | "year";
+  timezone: "UTC";
+  range: { from: number; to: number };
+  categories: { key: string; label: string; bucketStart: number }[];
+  series: { key: string; unit: "count"; data: number[] }[];
+  totals: {
+    leads: number;
+    closed: number;
+    cancelled: number;
+    conversionPercent: number;
+  };
+}
+
+export interface LeadBreakdown {
+  groupBy: "status" | "pillar" | "kind" | "channel";
+  range: { from: number; to: number };
+  labels: string[];
+  series: number[];
+  items: { key: string; value: number; percent: number }[];
+  total: number;
+}
+
+export async function getLeadTimeSeries(
+  orgId: string,
+  query: {
+    granularity?: LeadTimeSeries["granularity"];
+    from?: string;
+    to?: string;
+    pillar?: string;
+    status?: string;
+    kind?: string;
+  } = {}
+): Promise<LeadTimeSeries> {
+  return merGet<LeadTimeSeries>(`${base(orgId)}/leads/charts/time-series`, {
+    params: { ...query },
+  });
+}
+
+export async function getLeadBreakdown(
+  orgId: string,
+  query: {
+    groupBy?: LeadBreakdown["groupBy"];
+    from?: string;
+    to?: string;
+    pillar?: string;
+  } = {}
+): Promise<LeadBreakdown> {
+  return merGet<LeadBreakdown>(`${base(orgId)}/leads/charts/breakdown`, {
+    params: { ...query },
+  });
+}

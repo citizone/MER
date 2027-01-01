@@ -17,6 +17,8 @@ import type {
     ExpiryReportRow,
     ExpiryThresholdRule,
     FefoSuggestion,
+    MovementGranularity,
+    MovementTimeSeries,
     ReplenishmentReport,
     ReplenishmentSuggestion,
     StockBalance,
@@ -757,6 +759,73 @@ export class CatalogInventoryService {
             matched.length,
             query,
         );
+    }
+
+
+    /**
+     * Stock in/out/net chart series by day/week/month/quarter/year,
+     * folded from the movement ledger. Read-only; empty buckets are
+     * real zeros so the chart axis never invents a gap.
+     */
+    getMovementTimeSeries(
+        tenantId: string,
+        input: {
+            granularity?: string;
+            from?: string;
+            to?: string;
+            warehouseId?: string;
+            sku?: string;
+            type?: string;
+        } = {},
+    ): MovementTimeSeries {
+        const granularity = assertMovementGranularity(input.granularity);
+        const range = resolveMovementRange(input, granularity);
+        const buckets = buildMovementBuckets(range, granularity);
+        const indexByKey = new Map(buckets.map((b, i) => [b.key, i]));
+        const data = {
+            in: buckets.map(() => 0),
+            out: buckets.map(() => 0),
+            net: buckets.map(() => 0),
+            movements: buckets.map(() => 0),
+        };
+        const type = assertMovementType(input.type);
+        for (const movement of this.store.listMovements(tenantId)) {
+            if (movement.createdAt < range.from || movement.createdAt >= range.to)
+                continue;
+            if (input.warehouseId && movement.warehouseId !== input.warehouseId)
+                continue;
+            if (input.sku && movement.sku !== normalizeSku(input.sku)) continue;
+            if (type && movement.type !== type) continue;
+            const index = indexByKey.get(
+                movementBucketKey(movement.createdAt, granularity),
+            );
+            if (index === undefined) continue;
+            if (movement.quantityDelta > 0)
+                data.in[index] = (data.in[index] ?? 0) + movement.quantityDelta;
+            if (movement.quantityDelta < 0)
+                data.out[index] = (data.out[index] ?? 0) - movement.quantityDelta;
+            data.net[index] = (data.net[index] ?? 0) + movement.quantityDelta;
+            data.movements[index] = (data.movements[index] ?? 0) + 1;
+        }
+        const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+        return {
+            granularity,
+            timezone: "UTC",
+            range,
+            categories: buckets,
+            series: [
+                { key: "in", unit: "units", data: data.in },
+                { key: "out", unit: "units", data: data.out },
+                { key: "net", unit: "units", data: data.net },
+                { key: "movements", unit: "count", data: data.movements },
+            ],
+            totals: {
+                in: sum(data.in),
+                out: sum(data.out),
+                net: sum(data.net),
+                movements: sum(data.movements),
+            },
+        };
     }
 
     // ── Movements ───────────────────────────────────────────────────────
@@ -1630,4 +1699,212 @@ export class CatalogInventoryService {
             void this.deps.outbox.dispatchPending();
         }
     }
+}
+
+// ── Movement chart bucketing (UTC calendar buckets) ─────────────────
+
+const MOVEMENT_GRANULARITIES: readonly MovementGranularity[] = [
+    "day",
+    "week",
+    "month",
+    "quarter",
+    "year",
+];
+const MOVEMENT_MAX_BUCKETS: Record<MovementGranularity, number> = {
+    day: 366,
+    week: 260,
+    month: 120,
+    quarter: 80,
+    year: 50,
+};
+const MOVEMENT_DEFAULT_BUCKETS: Record<MovementGranularity, number> = {
+    day: 30,
+    week: 12,
+    month: 12,
+    quarter: 8,
+    year: 5,
+};
+const DAY_MS = 86_400_000;
+
+function assertMovementGranularity(
+    value: string | undefined,
+): MovementGranularity {
+    if (value === undefined || value === "") return "day";
+    if ((MOVEMENT_GRANULARITIES as readonly string[]).includes(value)) {
+        return value as MovementGranularity;
+    }
+    throw new ApiError(
+        "INVALID_GRANULARITY",
+        `granularity must be one of ${MOVEMENT_GRANULARITIES.join("|")}`,
+        400,
+    );
+}
+
+function assertMovementType(
+    value: string | undefined,
+): StockMovementType | undefined {
+    if (value === undefined || value === "") return undefined;
+    const types: readonly StockMovementType[] = [
+        "receipt",
+        "issue",
+        "adjustment",
+        "transfer-out",
+        "transfer-in",
+        "return",
+        "reserve",
+        "release",
+    ];
+    if (!types.includes(value as StockMovementType)) {
+        throw new ApiError(
+            "INVALID_TYPE",
+            `type must be one of ${types.join("|")}`,
+            400,
+        );
+    }
+    return value as StockMovementType;
+}
+
+function parseMovementBound(
+    value: string | undefined,
+    field: "from" | "to",
+): number | undefined {
+    if (value === undefined || value.trim() === "") return undefined;
+    const text = value.trim();
+    if (/^\d+$/.test(text)) return Number(text);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        const ms = Date.parse(`${text}T00:00:00.000Z`);
+        if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== text) {
+            throw new ApiError("INVALID_DATE", `${field} is not a real date`, 400);
+        }
+        return field === "to" ? ms + DAY_MS : ms;
+    }
+    const ms = Date.parse(text);
+    if (!Number.isFinite(ms)) {
+        throw new ApiError(
+            "INVALID_DATE",
+            `${field} must be YYYY-MM-DD, ISO datetime, or epoch ms`,
+            400,
+        );
+    }
+    return ms;
+}
+
+function movementBucketStart(ms: number, g: MovementGranularity): number {
+    const d = new Date(ms);
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth();
+    switch (g) {
+        case "day":
+            return Date.UTC(y, m, d.getUTCDate());
+        case "week": {
+            const day = Date.UTC(y, m, d.getUTCDate());
+            return day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
+        }
+        case "month":
+            return Date.UTC(y, m, 1);
+        case "quarter":
+            return Date.UTC(y, Math.floor(m / 3) * 3, 1);
+        case "year":
+            return Date.UTC(y, 0, 1);
+    }
+}
+
+function nextMovementBucket(start: number, g: MovementGranularity): number {
+    const d = new Date(start);
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth();
+    switch (g) {
+        case "day":
+            return start + DAY_MS;
+        case "week":
+            return start + 7 * DAY_MS;
+        case "month":
+            return Date.UTC(y, m + 1, 1);
+        case "quarter":
+            return Date.UTC(y, m + 3, 1);
+        case "year":
+            return Date.UTC(y + 1, 0, 1);
+    }
+}
+
+function previousMovementBucket(start: number, g: MovementGranularity): number {
+    const d = new Date(start);
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth();
+    switch (g) {
+        case "day":
+            return start - DAY_MS;
+        case "week":
+            return start - 7 * DAY_MS;
+        case "month":
+            return Date.UTC(y, m - 1, 1);
+        case "quarter":
+            return Date.UTC(y, m - 3, 1);
+        case "year":
+            return Date.UTC(y - 1, 0, 1);
+    }
+}
+
+function movementBucketKey(ms: number, g: MovementGranularity): string {
+    const start = movementBucketStart(ms, g);
+    const iso = new Date(start).toISOString();
+    if (g === "day" || g === "week") return iso.slice(0, 10);
+    if (g === "month") return iso.slice(0, 7);
+    if (g === "year") return iso.slice(0, 4);
+    return `${iso.slice(0, 4)}-Q${Math.floor(new Date(start).getUTCMonth() / 3) + 1}`;
+}
+
+function resolveMovementRange(
+    input: { from?: string; to?: string },
+    g: MovementGranularity,
+): { from: number; to: number } {
+    let to = parseMovementBound(input.to, "to");
+    let from = parseMovementBound(input.from, "from");
+    if (to === undefined) {
+        to = nextMovementBucket(movementBucketStart(Date.now(), g), g);
+    }
+    if (from === undefined) {
+        from = to;
+        for (let i = 0; i < MOVEMENT_DEFAULT_BUCKETS[g]; i++) {
+            from = previousMovementBucket(from, g);
+        }
+    }
+    if (from >= to) {
+        throw new ApiError("INVALID_RANGE", "from must be before to", 400);
+    }
+    return {
+        from: movementBucketStart(from, g),
+        to: nextMovementBucket(movementBucketStart(to - 1, g), g),
+    };
+}
+
+function buildMovementBuckets(
+    range: { from: number; to: number },
+    g: MovementGranularity,
+): { key: string; label: string; bucketStart: number }[] {
+    const buckets: { key: string; label: string; bucketStart: number }[] = [];
+    let start = movementBucketStart(range.from, g);
+    while (start < range.to) {
+        if (buckets.length >= MOVEMENT_MAX_BUCKETS[g]) {
+            throw new ApiError(
+                "INVALID_RANGE",
+                `range exceeds ${MOVEMENT_MAX_BUCKETS[g]} ${g} buckets`,
+                400,
+            );
+        }
+        const d = new Date(start);
+        const dd = String(d.getUTCDate()).padStart(2, "0");
+        const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+        const label =
+            g === "day" || g === "week"
+                ? `${dd}/${mm}`
+                : g === "month"
+                  ? `${mm}/${d.getUTCFullYear()}`
+                  : g === "quarter"
+                    ? `Q${Math.floor(d.getUTCMonth() / 3) + 1}/${d.getUTCFullYear()}`
+                    : `${d.getUTCFullYear()}`;
+        buckets.push({ key: movementBucketKey(start, g), label, bucketStart: start });
+        start = nextMovementBucket(start, g);
+    }
+    return buckets;
 }

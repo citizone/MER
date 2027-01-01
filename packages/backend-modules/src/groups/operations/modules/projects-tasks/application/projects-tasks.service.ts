@@ -15,6 +15,15 @@ import {
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
 import { HrmPayrollService } from "../../../../people/modules/hrm-payroll/public";
+import {
+	calendarDayKey,
+	calendarNextDayKey,
+	calendarOverlaps,
+	resolveCalendarRange,
+	sortCalendarEvents,
+	type CalendarEvent,
+	type CalendarFeed,
+} from "../../../../../shared/calendar-feed";
 import { costOfLog } from "../domain/projects-tasks";
 import type {
 	AssignmentCandidate,
@@ -58,6 +67,27 @@ function normalizeTenant(tenantId: string): string {
 	return tenantId.trim().toLowerCase();
 }
 
+const CALENDAR_CATEGORIES = ["project", "milestone", "task"] as const;
+
+function assertCalendarCategories(
+	value: string | undefined,
+): Set<(typeof CALENDAR_CATEGORIES)[number]> {
+	if (value === undefined || value.trim() === "") {
+		return new Set(CALENDAR_CATEGORIES);
+	}
+	const picked = value.split(",").map((entry) => entry.trim());
+	for (const entry of picked) {
+		if (!(CALENDAR_CATEGORIES as readonly string[]).includes(entry)) {
+			throw new ApiError(
+				"INVALID_CATEGORY",
+				`category must be a comma list of ${CALENDAR_CATEGORIES.join("|")}`,
+				400,
+			);
+		}
+	}
+	return new Set(picked as (typeof CALENDAR_CATEGORIES)[number][]);
+}
+
 function assertMoney(value: unknown, field: string): number {
 	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
 		throw new ApiError(
@@ -97,10 +127,7 @@ function assertEnumValue<T extends string>(
 	return value as T;
 }
 
-function assertOptionalText(
-	value: unknown,
-	field: string,
-): string | undefined {
+function assertOptionalText(value: unknown, field: string): string | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
 	return assertNonEmptyString(value as string, field);
 }
@@ -168,7 +195,11 @@ export class ProjectsTasksService {
 		const code = assertNonEmptyString(input?.code, "code").toUpperCase();
 		const startsAt = assertOptionalEpoch(input.startsAt, "startsAt");
 		const endsAt = assertOptionalEpoch(input.endsAt, "endsAt");
-		if (startsAt !== undefined && endsAt !== undefined && endsAt < startsAt) {
+		if (
+			startsAt !== undefined &&
+			endsAt !== undefined &&
+			endsAt < startsAt
+		) {
 			throw new ApiError(
 				"INVALID_PROJECT_RANGE",
 				"endsAt must not precede startsAt",
@@ -614,6 +645,149 @@ export class ProjectsTasksService {
 		);
 	}
 
+	/**
+	 * FullCalendar feed (template_admin calendar component): project
+	 * spans, milestone due dates and task due dates as all-day events
+	 * in the requested window. Read-only; records without a date are
+	 * honestly absent, never placed on a fabricated day.
+	 */
+	getCalendarEvents(
+		tenantId: string,
+		input: {
+			from?: string;
+			to?: string;
+			category?: string;
+			projectId?: string;
+			assigneeId?: string;
+			status?: string;
+		} = {},
+	): CalendarFeed {
+		const range = resolveCalendarRange({ from: input.from, to: input.to });
+		const categories = assertCalendarCategories(input.category);
+		if (input.status !== undefined) {
+			assertEnumValue(input.status, "status", [
+				"todo",
+				"in-progress",
+				"done",
+				"planned",
+				"active",
+				"completed",
+				"cancelled",
+				"open",
+			]);
+		}
+		const events: CalendarEvent[] = [];
+		const projects = this.store.listProjects(tenantId);
+		const projectById = new Map(projects.map((p) => [p.id, p]));
+		if (categories.has("project")) {
+			for (const project of projects) {
+				if (project.startsAt === undefined) continue;
+				if (input.projectId && project.id !== input.projectId) continue;
+				if (input.status && project.status !== input.status) continue;
+				if (
+					!calendarOverlaps(project.startsAt, project.endsAt, range)
+				) {
+					continue;
+				}
+				events.push({
+					id: `project:${project.id}`,
+					title: project.name,
+					start: calendarDayKey(project.startsAt),
+					end:
+						project.endsAt !== undefined &&
+						project.endsAt > project.startsAt
+							? calendarNextDayKey(project.endsAt)
+							: calendarNextDayKey(project.startsAt),
+					allDay: true,
+					category: "project",
+					className:
+						project.status === "completed"
+							? "bg-success"
+							: project.status === "cancelled"
+								? "bg-secondary"
+								: "bg-primary",
+					description: project.description,
+					extendedProps: {
+						projectId: project.id,
+						code: project.code,
+						status: project.status,
+						managerId: project.managerId,
+					},
+				});
+			}
+		}
+		if (categories.has("milestone")) {
+			for (const milestone of this.store.listMilestones(tenantId)) {
+				if (milestone.dueDate === undefined) continue;
+				if (
+					input.projectId &&
+					milestone.projectId !== input.projectId
+				) {
+					continue;
+				}
+				if (input.status && milestone.status !== input.status) continue;
+				if (!calendarOverlaps(milestone.dueDate, undefined, range))
+					continue;
+				events.push({
+					id: `milestone:${milestone.id}`,
+					title: milestone.name,
+					start: calendarDayKey(milestone.dueDate),
+					end: calendarNextDayKey(milestone.dueDate),
+					allDay: true,
+					category: "milestone",
+					className:
+						milestone.status === "done"
+							? "bg-success"
+							: "bg-warning",
+					extendedProps: {
+						milestoneId: milestone.id,
+						projectId: milestone.projectId,
+						projectCode: projectById.get(milestone.projectId)?.code,
+						status: milestone.status,
+					},
+				});
+			}
+		}
+		if (categories.has("task")) {
+			for (const task of this.store.listTasks(tenantId)) {
+				if (task.dueDate === undefined) continue;
+				if (input.projectId && task.projectId !== input.projectId)
+					continue;
+				if (input.assigneeId && task.assigneeId !== input.assigneeId)
+					continue;
+				if (input.status && task.status !== input.status) continue;
+				if (!calendarOverlaps(task.dueDate, undefined, range)) continue;
+				events.push({
+					id: `task:${task.id}`,
+					title: task.title,
+					start: calendarDayKey(task.dueDate),
+					end: calendarNextDayKey(task.dueDate),
+					allDay: true,
+					category: "task",
+					className:
+						task.status === "done"
+							? "bg-success"
+							: task.priority === "urgent"
+								? "bg-danger"
+								: task.priority === "high"
+									? "bg-warning"
+									: "bg-info",
+					description: task.description,
+					extendedProps: {
+						taskId: task.id,
+						projectId: task.projectId,
+						projectCode: projectById.get(task.projectId)?.code,
+						milestoneId: task.milestoneId,
+						assigneeId: task.assigneeId,
+						status: task.status,
+						priority: task.priority,
+					},
+				});
+			}
+		}
+		return { range, events: sortCalendarEvents(events) };
+	}
+
 	updateTask(
 		tenantId: string,
 		taskId: string,
@@ -932,7 +1106,11 @@ export class ProjectsTasksService {
 			? input.milestones
 			: [];
 		if (input?.milestones !== undefined && !Array.isArray(input.milestones))
-			validator.add("milestones", "INVALID", "milestones must be an array");
+			validator.add(
+				"milestones",
+				"INVALID",
+				"milestones must be an array",
+			);
 		milestones.forEach((milestone, index) => {
 			validator.check(() => {
 				assertString(milestone?.name, `milestones[${index}].name`);
@@ -1512,8 +1690,11 @@ export class ProjectsTasksService {
 						recoveryActions.push({
 							type: "add-capacity",
 							description: `Add ${neededPerDay - throughput} minutes/day (add people or overtime) to meet the milestone`,
-							descriptionKey: "mer.system.projects.recoveryAddCapacity",
-							descriptionParams: { v0: neededPerDay - throughput },
+							descriptionKey:
+								"mer.system.projects.recoveryAddCapacity",
+							descriptionParams: {
+								v0: neededPerDay - throughput,
+							},
 							extraMinutesPerDay: neededPerDay - throughput,
 						});
 					const excess = remainingMinutes - throughput * daysLeft;
@@ -1541,8 +1722,12 @@ export class ProjectsTasksService {
 							recoveryActions.push({
 								type: "descope",
 								description: `Move ${descope.length} low-priority tasks out of the milestone to free up ${saved} minutes`,
-							descriptionKey: "mer.system.projects.recoveryDescope",
-							descriptionParams: { v0: descope.length, v1: saved },
+								descriptionKey:
+									"mer.system.projects.recoveryDescope",
+								descriptionParams: {
+									v0: descope.length,
+									v1: saved,
+								},
 								taskIds: descope.map((t) => t.id),
 								minutesSaved: saved,
 							});
@@ -1574,8 +1759,9 @@ export class ProjectsTasksService {
 							recoveryActions.push({
 								type: "rebalance",
 								description: `Move tasks "${movable.title}" from the overloaded person to the least loaded person`,
-							descriptionKey: "mer.system.projects.recoveryRebalance",
-							descriptionParams: { v0: movable.title },
+								descriptionKey:
+									"mer.system.projects.recoveryRebalance",
+								descriptionParams: { v0: movable.title },
 								taskIds: [movable.id],
 								fromAssigneeId: heaviest[0],
 								toAssigneeId: lightest[0],
@@ -1586,7 +1772,8 @@ export class ProjectsTasksService {
 						recoveryActions.push({
 							type: "extend-deadline",
 							description: `Move the milestone deadline by ${delayDays} days per the completion forecast`,
-							descriptionKey: "mer.system.projects.recoveryExtendDeadline",
+							descriptionKey:
+								"mer.system.projects.recoveryExtendDeadline",
 							descriptionParams: { v0: delayDays },
 							suggestedDueDate:
 								milestone.dueDate + delayDays * DAY_MS,

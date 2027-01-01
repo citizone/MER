@@ -258,10 +258,17 @@ export class UserAccountsService {
 		},
 	): void {
 		const isPermissionChange = action === "permission.change";
+		const outcome = metadata?.result;
 		this.audit?.append({
 			tenantId: account.tenantId,
 			actorId,
 			action,
+			result:
+				outcome === "failed" || outcome === "locked"
+					? "denied"
+					: outcome === undefined
+						? undefined
+						: "allowed",
 			objectType: "user-account",
 			objectId: account.id,
 			module: "user-accounts",
@@ -983,6 +990,40 @@ export class UserAccountsService {
 			account.status === "active" &&
 			account.password !== undefined;
 		if (!usable || !passwordMatches) {
+			if (account === undefined) {
+				// Enumeration attempts are audit-relevant too; never
+				// store the probed email itself.
+				this.audit?.append({
+					tenantId: tenantId.toLowerCase(),
+					actorId: "unknown",
+					action: "user-account.login_failed",
+					objectType: "user-account",
+					objectId: "unknown",
+					module: "user-accounts",
+					result: "denied",
+					metadata: { result: "failed", reason: "unknown_account" },
+				});
+			} else if (
+				account.status !== "active" ||
+				account.password === undefined ||
+				account.publicDemo
+			) {
+				this.emit(
+					account.id,
+					"user-account.login_failed",
+					account,
+					{
+						result: "failed",
+						reason:
+							account.status !== "active"
+								? "inactive_account"
+								: account.password === undefined
+									? "no_password"
+									: "public_demo",
+					},
+					{ before: beforeLogin },
+				);
+			}
 			if (
 				account !== undefined &&
 				account.status === "active" &&
@@ -1503,6 +1544,9 @@ export class UserAccountsService {
 			account.id,
 		);
 		if (!secret || !verifyTotp(secret, code, this.now())) {
+			this.emit(account.id, "user-account.mfa_enrollment_failed", account, {
+				result: "failed",
+			});
 			throw new ApiError(
 				"MFA_CODE_INVALID",
 				"The TOTP code does not match",
@@ -1531,13 +1575,22 @@ export class UserAccountsService {
 		if (!account.mfa.enabled) return false;
 		const failureKey = `${account.tenantId}:${account.id}`;
 		const failures = this.mfaFailures.get(failureKey);
-		if (failures && failures.lockedUntil > this.now()) return false;
+		if (failures && failures.lockedUntil > this.now()) {
+			this.emit(account.id, "user-account.mfa_failed", account, {
+				result: "locked",
+				lockedUntil: failures.lockedUntil,
+			});
+			return false;
+		}
 		const secret = decryptTotpSecret(
 			account.mfa.secretCiphertext,
 			account.id,
 		);
 		if (secret && verifyTotp(secret, code, this.now())) {
 			this.mfaFailures.delete(failureKey);
+			this.emit(account.id, "user-account.mfa_succeeded", account, {
+				result: "succeeded",
+			});
 			return true;
 		}
 		const recoveryHash = hashRecoveryCode(code);
@@ -1561,6 +1614,11 @@ export class UserAccountsService {
 		this.mfaFailures.set(failureKey, {
 			count,
 			lockedUntil: count >= 5 ? this.now() + 15 * 60_000 : 0,
+		});
+		this.emit(account.id, "user-account.mfa_failed", account, {
+			result: "failed",
+			attempts: count,
+			locked: count >= 5,
 		});
 		return false;
 	}

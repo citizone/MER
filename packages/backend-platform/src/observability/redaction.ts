@@ -1,7 +1,13 @@
 const SENSITIVE_KEY_PATTERN =
-	/(token|secret|password|passwd|authorization|cookie|api[-_]?key|card|pan|cvv|cvc|payment|bank[-_]?account|otp)/i;
+	/(token|secret|password|passwd|authorization|cookie|api[-_]?key|private[-_]?key|signing|encryption|credential|recovery[-_]?code|mfa[-_]?(secret|code|seed)|totp[-_]?(secret|code)|card|pan|cvv|cvc|payment|bank[-_]?account|iban|otp)/i;
 const CARD_NUMBER_PATTERN = /\b(?:\d[ -]?){13,19}\b/g;
-const BEARER_PATTERN = /Bearer\s+[A-Za-z0-9._-]+/gi;
+const BEARER_PATTERN = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const BASIC_AUTH_PATTERN = /Basic\s+[A-Za-z0-9+/=]{8,}/g;
+// JWTs (header.payload.signature) leaked into free text / URLs.
+const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+// Secret-bearing query / form parameters: ?token=..., &api_key=..., otp=...
+const SECRET_PARAM_PATTERN =
+	/([?&;](?:token|access_token|refresh_token|api[-_]?key|secret|password|passwd|otp|signature|credential)=)[^&\s#]+/gi;
 
 export const REDACTED = "[REDACTED]";
 
@@ -15,6 +21,9 @@ export function redactText(value: string): string {
 	const bounded = value.length > 10_000 ? value.slice(0, 10_000) : value;
 	return bounded
 		.replace(BEARER_PATTERN, "Bearer [REDACTED]")
+		.replace(BASIC_AUTH_PATTERN, "Basic [REDACTED]")
+		.replace(JWT_PATTERN, REDACTED)
+		.replace(SECRET_PARAM_PATTERN, `$1${REDACTED}`)
 		.replace(CARD_NUMBER_PATTERN, REDACTED);
 }
 

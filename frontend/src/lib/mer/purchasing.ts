@@ -324,3 +324,61 @@ export async function listDraftReceipts(
     pageSize,
   });
 }
+
+// ── Purchasing charts (PO vs receipt by day/week/month/quarter/year) ───────
+export interface PurchasingTimeSeries {
+  granularity: "day" | "week" | "month" | "quarter" | "year";
+  timezone: "UTC";
+  range: { from: number; to: number };
+  categories: { key: string; label: string; bucketStart: number }[];
+  series: {
+    key: "poValue" | "poCount" | "receiptValue" | "receiptCount";
+    unit: "VND" | "count";
+    data: number[];
+  }[];
+  totals: {
+    poValue: number;
+    poCount: number;
+    receiptValue: number;
+    receiptCount: number;
+  };
+}
+
+export interface PurchasingBreakdown {
+  groupBy: "supplier" | "status" | "warehouse";
+  range: { from: number; to: number };
+  labels: string[];
+  series: number[];
+  items: { key: string; value: number; percent: number }[];
+  total: number;
+}
+
+export async function getPurchasingTimeSeries(
+  orgId: string,
+  query: {
+    granularity?: PurchasingTimeSeries["granularity"];
+    from?: string;
+    to?: string;
+    supplierId?: string;
+    warehouseId?: string;
+    status?: string;
+  } = {}
+): Promise<PurchasingTimeSeries> {
+  return merGet<PurchasingTimeSeries>(`${base(orgId)}/charts/time-series`, {
+    params: { ...query },
+  });
+}
+
+export async function getPurchasingBreakdown(
+  orgId: string,
+  query: {
+    groupBy?: PurchasingBreakdown["groupBy"];
+    from?: string;
+    to?: string;
+    limit?: number;
+  } = {}
+): Promise<PurchasingBreakdown> {
+  return merGet<PurchasingBreakdown>(`${base(orgId)}/charts/breakdown`, {
+    params: { ...query },
+  });
+}
