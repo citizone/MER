@@ -6,7 +6,7 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (68 modules,
-// 1624 routes, 517 declared sections). Each
+// 1639 routes, 517 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
@@ -1174,7 +1174,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-shopping-cart-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/commerce-cart",
-    "routeCount": 15,
+    "routeCount": 23,
     "submenus": [
       {
         "id": "carts",
@@ -1207,6 +1207,46 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/clear",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
             "permission": "commerce-cart.manage"
           }
         ]
@@ -1243,6 +1283,46 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
             "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/clear",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
+            "permission": "commerce-cart.manage"
           }
         ]
       },
@@ -1278,6 +1358,46 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "POST",
             "path": "/orgs/:orgId/commerce-cart/admin/sweep-abandoned",
             "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/clear",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon",
+            "permission": "commerce-cart.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-cart/admin/carts/:cartId",
+            "permission": "commerce-cart.manage"
           }
         ]
       }
@@ -1290,7 +1410,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-bank-card-line",
     "group": "sales",
     "apiBase": "/orgs/:orgId/commerce-checkout",
-    "routeCount": 7,
+    "routeCount": 12,
     "submenus": [
       {
         "id": "sessions",
@@ -1304,6 +1424,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
             "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId/cancel",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.manage"
           },
           {
             "method": "GET",
@@ -1324,6 +1469,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
             "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId/cancel",
+            "permission": "commerce-checkout.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/commerce-checkout/admin/sessions/:sessionId",
+            "permission": "commerce-checkout.manage"
           },
           {
             "method": "GET",
@@ -12844,7 +13014,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-settings-3-line",
     "group": "system",
     "apiBase": "/orgs/:orgId/branding",
-    "routeCount": 23,
+    "routeCount": 25,
     "submenus": [
       {
         "id": "root",
@@ -12947,6 +13117,16 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "PATCH",
             "path": "/platform/tenants/:tenantId/package-tier",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/platform/tenants/:tenantId",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/platform/tenants/:tenantId",
             "permission": "platform.tenants.manage"
           }
         ]
