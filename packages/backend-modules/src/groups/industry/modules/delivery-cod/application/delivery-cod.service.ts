@@ -132,12 +132,7 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.delivery-created",
 			delivery.id,
-			{
-				number: delivery.number,
-				sourceType: delivery.sourceType,
-				sourceId,
-				codAmount,
-			},
+			this.deliverySnapshot(delivery),
 		);
 		return delivery;
 	}
@@ -203,6 +198,14 @@ export class DeliveryCodService {
 	): Delivery {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status !== "created" && delivery.status !== "picked") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.shipper-assigned",
+				delivery,
+				"DELIVERY_NOT_ASSIGNABLE",
+				{ shipperId: input.shipperId, shipperName: input.shipperName },
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_ASSIGNABLE",
 				`Delivery in status ${delivery.status} cannot be reassigned`,
@@ -230,10 +233,8 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.shipper-assigned",
 			updated.id,
-			{
-				shipperId: updated.shipperId,
-				shipperName: updated.shipperName,
-			},
+			this.deliverySnapshot(updated),
+			this.deliverySnapshot(delivery),
 		);
 		return updated;
 	}
@@ -245,6 +246,13 @@ export class DeliveryCodService {
 	): Delivery {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status !== "created") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.picked",
+				delivery,
+				"DELIVERY_NOT_PICKABLE",
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_PICKABLE",
 				`Delivery in status ${delivery.status} cannot be picked up`,
@@ -259,7 +267,14 @@ export class DeliveryCodService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateDelivery(updated);
-		this.audit(tenantId, options, "delivery-cod.picked", updated.id, {});
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.picked",
+			updated.id,
+			this.deliverySnapshot(updated),
+			this.deliverySnapshot(delivery),
+		);
 		return updated;
 	}
 
@@ -270,6 +285,13 @@ export class DeliveryCodService {
 	): Delivery {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status !== "picked") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.dispatched",
+				delivery,
+				"DELIVERY_NOT_DISPATCHABLE",
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_DISPATCHABLE",
 				`Delivery in status ${delivery.status} cannot be dispatched`,
@@ -288,7 +310,8 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.dispatched",
 			updated.id,
-			{},
+			this.deliverySnapshot(updated),
+			this.deliverySnapshot(delivery),
 		);
 		return updated;
 	}
@@ -308,6 +331,13 @@ export class DeliveryCodService {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status === "delivered") return delivery;
 		if (delivery.status !== "in-transit") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.delivered",
+				delivery,
+				"DELIVERY_NOT_DELIVERABLE",
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_DELIVERABLE",
 				`Delivery in status ${delivery.status} cannot be delivered`,
@@ -336,10 +366,8 @@ export class DeliveryCodService {
 				options,
 				"delivery-cod.delivered",
 				updated.id,
-				{
-					receiverName,
-					codAmount: updated.codAmount,
-				},
+				this.deliverySnapshot(updated),
+				this.deliverySnapshot(delivery),
 			);
 			this.deps.outbox?.append({
 				eventId: `log.delivery-completed:${updated.id}`,
@@ -380,6 +408,13 @@ export class DeliveryCodService {
 	): Delivery {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status !== "picked" && delivery.status !== "in-transit") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.failed",
+				delivery,
+				"DELIVERY_NOT_FAILABLE",
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_FAILABLE",
 				`Delivery in status ${delivery.status} cannot be marked failed`,
@@ -394,9 +429,14 @@ export class DeliveryCodService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateDelivery(updated);
-		this.audit(tenantId, options, "delivery-cod.failed", updated.id, {
-			reason: updated.failureReason,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.failed",
+			updated.id,
+			this.deliverySnapshot(updated),
+			this.deliverySnapshot(delivery),
+		);
 		return updated;
 	}
 
@@ -407,6 +447,13 @@ export class DeliveryCodService {
 	): Delivery {
 		const delivery = this.getDelivery(tenantId, deliveryId);
 		if (delivery.status !== "failed" && delivery.status !== "in-transit") {
+			this.auditDenied(
+				tenantId,
+				options,
+				"delivery-cod.returned",
+				delivery,
+				"DELIVERY_NOT_RETURNABLE",
+			);
 			throw new ApiError(
 				"DELIVERY_NOT_RETURNABLE",
 				`Delivery in status ${delivery.status} cannot be marked returned`,
@@ -420,7 +467,14 @@ export class DeliveryCodService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateDelivery(updated);
-		this.audit(tenantId, options, "delivery-cod.returned", updated.id, {});
+		this.audit(
+			tenantId,
+			options,
+			"delivery-cod.returned",
+			updated.id,
+			this.deliverySnapshot(updated),
+			this.deliverySnapshot(delivery),
+		);
 		return updated;
 	}
 
@@ -493,6 +547,14 @@ export class DeliveryCodService {
 		const deliveries = input.deliveryIds.map((deliveryId) => {
 			const delivery = this.getDelivery(tenantId, deliveryId);
 			if (!shipperMatches(delivery, input)) {
+				this.auditDenied(
+					tenantId,
+					options,
+					"delivery-cod.cod-remitted",
+					delivery,
+					"DELIVERY_SHIPPER_MISMATCH",
+					{ shipperId: input.shipperId, remittedAmount },
+				);
 				throw new ApiError(
 					"DELIVERY_SHIPPER_MISMATCH",
 					"Delivery does not belong to this shipper",
@@ -501,6 +563,14 @@ export class DeliveryCodService {
 				);
 			}
 			if (delivery.codStatus !== "collected") {
+				this.auditDenied(
+					tenantId,
+					options,
+					"delivery-cod.cod-remitted",
+					delivery,
+					"COD_NOT_COLLECTED",
+					{ remittedAmount },
+				);
 				throw new ApiError(
 					"COD_NOT_COLLECTED",
 					"Only collected COD can be remitted",
@@ -539,9 +609,18 @@ export class DeliveryCodService {
 			"delivery-cod.cod-remitted",
 			remittance.id,
 			{
+				shipperId: remittance.shipperId,
+				shipperName: remittance.shipperName,
+				deliveryIds: remittance.deliveryIds,
 				expectedAmount,
 				remittedAmount,
 				difference: remittance.difference,
+				codStatus: "remitted",
+			},
+			{
+				deliveryIds: remittance.deliveryIds,
+				codStatus: "collected",
+				expectedAmount,
 			},
 		);
 		return remittance;
@@ -639,10 +718,7 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.fee-table-created",
 			row.id,
-			{
-				name: row.name,
-				zone: row.zone,
-			},
+			this.feeSnapshot(row),
 		);
 		return row;
 	}
@@ -706,7 +782,8 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.fee-table-updated",
 			updated.id,
-			{ active: updated.active },
+			this.feeSnapshot(updated),
+			this.feeSnapshot(row),
 		);
 		return updated;
 	}
@@ -783,7 +860,7 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.sla-window-created",
 			window.id,
-			{ name: window.name, zone: window.zone },
+			this.slaSnapshot(window),
 		);
 		return window;
 	}
@@ -834,7 +911,8 @@ export class DeliveryCodService {
 			options,
 			"delivery-cod.sla-window-updated",
 			updated.id,
-			{ active: updated.active },
+			this.slaSnapshot(updated),
+			this.slaSnapshot(window),
 		);
 		return updated;
 	}
@@ -939,12 +1017,57 @@ export class DeliveryCodService {
 		this.deps.hrm?.getEmployee(tenantId, shipperId);
 	}
 
+	/** Allowlist snapshot: never the street address or proof receiver. */
+	private deliverySnapshot(delivery: Delivery): Record<string, unknown> {
+		return {
+			number: delivery.number,
+			sourceType: delivery.sourceType,
+			sourceId: delivery.sourceId,
+			shipperId: delivery.shipperId,
+			shipperName: delivery.shipperName,
+			shippingFee: delivery.shippingFee,
+			codAmount: delivery.codAmount,
+			status: delivery.status,
+			codStatus: delivery.codStatus,
+			failureReason: delivery.failureReason,
+		};
+	}
+
+	private feeSnapshot(row: DeliveryFeeTable) {
+		return {
+			name: row.name,
+			zone: row.zone,
+			minDistanceKm: row.minDistanceKm,
+			maxDistanceKm: row.maxDistanceKm,
+			minOrderValue: row.minOrderValue,
+			maxOrderValue: row.maxOrderValue,
+			baseFee: row.baseFee,
+			perKmFee: row.perKmFee,
+			bulkySurcharge: row.bulkySurcharge,
+			active: row.active,
+		};
+	}
+
+	private slaSnapshot(window: DeliverySlaWindow) {
+		return {
+			name: window.name,
+			zone: window.zone,
+			minDistanceKm: window.minDistanceKm,
+			maxDistanceKm: window.maxDistanceKm,
+			promisedHours: window.promisedHours,
+			cutoffHour: window.cutoffHour,
+			active: window.active,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -953,8 +1076,30 @@ export class DeliveryCodService {
 			action,
 			objectType: "delivery-cod",
 			objectId,
+			module: "delivery-cod",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
+	}
+
+	private auditDenied(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		delivery: Delivery,
+		reasonCode: string,
+		attempted: Record<string, unknown> = {},
+	): void {
+		this.audit(
+			tenantId,
+			options,
+			action,
+			delivery.id,
+			{ ...attempted, reasonCode },
+			this.deliverySnapshot(delivery),
+			"denied",
+		);
 	}
 }

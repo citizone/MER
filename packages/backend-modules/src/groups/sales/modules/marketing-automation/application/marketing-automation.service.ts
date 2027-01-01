@@ -238,7 +238,7 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.campaign-created",
 			campaign.id,
-			{ name, type: campaign.type },
+			this.snapshot(campaign),
 		);
 		return campaign;
 	}
@@ -296,6 +296,15 @@ export class MarketingAutomationService {
 	): PromoCampaign {
 		const campaign = this.getCampaign(tenantId, campaignId);
 		if (campaign.status === "ended") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.campaign-updated",
+				campaign.id,
+				{ ...patch, reasonCode: "CAMPAIGN_ENDED" },
+				this.snapshot(campaign),
+				"denied",
+			);
 			throw new ApiError(
 				"CAMPAIGN_ENDED",
 				"An ended campaign can no longer be changed",
@@ -352,7 +361,8 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.campaign-updated",
 			updated.id,
-			{},
+			this.snapshot(updated),
+			this.snapshot(campaign),
 		);
 		return updated;
 	}
@@ -364,6 +374,15 @@ export class MarketingAutomationService {
 	): PromoCampaign {
 		const campaign = this.getCampaign(tenantId, campaignId);
 		if (campaign.status === "ended") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.campaign-activated",
+				campaign.id,
+				{ status: "active", reasonCode: "CAMPAIGN_ENDED" },
+				this.snapshot(campaign),
+				"denied",
+			);
 			throw new ApiError(
 				"CAMPAIGN_ENDED",
 				"An ended campaign cannot be activated",
@@ -384,7 +403,8 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.campaign-activated",
 			updated.id,
-			{},
+			this.snapshot(updated),
+			this.snapshot(campaign),
 		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
@@ -441,7 +461,21 @@ export class MarketingAutomationService {
 		const code = assertNonEmptyString(input.code, "code")
 			.trim()
 			.toUpperCase();
-		if (this.store.findVoucherByCode(tenantId, code)) {
+		const existingVoucher = this.store.findVoucherByCode(tenantId, code);
+		if (existingVoucher) {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.voucher-created",
+				existingVoucher.id,
+				{
+					codeLast4: code.slice(-4),
+					discountKind: input.discountKind,
+					reasonCode: "VOUCHER_CODE_TAKEN",
+				},
+				this.snapshot(existingVoucher),
+				"denied",
+			);
 			throw new ApiError(
 				"VOUCHER_CODE_TAKEN",
 				`Voucher code ${code} already exists for this tenant`,
@@ -506,7 +540,7 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.voucher-created",
 			voucher.id,
-			{ code },
+			this.snapshot(voucher),
 		);
 		return voucher;
 	}
@@ -559,7 +593,8 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.voucher-disabled",
 			updated.id,
-			{},
+			this.snapshot(updated),
+			this.snapshot(voucher),
 		);
 		return updated;
 	}
@@ -595,7 +630,15 @@ export class MarketingAutomationService {
 			);
 		if (existing) return existing;
 		const at = input.at ?? Date.now();
-		this.assertVoucherUsable(tenantId, voucher, input.customerId, at);
+		this.assertVoucherUsable(
+			tenantId,
+			voucher,
+			input.customerId,
+			at,
+			options,
+			input.orderReference,
+			input.discount,
+		);
 		const discount = assertMoney(input.discount, "discount");
 		const redemption: VoucherRedemption = {
 			id: randomUUID(),
@@ -620,7 +663,14 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.voucher-redeemed",
 			voucher.id,
-			{ orderReference: redemption.orderReference, discount },
+			{
+				...this.snapshot(redemption),
+				voucher: {
+					...this.snapshot(voucher),
+					usedCount: voucher.usedCount + 1,
+				},
+			},
+			this.snapshot(voucher),
 		);
 		return redemption;
 	}
@@ -669,6 +719,20 @@ export class MarketingAutomationService {
 	): FlashSaleItem {
 		const campaign = this.getCampaign(tenantId, input.campaignId);
 		if (campaign.type !== "flash-sale") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-item-created",
+				campaign.id,
+				{
+					sku: input.sku,
+					campaignPrice: input.campaignPrice,
+					quota: input.quota,
+					reasonCode: "CAMPAIGN_NOT_FLASH_SALE",
+				},
+				this.snapshot(campaign),
+				"denied",
+			);
 			throw new ApiError(
 				"CAMPAIGN_NOT_FLASH_SALE",
 				"Flash sale items belong to a flash-sale campaign",
@@ -683,6 +747,21 @@ export class MarketingAutomationService {
 				(item) => item.campaignId === campaign.id && item.sku === sku,
 			);
 		if (duplicate) {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-item-created",
+				duplicate.id,
+				{
+					campaignId: campaign.id,
+					sku,
+					campaignPrice: input.campaignPrice,
+					quota: input.quota,
+					reasonCode: "FLASH_ITEM_EXISTS",
+				},
+				this.snapshot(duplicate),
+				"denied",
+			);
 			throw new ApiError(
 				"FLASH_ITEM_EXISTS",
 				"This campaign already has a flash item for the SKU",
@@ -710,7 +789,8 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.flash-item-created",
 			item.id,
-			{ campaignId: campaign.id, sku, quota: item.quota },
+			this.snapshot(item),
+			this.snapshot(campaign),
 		);
 		return item;
 	}
@@ -779,6 +859,20 @@ export class MarketingAutomationService {
 		if (existing) return existing;
 		const campaign = this.getCampaign(tenantId, item.campaignId);
 		if (campaign.status !== "active") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-reserved",
+				item.id,
+				{
+					orderReference,
+					quantity: input.quantity,
+					campaignStatus: campaign.status,
+					reasonCode: "FLASH_SALE_NOT_ACTIVE",
+				},
+				this.snapshot(item),
+				"denied",
+			);
 			throw new ApiError(
 				"FLASH_SALE_NOT_ACTIVE",
 				"The flash sale campaign is not active",
@@ -789,6 +883,20 @@ export class MarketingAutomationService {
 		const quantity = assertPositiveInt(input.quantity, "quantity");
 		const remaining = item.quota - item.sold - item.reserved;
 		if (quantity > remaining) {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-reserved",
+				item.id,
+				{
+					orderReference,
+					quantity,
+					remaining,
+					reasonCode: "FLASH_SALE_SOLD_OUT",
+				},
+				this.snapshot(item),
+				"denied",
+			);
 			throw new ApiError(
 				"FLASH_SALE_SOLD_OUT",
 				"Not enough flash sale slots left",
@@ -818,7 +926,14 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.flash-reserved",
 			item.id,
-			{ orderReference, quantity },
+			{
+				...this.snapshot(reservation),
+				item: {
+					...this.snapshot(item),
+					reserved: item.reserved + quantity,
+				},
+			},
+			this.snapshot(item),
 		);
 		return reservation;
 	}
@@ -832,6 +947,19 @@ export class MarketingAutomationService {
 		const reservation = this.getReservation(tenantId, reservationId);
 		if (reservation.status === "confirmed") return reservation;
 		if (reservation.status !== "reserved") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-confirmed",
+				reservation.itemId,
+				{
+					reservationId,
+					status: "confirmed",
+					reasonCode: "RESERVATION_NOT_CONFIRMABLE",
+				},
+				this.snapshot(reservation),
+				"denied",
+			);
 			throw new ApiError(
 				"RESERVATION_NOT_CONFIRMABLE",
 				`Reservation in status ${reservation.status} cannot be confirmed`,
@@ -881,7 +1009,8 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.flash-confirmed",
 			item.id,
-			{ reservationId, quantity: reservation.quantity },
+			{ ...this.snapshot(confirmed), item: this.snapshot(updatedItem) },
+			{ ...this.snapshot(reservation), item: this.snapshot(item) },
 		);
 		return confirmed;
 	}
@@ -895,6 +1024,19 @@ export class MarketingAutomationService {
 		const reservation = this.getReservation(tenantId, reservationId);
 		if (reservation.status === "released") return reservation;
 		if (reservation.status !== "reserved") {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.flash-released",
+				reservation.itemId,
+				{
+					reservationId,
+					status: "released",
+					reasonCode: "RESERVATION_NOT_RELEASABLE",
+				},
+				this.snapshot(reservation),
+				"denied",
+			);
 			throw new ApiError(
 				"RESERVATION_NOT_RELEASABLE",
 				`Reservation in status ${reservation.status} cannot be released`,
@@ -919,7 +1061,14 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.flash-released",
 			item.id,
-			{ reservationId, quantity: reservation.quantity },
+			{
+				...this.snapshot(released),
+				item: {
+					...this.snapshot(item),
+					reserved: item.reserved - reservation.quantity,
+				},
+			},
+			{ ...this.snapshot(reservation), item: this.snapshot(item) },
 		);
 		return released;
 	}
@@ -946,7 +1095,11 @@ export class MarketingAutomationService {
 		}
 		for (const line of lines) {
 			if (!line || typeof line !== "object") {
-				throw new ApiError("INVALID_LINE", "Each basket line must be an object", 400);
+				throw new ApiError(
+					"INVALID_LINE",
+					"Each basket line must be an object",
+					400,
+				);
 			}
 			assertNonEmptyString(line.sku, "sku");
 			assertPositiveInt(line.quantity, "quantity");
@@ -1065,7 +1218,8 @@ export class MarketingAutomationService {
 							voucherId: voucher.id,
 							ruleKind: "voucher",
 							description: `Voucher ${voucher.code}`,
-							descriptionKey: "mer.system.marketing.voucherDiscount",
+							descriptionKey:
+								"mer.system.marketing.voucherDiscount",
 							descriptionParams: { v0: voucher.code },
 							amount,
 						});
@@ -1199,8 +1353,26 @@ export class MarketingAutomationService {
 		voucher: Voucher,
 		customerId: string | undefined,
 		at: number,
+		options: CallOptions = {},
+		orderReference?: string,
+		discount?: number,
 	): void {
 		if (!this.tryVoucherUsable(tenantId, voucher, customerId, at)) {
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.voucher-redeemed",
+				voucher.id,
+				{
+					customerId,
+					orderReference,
+					discount,
+					at,
+					reasonCode: "VOUCHER_NOT_USABLE",
+				},
+				this.snapshot(voucher),
+				"denied",
+			);
 			throw new ApiError(
 				"VOUCHER_NOT_USABLE",
 				"Voucher is disabled, expired, exhausted or over the per-customer limit",
@@ -1258,6 +1430,15 @@ export class MarketingAutomationService {
 		const campaign = this.getCampaign(tenantId, campaignId);
 		if (campaign.status === status) return campaign;
 		if (campaign.status === "ended") {
+			this.audit(
+				tenantId,
+				options,
+				`marketing-automation.campaign-${status}`,
+				campaign.id,
+				{ status, reasonCode: "CAMPAIGN_ENDED" },
+				this.snapshot(campaign),
+				"denied",
+			);
 			throw new ApiError(
 				"CAMPAIGN_ENDED",
 				"An ended campaign cannot change status",
@@ -1276,14 +1457,19 @@ export class MarketingAutomationService {
 			options,
 			`marketing-automation.campaign-${status}`,
 			updated.id,
-			{},
+			this.snapshot(updated),
+			this.snapshot(campaign),
 		);
 		return updated;
 	}
 
 	private assertRule(rule: PromoRule): void {
 		if (!rule || typeof rule !== "object") {
-			throw new ApiError("INVALID_RULE", "Each promotion rule must be an object", 400);
+			throw new ApiError(
+				"INVALID_RULE",
+				"Each promotion rule must be an object",
+				400,
+			);
 		}
 		switch (rule.kind) {
 			case "percent":
@@ -1408,7 +1594,12 @@ export class MarketingAutomationService {
 				options,
 				"marketing-automation.promotion-usage-recorded",
 				campaign.id,
-				{ orderReference, amount, budgetSpent },
+				{
+					...this.snapshot(usage),
+					budgetSpent,
+					budgetCap: campaign.budgetCap,
+				},
+				this.snapshot(campaign),
 			);
 			if (exhausted && campaign.budgetExhaustedAt === undefined) {
 				stoppedCampaignIds.push(campaign.id);
@@ -1418,10 +1609,11 @@ export class MarketingAutomationService {
 					"marketing-automation.campaign-budget-exhausted",
 					campaign.id,
 					{
-						budgetCap: campaign.budgetCap,
+						...this.snapshot(campaign),
 						budgetSpent,
 						orderReference,
 					},
+					this.snapshot(campaign),
 				);
 			}
 		}
@@ -1506,6 +1698,14 @@ export class MarketingAutomationService {
 				updatedAt: Date.now(),
 			};
 			this.store.updateCart(updated);
+			this.audit(
+				tenantId,
+				options,
+				"marketing-automation.cart-tracked",
+				updated.id,
+				this.snapshot(updated),
+				this.snapshot(existing),
+			);
 			return updated;
 		}
 		const cart: CartSession = {
@@ -1528,7 +1728,7 @@ export class MarketingAutomationService {
 			options,
 			"marketing-automation.cart-tracked",
 			cart.id,
-			{ channel, total },
+			this.snapshot(cart),
 		);
 		return cart;
 	}
@@ -1622,9 +1822,12 @@ export class MarketingAutomationService {
 				"marketing-automation.cart-reminder-sent",
 				cart.id,
 				{
+					...this.snapshot(cart),
 					reminderCount: cart.reminderCount + 1,
-					channel: cart.channel,
+					lastReminderAt: at,
+					reminderId: reminder.id,
 				},
+				this.snapshot(cart),
 			);
 		}
 		return { sent, skipped };
@@ -1658,7 +1861,8 @@ export class MarketingAutomationService {
 				options,
 				"marketing-automation.cart-converted",
 				cart.id,
-				{ orderReference: input.orderReference },
+				this.snapshot(updated),
+				this.snapshot(cart),
 			);
 		}
 		return converted;
@@ -1668,12 +1872,38 @@ export class MarketingAutomationService {
 		return this.store.listReminders(tenantId);
 	}
 
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"externalCartId",
+				].includes(key)
+			)
+				continue;
+			if (key === "code" && typeof entry === "string") {
+				out.codeLast4 = entry.slice(-4);
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1682,7 +1912,10 @@ export class MarketingAutomationService {
 			action,
 			objectType: "marketing-automation",
 			objectId,
+			module: "marketing-automation",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

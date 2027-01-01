@@ -145,7 +145,24 @@ export class CustomerSelfServiceService {
 		// the self-service identity is unified with the CRM record).
 		const customer = this.deps.crm.getCustomer(tenantId, input.customerId);
 		const existing = this.store.findAccountByUser(tenantId, userId);
+		const beforeAccount = existing
+			? this.accountSnapshot(existing)
+			: undefined;
 		if (existing && existing.active) {
+			this.audit(
+				tenantId,
+				options,
+				"customer-self-service.account-created",
+				"customer-account",
+				existing.id,
+				{
+					userId,
+					customerId: customer.id,
+					reasonCode: "CUSTOMER_ACCOUNT_EXISTS",
+				},
+				beforeAccount,
+				"denied",
+			);
 			throw new ApiError(
 				"CUSTOMER_ACCOUNT_EXISTS",
 				`User ${userId} already has an active self-service account`,
@@ -178,17 +195,15 @@ export class CustomerSelfServiceService {
 		} else {
 			this.store.insertAccount(account);
 		}
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: account.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "customer-self-service.account-created",
-				objectType: "customer-account",
-				objectId: account.id,
-				correlationId: options.correlationId,
-				after: { userId, customerId: customer.id },
-			});
-		}
+		this.audit(
+			account.tenantId,
+			options,
+			"customer-self-service.account-created",
+			"customer-account",
+			account.id,
+			this.accountSnapshot(account),
+			beforeAccount,
+		);
 		return account;
 	}
 
@@ -255,17 +270,15 @@ export class CustomerSelfServiceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateAccount(updated);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "customer-self-service.account-deactivated",
-				objectType: "customer-account",
-				objectId: updated.id,
-				correlationId: options.correlationId,
-				after: { customerId: updated.customerId },
-			});
-		}
+		this.audit(
+			updated.tenantId,
+			options,
+			"customer-self-service.account-deactivated",
+			"customer-account",
+			updated.id,
+			this.accountSnapshot(updated),
+			this.accountSnapshot(account),
+		);
 		return updated;
 	}
 
@@ -278,6 +291,7 @@ export class CustomerSelfServiceService {
 		tenantId: string,
 		userId: string,
 		preferences: Partial<Record<NotificationTopic, NotificationChannel[]>>,
+		options: CallOptions = {},
 	): CustomerAccount {
 		const account = this.resolveAccount(tenantId, userId);
 		if (
@@ -329,6 +343,17 @@ export class CustomerSelfServiceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateAccount(updated);
+		this.audit(
+			tenantId,
+			options,
+			"customer-self-service.notification-preferences-updated",
+			"customer-account",
+			updated.id,
+			this.accountSnapshot(updated),
+			this.accountSnapshot(account),
+			"allowed",
+			options.actorId ?? userId,
+		);
 		return updated;
 	}
 
@@ -350,6 +375,20 @@ export class CustomerSelfServiceService {
 			);
 		}
 		if (!account.active) {
+			this.audit(
+				tenantId,
+				{},
+				"customer-self-service.access",
+				"customer-account",
+				account.id,
+				{
+					...this.accountSnapshot(account),
+					reasonCode: "CUSTOMER_ACCOUNT_INACTIVE",
+				},
+				this.accountSnapshot(account),
+				"denied",
+				userId,
+			);
 			throw new ApiError(
 				"CUSTOMER_ACCOUNT_INACTIVE",
 				"This self-service account has been deactivated",
@@ -658,7 +697,8 @@ export class CustomerSelfServiceService {
 				);
 			}
 			// Prices come from the order itself, never from the client.
-			const unitPrice = (ordered[0] as (typeof ordered)[number]).unitPrice;
+			const unitPrice = (ordered[0] as (typeof ordered)[number])
+				.unitPrice;
 			return {
 				sku,
 				quantity: line.quantity,
@@ -671,6 +711,30 @@ export class CustomerSelfServiceService {
 		const windowEndsAt = order.createdAt + windowDays * DAY_MS;
 		const now = Date.now();
 		if (now > windowEndsAt) {
+			this.audit(
+				tenantId,
+				options,
+				"customer-self-service.return-requested",
+				"return-request",
+				order.id,
+				{
+					source,
+					orderId: order.id,
+					lines,
+					reason,
+					policyWindowDays: windowDays,
+					policyWindowEndsAt: windowEndsAt,
+					reasonCode: "RETURN_WINDOW_EXPIRED",
+				},
+				{
+					source,
+					orderId: order.id,
+					status: order.status,
+					total: order.total,
+				},
+				"denied",
+				options.actorId ?? userId,
+			);
 			throw new ApiError(
 				"RETURN_WINDOW_EXPIRED",
 				`The return window for this order closed on ${new Date(windowEndsAt).toISOString()} (${windowDays} days after purchase)`,
@@ -700,15 +764,32 @@ export class CustomerSelfServiceService {
 		};
 		this.store.insertReturnRequest(request);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: request.tenantId,
-				actorId: options.actorId ?? userId,
-				action: "customer-self-service.return-requested",
-				objectType: "return-request",
-				objectId: request.id,
+			this.audit(
+				request.tenantId,
+				options,
+				"customer-self-service.return-requested",
+				"return-request",
+				request.id,
+				{
+					source,
+					orderId: order.id,
+					customerId: account.customerId,
+					lines,
+					reason,
+					status: request.status,
+					policyWindowDays: windowDays,
+					policyWindowEndsAt: windowEndsAt,
+				},
+				{
+					source,
+					orderId: order.id,
+					status: order.status,
+					total: order.total,
+				},
+				"allowed",
+				options.actorId ?? userId,
 				correlationId,
-				after: { source, orderId: order.id, lineCount: lines.length },
-			});
+			);
 			this.deps.outbox?.append({
 				eventId: `selfservice.return-requested:${request.id}`,
 				type: "selfservice.return-requested",
@@ -835,21 +916,45 @@ export class CustomerSelfServiceService {
 		options: CallOptions = {},
 	): Booking {
 		const account = this.resolveAccount(tenantId, userId);
-		const booking = this.deps.bookings.createBooking(
-			tenantId,
-			{
-				serviceId: input.serviceId,
-				employeeId: input.employeeId,
-				customerId: account.customerId,
-				resourceId: input.resourceId,
-				startsAt: input.startsAt,
-				notes: input.notes,
-			},
-			{
-				actorId: options.actorId ?? userId,
-				correlationId: options.correlationId,
-			},
-		);
+		let booking: Booking;
+		try {
+			booking = this.deps.bookings.createBooking(
+				tenantId,
+				{
+					serviceId: input.serviceId,
+					employeeId: input.employeeId,
+					customerId: account.customerId,
+					resourceId: input.resourceId,
+					startsAt: input.startsAt,
+					notes: input.notes,
+				},
+				{
+					actorId: options.actorId ?? userId,
+					correlationId: options.correlationId,
+				},
+			);
+		} catch (error) {
+			this.audit(
+				tenantId,
+				options,
+				"customer-self-service.booking-created",
+				"booking",
+				account.id,
+				{
+					serviceId: input.serviceId,
+					employeeId: input.employeeId,
+					startsAt: input.startsAt,
+					reasonCode:
+						error instanceof ApiError
+							? error.code
+							: "BOOKING_FAILED",
+				},
+				this.accountSnapshot(account),
+				"denied",
+				options.actorId ?? userId,
+			);
+			throw error;
+		}
 		this.store.insertBookingLink({
 			id: randomUUID(),
 			tenantId: normalizeTenant(tenantId),
@@ -858,18 +963,65 @@ export class CustomerSelfServiceService {
 			bookingId: booking.id,
 			createdAt: Date.now(),
 		});
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: normalizeTenant(tenantId),
-				actorId: options.actorId ?? userId,
-				action: "customer-self-service.booking-created",
-				objectType: "booking",
-				objectId: booking.id,
-				correlationId: options.correlationId,
-				after: { serviceId: input.serviceId, startsAt: input.startsAt },
-			});
-		}
+		this.audit(
+			tenantId,
+			options,
+			"customer-self-service.booking-created",
+			"booking",
+			booking.id,
+			{
+				serviceId: booking.serviceId,
+				employeeId: booking.employeeId,
+				customerId: booking.customerId,
+				startsAt: booking.startsAt,
+				endsAt: booking.endsAt,
+				status: booking.status,
+				price: booking.price,
+			},
+			this.accountSnapshot(account),
+			"allowed",
+			options.actorId ?? userId,
+		);
 		return booking;
+	}
+
+	/** Allowlist snapshot: never the email address itself. */
+	private accountSnapshot(account: CustomerAccount) {
+		return {
+			userId: account.userId,
+			customerId: account.customerId,
+			displayName: account.displayName,
+			hasEmail: Boolean(account.email),
+			notificationPreferences: account.notificationPreferences,
+			active: account.active,
+		};
+	}
+
+	private audit(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+		correlationId?: string,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId: normalizeTenant(tenantId),
+			actorId: actorId ?? options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "customer-self-service",
+			result,
+			correlationId: correlationId ?? options.correlationId,
+			before,
+			after,
+		});
 	}
 
 	listOwnBookings(

@@ -45,11 +45,12 @@ import { DeliveryCodController } from "./presentation/http/delivery-cod.controll
 		},
 		{
 			provide: DeliveryCodUp26Service,
-			inject: [InMemoryDeliveryCodStore, DeliveryCodService],
+			inject: [InMemoryDeliveryCodStore, DeliveryCodService, AuditStore],
 			useFactory: (
 				store: InMemoryDeliveryCodStore,
 				main: DeliveryCodService,
-			) => new DeliveryCodUp26Service(store, main),
+				audit: AuditStore,
+			) => new DeliveryCodUp26Service(store, main, audit),
 		},
 	],
 	exports: [

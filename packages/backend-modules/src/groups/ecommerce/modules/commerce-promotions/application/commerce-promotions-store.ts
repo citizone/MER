@@ -20,6 +20,7 @@ export interface CommercePromotionsStore {
 	getCoupon(tenantId: string, id: string): Coupon | undefined;
 	listCoupons(tenantId: string): Coupon[];
 	insertRedemption(record: CouponRedemption): void;
+	removeRedemption(tenantId: string, id: string): boolean;
 	listRedemptions(tenantId: string): CouponRedemption[];
 	insertPromotion(record: Promotion): void;
 	updatePromotion(record: Promotion): void;
@@ -95,6 +96,9 @@ export class InMemoryCommercePromotionsStore implements CommercePromotionsStore 
 	}
 	insertRedemption(record: CouponRedemption): void {
 		this.redemptions.insert(record);
+	}
+	removeRedemption(tenantId: string, id: string): boolean {
+		return this.redemptions.remove(tenantId, id);
 	}
 	listRedemptions(tenantId: string): CouponRedemption[] {
 		return this.redemptions.list(tenantId);

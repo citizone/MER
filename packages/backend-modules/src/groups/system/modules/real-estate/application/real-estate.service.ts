@@ -287,7 +287,24 @@ export class RealEstateService {
 			"dang-mo-ban";
 		v.throwIfInvalid();
 
-		if (this.store.getProject(tenant, code!)) {
+		const existingProject = this.store.getProject(tenant, code!);
+		if (existingProject) {
+			this.audit(
+				tenant,
+				options,
+				"real-estate.project-created",
+				existingProject.id,
+				{
+					code,
+					name,
+					province,
+					district,
+					status,
+					reasonCode: "PROJECT_EXISTS",
+				},
+				this.snapshot(existingProject),
+				"denied",
+			);
 			throw new ApiError(
 				"PROJECT_EXISTS",
 				`Project ${code} already exists in this tenant`,
@@ -310,12 +327,13 @@ export class RealEstateService {
 			updatedAt: now,
 		};
 		this.store.insertProject(project);
-		this.audit(tenant, options, "real-estate.project-created", project.id, {
-			code: project.code,
-			province: project.province,
-			district: project.district,
-			status: project.status,
-		});
+		this.audit(
+			tenant,
+			options,
+			"real-estate.project-created",
+			project.id,
+			this.snapshot(project),
+		);
 		return project;
 	}
 
@@ -411,7 +429,26 @@ export class RealEstateService {
 		});
 		v.throwIfInvalid();
 
-		if (this.store.getProperty(tenant, code!)) {
+		const existingProperty = this.store.getProperty(tenant, code!);
+		if (existingProperty) {
+			this.audit(
+				tenant,
+				options,
+				"real-estate.property-created",
+				existingProperty.id,
+				{
+					code,
+					title,
+					projectCode,
+					type,
+					province,
+					district,
+					priceVnd,
+					reasonCode: "PROPERTY_EXISTS",
+				},
+				this.snapshot(existingProperty),
+				"denied",
+			);
 			throw new ApiError(
 				"PROPERTY_EXISTS",
 				`Property ${code} already exists in this tenant`,
@@ -458,13 +495,10 @@ export class RealEstateService {
 			options,
 			"real-estate.property-created",
 			property.id,
-			{
-				code: property.code,
-				type: property.type,
-				province: property.province,
-				district: property.district,
-				priceVnd: property.priceVnd,
-			},
+			this.snapshot(property),
+			projectCode
+				? this.snapshot(this.store.getProject(tenant, projectCode))
+				: undefined,
 		);
 		return property;
 	}
@@ -564,7 +598,11 @@ export class RealEstateService {
 			this.optionalDate(raw.expiresAt, "expiresAt", v) ??
 			now + DEFAULT_LISTING_DAYS * DAY_MS;
 		if (raw.expiresAt !== undefined && expiresAt <= now) {
-			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt must be in the future");
+			v.add(
+				"expiresAt",
+				"MUST_BE_FUTURE",
+				"expiresAt must be in the future",
+			);
 		}
 		const featuredUntil = this.optionalDate(
 			raw.featuredUntil,
@@ -595,13 +633,14 @@ export class RealEstateService {
 			updatedAt: now,
 		};
 		this.store.insertListing(listing);
-		this.audit(tenant, options, "real-estate.listing-created", listing.id, {
-			propertyCode: listing.propertyCode,
-			kind: listing.kind,
-			priceVnd: listing.priceVnd,
-			status: listing.status,
-			expiresAt: listing.expiresAt,
-		});
+		this.audit(
+			tenant,
+			options,
+			"real-estate.listing-created",
+			listing.id,
+			this.snapshot(listing),
+			this.snapshot(property),
+		);
 		return listing;
 	}
 
@@ -672,13 +711,22 @@ export class RealEstateService {
 		options: CallOptions = {},
 	): PropertyListing {
 		const listing = this.getListing(tenantId, listingId, options);
-		this.assertListingTransition(listing, ["draft", "rejected"], "pending");
+		const before = this.snapshot(listing);
+		this.assertListingTransition(
+			listing,
+			["draft", "rejected"],
+			"pending",
+			options,
+			"real-estate.listing-submitted",
+		);
 		listing.status = "pending";
 		listing.rejectReason = undefined;
 		return this.saveListing(
 			listing,
 			options,
 			"real-estate.listing-submitted",
+			{},
+			before,
 		);
 	}
 
@@ -688,7 +736,14 @@ export class RealEstateService {
 		options: CallOptions = {},
 	): PropertyListing {
 		const listing = this.getListing(tenantId, listingId, options);
-		this.assertListingTransition(listing, ["pending"], "approved");
+		const before = this.snapshot(listing);
+		this.assertListingTransition(
+			listing,
+			["pending"],
+			"approved",
+			options,
+			"real-estate.listing-approved",
+		);
 		listing.status = "approved";
 		listing.approvedAt = this.now();
 		listing.approvedBy = options.actorId;
@@ -697,6 +752,8 @@ export class RealEstateService {
 			listing,
 			options,
 			"real-estate.listing-approved",
+			{},
+			before,
 		);
 	}
 
@@ -715,16 +772,22 @@ export class RealEstateService {
 		);
 		v.throwIfInvalid();
 		const listing = this.getListing(tenantId, listingId, options);
-		this.assertListingTransition(listing, ["pending"], "rejected");
+		const before = this.snapshot(listing);
+		this.assertListingTransition(
+			listing,
+			["pending"],
+			"rejected",
+			options,
+			"real-estate.listing-rejected",
+		);
 		listing.status = "rejected";
 		listing.rejectReason = reason;
 		return this.saveListing(
 			listing,
 			options,
 			"real-estate.listing-rejected",
-			{
-				rejectReason: reason,
-			},
+			{ hasRejectReason: Boolean(reason) },
+			before,
 		);
 	}
 
@@ -734,13 +797,22 @@ export class RealEstateService {
 		options: CallOptions = {},
 	): PropertyListing {
 		const listing = this.getListing(tenantId, listingId, options);
+		const before = this.snapshot(listing);
 		this.assertListingTransition(
 			listing,
 			["approved", "pending"],
 			"hidden",
+			options,
+			"real-estate.listing-hidden",
 		);
 		listing.status = "hidden";
-		return this.saveListing(listing, options, "real-estate.listing-hidden");
+		return this.saveListing(
+			listing,
+			options,
+			"real-estate.listing-hidden",
+			{},
+			before,
+		);
 	}
 
 	unhideListing(
@@ -749,7 +821,14 @@ export class RealEstateService {
 		options: CallOptions = {},
 	): PropertyListing {
 		const listing = this.getListing(tenantId, listingId, options);
-		this.assertListingTransition(listing, ["hidden"], "approved");
+		const before = this.snapshot(listing);
+		this.assertListingTransition(
+			listing,
+			["hidden"],
+			"approved",
+			options,
+			"real-estate.listing-unhidden",
+		);
 		listing.status =
 			listing.approvedAt && listing.expiresAt > this.now()
 				? "approved"
@@ -762,6 +841,8 @@ export class RealEstateService {
 			listing,
 			options,
 			"real-estate.listing-unhidden",
+			{},
+			before,
 		);
 	}
 
@@ -782,14 +863,21 @@ export class RealEstateService {
 			integer: true,
 		});
 		if (explicit !== undefined && explicit <= now) {
-			v.add("expiresAt", "MUST_BE_FUTURE", "expiresAt must be in the future");
+			v.add(
+				"expiresAt",
+				"MUST_BE_FUTURE",
+				"expiresAt must be in the future",
+			);
 		}
 		v.throwIfInvalid();
 		const listing = this.getListing(tenantId, listingId, options);
+		const before = this.snapshot(listing);
 		this.assertListingTransition(
 			listing,
 			["approved", "pending", "expired", "hidden"],
 			"approved",
+			options,
+			"real-estate.listing-renewed",
 		);
 		const base = Math.max(now, listing.expiresAt);
 		listing.expiresAt =
@@ -802,9 +890,8 @@ export class RealEstateService {
 			listing,
 			options,
 			"real-estate.listing-renewed",
-			{
-				expiresAt: listing.expiresAt,
-			},
+			{ expiresAt: listing.expiresAt },
+			before,
 		);
 	}
 
@@ -836,7 +923,14 @@ export class RealEstateService {
 		}
 		v.throwIfInvalid();
 		const listing = this.getListing(tenantId, listingId, options);
-		this.assertListingTransition(listing, ["approved"], "approved");
+		const before = this.snapshot(listing);
+		this.assertListingTransition(
+			listing,
+			["approved"],
+			"approved",
+			options,
+			"real-estate.listing-featured",
+		);
 		listing.featuredUntil = clear
 			? undefined
 			: (explicit ?? now + (days ?? DEFAULT_FEATURED_DAYS) * DAY_MS);
@@ -844,9 +938,8 @@ export class RealEstateService {
 			listing,
 			options,
 			"real-estate.listing-featured",
-			{
-				featuredUntil: listing.featuredUntil ?? null,
-			},
+			{ featuredUntil: listing.featuredUntil ?? null },
+			before,
 		);
 	}
 
@@ -992,6 +1085,21 @@ export class RealEstateService {
 		if (listingId) {
 			const listing = this.getListing(tenant, listingId, options);
 			if (propertyCode && propertyCode !== listing.propertyCode) {
+				this.audit(
+					tenant,
+					options,
+					"real-estate.lead-created",
+					listing.id,
+					{
+						listingId,
+						propertyCode,
+						phoneLast4: phone?.slice(-4),
+						hasEmail: Boolean(email),
+						reasonCode: "PROPERTY_CODE_MISMATCH",
+					},
+					this.snapshot(listing),
+					"denied",
+				);
 				throw new ApiError(
 					"VALIDATION_FAILED",
 					"propertyCode does not match the listing",
@@ -1030,10 +1138,8 @@ export class RealEstateService {
 		};
 		this.store.insertLead(lead);
 		this.audit(tenant, options, "real-estate.lead-created", lead.id, {
-			listingId: lead.listingId ?? null,
-			propertyCode: lead.propertyCode ?? null,
-			status: lead.status,
-			crmLeadId: lead.crmLeadId ?? null,
+			...this.snapshot(lead),
+			hasMessage: Boolean(lead.message),
 		});
 		return lead;
 	}
@@ -1105,8 +1211,22 @@ export class RealEstateService {
 		const target = this.requiredEnum(to, "status", LEAD_STATUSES, v);
 		v.throwIfInvalid();
 		const lead = this.getLead(tenantId, leadId);
+		const before = this.snapshot(lead);
 		const allowed = LEAD_TRANSITIONS[lead.status];
 		if (!allowed.includes(target as LeadStatus)) {
+			this.audit(
+				lead.tenantId,
+				options,
+				"real-estate.lead-transitioned",
+				lead.id,
+				{
+					status: target,
+					allowed: [...allowed],
+					reasonCode: "INVALID_TRANSITION",
+				},
+				before,
+				"denied",
+			);
 			throw new ApiError(
 				"INVALID_TRANSITION",
 				`Cannot transition interested customer from ${lead.status} sang ${target}`,
@@ -1122,9 +1242,8 @@ export class RealEstateService {
 			options,
 			"real-estate.lead-transitioned",
 			lead.id,
-			{
-				status: lead.status,
-			},
+			this.snapshot(lead),
+			before,
 		);
 		return lead;
 	}
@@ -1148,6 +1267,7 @@ export class RealEstateService {
 					? undefined
 					: this.requiredString(raw.crmLeadId, "crmLeadId", v);
 			v.throwIfInvalid();
+			const before = this.snapshot(lead);
 			lead.crmLeadId = crmLeadId;
 			lead.updatedAt = this.now();
 			this.store.updateLead(lead);
@@ -1156,9 +1276,8 @@ export class RealEstateService {
 				options,
 				"real-estate.lead-crm-linked",
 				lead.id,
-				{
-					crmLeadId: lead.crmLeadId ?? null,
-				},
+				this.snapshot(lead),
+				before,
 			);
 		}
 		return lead;
@@ -1180,6 +1299,7 @@ export class RealEstateService {
 			(listing.status === "approved" || listing.status === "pending") &&
 			listing.expiresAt <= this.now()
 		) {
+			const before = this.snapshot(listing);
 			listing.statusBeforeExpiry = listing.status;
 			listing.status = "expired";
 			listing.updatedAt = this.now();
@@ -1189,10 +1309,8 @@ export class RealEstateService {
 				options,
 				"real-estate.listing-expired",
 				listing.id,
-				{
-					propertyCode: listing.propertyCode,
-					expiresAt: listing.expiresAt,
-				},
+				this.snapshot(listing),
+				before,
 			);
 		}
 		return listing;
@@ -1202,8 +1320,23 @@ export class RealEstateService {
 		listing: PropertyListing,
 		from: readonly ListingStatus[],
 		to: ListingStatus,
+		options: CallOptions = {},
+		action = "real-estate.listing-transitioned",
 	): void {
 		if (!from.includes(listing.status)) {
+			this.audit(
+				listing.tenantId,
+				options,
+				action,
+				listing.id,
+				{
+					status: to,
+					allowedFrom: [...from],
+					reasonCode: "INVALID_TRANSITION",
+				},
+				this.snapshot(listing),
+				"denied",
+			);
 			throw new ApiError(
 				"INVALID_TRANSITION",
 				`Cannot transition listing from ${listing.status} sang ${to}`,
@@ -1218,15 +1351,21 @@ export class RealEstateService {
 		options: CallOptions,
 		action: string,
 		extra: Record<string, unknown> = {},
+		before?: Record<string, unknown>,
 	): PropertyListing {
 		listing.updatedAt = this.now();
 		this.store.updateListing(listing);
-		this.audit(listing.tenantId, options, action, listing.id, {
-			propertyCode: listing.propertyCode,
-			kind: listing.kind,
-			status: listing.status,
-			...extra,
-		});
+		this.audit(
+			listing.tenantId,
+			options,
+			action,
+			listing.id,
+			{
+				...this.snapshot(listing),
+				...extra,
+			},
+			before,
+		);
 		return listing;
 	}
 
@@ -1402,12 +1541,51 @@ export class RealEstateService {
 		return media;
 	}
 
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"lat",
+					"lng",
+					"name",
+					"message",
+					"rejectReason",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "media" && Array.isArray(entry)) {
+				out.mediaCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1416,7 +1594,10 @@ export class RealEstateService {
 			action,
 			objectType: "real-estate",
 			objectId,
+			module: "real-estate",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

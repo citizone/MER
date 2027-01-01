@@ -72,6 +72,11 @@ export function requestTraceTotalSeen(): number {
 	return totalSeen;
 }
 
+/** Live ring-buffer occupancy for the Dev Console status card. */
+export function requestTraceBufferStats(): { size: number; capacity: number } {
+	return { size: entries.length, capacity: MAX_ENTRIES };
+}
+
 export function listRequestTraces(input: {
 	limit?: number;
 	method?: string;

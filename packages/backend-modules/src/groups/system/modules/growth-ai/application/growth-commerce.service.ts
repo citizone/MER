@@ -138,6 +138,18 @@ export class GrowthCommerceService {
 		options: GrowthCallOptions = {},
 	): GrowthDocumentDraft {
 		if (!this.deps.aiCopilot) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.document-drafted",
+				"",
+				{
+					warehouseId: input.warehouseId,
+					reasonCode: "HOST_UNAVAILABLE",
+				},
+				{ documentType: input.document?.documentType },
+				"denied",
+			);
 			throw new ApiError(
 				"HOST_UNAVAILABLE",
 				"ai-copilot service is not wired",
@@ -223,9 +235,15 @@ export class GrowthCommerceService {
 			"growth.document-drafted",
 			draft.id,
 			{
+				...this.core.auditSnapshot(withAction),
+				lowConfidenceFieldCount: lowConfidenceFields.length,
+			},
+			{
 				extractionId: extraction.id,
-				totalAmount: draft.totalAmount,
-				lowConfidenceFields: lowConfidenceFields.length,
+				documentType: extraction.documentType,
+				totalAmount: extraction.totalAmount,
+				status: extraction.status,
+				issueCodes: extraction.issues.map((issue) => issue.code),
 			},
 		);
 		return withAction;
@@ -374,11 +392,8 @@ export class GrowthCommerceService {
 			options,
 			"growth.pricing-simulated",
 			simulation.id,
-			{
-				sku: simulation.sku,
-				candidatePrice,
-				lossBlocked,
-			},
+			this.core.auditSnapshot(simulation),
+			{ sku: input.sku, currentPrice, costPrice },
 		);
 		return simulation;
 	}
@@ -424,6 +439,22 @@ export class GrowthCommerceService {
 			options,
 		);
 		if (simulation.lossBlocked) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.pricing-recommended",
+				simulation.id,
+				{
+					...this.core.auditSnapshot(simulation),
+					reasonCode: "PROMOTION_LOSS_BLOCKED",
+				},
+				{
+					sku: simulation.sku,
+					currentPrice: simulation.currentPrice,
+					costPrice: simulation.costPrice,
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"PROMOTION_LOSS_BLOCKED",
 				"The recommended price is below cost; loss-making promotions are blocked (GRW-05)",
@@ -520,8 +551,7 @@ export class GrowthCommerceService {
 			Math.round(this.monthlyVolumeFor(tenantId, sku));
 		const coverDays =
 			monthlyVolume > 0
-				? Math.round((availableStock / (monthlyVolume / 30)) * 10) /
-					10
+				? Math.round((availableStock / (monthlyVolume / 30)) * 10) / 10
 				: null;
 		const discountPercent =
 			coverDays === null
@@ -566,6 +596,22 @@ export class GrowthCommerceService {
 			options,
 		);
 		if (simulation.lossBlocked) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.pricing-recommended",
+				simulation.id,
+				{
+					...this.core.auditSnapshot(simulation),
+					reasonCode: "PROMOTION_LOSS_BLOCKED",
+				},
+				{
+					sku: simulation.sku,
+					currentPrice: simulation.currentPrice,
+					costPrice: simulation.costPrice,
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"PROMOTION_LOSS_BLOCKED",
 				"The automatic price would be below cost; loss-making promotions are blocked (GRW-05)",
@@ -710,11 +756,18 @@ export class GrowthCommerceService {
 			"growth.offline-batch-synced",
 			batch.id,
 			{
-				deviceId: batch.deviceId,
+				...this.core.auditSnapshot(batch),
 				accepted: batch.acceptedTxIds.length,
 				duplicates: batch.duplicateTxIds.length,
 				conflicts: batch.conflictIds.length,
-				acceptedTotal: batch.acceptedTotal,
+			},
+			{
+				deviceId: input.deviceId,
+				transactionCount: input.transactions.length,
+				declaredTotal: input.transactions.reduce(
+					(sum, tx) => sum + tx.total,
+					0,
+				),
 			},
 		);
 		return batch;
@@ -764,6 +817,18 @@ export class GrowthCommerceService {
 			);
 		}
 		if (conflict.status !== "open") {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.offline-conflict-resolved",
+				conflict.id,
+				{
+					resolution: input.resolution,
+					reasonCode: "CONFLICT_ALREADY_RESOLVED",
+				},
+				this.core.auditSnapshot(conflict),
+				"denied",
+			);
 			throw new ApiError(
 				"CONFLICT_ALREADY_RESOLVED",
 				`Conflict is already ${conflict.status}`,
@@ -783,9 +848,10 @@ export class GrowthCommerceService {
 			"growth.offline-conflict-resolved",
 			conflict.id,
 			{
+				...this.core.auditSnapshot(resolved),
 				resolution: input.resolution,
-				clientTxId: conflict.transaction.clientTxId,
 			},
+			this.core.auditSnapshot(conflict),
 		);
 		return resolved;
 	}
@@ -891,13 +957,13 @@ export class GrowthCommerceService {
 						kind: "stock.transfer",
 						source: "transfer",
 						title: `Move ${quantity} × ${sku} from ${rec.fromWarehouseId} sang ${rec.toWarehouseId}`,
-					titleKey: "mer.system.growth.moveStock",
-					titleParams: {
-						v0: quantity,
-						v1: sku,
-						v2: rec.fromWarehouseId,
-						v3: rec.toWarehouseId,
-					},
+						titleKey: "mer.system.growth.moveStock",
+						titleParams: {
+							v0: quantity,
+							v1: sku,
+							v2: rec.fromWarehouseId,
+							v3: rec.toWarehouseId,
+						},
 						explanation: `The source warehouse has enough stock for ${source.cover === Number.POSITIVE_INFINITY ? "a very long time (no sales)" : `${source.cover.toFixed(1)} days`}, the destination warehouse has only ${target.cover.toFixed(1)} days; estimated saving ${estimatedSaving} VND versus importing new stock.`,
 						payload: {
 							sku,
@@ -912,6 +978,23 @@ export class GrowthCommerceService {
 				);
 				const withAction = { ...rec, actionId: action.id };
 				this.store.insertTransferRecommendation(withAction);
+				this.core.audit(
+					tenantId,
+					options,
+					"growth.transfer-recommended",
+					withAction.id,
+					this.core.auditSnapshot(withAction),
+					{
+						sku,
+						sourceWarehouseId: source.row.warehouseId,
+						sourceAvailable: source.row.available,
+						targetWarehouseId: target.row.warehouseId,
+						targetAvailable: target.row.available,
+						windowDays,
+						surplusCoverDays,
+						transferCostPerUnit,
+					},
+				);
 				created.push(withAction);
 				// The moved quantity is spoken for: shrink the source.
 				source.row = {
@@ -1039,11 +1122,23 @@ export class GrowthCommerceService {
 			createdAt: Date.now(),
 		};
 		this.store.insertRoutePlan(plan);
-		this.core.audit(tenantId, options, "growth.route-planned", plan.id, {
-			stops: plan.orderedStopIds.length,
-			totalKm: plan.totalKm,
-			estimatedSaving: plan.estimatedSaving,
-		});
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.route-planned",
+			plan.id,
+			{
+				...this.core.auditSnapshot(plan),
+				stopCount: plan.orderedStopIds.length,
+			},
+			{
+				depotZone: input.depotZone,
+				stopIds: input.stops.map((stop) => stop.id),
+				baselineKm: baseline.km,
+				baselineMinutes: baseline.minutes,
+				totalWeight,
+			},
+		);
 		return plan;
 	}
 
@@ -1062,6 +1157,20 @@ export class GrowthCommerceService {
 		options: GrowthCallOptions = {},
 	): ReconciliationRun {
 		if (!this.deps.accounting) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.reconciliation-run",
+				"",
+				{
+					lineCount: Array.isArray(input.statementLines)
+						? input.statementLines.length
+						: 0,
+					reasonCode: "HOST_UNAVAILABLE",
+				},
+				undefined,
+				"denied",
+			);
 			throw new ApiError(
 				"HOST_UNAVAILABLE",
 				"accounting service is not wired",
@@ -1193,9 +1302,16 @@ export class GrowthCommerceService {
 			"growth.reconciliation-run",
 			run.id,
 			{
-				lines: input.statementLines.length,
-				matched: run.matches.length,
-				suggestions: run.suggestionActionIds.length,
+				...this.core.auditSnapshot(run),
+				lineCount: input.statementLines.length,
+			},
+			{
+				lineCount: input.statementLines.length,
+				totalAbsoluteAmount: input.statementLines.reduce(
+					(sum, line) => sum + Math.abs(line.amount),
+					0,
+				),
+				journalEntryCount: entries.length,
 			},
 		);
 		return run;
@@ -1226,6 +1342,19 @@ export class GrowthCommerceService {
 		options: GrowthCallOptions = {},
 	): { alerts: TaxAlert[]; valid: boolean } {
 		if (!this.deps.accounting) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.tax-alert",
+				"",
+				{
+					invoiceNumber: input.invoiceNumber,
+					supplierTaxCodeLast4: input.supplierTaxCode?.slice(-4),
+					reasonCode: "HOST_UNAVAILABLE",
+				},
+				undefined,
+				"denied",
+			);
 			throw new ApiError(
 				"HOST_UNAVAILABLE",
 				"accounting service is not wired",
@@ -1274,6 +1403,29 @@ export class GrowthCommerceService {
 			});
 		}
 		for (const alert of alerts) this.store.insertTaxAlert(alert);
+		if (alerts.length === 0) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.tax-checked",
+				input.invoiceNumber,
+				{
+					invoiceNumber: input.invoiceNumber,
+					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					totalAmount: input.totalAmount,
+					vatAmount: input.vatAmount,
+					vatRate: input.vatRate,
+					valid: true,
+				},
+				{
+					invoiceNumber: input.invoiceNumber,
+					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					totalAmount: input.totalAmount,
+					vatAmount: input.vatAmount,
+					vatRate: input.vatRate,
+				},
+			);
+		}
 		if (alerts.length > 0) {
 			this.core.audit(
 				tenantId,
@@ -1282,8 +1434,23 @@ export class GrowthCommerceService {
 				alerts[0]!.id,
 				{
 					invoiceNumber: input.invoiceNumber,
-					alerts: alerts.length,
+					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					totalAmount: input.totalAmount,
+					vatAmount: input.vatAmount,
+					vatRate: input.vatRate,
+					alertCount: alerts.length,
+					alerts: alerts.map((alert) =>
+						this.core.auditSnapshot(alert),
+					),
 				},
+				{
+					invoiceNumber: input.invoiceNumber,
+					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					totalAmount: input.totalAmount,
+					vatAmount: input.vatAmount,
+					vatRate: input.vatRate,
+				},
+				"denied",
 			);
 		}
 		return { alerts, valid: alerts.length === 0 };
@@ -1332,8 +1499,8 @@ export class GrowthCommerceService {
 			"growth.partner-registered",
 			app.id,
 			{
-				name: app.name,
-				scopes: app.scopes,
+				...this.core.auditSnapshot(app),
+				hasWebhookUrl: Boolean(app.webhookUrl),
 			},
 		);
 		return app;
@@ -1363,6 +1530,18 @@ export class GrowthCommerceService {
 	): PartnerApp {
 		const app = this.getPartnerApp(tenantId, appId);
 		if (app.status !== "pending") {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.partner-reviewed",
+				app.id,
+				{
+					decision: input.decision,
+					reasonCode: "PARTNER_APP_NOT_PENDING",
+				},
+				this.core.auditSnapshot(app),
+				"denied",
+			);
 			throw new ApiError(
 				"PARTNER_APP_NOT_PENDING",
 				`Partner app is ${app.status} and cannot be reviewed`,
@@ -1375,9 +1554,14 @@ export class GrowthCommerceService {
 			updatedAt: Date.now(),
 		};
 		this.store.updatePartnerApp(reviewed);
-		this.core.audit(tenantId, options, "growth.partner-reviewed", app.id, {
-			decision: input.decision,
-		});
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.partner-reviewed",
+			app.id,
+			{ ...this.core.auditSnapshot(reviewed), decision: input.decision },
+			this.core.auditSnapshot(app),
+		);
 		return reviewed;
 	}
 
@@ -1389,6 +1573,15 @@ export class GrowthCommerceService {
 	): { keyId: string; apiKey: string; keyPrefix: string } {
 		const app = this.getPartnerApp(tenantId, appId);
 		if (app.status !== "active") {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.partner-key-issued",
+				app.id,
+				{ appId: app.id, reasonCode: "PARTNER_APP_NOT_ACTIVE" },
+				this.core.auditSnapshot(app),
+				"denied",
+			);
 			throw new ApiError(
 				"PARTNER_APP_NOT_ACTIVE",
 				`Partner app is ${app.status}; keys can only be issued to active apps`,
@@ -1411,10 +1604,8 @@ export class GrowthCommerceService {
 			options,
 			"growth.partner-key-issued",
 			key.id,
-			{
-				appId: app.id,
-				keyPrefix: key.keyPrefix,
-			},
+			this.core.auditSnapshot(key),
+			this.core.auditSnapshot(app),
 		);
 		return { keyId: key.id, apiKey, keyPrefix: key.keyPrefix };
 	}
@@ -1430,6 +1621,10 @@ export class GrowthCommerceService {
 			status: "revoked",
 			updatedAt: Date.now(),
 		};
+		const revokedKeyIds = this.store
+			.listPartnerKeys(tenantId)
+			.filter((k) => k.appId === appId && !k.revoked)
+			.map((k) => k.id);
 		this.store.updatePartnerApp(revoked);
 		for (const key of this.store
 			.listPartnerKeys(tenantId)
@@ -1441,7 +1636,8 @@ export class GrowthCommerceService {
 			options,
 			"growth.partner-revoked",
 			app.id,
-			{},
+			{ ...this.core.auditSnapshot(revoked), revokedKeyIds },
+			{ ...this.core.auditSnapshot(app), activeKeyIds: revokedKeyIds },
 		);
 		return revoked;
 	}
@@ -1455,6 +1651,7 @@ export class GrowthCommerceService {
 	checkPartnerAccess(
 		tenantId: string,
 		input: { apiKey: string; scope: string },
+		options: GrowthCallOptions = {},
 	): {
 		allowed: boolean;
 		appId?: string;
@@ -1485,6 +1682,27 @@ export class GrowthCommerceService {
 			createdAt: Date.now(),
 		};
 		this.store.insertAccessLog(log);
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.partner-access-checked",
+			log.id,
+			{
+				appId,
+				scope: input.scope,
+				allowed,
+				reason,
+				keyPrefix: key?.keyPrefix,
+			},
+			key
+				? {
+						appId: key.appId,
+						keyPrefix: key.keyPrefix,
+						revoked: key.revoked,
+					}
+				: { keyKnown: false },
+			allowed ? "allowed" : "denied",
+		);
 		return { ...log, allowed, reason };
 	}
 
@@ -1501,6 +1719,7 @@ export class GrowthCommerceService {
 		input: { industry: string; sizeBand: string },
 		options: GrowthCallOptions = {},
 	): { industry: string; sizeBand: string } {
+		const previousOptIn = this.store.getBenchmarkOptIn(tenantId);
 		const optIn = {
 			tenantId: tenantKey(tenantId),
 			industry: assertNonEmptyString(input.industry, "industry"),
@@ -1513,10 +1732,8 @@ export class GrowthCommerceService {
 			options,
 			"growth.benchmark-opt-in",
 			optIn.tenantId,
-			{
-				industry: optIn.industry,
-				sizeBand: optIn.sizeBand,
-			},
+			this.core.auditSnapshot(optIn),
+			previousOptIn ? this.core.auditSnapshot(previousOptIn) : undefined,
 		);
 		return { industry: optIn.industry, sizeBand: optIn.sizeBand };
 	}
@@ -1525,13 +1742,15 @@ export class GrowthCommerceService {
 		tenantId: string,
 		options: GrowthCallOptions = {},
 	): { optedOut: boolean } {
+		const previousOptIn = this.store.getBenchmarkOptIn(tenantId);
 		this.store.deleteBenchmarkOptIn(tenantId);
 		this.core.audit(
 			tenantId,
 			options,
 			"growth.benchmark-opt-out",
 			tenantKey(tenantId),
-			{},
+			{ optedOut: true },
+			previousOptIn ? this.core.auditSnapshot(previousOptIn) : undefined,
 		);
 		return { optedOut: true };
 	}
@@ -1544,34 +1763,58 @@ export class GrowthCommerceService {
 			grossMarginPct: number;
 			inventoryTurnover: number;
 		},
+		options: GrowthCallOptions = {},
 	): { stored: boolean } {
 		if (!/^\d{4}-\d{2}$/.test(input.period)) {
 			throw new ApiError("INVALID_PERIOD", "period must be YYYY-MM", 400);
 		}
-		if (!this.store.getBenchmarkOptIn(tenantId)) {
+		const optIn = this.store.getBenchmarkOptIn(tenantId);
+		if (!optIn) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.benchmark-snapshot-submitted",
+				input.period,
+				{ period: input.period, reasonCode: "BENCHMARK_NOT_OPTED_IN" },
+				{ optedIn: false },
+				"denied",
+			);
 			throw new ApiError(
 				"BENCHMARK_NOT_OPTED_IN",
 				"Tenant has not opted into benchmarks; its data is never used (GRW-11)",
 				409,
 			);
 		}
-		this.store.insertBenchmarkSnapshot({
+		const snapshot = {
 			tenantId: tenantKey(tenantId),
 			period: input.period,
 			revenue: assertMoney(input.revenue, "revenue"),
 			// Finite-range asserts: one tenant submitting Infinity or
 			// a string must not poison the shared cohort aggregate.
-			grossMarginPct: assertNumber(input.grossMarginPct, "grossMarginPct", {
-				min: -1000,
-				max: 1000,
-			}),
+			grossMarginPct: assertNumber(
+				input.grossMarginPct,
+				"grossMarginPct",
+				{
+					min: -1000,
+					max: 1000,
+				},
+			),
 			inventoryTurnover: assertNumber(
 				input.inventoryTurnover,
 				"inventoryTurnover",
 				{ min: 0, max: 100000 },
 			),
 			createdAt: Date.now(),
-		});
+		};
+		this.store.insertBenchmarkSnapshot(snapshot);
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.benchmark-snapshot-submitted",
+			input.period,
+			this.core.auditSnapshot(snapshot),
+			this.core.auditSnapshot(optIn),
+		);
 		return { stored: true };
 	}
 
@@ -1581,9 +1824,22 @@ export class GrowthCommerceService {
 	 * an aggregate over too few tenants would leak individual data.
 	 * The output carries no tenant identifiers.
 	 */
-	benchmarkReport(tenantId: string, period: string): BenchmarkReport {
+	benchmarkReport(
+		tenantId: string,
+		period: string,
+		options: GrowthCallOptions = {},
+	): BenchmarkReport {
 		const own = this.store.getBenchmarkOptIn(tenantId);
 		if (!own) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.benchmark-report-read",
+				period,
+				{ period, reasonCode: "BENCHMARK_NOT_OPTED_IN" },
+				{ optedIn: false },
+				"denied",
+			);
 			throw new ApiError(
 				"BENCHMARK_NOT_OPTED_IN",
 				"Tenant has not opted into benchmarks (GRW-11)",
@@ -1608,6 +1864,20 @@ export class GrowthCommerceService {
 					cohortTenantIds.has(tenantKey(s.tenantId)),
 			);
 		if (snapshots.length < BENCHMARK_MIN_COHORT) {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.benchmark-report-read",
+				period,
+				{
+					period,
+					cohortSize: snapshots.length,
+					minCohort: BENCHMARK_MIN_COHORT,
+					reasonCode: "BENCHMARK_COHORT_TOO_SMALL",
+				},
+				this.core.auditSnapshot(own),
+				"denied",
+			);
 			throw new ApiError(
 				"BENCHMARK_COHORT_TOO_SMALL",
 				`Benchmark needs at least ${BENCHMARK_MIN_COHORT} opted-in tenants in the cohort; currently ${snapshots.length}`,
@@ -1709,11 +1979,7 @@ export class GrowthCommerceService {
 			options,
 			"growth.owner-rule-created",
 			rule.id,
-			{
-				metric: rule.metric,
-				threshold: rule.threshold,
-				direction: rule.direction,
-			},
+			this.core.auditSnapshot(rule),
 		);
 		return rule;
 	}
@@ -1725,7 +1991,11 @@ export class GrowthCommerceService {
 	deleteOwnerAlertRule(
 		tenantId: string,
 		ruleId: string,
+		options: GrowthCallOptions = {},
 	): { deleted: boolean } {
+		const existing = this.store
+			.listOwnerRules(tenantId)
+			.find((rule) => rule.id === ruleId);
 		if (!this.store.deleteOwnerRule(tenantId, ruleId)) {
 			throw new ApiError(
 				"OWNER_RULE_NOT_FOUND",
@@ -1733,6 +2003,14 @@ export class GrowthCommerceService {
 				404,
 			);
 		}
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.owner-rule-deleted",
+			ruleId,
+			{ deleted: true },
+			existing ? this.core.auditSnapshot(existing) : undefined,
+		);
 		return { deleted: true };
 	}
 
@@ -1781,8 +2059,12 @@ export class GrowthCommerceService {
 				"growth.owner-alerts-fired",
 				tenantKey(tenantId),
 				{
-					alerts: fired.length,
+					alertCount: fired.length,
+					alerts: fired.map((alert) =>
+						this.core.auditSnapshot(alert),
+					),
 				},
+				this.core.auditSnapshot(overview),
 			);
 		}
 		return fired;
@@ -1821,10 +2103,7 @@ export class GrowthCommerceService {
 			options,
 			"growth.social-listing-created",
 			listing.id,
-			{
-				sessionId: listing.sessionId,
-				sku: listing.sku,
-			},
+			this.core.auditSnapshot(listing),
 		);
 		return listing;
 	}
@@ -1873,6 +2152,19 @@ export class GrowthCommerceService {
 			updatedAt: Date.now(),
 		}));
 		for (const variant of variants) this.store.insertSocialVariant(variant);
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.social-variants-drafted",
+			listing.id,
+			{
+				variantCount: variants.length,
+				variants: variants.map((variant) =>
+					this.core.auditSnapshot(variant),
+				),
+			},
+			this.core.auditSnapshot(listing),
+		);
 		return variants;
 	}
 
@@ -1891,6 +2183,15 @@ export class GrowthCommerceService {
 			);
 		}
 		if (variant.status !== "draft") {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.social-variant-approved",
+				variant.id,
+				{ status: "approved", reasonCode: "SOCIAL_VARIANT_NOT_DRAFT" },
+				this.core.auditSnapshot(variant),
+				"denied",
+			);
 			throw new ApiError(
 				"SOCIAL_VARIANT_NOT_DRAFT",
 				`Variant is ${variant.status} and cannot be approved`,
@@ -1908,7 +2209,8 @@ export class GrowthCommerceService {
 			options,
 			"growth.social-variant-approved",
 			variant.id,
-			{},
+			this.core.auditSnapshot(approved),
+			this.core.auditSnapshot(variant),
 		);
 		return approved;
 	}
@@ -1932,6 +2234,18 @@ export class GrowthCommerceService {
 			);
 		}
 		if (variant.status === "draft") {
+			this.core.audit(
+				tenantId,
+				options,
+				"growth.social-publish-drafted",
+				variant.id,
+				{
+					status: "published",
+					reasonCode: "SOCIAL_VARIANT_NOT_APPROVED",
+				},
+				this.core.auditSnapshot(variant),
+				"denied",
+			);
 			throw new ApiError(
 				"SOCIAL_VARIANT_NOT_APPROVED",
 				"AI content must be approved before it can be published (GRW-13)",
@@ -1964,6 +2278,7 @@ export class GrowthCommerceService {
 	recordSocialAttribution(
 		tenantId: string,
 		input: { listingId: string; orderId: string; amount: number },
+		options: GrowthCallOptions = {},
 	): { recorded: boolean } {
 		const listing = this.store.findSocialListing(tenantId, input.listingId);
 		if (!listing) {
@@ -1973,14 +2288,23 @@ export class GrowthCommerceService {
 				404,
 			);
 		}
-		this.store.insertSocialAttribution({
+		const attribution = {
 			id: randomUUID(),
 			tenantId: tenantKey(tenantId),
 			listingId: listing.id,
 			orderId: assertNonEmptyString(input.orderId, "orderId"),
 			amount: assertMoney(input.amount, "amount"),
 			createdAt: Date.now(),
-		});
+		};
+		this.store.insertSocialAttribution(attribution);
+		this.core.audit(
+			tenantId,
+			options,
+			"growth.social-attribution-recorded",
+			attribution.id,
+			this.core.auditSnapshot(attribution),
+			this.core.auditSnapshot(listing),
+		);
 		return { recorded: true };
 	}
 
@@ -2016,7 +2340,13 @@ export class GrowthCommerceService {
 		input: { orderId: string; amount: number } & Record<string, unknown>,
 		options: GrowthCallOptions = {},
 	): PaymentIntent {
-		this.assertNoCardData(input);
+		this.assertNoCardData(
+			input,
+			tenantId,
+			options,
+			"growth.payment-qr-created",
+			typeof input.orderId === "string" ? input.orderId : "",
+		);
 		const intent: PaymentIntent = {
 			id: randomUUID(),
 			tenantId: tenantKey(tenantId),
@@ -2050,8 +2380,8 @@ export class GrowthCommerceService {
 			"growth.payment-qr-created",
 			intent.id,
 			{
-				orderId: intent.orderId,
-				amount: intent.amount,
+				...this.core.auditSnapshot(intent),
+				hasQrPayload: Boolean(intent.qrPayload),
 			},
 		);
 		return intent;
@@ -2094,7 +2424,13 @@ export class GrowthCommerceService {
 		} & Record<string, unknown>,
 		options: GrowthCallOptions = {},
 	): PaymentReconciliation {
-		this.assertNoCardData(input);
+		this.assertNoCardData(
+			input,
+			tenantId,
+			options,
+			"growth.payments-reconciled",
+			"",
+		);
 		if (!Array.isArray(input.statement)) {
 			throw new ApiError(
 				"INVALID_STATEMENT",
@@ -2162,10 +2498,22 @@ export class GrowthCommerceService {
 			"growth.payments-reconciled",
 			rec.id,
 			{
+				...this.core.auditSnapshot(rec),
 				matched: rec.matchedIntentIds.length,
-				mismatched: rec.mismatched.length,
+				mismatchedCount: rec.mismatched.length,
 				unknown: rec.unknownReferences.length,
 				missing: rec.missingIntentIds.length,
+			},
+			{
+				intentCount: intents.length,
+				pendingCount: intents.filter(
+					(intent) => intent.status === "pending",
+				).length,
+				statementLineCount: input.statement.length,
+				statementTotal: input.statement.reduce(
+					(sum, line) => sum + line.amount,
+					0,
+				),
 			},
 		);
 		return rec;
@@ -2189,7 +2537,13 @@ export class GrowthCommerceService {
 
 	// ── Internals ───────────────────────────────────────────────────────
 
-	private assertNoCardData(input: Record<string, unknown>): void {
+	private assertNoCardData(
+		input: Record<string, unknown>,
+		tenantId?: string,
+		options: GrowthCallOptions = {},
+		action = "growth.payment-qr-created",
+		objectId = "",
+	): void {
 		for (const key of Object.keys(input)) {
 			const lowered = key.toLowerCase();
 			if (
@@ -2199,6 +2553,16 @@ export class GrowthCommerceService {
 				lowered === "cvv" ||
 				lowered === "cvc"
 			) {
+				if (tenantId)
+					this.core.audit(
+						tenantId,
+						options,
+						action,
+						objectId,
+						{ field: key, reasonCode: "SENSITIVE_PAYMENT_DATA" },
+						{ fieldNames: Object.keys(input) },
+						"denied",
+					);
 				throw new ApiError(
 					"SENSITIVE_PAYMENT_DATA",
 					"Card data must never be sent to or stored by MER (GRW-14)",

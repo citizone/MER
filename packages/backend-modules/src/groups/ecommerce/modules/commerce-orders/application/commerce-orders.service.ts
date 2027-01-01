@@ -79,7 +79,7 @@ export interface OrderStockPort {
 	): unknown;
 }
 
-/** Flash-sale claim release slice (CommercePromotionsService). */
+/** Flash-sale claim + coupon release slice (CommercePromotionsService). */
 export interface OrderFlashSalePort {
 	releaseFlashSaleClaim(
 		tenantId: string,
@@ -87,6 +87,28 @@ export interface OrderFlashSalePort {
 		input: { orderId: string },
 		options?: { actorId?: string },
 	): unknown;
+	/** Coupon un-redeem on cancel/return; idempotent per order. */
+	unredeemCouponForOrder?(
+		tenantId: string,
+		orderId: string,
+		options?: { actorId?: string },
+	): unknown;
+}
+
+/** Combo definition slice (catalog ManageProducts.resolveComboBySku). */
+export interface OrderComboCatalogPort {
+	resolveComboBySku(
+		tenantId: string,
+		sku: string,
+	): Promise<
+		| {
+				comboSpec: {
+					components: Array<{ sku: string; quantity: number }>;
+				};
+				active: boolean;
+		  }
+		| undefined
+	>;
 }
 
 export interface CommerceOrdersServiceDeps {
@@ -101,8 +123,13 @@ export interface CommerceOrdersServiceDeps {
 	priceAuthority?: CommercePriceAuthority;
 	/** Catalog-inventory stock reservation (see OrderStockPort). */
 	inventory?: OrderStockPort;
-	/** Releases flash-sale claims when an order is cancelled. */
+	/** Releases flash-sale claims + coupon when an order is cancelled. */
 	promotions?: OrderFlashSalePort;
+	/**
+	 * Combo definitions: a combo line reserves its components, not
+	 * the combo SKU (which holds no stock), mirroring POS checkout.
+	 */
+	comboCatalog?: OrderComboCatalogPort;
 	now?: () => number;
 }
 
@@ -291,6 +318,7 @@ export class CommerceOrdersService {
 					existing.cancelReason?.startsWith("Checkout rollback")
 				)
 			) {
+				this.assertIdempotentReplayMatches(existing, input);
 				return existing;
 			}
 			const flightKey = `${tenant}:${input.idempotencyKey}`;
@@ -303,6 +331,100 @@ export class CommerceOrdersService {
 			return flight;
 		}
 		return this.createOrderOnce(tenant, input, options);
+	}
+
+	/**
+	 * Same idempotency key, different order: a conflict, never a
+	 * silent replay of an order the caller did not ask for (the
+	 * transactions ledger already guards its keys this way). Only
+	 * clearly-parsed fields are compared; malformed input falls
+	 * through to normal validation on a fresh creation.
+	 */
+	private assertIdempotentReplayMatches(
+		existing: CommerceOrder,
+		input: CreateOrderInput,
+	): void {
+		const conflict = () =>
+			new ApiError(
+				"IDEMPOTENCY_KEY_CONFLICT",
+				"Idempotency key was already used for a different order",
+				409,
+				{ idempotencyKey: input.idempotencyKey ?? null },
+			);
+		if (
+			input?.paymentMethod &&
+			input.paymentMethod !== existing.paymentMethod
+		) {
+			throw conflict();
+		}
+		try {
+			const phone = assertPhoneVN(
+				input?.customer?.phone,
+				"customer.phone",
+			);
+			if (phone !== existing.customer.phone) throw conflict();
+		} catch (error) {
+			if (error instanceof ApiError) throw error;
+			// Unparseable phone: validation decides on fresh creation.
+		}
+		if (Array.isArray(input?.items)) {
+			const wanted = new Map<string, number>();
+			for (const item of input.items) {
+				if (!item || typeof item.sku !== "string") continue;
+				const sku = item.sku.trim().toUpperCase();
+				wanted.set(sku, (wanted.get(sku) ?? 0) + (item.quantity ?? 0));
+			}
+			const ordered = new Map<string, number>();
+			for (const item of existing.items) {
+				const sku = item.sku.trim().toUpperCase();
+				ordered.set(sku, (ordered.get(sku) ?? 0) + item.quantity);
+			}
+			if (
+				wanted.size !== ordered.size ||
+				[...wanted].some(([sku, qty]) => ordered.get(sku) !== qty)
+			) {
+				throw conflict();
+			}
+		}
+	}
+
+	/**
+	 * Resolve combo lines against the catalog definition and stamp
+	 * the component snapshot the reservation is derived from. Runs
+	 * after the price authority, so the SKU checked here is the
+	 * server-canonical one, never a client claim.
+	 */
+	private async expandComboLines(
+		tenant: string,
+		items: OrderItem[],
+	): Promise<void> {
+		if (!this.deps.comboCatalog) return;
+		const bySku = new Map<
+			string,
+			Array<{ sku: string; quantity: number }> | undefined
+		>();
+		for (const item of items) {
+			const sku = item.sku.trim().toUpperCase();
+			if (!bySku.has(sku)) {
+				const combo = await this.deps.comboCatalog.resolveComboBySku(
+					tenant,
+					sku,
+				);
+				bySku.set(
+					sku,
+					combo?.comboSpec.components.map((component) => ({
+						sku: component.sku.trim().toUpperCase(),
+						quantity: component.quantity,
+					})),
+				);
+			}
+			const components = bySku.get(sku);
+			if (components && components.length > 0) {
+				item.comboComponents = components.map((component) => ({
+					...component,
+				}));
+			}
+		}
 	}
 
 	private async createOrderOnce(
@@ -383,6 +505,8 @@ export class CommerceOrdersService {
 				item.lineTotalVnd = item.unitPriceVnd * item.quantity;
 			}
 		}
+
+		await this.expandComboLines(tenant, items!);
 
 		const subtotalVnd = items!.reduce(
 			(sum, item) => sum + item.lineTotalVnd,
@@ -468,6 +592,21 @@ export class CommerceOrdersService {
 		if (!this.deps.inventory) return undefined;
 		const wanted = new Map<string, number>();
 		for (const item of order.items) {
+			// Combo lines reserve every component (per-combo quantity
+			// times combos ordered), never the combo SKU itself: the
+			// combo holds no stock, so reserving its SKU would sell
+			// components the warehouse does not have.
+			if (item.comboComponents && item.comboComponents.length > 0) {
+				for (const component of item.comboComponents) {
+					const sku = component.sku.trim().toUpperCase();
+					wanted.set(
+						sku,
+						(wanted.get(sku) ?? 0) +
+							component.quantity * item.quantity,
+					);
+				}
+				continue;
+			}
 			const sku = item.sku.trim().toUpperCase();
 			wanted.set(sku, (wanted.get(sku) ?? 0) + item.quantity);
 		}
@@ -947,8 +1086,15 @@ export class CommerceOrdersService {
 		}
 		const fromStatus = order.status;
 		if (target === "cancelled" || target === "returned") {
-			// Hoàn tồn + flash quota before the status flips, so a
-			// release failure leaves the order in its previous state.
+			// Hoàn tồn + flash quota + coupon slot before the status
+			// flips, so a release failure leaves the order in its
+			// previous state. All three releases are idempotent, so
+			// a retried transition never restores twice.
+			this.deps.promotions?.unredeemCouponForOrder?.(
+				order.tenantId,
+				order.id,
+				{ actorId: options.actorId },
+			);
 			this.releaseReservations(order.tenantId, order, options);
 			this.releaseFlashClaims(order.tenantId, order, options);
 		}

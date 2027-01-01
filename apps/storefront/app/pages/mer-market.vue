@@ -1,5 +1,6 @@
 <script setup lang="ts">
-useSeoMeta({ title: "MER Market — Ăn vặt và rao vặt" });
+useMerSeo({ title: "MER Market — Ăn vặt và rao vặt", path: "/mer-market",
+  description: "MER Market: đồ ăn, ăn vặt và rao vặt kiểu chợ online — tin đã duyệt trong admin MER, liên hệ trực tiếp người bán qua Zalo." });
 const { fetchListings } = useMerApi();
 const { data: listings } = await useAsyncData("mer-market-listings", fetchListings,
   { default: () => [] });

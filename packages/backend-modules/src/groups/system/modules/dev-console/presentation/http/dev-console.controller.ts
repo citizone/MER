@@ -1,8 +1,13 @@
 import {
+	Body,
 	Controller,
+	Delete,
 	Get,
 	Inject,
+	Param,
+	Patch,
 	Post,
+	Put,
 	Query,
 	SetMetadata,
 } from "@nestjs/common";
@@ -64,8 +69,13 @@ export class DevConsoleController {
 
 	@Get("insights")
 	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
-	async getInsights() {
-		return { data: this.devConsole.getInsights() };
+	async getInsights(
+		@Query("windowHours") windowHours?: string,
+		@Query("granularity") granularity?: string,
+	) {
+		return {
+			data: await this.devConsole.getInsights({ windowHours, granularity }),
+		};
 	}
 
 	@Get("requests/export")
@@ -78,5 +88,65 @@ export class DevConsoleController {
 	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
 	async clearRequests() {
 		return { data: this.devConsole.clearRequests() };
+	}
+
+	@Get("collections")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
+	async listCollections() {
+		return { data: await this.devConsole.listCollections() };
+	}
+
+	@Get("collections/:id")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
+	async getCollection(@Param("id") id: string) {
+		return { data: await this.devConsole.getCollection(id) };
+	}
+
+	@Post("collections")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async createCollection(@Body() body: unknown) {
+		return { data: await this.devConsole.createCollection(body) };
+	}
+
+	@Put("collections/:id")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async replaceCollection(@Param("id") id: string, @Body() body: unknown) {
+		return { data: await this.devConsole.replaceCollection(id, body) };
+	}
+
+	@Patch("collections/:id")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async patchCollection(@Param("id") id: string, @Body() body: unknown) {
+		return { data: await this.devConsole.patchCollection(id, body) };
+	}
+
+	@Delete("collections/:id")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async deleteCollection(@Param("id") id: string) {
+		return { data: await this.devConsole.deleteCollection(id) };
+	}
+
+	@Get("audit")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
+	async listAudit(
+		@Query("orgId") orgId?: string,
+		@Query("module") module?: string,
+		@Query("action") action?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("requestId") requestId?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.devConsole.listAudit({
+				orgId,
+				module,
+				action,
+				from,
+				to,
+				requestId,
+				limit,
+			}),
+		};
 	}
 }

@@ -80,22 +80,39 @@ export class ReleaseProgressService {
 		const version = assertString(input?.version, "version", {
 			maxLength: 64,
 		});
-		if (
-			this.store
-				.listReleases(tenant)
-				.some((entry) => entry.version === version)
-		)
+		const existingRelease = this.store
+			.listReleases(tenant)
+			.find((entry) => entry.version === version);
+		if (existingRelease) {
+			this.audit(
+				tenant,
+				options,
+				"release.created",
+				existingRelease.id,
+				{
+					version,
+					title: input?.title,
+					reasonCode: "RELEASE_VERSION_TAKEN",
+				},
+				this.snapshot(existingRelease),
+				"denied",
+			);
 			throw new ApiError(
 				"RELEASE_VERSION_TAKEN",
 				`Release version already exists: ${version}`,
 				409,
 			);
+		}
 		if (
 			input?.targetDate !== undefined &&
 			(typeof input.targetDate !== "number" ||
 				!Number.isFinite(input.targetDate))
 		)
-			throw new ApiError("VALIDATION_FAILED", "targetDate must be epoch ms", 400);
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"targetDate must be epoch ms",
+				400,
+			);
 		const now = Date.now();
 		const release: Release = {
 			id: randomUUID(),
@@ -125,7 +142,7 @@ export class ReleaseProgressService {
 			}
 		}
 		this.audit(tenant, options, "release.created", release.id, {
-			version: release.version,
+			...this.snapshot(release),
 			standardGates: input.withStandardGates === true,
 		});
 		return release;
@@ -174,7 +191,11 @@ export class ReleaseProgressService {
 			(typeof patch.targetDate !== "number" ||
 				!Number.isFinite(patch.targetDate))
 		)
-			throw new ApiError("VALIDATION_FAILED", "targetDate must be epoch ms", 400);
+			throw new ApiError(
+				"VALIDATION_FAILED",
+				"targetDate must be epoch ms",
+				400,
+			);
 		const updated: Release = { ...release };
 		if (patch.title !== undefined)
 			updated.title = assertNonEmptyString(patch.title, "title");
@@ -189,6 +210,21 @@ export class ReleaseProgressService {
 					this.store.listGates(tenant, release.id),
 				);
 				if (!progress.readyToRelease) {
+					this.audit(
+						tenant,
+						options,
+						"release.updated",
+						release.id,
+						{
+							...this.snapshot(release),
+							status: "released",
+							reasonCode: "RELEASE_GATES_OPEN",
+							requiredPassed: progress.requiredPassed,
+							requiredTotal: progress.requiredTotal,
+						},
+						this.snapshot(release),
+						"denied",
+					);
 					throw new ApiError(
 						"RELEASE_GATES_OPEN",
 						"Required release gates are still open",
@@ -204,10 +240,14 @@ export class ReleaseProgressService {
 		}
 		updated.updatedAt = Date.now();
 		this.store.updateRelease(updated);
-		this.audit(tenant, options, "release.updated", updated.id, {
-			version: updated.version,
-			status: updated.status,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(release),
+		);
 		return updated;
 	}
 
@@ -226,7 +266,9 @@ export class ReleaseProgressService {
 			id: randomUUID(),
 			tenantId: tenant,
 			releaseId: release.id,
-			gateKey: assertString(input?.gateKey, "gateKey", { maxLength: 100 }),
+			gateKey: assertString(input?.gateKey, "gateKey", {
+				maxLength: 100,
+			}),
 			title: assertString(input?.title, "title", { maxLength: 300 }),
 			required: input?.required ?? true,
 			status: "pending",
@@ -242,10 +284,14 @@ export class ReleaseProgressService {
 				updatedAt: now,
 			});
 		}
-		this.audit(tenant, options, "release.gate-added", gate.id, {
-			releaseId: release.id,
-			gateKey: gate.gateKey,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.gate-added",
+			gate.id,
+			this.snapshot(gate),
+			this.snapshot(release),
+		);
 		return gate;
 	}
 
@@ -296,7 +342,13 @@ export class ReleaseProgressService {
 				400,
 			);
 		}
-		if (input.decision === "waived" && !(typeof input.deviationNote === "string" && input.deviationNote.trim())) {
+		if (
+			input.decision === "waived" &&
+			!(
+				typeof input.deviationNote === "string" &&
+				input.deviationNote.trim()
+			)
+		) {
 			throw new ApiError(
 				"GATE_WAIVER_REASON_REQUIRED",
 				"Waiving a gate requires the reason in deviationNote",
@@ -315,6 +367,20 @@ export class ReleaseProgressService {
 					deviations,
 					updatedAt: Date.now(),
 				});
+				this.audit(
+					tenant,
+					options,
+					"release.gate-signed-off",
+					gate.id,
+					{
+						...this.snapshot(gate),
+						deviations,
+						decision: input.decision,
+						reasonCode: "GATE_SNAPSHOT_DEVIATION",
+					},
+					this.snapshot(gate),
+					"denied",
+				);
 				throw new ApiError(
 					"GATE_SNAPSHOT_DEVIATION",
 					"Gate evidence deviates from the expected snapshot",
@@ -345,12 +411,18 @@ export class ReleaseProgressService {
 				updatedAt: now,
 			});
 		}
-		this.audit(tenant, options, "release.gate-signed-off", updated.id, {
-			releaseId: release.id,
-			gateKey: updated.gateKey,
-			decision: input.decision,
-			deviationCount: deviations.length,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.gate-signed-off",
+			updated.id,
+			{
+				...this.snapshot(updated),
+				decision: input.decision,
+				deviationCount: deviations.length,
+			},
+			this.snapshot(gate),
+		);
 		if (input.decision === "passed" && options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `release.gate-passed:${updated.id}:${now}`,
@@ -488,11 +560,14 @@ export class ReleaseProgressService {
 			createdAt: Date.now(),
 		};
 		this.store.insertChange(change);
-		this.audit(tenant, options, "release.change-added", change.id, {
-			releaseId: release.id,
-			moduleKey: change.moduleKey,
-			kind: change.kind,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.change-added",
+			change.id,
+			this.snapshot(change),
+			this.snapshot(release),
+		);
 		return change;
 	}
 
@@ -621,6 +696,15 @@ export class ReleaseProgressService {
 			this.store.listGates(tenant, release.id),
 		);
 		if (release.status !== "released" && !progress.readyToRelease) {
+			this.audit(
+				tenant,
+				options,
+				"release.canary-started",
+				release.id,
+				{ targetTenantId, percent, reasonCode: "RELEASE_GATES_OPEN" },
+				this.snapshot(release),
+				"denied",
+			);
 			throw new ApiError(
 				"RELEASE_GATES_OPEN",
 				"Canary requires every required gate to be signed off first",
@@ -639,6 +723,19 @@ export class ReleaseProgressService {
 					canary.status === "active",
 			);
 		if (duplicate) {
+			this.audit(
+				tenant,
+				options,
+				"release.canary-started",
+				duplicate.id,
+				{
+					targetTenantId,
+					percent,
+					reasonCode: "CANARY_ALREADY_ACTIVE",
+				},
+				this.snapshot(duplicate),
+				"denied",
+			);
 			throw new ApiError(
 				"CANARY_ALREADY_ACTIVE",
 				`Tenant ${targetTenantId} already has an active canary for this release`,
@@ -669,13 +766,17 @@ export class ReleaseProgressService {
 			startedAt: Date.now(),
 		};
 		this.store.insertCanary(canary);
-		this.audit(tenant, options, "release.canary-started", canary.id, {
-			releaseId: release.id,
-			version: release.version,
-			targetTenantId,
-			percent,
-			previousVersion,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.canary-started",
+			canary.id,
+			{
+				...this.snapshot(canary),
+				version: release.version,
+			},
+			this.snapshot(release),
+		);
 		return canary;
 	}
 
@@ -708,6 +809,18 @@ export class ReleaseProgressService {
 			throw new ApiError("CANARY_NOT_FOUND", "Canary not found", 404);
 		if (canary.status === "rolled-back") return canary;
 		if (canary.status === "promoted") {
+			this.audit(
+				tenant,
+				options,
+				"release.canary-rolled-back",
+				canary.id,
+				{
+					...this.snapshot(canary),
+					reasonCode: "CANARY_ALREADY_PROMOTED",
+				},
+				this.snapshot(canary),
+				"denied",
+			);
 			throw new ApiError(
 				"CANARY_ALREADY_PROMOTED",
 				"A promoted canary can no longer be rolled back",
@@ -725,13 +838,18 @@ export class ReleaseProgressService {
 					: undefined,
 		};
 		this.store.updateCanary(rolledBack);
-		this.audit(tenant, options, "release.canary-rolled-back", canary.id, {
-			releaseId: release.id,
-			version: release.version,
-			targetTenantId: canary.targetTenantId,
-			previousVersion: canary.previousVersion,
-			reason: rolledBack.rollbackReason,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.canary-rolled-back",
+			canary.id,
+			{
+				...this.snapshot(rolledBack),
+				version: release.version,
+				reason: rolledBack.rollbackReason,
+			},
+			this.snapshot(canary),
+		);
 		return rolledBack;
 	}
 
@@ -749,6 +867,15 @@ export class ReleaseProgressService {
 			throw new ApiError("CANARY_NOT_FOUND", "Canary not found", 404);
 		if (canary.status === "promoted") return canary;
 		if (canary.status === "rolled-back") {
+			this.audit(
+				tenant,
+				options,
+				"release.canary-promoted",
+				canary.id,
+				{ ...this.snapshot(canary), reasonCode: "CANARY_ROLLED_BACK" },
+				this.snapshot(canary),
+				"denied",
+			);
 			throw new ApiError(
 				"CANARY_ROLLED_BACK",
 				"A rolled-back canary cannot be promoted; start a new canary",
@@ -763,11 +890,17 @@ export class ReleaseProgressService {
 			endedBy: options.actorId ?? "system",
 		};
 		this.store.updateCanary(promoted);
-		this.audit(tenant, options, "release.canary-promoted", canary.id, {
-			releaseId: release.id,
-			version: release.version,
-			targetTenantId: canary.targetTenantId,
-		});
+		this.audit(
+			tenant,
+			options,
+			"release.canary-promoted",
+			canary.id,
+			{
+				...this.snapshot(promoted),
+				version: release.version,
+			},
+			this.snapshot(canary),
+		);
 		return promoted;
 	}
 
@@ -781,12 +914,24 @@ export class ReleaseProgressService {
 		return release;
 	}
 
+	private snapshot(entity: object): Record<string, unknown> {
+		const {
+			tenantId: _t,
+			createdAt: _c,
+			updatedAt: _u,
+			...rest
+		} = entity as Record<string, unknown>;
+		return rest;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -795,7 +940,10 @@ export class ReleaseProgressService {
 			action,
 			objectType: "release-progress",
 			objectId,
+			module: "release-progress",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

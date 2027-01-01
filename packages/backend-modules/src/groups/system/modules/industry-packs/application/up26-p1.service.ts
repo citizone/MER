@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
@@ -91,7 +92,84 @@ export class IndustryPacksUp26Service {
 	constructor(
 		private readonly store: Up26Store,
 		private readonly packs: IndustryPacksService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"partnerName",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"url",
+					"qrPayload",
+					"errors",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "industry-packs",
+			objectId,
+			module: "industry-packs",
+			result,
+			before,
+			after,
+		});
+	}
 
 	/** Starter kit: applies the pack and returns the 15-minute checklist. */
 	starterKit(tenantId: string, code: string, actorId?: string) {
@@ -217,7 +295,10 @@ export class IndustryPacksUp26Service {
 					!Number.isInteger(row.quantity) ||
 					row.quantity < 0
 				)
-					fail("quantity", "stock quantity must be a non-negative integer");
+					fail(
+						"quantity",
+						"stock quantity must be a non-negative integer",
+					);
 			}
 			if (entity === "customer") {
 				if (typeof row.name !== "string" || !row.name.trim())
@@ -233,7 +314,10 @@ export class IndustryPacksUp26Service {
 					fail("email", "Invalid email");
 				}
 				if (!row.phone && !row.email)
-					fail("phone", "The customer needs a phone number or an email");
+					fail(
+						"phone",
+						"The customer needs a phone number or an email",
+					);
 			}
 			if (rowErrors.length > 0) errors.push(...rowErrors);
 			else validRows.push(row);
@@ -250,6 +334,12 @@ export class IndustryPacksUp26Service {
 			createdAt: Date.now(),
 		};
 		this.store.up26Insert(tenantId, "import-previews", preview);
+		this.audit(tenantId, "industry-packs.import-previewed", preview.id, {
+			...this.snapshot(preview),
+			validCount: validRows.length,
+			errorCount: errors.length,
+			errorFields: [...new Set(errors.map((e) => e.field))],
+		});
 		return {
 			id: preview.id,
 			entity,
@@ -273,21 +363,63 @@ export class IndustryPacksUp26Service {
 				"Preview not found",
 				404,
 			);
-		if (preview.status === "committed")
+		if (preview.status === "committed") {
+			this.audit(
+				tenantId,
+				"industry-packs.import-committed",
+				preview.id,
+				{ status: "committed", reasonCode: "IMPORT_ALREADY_COMMITTED" },
+				{
+					...this.snapshot(preview),
+					validCount: preview.validRows.length,
+					errorCount: preview.errors.length,
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"IMPORT_ALREADY_COMMITTED",
 				"The preview has already been committed",
 				409,
 			);
-		if (preview.validRows.length === 0)
+		}
+		if (preview.validRows.length === 0) {
+			this.audit(
+				tenantId,
+				"industry-packs.import-committed",
+				preview.id,
+				{ status: "committed", reasonCode: "IMPORT_NO_VALID_ROWS" },
+				{
+					...this.snapshot(preview),
+					validCount: 0,
+					errorCount: preview.errors.length,
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"IMPORT_NO_VALID_ROWS",
 				"There are no valid rows to migrate",
 				400,
 			);
+		}
+		const beforePreview = {
+			...this.snapshot(preview),
+			validCount: preview.validRows.length,
+			errorCount: preview.errors.length,
+		};
 		preview.status = "committed";
 		preview.committedAt = Date.now();
 		this.store.up26Update(tenantId, "import-previews", preview);
+		this.audit(
+			tenantId,
+			"industry-packs.import-committed",
+			preview.id,
+			{
+				...this.snapshot(preview),
+				validCount: preview.validRows.length,
+				errorCount: preview.errors.length,
+			},
+			beforePreview,
+		);
 		return {
 			id: preview.id,
 			entity: preview.entity,
@@ -397,13 +529,31 @@ export class IndustryPacksUp26Service {
 		);
 		const storeId = assertString(input.storeId, "storeId");
 		const feature = assertString(input.feature, "feature");
-		if (!(FEATURES[pack.code] ?? []).includes(feature))
+		if (!(FEATURES[pack.code] ?? []).includes(feature)) {
+			this.audit(
+				tenantId,
+				"industry-packs.feature-set",
+				storeId,
+				{
+					storeId,
+					packCode: pack.code,
+					feature,
+					enabled: input.enabled,
+					reasonCode: "FEATURE_NOT_IN_PACK",
+				},
+				{
+					packCode: pack.code,
+					availableFeatures: FEATURES[pack.code] ?? [],
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"FEATURE_NOT_IN_PACK",
 				`Feature ${feature} is not included in the package ${pack.code}`,
 				400,
 				{ available: FEATURES[pack.code] ?? [] },
 			);
+		}
 		if (typeof input.enabled !== "boolean")
 			throw new ApiError(
 				"FEATURE_ENABLED_INVALID",
@@ -427,9 +577,17 @@ export class IndustryPacksUp26Service {
 			enabled: input.enabled,
 			updatedAt: Date.now(),
 		};
+		const beforeToggle = existing ? this.snapshot(existing) : undefined;
 		toggle.enabled = input.enabled;
 		toggle.updatedAt = Date.now();
 		this.store.up26Update(tenantId, "feature-toggles", toggle);
+		this.audit(
+			tenantId,
+			"industry-packs.feature-set",
+			toggle.id,
+			this.snapshot(toggle),
+			beforeToggle,
+		);
 		return toggle;
 	}
 

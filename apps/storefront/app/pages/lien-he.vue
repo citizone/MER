@@ -1,5 +1,6 @@
 <script setup lang="ts">
-useSeoMeta({ title: "Liên hệ — MER Team" });
+useMerSeo({ title: "Liên hệ — MER Team", path: "/lien-he",
+  description: "Liên hệ MER Team tại Sài Gòn: đặt lịch tư vấn hệ thống website, MER Tech, MER Market qua form hoặc Zalo 093.878.8091." });
 const { submitContact } = useMerApi();
 const form = reactive({ name: "", phone: "", email: "", subject: "Tư vấn hệ thống website", message: "", website: "" });
 const sending = ref(false);

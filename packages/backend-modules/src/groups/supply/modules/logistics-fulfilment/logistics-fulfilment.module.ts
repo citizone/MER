@@ -66,11 +66,12 @@ import { LogisticsController } from "./presentation/http/logistics.controller";
 		},
 		{
 			provide: LogisticsUp26Service,
-			inject: [InMemoryLogisticsStore, LogisticsService],
+			inject: [InMemoryLogisticsStore, LogisticsService, AuditStore],
 			useFactory: (
 				store: InMemoryLogisticsStore,
 				main: LogisticsService,
-			) => new LogisticsUp26Service(store, main),
+				audit: AuditStore,
+			) => new LogisticsUp26Service(store, main, audit),
 		},
 	],
 	exports: [LogisticsService, LogisticsUp26Service, InMemoryLogisticsStore],

@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import { ApiError, assertString } from "@mer/backend-platform";
 import { DOMAIN_EVENT_TYPES } from "@mer/backend-platform/src/events/event-registry";
@@ -150,7 +151,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
 		triggerEventType: "bi.budget-variance-breach",
 		action: {
 			type: "notification",
-			message: "Account {{accountCode}} is over budget for period {{period}}",
+			message:
+				"Account {{accountCode}} is over budget for period {{period}}",
 		},
 		samplePayload: {
 			accountCode: "642",
@@ -189,7 +191,86 @@ function tenantKey(tenantId: string): string {
 export class Up26AutomationService {
 	private readonly partners = new Map<string, PartnerSubscription[]>();
 
-	constructor(private readonly automation: AutomationApiService) {}
+	constructor(
+		private readonly automation: AutomationApiService,
+		private readonly auditStore?: AuditStore,
+	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"partnerName",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"url",
+					"qrPayload",
+					"errors",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "automation-api",
+			objectId,
+			module: "automation-api",
+			result,
+			before,
+			after,
+		});
+	}
 
 	listTemplates(): AutomationTemplate[] {
 		return [...AUTOMATION_TEMPLATES];
@@ -245,9 +326,32 @@ export class Up26AutomationService {
 			options,
 		);
 		// Templates land paused by default so the owner dry-runs first.
-		return input.startPaused === false
-			? rule
-			: this.automation.pauseRule(tenantId, rule.id, options);
+		const result =
+			input.startPaused === false
+				? rule
+				: this.automation.pauseRule(tenantId, rule.id, options);
+		this.audit(
+			tenantId,
+			"automation-api.template-instantiated",
+			result.id,
+			{
+				templateId: tpl.id,
+				triggerEventType: tpl.triggerEventType,
+				category: tpl.category,
+				ruleId: result.id,
+				status: result.status,
+				hasCondition: Boolean(condition),
+				conditionField: condition?.field,
+				conditionOperator: condition?.operator,
+				actionType: action.type,
+				projectId: action.projectId,
+				startPaused: input.startPaused !== false,
+			},
+			{ templateId: tpl.id, triggerEventType: tpl.triggerEventType },
+			"allowed",
+			options.actorId,
+		);
+		return result;
 	}
 
 	// ── Partner API / event subscriptions ───────────────────────────────
@@ -291,6 +395,20 @@ export class Up26AutomationService {
 		const list = this.partners.get(partner.tenantId) ?? [];
 		list.push(partner);
 		this.partners.set(partner.tenantId, list);
+		this.audit(
+			tenantId,
+			"automation-api.partner-subscription-created",
+			partner.id,
+			{
+				...this.snapshot(partner),
+				hasPartnerName: Boolean(partnerName),
+				subscriptionStatus: subscription.status,
+				hasSecret: Boolean(input.secret),
+			},
+			undefined,
+			"allowed",
+			options.actorId,
+		);
 		return { partner, subscription };
 	}
 

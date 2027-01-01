@@ -56,11 +56,13 @@ import { MarketingAutomationController } from "./presentation/http/marketing-aut
 			inject: [
 				InMemoryMarketingAutomationStore,
 				MarketingAutomationService,
+				AuditStore,
 			],
 			useFactory: (
 				store: InMemoryMarketingAutomationStore,
 				main: MarketingAutomationService,
-			) => new MarketingUp26Service(store, main),
+				audit: AuditStore,
+			) => new MarketingUp26Service(store, main, audit),
 		},
 	],
 	exports: [
