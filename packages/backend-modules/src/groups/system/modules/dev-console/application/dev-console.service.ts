@@ -140,6 +140,27 @@ export class DevConsoleService {
 		return requestTraceInsights();
 	}
 
+	exportRequests(format: string) {
+		if (format !== "csv" && format !== "json") {
+			throw new ApiError("invalid_format", "format must be csv or json", 400);
+		}
+		const { items } = listRequestTraces({ limit: 500 });
+		if (format === "json") return { format, content: JSON.stringify(items) };
+		const header = "at,requestId,method,path,module,status,durationMs";
+		const rows = items.map((item) =>
+			[
+				new Date(item.at).toISOString(),
+				item.requestId,
+				item.method,
+				item.path,
+				item.module ?? "",
+				item.status,
+				item.durationMs,
+			].join(","),
+		);
+		return { format, content: [header, ...rows].join("\n") };
+	}
+
 	clearRequests() {
 		return { cleared: clearRequestTraces() };
 	}

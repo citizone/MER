@@ -98,3 +98,28 @@ test("dev console insights: throughput, top routes, modules, health", () => {
 	clearRequestTraces();
 	assert.equal(service.getInsights().healthScore, 100);
 });
+
+test("dev console smart alerts + export", () => {
+	clearRequestTraces();
+	const service = new DevConsoleService();
+	for (let i = 0; i < 10; i++) {
+		recordRequestTrace({
+			at: Date.now(),
+			requestId: `alert-${i}`,
+			method: "GET",
+			path: "/api/v1/orgs/x/inventory/movements",
+			module: "catalog-inventory",
+			status: i < 6 ? 500 : 200,
+			durationMs: 1500,
+		});
+	}
+	const insights = service.getInsights();
+	assert.ok(insights.alerts.some((a) => a.kind === "error-rate"));
+	assert.ok(insights.alerts.some((a) => a.kind === "latency"));
+	assert.ok(insights.alerts.some((a) => a.kind === "failing-route"));
+	const csv = service.exportRequests("csv");
+	assert.ok(csv.content.startsWith("at,requestId,method,path"));
+	assert.equal(JSON.parse(service.exportRequests("json").content).length, 10);
+	assert.throws(() => service.exportRequests("xml"));
+	clearRequestTraces();
+});
