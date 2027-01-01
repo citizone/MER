@@ -99,6 +99,7 @@ export const GROUP_FOLDERS: Readonly<Record<string, ModuleFolder>> = {
 	"industry-packs": "system",
 	"automation-api": "system",
 	"platform-admin": "system",
+	"dev-console": "system",
 	"platform-seo": "system",
 	"growth-ai": "system",
 	"platform-core": "system",
@@ -568,6 +569,13 @@ export const MODULE_CATALOG: readonly ModuleClassification[] = [
 		name: "Platform Admin",
 		...CORE_PLATFORM,
 		dependencies: ["user-accounts", "audit-activity"],
+		folder: "system",
+	},
+	{
+		slug: "dev-console",
+		name: "Dev Console",
+		...CORE_PLATFORM,
+		dependencies: ["platform-admin"],
 		folder: "system",
 	},
 	{

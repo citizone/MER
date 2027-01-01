@@ -36,8 +36,26 @@ const MAX_ENTRIES = 500;
 const entries: RequestTraceEntry[] = [];
 let totalSeen = 0;
 
+type RequestTraceSubscriber = (entry: RequestTraceEntry) => void;
+const subscribers = new Set<RequestTraceSubscriber>();
+
+/** Live subscribers (WebSocket stream, own-DB persistence). */
+export function subscribeRequestTraces(
+	subscriber: RequestTraceSubscriber,
+): () => void {
+	subscribers.add(subscriber);
+	return () => subscribers.delete(subscriber);
+}
+
 export function recordRequestTrace(entry: RequestTraceEntry): void {
 	entries.push(entry);
+	for (const subscriber of subscribers) {
+		try {
+			subscriber(entry);
+		} catch {
+			// A broken subscriber must never break request handling.
+		}
+	}
 	totalSeen += 1;
 	if (entries.length > MAX_ENTRIES) {
 		entries.splice(0, entries.length - MAX_ENTRIES);

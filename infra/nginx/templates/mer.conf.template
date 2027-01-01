@@ -48,7 +48,7 @@
 # ---------------------------------------------------------------------
 server {
   listen 80;
-  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN};
+  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN} dev.${DOMAIN};
 
   location /.well-known/acme-challenge/ {
     root /var/www/certbot;
@@ -434,8 +434,8 @@ server {
   # account lockout in the app itself.
   location = /login {
     resolver 127.0.0.11 valid=10s ipv6=off;
-    set $mer_frontend_upstream http://frontend:3000;
-    proxy_pass $mer_frontend_upstream;
+    set $mer_web_upstream http://frontend:3000;
+    proxy_pass $mer_web_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -449,8 +449,8 @@ server {
 
   location / {
     resolver 127.0.0.11 valid=10s ipv6=off;
-    set $mer_frontend_upstream http://frontend:3000;
-    proxy_pass $mer_frontend_upstream;
+    set $mer_web_upstream http://frontend:3000;
+    proxy_pass $mer_web_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -587,3 +587,74 @@ server {
   }
 }
 
+# ---------------------------------------------------------------------
+# Dev Console — dev.${DOMAIN} (own subdomain, OWN SSL certificate,
+# noindex, WebSocket upgrade for the real-time request stream).
+# Issue its certificate separately, e.g.:
+#   certbot certonly --webroot -w /var/www/certbot -d dev.${DOMAIN}
+# The same pattern applies to every REST surface: api.${DOMAIN}
+# (REST), admin.${DOMAIN} (admin UI), docs.${DOMAIN} (docs),
+# dev.${DOMAIN} (developer console) — one subdomain + cert each.
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name dev.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/dev.${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/dev.${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 25m;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  # REST + WebSocket stream to the dedicated dev-console instance
+  # (own localhost port 13002 in compose; falls back to api:3001
+  # when the profile service is not running via Docker DNS 502).
+  location /api/ {
+    limit_req zone=api_limit burst=20 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_dev_console_upstream http://dev-console:3001;
+    proxy_pass $mer_dev_console_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+  }
+
+  # Dev Console UI (admin frontend, /dev-console route).
+  location / {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_web_upstream http://web:3000;
+    proxy_pass $mer_web_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 60s;
+  }
+}

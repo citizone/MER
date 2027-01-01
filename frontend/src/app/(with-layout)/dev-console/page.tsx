@@ -19,6 +19,7 @@ import { getStoredSession, userFacingErrorText } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
   clearDevConsoleRequests,
+  connectDevConsoleStream,
   getDevConsoleInsights,
   getDevConsoleStatus,
   listDevConsoleModules,
@@ -85,6 +86,7 @@ export default function DevConsolePage() {
   const [logMethod, setLogMethod] = useState("");
   const [logStatusClass, setLogStatusClass] = useState("");
   const [logSearch, setLogSearch] = useState("");
+  const [streamConnected, setStreamConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const session = typeof window !== "undefined" ? getStoredSession() : null;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -141,6 +143,16 @@ export default function DevConsolePage() {
     };
   }, [liveTail, loadRequests]);
 
+  useEffect(() => {
+    if (!liveTail) return;
+    return connectDevConsoleStream({
+      onRequest: entry =>
+        setRequests(prev => [entry, ...prev].slice(0, 100)),
+      onInsights: setInsights,
+      onState: setStreamConnected,
+    });
+  }, [liveTail]);
+
   const pickRoute = (route: DevConsoleRoute) => {
     setSelected(route);
     setResult(null);
@@ -196,6 +208,11 @@ export default function DevConsolePage() {
                 </Badge>
                 <Badge color={liveTail ? "success" : "secondary"}>
                   {liveTail ? t("mer.devConsole.liveOn") : t("mer.devConsole.liveOff")}
+                </Badge>{" "}
+                <Badge color={streamConnected ? "success" : "warning"}>
+                  {streamConnected
+                    ? t("mer.devConsole.streamConnected")
+                    : t("mer.devConsole.streamPolling")}
                 </Badge>
               </span>
             </CardHeader>

@@ -1,4 +1,4 @@
-import { merApi, merGet, merPost } from "./api";
+import { getAccessToken, MER_API_URL, merApi, merGet, merPost } from "./api";
 
 // Dev Console API surface (platform operator): server status, REST
 // route inventory, live request tail, plus a raw try-it sender that
@@ -157,4 +157,38 @@ export interface DevConsoleInsights {
 
 export async function getDevConsoleInsights(): Promise<DevConsoleInsights> {
   return merGet<DevConsoleInsights>(`/platform/dev-console/insights`);
+}
+
+/**
+ * Real-time stream over WebSocket: every traced request plus a 1s
+ * insights tick for the live chart. Falls back silently to polling
+ * when the socket cannot connect (caller keeps its interval).
+ */
+export function connectDevConsoleStream(handlers: {
+  onRequest: (entry: DevConsoleRequest) => void;
+  onInsights: (insights: DevConsoleInsights) => void;
+  onState?: (connected: boolean) => void;
+}): () => void {
+  const token = getAccessToken();
+  if (!token) {
+    handlers.onState?.(false);
+    return () => undefined;
+  }
+  const base = MER_API_URL.replace(/^http/, "ws");
+  const socket = new WebSocket(
+    `${base}/platform/dev-console/stream?token=${encodeURIComponent(token)}`
+  );
+  socket.onopen = () => handlers.onState?.(true);
+  socket.onclose = () => handlers.onState?.(false);
+  socket.onerror = () => handlers.onState?.(false);
+  socket.onmessage = event => {
+    try {
+      const message = JSON.parse(String(event.data));
+      if (message.type === "request") handlers.onRequest(message.entry);
+      if (message.type === "insights") handlers.onInsights(message.insights);
+    } catch {
+      // Ignore malformed frames; polling remains the safety net.
+    }
+  };
+  return () => socket.close();
 }
