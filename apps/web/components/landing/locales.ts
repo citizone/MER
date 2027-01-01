@@ -308,7 +308,7 @@ export const landingText = {
 		"mer.landing.productsKicker": "Sản phẩm & module",
 		"mer.landing.productsTitle": "Tất cả module của MER Platform",
 		"mer.landing.productsLead":
-			"67 module có code thật, nhóm theo danh mục giải pháp. Lọc theo danh mục, tìm kiếm không dấu, bấm vào từng module để xem tính năng và số route API thật.",
+			"73 module có code thật, nhóm theo danh mục giải pháp. Lọc theo danh mục, tìm kiếm không dấu, bấm vào từng module để xem tính năng và số route API thật.",
 		"mer.landing.searchProducts":
 			"Tìm module... ví dụ: ban hang, kho, thanh toan",
 		"mer.landing.searchLabel": "Tìm kiếm sản phẩm",
@@ -418,7 +418,7 @@ export const landingText = {
 			"Danh mục giải pháp theo ngành trên MER Platform: bán lẻ ERP, thương mại điện tử, tin tức, bất động sản, đăng tin, mỹ phẩm, F&B và tùy biến riêng.",
 		"mer.landing.seoProductsTitle": "Sản phẩm & module MER Platform",
 		"mer.landing.seoProductsDesc":
-			"Tất cả 67 module có code thật của MER Platform: tính năng, nhóm module, số route API và danh mục giải pháp tương ứng. Tìm kiếm không dấu, lọc theo danh mục.",
+			"Tất cả 73 module có code thật của MER Platform: tính năng, nhóm module, số route API và danh mục giải pháp tương ứng. Tìm kiếm không dấu, lọc theo danh mục.",
 		"mer.landing.seoExamplesTitle": "Ví dụ mẫu giải pháp MER Platform",
 		"mer.landing.seoExamplesDesc":
 			"Blueprint website theo từng ngành dựng trên MER Platform: pack, module sử dụng và frontend riêng theo Figma cho tin tức, ecommerce, bất động sản, đăng tin, mỹ phẩm, bán lẻ, F&B.",
@@ -508,10 +508,10 @@ export const landingText = {
 		"mer.landing.menuSolutionsBusiness": "Dịch vụ & nền tảng",
 		"mer.landing.menuAllSolutions": "Tất cả 18 ngành nghề",
 		"mer.landing.menuExamples": "Ví dụ blueprint theo ngành",
-		"mer.landing.menuModuleGroups": "67 module theo 8 nhóm A–H",
+		"mer.landing.menuModuleGroups": "73 module theo 8 nhóm A–H",
 		"mer.landing.menuModuleCount": "{{v0}} module",
 		"mer.landing.menuFeaturedModules": "Module nổi bật",
-		"mer.landing.menuAllModules": "Tất cả 67 module MER",
+		"mer.landing.menuAllModules": "Tất cả 73 module MER",
 		"mer.landing.menuProjectTypes": "Dự án theo loại hình",
 		"mer.landing.menuProjectsWebsite": "Website đã triển khai",
 		"mer.landing.menuProjectsApp": "Ứng dụng di động",
@@ -628,7 +628,7 @@ export const landingText = {
 		"mer.landing.projectsLead": "Những dự án thật đã làm: từ nền tảng ERP nhiều module đến website doanh nghiệp và báo giá trực tuyến. Bấm vào từng dự án để xem phạm vi, công nghệ và điểm nổi bật.",
 		"mer.landing.searchProjects": "Tìm dự án… ví dụ: erp, xây dựng, website",
 		"mer.landing.projectsSeoTitle": "Dự án đã triển khai — MER Platform",
-		"mer.landing.projectsSeoDesc": "Các dự án thật của MER Platform: MER ERP 67 module, website giới thiệu mercms.shop, website xây dựng và báo giá wecons.vn cùng portfolio trên Fiverr.",
+		"mer.landing.projectsSeoDesc": "Các dự án thật của MER Platform: MER ERP 73 module, website giới thiệu mercms.shop, website xây dựng và báo giá wecons.vn cùng portfolio trên Fiverr.",
 		"mer.landing.projectScope": "Phạm vi công việc",
 		"mer.landing.projectTech": "Công nghệ & module",
 		"mer.landing.projectHighlights": "Điểm nổi bật",
@@ -770,7 +770,7 @@ export const landingText = {
 		"mer.landing.tl3Text": "WifiProVN, WECONS, các app mobile và thiết kế Figma.",
 		"mer.landing.tl4Year": "2025–2026",
 		"mer.landing.tl4Title": "MER Platform 2.0",
-		"mer.landing.tl4Text": "Sencibio, WifiProVN, WECONS và nền tảng 67 module dùng lại cho mọi khách hàng.",
+		"mer.landing.tl4Text": "Sencibio, WifiProVN, WECONS và nền tảng 73 module dùng lại cho mọi khách hàng.",
 		"mer.landing.estimatorKicker": "Ước tính dự án",
 		"mer.landing.estimatorTitle": "Dự án của bạn khoảng bao lâu, ngân sách thế nào?",
 		"mer.landing.estimatorLead": "Chọn nhu cầu thật của bạn, nhận khoảng thời gian và ngân sách tham khảo ngay. Báo giá chính xác sau khi trao đổi phạm vi.",
@@ -856,7 +856,7 @@ export const landingText = {
 		"mer.landing.pkg2Items": "TMĐT + thanh toán + CRM|POS, kho, đa kênh|Song ngữ VI/EN|Bảo trì dài hạn",
 		"mer.landing.pkg3Name": "Platform",
 		"mer.landing.pkg3For": "ERP / nền tảng riêng",
-		"mer.landing.pkg3Items": "67 module chọn theo nhu cầu|API riêng, phân quyền sâu|App/web đồng bộ|Đồng hành vận hành",
+		"mer.landing.pkg3Items": "73 module chọn theo nhu cầu|API riêng, phân quyền sâu|App/web đồng bộ|Đồng hành vận hành",
 		"mer.landing.pkgCta": "Trao đổi gói này",
 		"mer.landing.pkgPopular": "Được chọn nhiều",
 		"mer.landing.chatTitle": "Hỏi nhanh MER",
@@ -1199,7 +1199,7 @@ export const landingText = {
 		"mer.landing.productsKicker": "Products & modules",
 		"mer.landing.productsTitle": "Every module in MER Platform",
 		"mer.landing.productsLead":
-			"67 modules with real code, grouped by solution category. Filter by category, search without diacritics, and open any module to see its features and real API route count.",
+			"73 modules with real code, grouped by solution category. Filter by category, search without diacritics, and open any module to see its features and real API route count.",
 		"mer.landing.searchProducts":
 			"Search modules... e.g. sales, inventory, payments",
 		"mer.landing.searchLabel": "Search products",
@@ -1308,7 +1308,7 @@ export const landingText = {
 			"Industry solution categories on MER Platform: retail ERP, e-commerce, news, real estate, classifieds, beauty, F&B and bespoke builds.",
 		"mer.landing.seoProductsTitle": "MER Platform products & modules",
 		"mer.landing.seoProductsDesc":
-			"All 67 modules with real code in MER Platform: features, module groups, API route counts and matching solution categories. Diacritic-free search, category filters.",
+			"All 73 modules with real code in MER Platform: features, module groups, API route counts and matching solution categories. Diacritic-free search, category filters.",
 		"mer.landing.seoExamplesTitle": "MER Platform example blueprints",
 		"mer.landing.seoExamplesDesc":
 			"Website blueprints by industry built on MER Platform: packs, modules used and bespoke Figma frontends for news, e-commerce, real estate, classifieds, beauty, retail and F&B.",
@@ -1399,7 +1399,7 @@ export const landingText = {
 		"mer.landing.menuSolutionsBusiness": "Services & platform",
 		"mer.landing.menuAllSolutions": "All 18 industries",
 		"mer.landing.menuExamples": "Industry blueprint examples",
-		"mer.landing.menuModuleGroups": "67 modules in 8 groups A–H",
+		"mer.landing.menuModuleGroups": "73 modules in 8 groups A–H",
 		"mer.landing.menuModuleCount": "{{v0}} modules",
 		"mer.landing.menuFeaturedModules": "Featured modules",
 		"mer.landing.menuAllModules": "All 67 MER modules",
@@ -1747,7 +1747,7 @@ export const landingText = {
 		"mer.landing.pkg2Items": "E-commerce + payments + CRM|POS, inventory, omnichannel|VI/EN bilingual|Long-term maintenance",
 		"mer.landing.pkg3Name": "Platform",
 		"mer.landing.pkg3For": "ERP / bespoke platform",
-		"mer.landing.pkg3Items": "67 modules picked to need|Custom API, deep permissions|App/web in sync|Operations partnership",
+		"mer.landing.pkg3Items": "73 modules picked to need|Custom API, deep permissions|App/web in sync|Operations partnership",
 		"mer.landing.pkgCta": "Discuss this package",
 		"mer.landing.pkgPopular": "Most chosen",
 		"mer.landing.chatTitle": "Ask MER",

@@ -206,7 +206,7 @@ export const ADMIN_SCREENS: AdminScreen[] = [
 			en: "The pain: off-the-shelf software brings bloat yet misses what you need, and adding anything means starting over.",
 		},
 		solution: {
-			vi: "Giải pháp: 67 module thật của MER Platform — CORE bắt buộc, pack ngành và module chọn thêm, thêm/gỡ theo nhu cầu mà không xây lại backend hay admin.",
+			vi: "Giải pháp: 73 module thật của MER Platform — CORE bắt buộc, pack ngành và module chọn thêm, thêm/gỡ theo nhu cầu mà không xây lại backend hay admin.",
 			en: "The fix: MER Platform's 67 real modules — mandatory CORE, industry packs and optional modules, added or removed without rebuilding the backend or admin.",
 		},
 		alt: {
@@ -214,6 +214,6 @@ export const ADMIN_SCREENS: AdminScreen[] = [
 			en: "Illustration of the MER admin module settings screen with a module list and on/off toggles",
 		},
 		href: "/san-pham",
-		hrefLabel: { vi: "Xem 67 module MER", en: "Browse MER's 67 modules" },
+		hrefLabel: { vi: "Xem 73 module MER", en: "Browse MER's 73 modules" },
 	},
 ];
