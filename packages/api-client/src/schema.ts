@@ -2372,7 +2372,8 @@ export interface paths {
         /** GET /orgs/:orgId/commerce-cart/admin/carts (permission: commerce-cart.read) */
         get: operations["getOrgsByOrgIdCommerceCartAdminCarts"];
         put?: never;
-        post?: never;
+        /** POST /orgs/:orgId/commerce-cart/admin/carts (permission: commerce-cart.manage) */
+        post: operations["postOrgsByOrgIdCommerceCartAdminCarts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2390,10 +2391,81 @@ export interface paths {
         get: operations["getOrgsByOrgIdCommerceCartAdminCartsByCartId"];
         put?: never;
         post?: never;
+        /** DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId (permission: commerce-cart.manage) */
+        delete: operations["deleteOrgsByOrgIdCommerceCartAdminCartsByCartId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/clear (permission: commerce-cart.manage) */
+        post: operations["postOrgsByOrgIdCommerceCartAdminCartsByCartIdClear"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/coupon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon (permission: commerce-cart.manage) */
+        post: operations["postOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon"];
+        /** DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId/coupon (permission: commerce-cart.manage) */
+        delete: operations["deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /orgs/:orgId/commerce-cart/admin/carts/:cartId/items (permission: commerce-cart.manage) */
+        post: operations["postOrgsByOrgIdCommerceCartAdminCartsByCartIdItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-cart/admin/carts/{cartId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** DELETE /orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId (permission: commerce-cart.manage) */
+        delete: operations["deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId"];
+        options?: never;
+        head?: never;
+        /** PATCH /orgs/:orgId/commerce-cart/admin/carts/:cartId/items/:itemId (permission: commerce-cart.manage) */
+        patch: operations["patchOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId"];
         trace?: never;
     };
     "/api/v1/orgs/{orgId}/commerce-cart/admin/dashboard": {
@@ -2595,7 +2667,44 @@ export interface paths {
         /** GET /orgs/:orgId/commerce-checkout/admin/sessions (permission: commerce-checkout.read) */
         get: operations["getOrgsByOrgIdCommerceCheckoutAdminSessions"];
         put?: never;
+        /** POST /orgs/:orgId/commerce-checkout/admin/sessions (permission: commerce-checkout.manage) */
+        post: operations["postOrgsByOrgIdCommerceCheckoutAdminSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-checkout/admin/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.read) */
+        get: operations["getOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId"];
+        put?: never;
         post?: never;
+        /** DELETE /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.manage) */
+        delete: operations["deleteOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId"];
+        options?: never;
+        head?: never;
+        /** PATCH /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId (permission: commerce-checkout.manage) */
+        patch: operations["patchOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/commerce-checkout/admin/sessions/{sessionId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /orgs/:orgId/commerce-checkout/admin/sessions/:sessionId/cancel (permission: commerce-checkout.manage) */
+        post: operations["postOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionIdCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21378,10 +21487,12 @@ export interface paths {
         get: operations["getPlatformTenantsByTenantId"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** DELETE /platform/tenants/:tenantId (permission: platform.tenants.manage) */
+        delete: operations["deletePlatformTenantsByTenantId"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** PATCH /platform/tenants/:tenantId (permission: platform.tenants.manage) */
+        patch: operations["patchPlatformTenantsByTenantId"];
         trace?: never;
     };
     "/api/v1/platform/tenants/{tenantId}/activate": {
@@ -32883,6 +32994,70 @@ export interface operations {
             };
         };
     };
+    postOrgsByOrgIdCommerceCartAdminCarts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
     getOrgsByOrgIdCommerceCartAdminCartsByCartId: {
         parameters: {
             query?: never;
@@ -32894,6 +33069,439 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    deleteOrgsByOrgIdCommerceCartAdminCartsByCartId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdCommerceCartAdminCartsByCartIdClear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdCommerceCartAdminCartsByCartIdItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    deleteOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    patchOrgsByOrgIdCommerceCartAdminCartsByCartIdItemsByItemId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                cartId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {
@@ -33766,6 +34374,312 @@ export interface operations {
         responses: {
             /** @description Success (MER envelope) */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdCommerceCheckoutAdminSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    getOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    deleteOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    patchOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    postOrgsByOrgIdCommerceCheckoutAdminSessionsBySessionIdCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -121240,6 +122154,128 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    deletePlatformTenantsByTenantId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (MER envelope) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerEnvelope"];
+                };
+            };
+            /** @description Validation failed (all field errors together) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Missing or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Permission denied / tenant scope denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+            /** @description Not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerError"];
+                };
+            };
+        };
+    };
+    patchPlatformTenantsByTenantId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Success (MER envelope) */
             200: {

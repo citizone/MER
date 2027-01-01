@@ -432,7 +432,10 @@ test("anti-trap navigation: error/404 surfaces always offer exits", () => {
 	// noindex + no canonical of its own, friendly exits in the view.
 	const webNotFound = readFileSync("apps/web/app/not-found.tsx", "utf8");
 	assert.ok(webNotFound.includes("index: false"));
-	const views = readFileSync("apps/web/components/site/views.tsx", "utf8");
+	const views = readFileSync(
+		"apps/web/components/site/not-found-view.tsx",
+		"utf8",
+	);
 	const notFoundView = views.slice(views.indexOf("export function NotFoundView"));
 	assert.ok(notFoundView.includes("DemoEnterButton"));
 	assert.ok(notFoundView.includes("/bang-gia"));

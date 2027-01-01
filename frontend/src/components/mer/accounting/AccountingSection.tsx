@@ -460,7 +460,18 @@ const JournalEntriesView = () => {
           (a, b) => b.createdAt - a.createdAt || b.date - a.date
         )
       );
-      setAccounts(acc.items.filter(a => a.active));
+      const active = acc.items.filter(a => a.active);
+      setAccounts(active);
+      // Related selects auto-load with a seeded default: journal lines
+      // start on the first active account instead of an empty option
+      // that blocks the posting flow.
+      if (active.length) {
+        setLines(prev =>
+          prev.map(l =>
+            l.accountCode ? l : { ...l, accountCode: active[0].code }
+          )
+        );
+      }
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -526,9 +537,10 @@ const JournalEntriesView = () => {
       );
       setCreateOpen(false);
       setMemo("");
+      const fallback = accounts[0]?.code ?? "";
       setLines([
-        { accountCode: "", debit: "", credit: "" },
-        { accountCode: "", debit: "", credit: "" },
+        { accountCode: fallback, debit: "", credit: "" },
+        { accountCode: fallback, debit: "", credit: "" },
       ]);
       await load();
     } catch (e) {
@@ -764,9 +776,11 @@ const JournalEntriesView = () => {
                             setLine(idx, { accountCode: e.target.value })
                           }
                         >
-                          <option value="">
-                            {t("mer.accounting.chooseAccount")}
-                          </option>
+                          {accounts.length === 0 && (
+                            <option value="">
+                              {t("mer.accounting.chooseAccount")}
+                            </option>
+                          )}
                           {accounts.map(a => (
                             <option key={a.code} value={a.code}>
                               {a.code} · {a.name}
@@ -836,7 +850,10 @@ const JournalEntriesView = () => {
             color="light"
             size="sm"
             onClick={() =>
-              setLines([...lines, { accountCode: "", debit: "", credit: "" }])
+              setLines([
+                ...lines,
+                { accountCode: accounts[0]?.code ?? "", debit: "", credit: "" },
+              ])
             }
           >
             <i className="ri-add-line align-bottom me-1"></i>
@@ -879,7 +896,12 @@ const LedgerView_ = () => {
 
   useEffect(() => {
     listAccounts(orgId, 1, FETCH_SIZE)
-      .then(r => setAccounts(r.items))
+      .then(r => {
+        setAccounts(r.items);
+        // Seeded default: ledger opens on the first account instead
+        // of an empty select that shows nothing.
+        setAccountCode(prev => prev || r.items[0]?.code || "");
+      })
       .catch(e => setError(errText(e)));
   }, [orgId]);
 
@@ -961,9 +983,11 @@ const LedgerView_ = () => {
                 value={accountCode}
                 onChange={e => setAccountCode(e.target.value)}
               >
-                <option value="">
-                  {t("mer.accounting.chooseAnAccount2")}
-                </option>
+                {accounts.length === 0 && (
+                  <option value="">
+                    {t("mer.accounting.chooseAnAccount2")}
+                  </option>
+                )}
                 {accounts.map(a => (
                   <option key={a.code} value={a.code}>
                     {a.code} · {a.name}
