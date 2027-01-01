@@ -53,7 +53,6 @@ export interface CallOptions {
 	emitSideEffects?: boolean;
 }
 
-
 /** Locale key for a briefing source slug (reporting-alerts:sales.total). */
 function sourceLabelKey(source: string): string {
 	const head = source.split(":")[0]?.replace(/-/g, "_") ?? "";
@@ -110,7 +109,21 @@ export class ExecutiveWorkspaceService {
 	): WorkspaceConfig {
 		const tenant = normalizeTenant(tenantId);
 		const role = assertNonEmptyString(input.role, "role");
-		if (this.store.findWorkspaceByRole(tenant, role)) {
+		const existingWorkspace = this.store.findWorkspaceByRole(tenant, role);
+		if (existingWorkspace) {
+			this.audit(
+				tenant,
+				options,
+				"executive.workspace-created",
+				existingWorkspace.id,
+				{
+					role,
+					title: input.title,
+					reasonCode: "WORKSPACE_ROLE_TAKEN",
+				},
+				this.workspaceSnapshot(existingWorkspace),
+				"denied",
+			);
 			throw new ApiError(
 				"WORKSPACE_ROLE_TAKEN",
 				`A workspace is already registered for role ${role}`,
@@ -135,9 +148,7 @@ export class ExecutiveWorkspaceService {
 			options,
 			"executive.workspace-created",
 			workspace.id,
-			{
-				role: workspace.role,
-			},
+			this.workspaceSnapshot(workspace),
 		);
 		return workspace;
 	}
@@ -204,7 +215,8 @@ export class ExecutiveWorkspaceService {
 			options,
 			"executive.workspace-updated",
 			updated.id,
-			{ role: updated.role },
+			this.workspaceSnapshot(updated),
+			this.workspaceSnapshot(workspace),
 		);
 		return updated;
 	}
@@ -339,14 +351,46 @@ export class ExecutiveWorkspaceService {
 				500,
 			);
 		}
-		const workflow = this.deps.documents.decide(tenant, workflowId, input, {
-			actorId: options.actorId,
-			correlationId: options.correlationId,
-		});
-		this.audit(tenant, options, "executive.approval-decided", workflowId, {
-			decision: input.decision,
-			delegatedTo: "documents-approvals",
-		});
+		const beforeWorkflows = this.pendingWorkflows(tenant)
+			.filter((item) => item.id === workflowId)
+			.map((item) => ({ id: item.id, status: item.status }));
+		let workflow;
+		try {
+			workflow = this.deps.documents.decide(tenant, workflowId, input, {
+				actorId: options.actorId,
+				correlationId: options.correlationId,
+			});
+		} catch (error) {
+			this.audit(
+				tenant,
+				options,
+				"executive.approval-decided",
+				workflowId,
+				{
+					decision: input.decision,
+					delegatedTo: "documents-approvals",
+					reasonCode:
+						error instanceof ApiError
+							? error.code
+							: "DECIDE_FAILED",
+				},
+				{ workflows: beforeWorkflows },
+				"denied",
+			);
+			throw error;
+		}
+		this.audit(
+			tenant,
+			options,
+			"executive.approval-decided",
+			workflowId,
+			{
+				decision: input.decision,
+				delegatedTo: "documents-approvals",
+				status: workflow.status,
+			},
+			{ workflows: beforeWorkflows },
+		);
 		return workflow;
 	}
 
@@ -856,12 +900,24 @@ export class ExecutiveWorkspaceService {
 		return this.dedupedOpenAlerts(tenantId).map((entry) => entry.instance);
 	}
 
+	private workspaceSnapshot(workspace: WorkspaceConfig) {
+		return {
+			role: workspace.role,
+			title: workspace.title,
+			widgetKeys: workspace.widgetKeys,
+			menuRoutes: workspace.menuRoutes,
+			actions: workspace.actions,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -870,7 +926,10 @@ export class ExecutiveWorkspaceService {
 			action,
 			objectType: "executive-workspace",
 			objectId,
+			module: "executive-workspace",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

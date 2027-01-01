@@ -77,15 +77,17 @@ import { Up26ReportingService } from "./application/up26-reporting.service";
 				InMemoryReportingAlertsStore,
 				ReportingAlertsService,
 				PosSalesService,
+				AuditStore,
 			],
 			useFactory: (
 				store: InMemoryReportingAlertsStore,
 				reporting: ReportingAlertsService,
 				posSales: PosSalesService,
+				audit: AuditStore,
 			) =>
 				registerPersistentStore(
 					"reporting-alerts:Up26ReportingService",
-					new Up26ReportingService(store, reporting, posSales),
+					new Up26ReportingService(store, reporting, posSales, audit),
 				),
 		},
 	],

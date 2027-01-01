@@ -136,14 +136,26 @@ export class SiteBuilderService {
 		const theme =
 			input.theme === undefined
 				? structuredClone(DEFAULT_THEME)
-				: this.mergeTheme(structuredClone(DEFAULT_THEME), input.theme, v);
+				: this.mergeTheme(
+						structuredClone(DEFAULT_THEME),
+						input.theme,
+						v,
+					);
 		v.throwIfInvalid();
 
-		if (
-			this.store
-				.listByTenant(tenant)
-				.some((site) => site.code === code)
-		) {
+		const duplicateSite = this.store
+			.listByTenant(tenant)
+			.find((site) => site.code === code);
+		if (duplicateSite) {
+			this.audit(
+				tenant,
+				options,
+				"site.created",
+				duplicateSite,
+				duplicateSite,
+				"denied",
+				"SITE_CODE_DUPLICATE",
+			);
 			throw new ApiError(
 				"SITE_CODE_DUPLICATE",
 				`Site code ${code} already exists in this tenant`,
@@ -245,8 +257,19 @@ export class SiteBuilderService {
 			next.code !== site.code &&
 			this.store
 				.listByTenant(site.tenantId)
-				.some((other) => other.id !== site.id && other.code === next.code)
+				.some(
+					(other) => other.id !== site.id && other.code === next.code,
+				)
 		) {
+			this.audit(
+				site.tenantId,
+				options,
+				"site.updated",
+				next,
+				site,
+				"denied",
+				"SITE_CODE_DUPLICATE",
+			);
 			throw new ApiError(
 				"SITE_CODE_DUPLICATE",
 				`Site code ${next.code} already exists in this tenant`,
@@ -256,7 +279,7 @@ export class SiteBuilderService {
 		}
 		this.assertDomainsFree(next.domains, site.id);
 		this.store.update(next);
-		this.audit(site.tenantId, options, "site.updated", next);
+		this.audit(site.tenantId, options, "site.updated", next, site);
 		return next;
 	}
 
@@ -299,7 +322,7 @@ export class SiteBuilderService {
 		v.throwIfInvalid();
 		const next = { ...site, theme, updatedAt: Date.now() };
 		this.store.update(next);
-		this.audit(site.tenantId, options, "site.theme-updated", next);
+		this.audit(site.tenantId, options, "site.theme-updated", next, site);
 		return {
 			siteId: site.id,
 			theme,
@@ -342,7 +365,11 @@ export class SiteBuilderService {
 			typeof domain === "string" ? normalizeDomain(domain) : "";
 		if (!HOSTNAME_PATTERN.test(normalized)) {
 			const v = new FieldValidator();
-			v.add("domain", "INVALID_HOSTNAME", "domain has an invalid format hostname");
+			v.add(
+				"domain",
+				"INVALID_HOSTNAME",
+				"domain has an invalid format hostname",
+			);
 			v.throwIfInvalid();
 		}
 		const site = this.store.findByDomain(normalized);
@@ -378,6 +405,7 @@ export class SiteBuilderService {
 			options,
 			status === "published" ? "site.published" : "site.suspended",
 			next,
+			site,
 		);
 		return next;
 	}
@@ -513,7 +541,11 @@ export class SiteBuilderService {
 			const entry = value[key];
 			if (entry === undefined) continue;
 			if (typeof entry !== "string" || entry.trim().length === 0) {
-				v.add(`branding.${key}`, "INVALID_TYPE", `branding.${key} must be a non-empty string`);
+				v.add(
+					`branding.${key}`,
+					"INVALID_TYPE",
+					`branding.${key} must be a non-empty string`,
+				);
 			} else {
 				branding[key] = entry.trim();
 			}
@@ -524,19 +556,31 @@ export class SiteBuilderService {
 	private parseModules(value: unknown, v: FieldValidator): string[] {
 		if (value === undefined) return [];
 		if (!Array.isArray(value)) {
-			v.add("modules", "INVALID_TYPE", "modules must be an array of module codes");
+			v.add(
+				"modules",
+				"INVALID_TYPE",
+				"modules must be an array of module codes",
+			);
 			return [];
 		}
 		const known = this.knownModuleSlugs();
 		const modules: string[] = [];
 		value.forEach((entry, index) => {
 			if (typeof entry !== "string" || entry.trim().length === 0) {
-				v.add(`modules[${index}]`, "INVALID_TYPE", `modules[${index}] must be a module code string`);
+				v.add(
+					`modules[${index}]`,
+					"INVALID_TYPE",
+					`modules[${index}] must be a module code string`,
+				);
 				return;
 			}
 			const slug = entry.trim();
 			if (known && !known.has(slug)) {
-				v.add(`modules[${index}]`, "UNKNOWN_MODULE", `Module ${slug} is not in registry`);
+				v.add(
+					`modules[${index}]`,
+					"UNKNOWN_MODULE",
+					`Module ${slug} is not in registry`,
+				);
 			} else if (!modules.includes(slug)) {
 				modules.push(slug);
 			}
@@ -556,12 +600,24 @@ export class SiteBuilderService {
 		const theme = structuredClone(base);
 		if (input.colors !== undefined) {
 			if (!isRecord(input.colors)) {
-				v.add("theme.colors", "INVALID_TYPE", "theme.colors must be an object");
+				v.add(
+					"theme.colors",
+					"INVALID_TYPE",
+					"theme.colors must be an object",
+				);
 			} else {
-				for (const key of ["primary", "accent", "background", "text"] as const) {
+				for (const key of [
+					"primary",
+					"accent",
+					"background",
+					"text",
+				] as const) {
 					const entry = input.colors[key];
 					if (entry === undefined) continue;
-					if (typeof entry !== "string" || !HEX_PATTERN.test(entry.trim())) {
+					if (
+						typeof entry !== "string" ||
+						!HEX_PATTERN.test(entry.trim())
+					) {
 						v.add(
 							`theme.colors.${key}`,
 							"INVALID_HEX",
@@ -578,7 +634,11 @@ export class SiteBuilderService {
 				typeof input.fontFamily !== "string" ||
 				input.fontFamily.trim().length === 0
 			) {
-				v.add("theme.fontFamily", "REQUIRED", "theme.fontFamily must be a non-empty string");
+				v.add(
+					"theme.fontFamily",
+					"REQUIRED",
+					"theme.fontFamily must be a non-empty string",
+				);
 			} else {
 				theme.fontFamily = input.fontFamily.trim();
 			}
@@ -611,11 +671,29 @@ export class SiteBuilderService {
 		return theme;
 	}
 
+	private siteSnapshot(site: Site) {
+		return {
+			code: site.code,
+			name: site.name,
+			domains: site.domains,
+			primaryDomain: site.primaryDomain,
+			locale: site.locale,
+			timezone: site.timezone,
+			branding: site.branding,
+			status: site.status,
+			modules: site.modules,
+			theme: site.theme,
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		site: Site,
+		before?: Site,
+		result: "allowed" | "denied" = "allowed",
+		reasonCode?: string,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -624,11 +702,13 @@ export class SiteBuilderService {
 			action,
 			objectType: "site-builder",
 			objectId: site.id,
+			module: "site-builder",
+			result,
 			correlationId: options.correlationId,
+			before: before ? this.siteSnapshot(before) : undefined,
 			after: {
-				code: site.code,
-				primaryDomain: site.primaryDomain,
-				status: site.status,
+				...this.siteSnapshot(site),
+				...(reasonCode ? { reasonCode } : {}),
 			},
 		});
 	}

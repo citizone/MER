@@ -177,17 +177,19 @@ export class TradeInService {
 			updatedAt: Date.now(),
 		};
 		this.store.saveConfig(config);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: config.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "trade-in.config-updated",
-				objectType: "trade-in-config",
-				objectId: config.tenantId,
-				correlationId: options.correlationId,
-				after: { conditionFactors, tierBonusCap, collectionWindowDays },
-			});
-		}
+		this.audit(
+			config.tenantId,
+			options,
+			"trade-in.config-updated",
+			"trade-in-config",
+			config.tenantId,
+			{ conditionFactors, tierBonusCap, collectionWindowDays },
+			{
+				conditionFactors: current.conditionFactors,
+				tierBonusCap: current.tierBonusCap,
+				collectionWindowDays: current.collectionWindowDays,
+			},
+		);
 		return config;
 	}
 
@@ -218,6 +220,21 @@ export class TradeInService {
 				updatedAt: now,
 			};
 			this.store.updateSubsidyRule(updated);
+			this.audit(
+				tenantId,
+				options,
+				"trade-in.subsidy-updated",
+				"trade-in-subsidy",
+				updated.id,
+				{
+					targetModelPattern: updated.targetModelPattern,
+					subsidyAmount: updated.subsidyAmount,
+				},
+				{
+					targetModelPattern: existing.targetModelPattern,
+					subsidyAmount: existing.subsidyAmount,
+				},
+			);
 			return updated;
 		}
 		const rule: TradeInSubsidyRule = {
@@ -229,17 +246,14 @@ export class TradeInService {
 			updatedAt: now,
 		};
 		this.store.insertSubsidyRule(rule);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: rule.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "trade-in.subsidy-created",
-				objectType: "trade-in-subsidy",
-				objectId: rule.id,
-				correlationId: options.correlationId,
-				after: { targetModelPattern: pattern, subsidyAmount },
-			});
-		}
+		this.audit(
+			rule.tenantId,
+			options,
+			"trade-in.subsidy-created",
+			"trade-in-subsidy",
+			rule.id,
+			{ targetModelPattern: pattern, subsidyAmount },
+		);
 		return rule;
 	}
 
@@ -264,7 +278,9 @@ export class TradeInService {
 	): TradeInSubsidyRule | undefined {
 		return this.store
 			.listSubsidyRules(tenantId)
-			.filter((rule) => matchesSearch(rule.targetModelPattern, targetModel))
+			.filter((rule) =>
+				matchesSearch(rule.targetModelPattern, targetModel),
+			)
 			.sort(
 				(a, b) =>
 					b.targetModelPattern.length - a.targetModelPattern.length,
@@ -368,22 +384,17 @@ export class TradeInService {
 			updatedAt: now,
 		};
 		this.store.insertValuation(valuation);
-		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: valuation.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "trade-in.valuation-created",
-				objectType: "trade-in-valuation",
-				objectId: valuation.id,
-				correlationId,
-				after: {
-					deviceModel: valuation.deviceModel,
-					conditionGrade: valuation.conditionGrade,
-					tradeInValue,
-					totalDeduction,
-				},
-			});
-		}
+		this.audit(
+			valuation.tenantId,
+			options,
+			"trade-in.valuation-created",
+			"trade-in-valuation",
+			valuation.id,
+			this.valuationSnapshot(valuation),
+			undefined,
+			"allowed",
+			correlationId,
+		);
 		return valuation;
 	}
 
@@ -437,6 +448,13 @@ export class TradeInService {
 		const valuation = this.requireValuation(tenantId, valuationId);
 		if (valuation.status === "accepted") return valuation;
 		if (valuation.status !== "quoted") {
+			this.auditDeniedValuation(
+				tenantId,
+				options,
+				"trade-in.valuation-accepted",
+				valuation,
+				"VALUATION_NOT_QUOTABLE",
+			);
 			throw new ApiError(
 				"VALUATION_NOT_QUOTABLE",
 				`Valuation is ${valuation.status}, not quoted`,
@@ -449,6 +467,14 @@ export class TradeInService {
 				status: "expired",
 				updatedAt: Date.now(),
 			});
+			this.auditDeniedValuation(
+				tenantId,
+				options,
+				"trade-in.valuation-accepted",
+				valuation,
+				"VALUATION_EXPIRED",
+				"expired",
+			);
 			throw new ApiError(
 				"VALUATION_EXPIRED",
 				"The collection window for this valuation has closed",
@@ -474,18 +500,17 @@ export class TradeInService {
 		if (options.emitSideEffects !== false) {
 			const correlationId =
 				options.correlationId ?? createCorrelationId();
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "trade-in.valuation-accepted",
-				objectType: "trade-in-valuation",
-				objectId: updated.id,
+			this.audit(
+				updated.tenantId,
+				options,
+				"trade-in.valuation-accepted",
+				"trade-in-valuation",
+				updated.id,
+				this.valuationSnapshot(updated),
+				this.valuationSnapshot(valuation),
+				"allowed",
 				correlationId,
-				after: {
-					orderReference: updated.orderReference,
-					amountDue: updated.amountDue,
-				},
-			});
+			);
 			this.deps.outbox?.append({
 				eventId: `tradein.valuation-completed:${updated.id}`,
 				type: "tradein.valuation-completed",
@@ -522,6 +547,13 @@ export class TradeInService {
 		const valuation = this.requireValuation(tenantId, valuationId);
 		if (valuation.status === "collected") return valuation;
 		if (valuation.status !== "accepted") {
+			this.auditDeniedValuation(
+				tenantId,
+				options,
+				"trade-in.device-collected",
+				valuation,
+				"VALUATION_NOT_ACCEPTED",
+			);
 			throw new ApiError(
 				"VALUATION_NOT_ACCEPTED",
 				`Valuation is ${valuation.status}, not accepted`,
@@ -534,6 +566,14 @@ export class TradeInService {
 				status: "expired",
 				updatedAt: Date.now(),
 			});
+			this.auditDeniedValuation(
+				tenantId,
+				options,
+				"trade-in.device-collected",
+				valuation,
+				"VALUATION_EXPIRED",
+				"expired",
+			);
 			throw new ApiError(
 				"VALUATION_EXPIRED",
 				"The collection window for this valuation has closed",
@@ -542,6 +582,13 @@ export class TradeInService {
 		}
 		const warehouseId = input.warehouseId ?? valuation.warehouseId;
 		if (!warehouseId) {
+			this.auditDeniedValuation(
+				tenantId,
+				options,
+				"trade-in.device-collected",
+				valuation,
+				"WAREHOUSE_REQUIRED",
+			);
 			throw new ApiError(
 				"WAREHOUSE_REQUIRED",
 				"A warehouse is required to collect the traded-in device",
@@ -568,19 +615,20 @@ export class TradeInService {
 		};
 		this.store.updateValuation(updated);
 		if (options.emitSideEffects !== false) {
-			this.deps.audit?.append({
-				tenantId: updated.tenantId,
-				actorId: options.actorId ?? "system",
-				action: "trade-in.device-collected",
-				objectType: "trade-in-valuation",
-				objectId: updated.id,
-				correlationId,
-				after: {
-					usedSkuCode: updated.usedSkuCode,
-					warehouseId,
+			this.audit(
+				updated.tenantId,
+				options,
+				"trade-in.device-collected",
+				"trade-in-valuation",
+				updated.id,
+				{
+					...this.valuationSnapshot(updated),
 					movementId: movement.id,
 				},
-			});
+				this.valuationSnapshot(valuation),
+				"allowed",
+				correlationId,
+			);
 			this.deps.outbox?.append({
 				eventId: `tradein.device-collected:${updated.id}`,
 				type: "tradein.device-collected",
@@ -601,6 +649,7 @@ export class TradeInService {
 	expireOverdueValuations(
 		tenantId: string,
 		input: { asOf?: number } = {},
+		options: CallOptions = {},
 	): { expired: TradeInValuation[] } {
 		const asOf = input.asOf ?? Date.now();
 		const expired: TradeInValuation[] = [];
@@ -616,10 +665,96 @@ export class TradeInService {
 					updatedAt: Date.now(),
 				};
 				this.store.updateValuation(updated);
+				this.audit(
+					tenantId,
+					options,
+					"trade-in.valuation-expired",
+					"trade-in-valuation",
+					updated.id,
+					this.valuationSnapshot(updated),
+					this.valuationSnapshot(valuation),
+				);
 				expired.push(updated);
 			}
 		}
 		return { expired };
+	}
+
+	/** Allowlist snapshot: device serial only as last 4. */
+	private valuationSnapshot(valuation: TradeInValuation) {
+		return {
+			customerId: valuation.customerId,
+			deviceModel: valuation.deviceModel,
+			deviceSerialLast4: valuation.deviceSerial?.slice(-4),
+			conditionGrade: valuation.conditionGrade,
+			conditionFactor: valuation.conditionFactor,
+			basePrice: valuation.basePrice,
+			tradeInValue: valuation.tradeInValue,
+			tier: valuation.tier,
+			tierBonusAmount: valuation.tierBonusAmount,
+			subsidyRuleId: valuation.subsidyRuleId,
+			subsidyAmount: valuation.subsidyAmount,
+			totalDeduction: valuation.totalDeduction,
+			targetModel: valuation.targetModel,
+			orderReference: valuation.orderReference,
+			salePrice: valuation.salePrice,
+			amountDue: valuation.amountDue,
+			usedSkuCode: valuation.usedSkuCode,
+			warehouseId: valuation.warehouseId,
+			status: valuation.status,
+			collectionDeadline: valuation.collectionDeadline,
+			collectedMovementId: valuation.collectedMovementId,
+		};
+	}
+
+	private audit(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		correlationId?: string,
+	): void {
+		if (options.emitSideEffects === false) return;
+		this.deps.audit?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: options.actorId ?? "system",
+			action,
+			objectType,
+			objectId,
+			module: "trade-in",
+			result,
+			correlationId: correlationId ?? options.correlationId,
+			before,
+			after,
+		});
+	}
+
+	private auditDeniedValuation(
+		tenantId: string,
+		options: CallOptions,
+		action: string,
+		valuation: TradeInValuation,
+		reasonCode: string,
+		afterStatus?: string,
+	): void {
+		this.audit(
+			tenantId,
+			options,
+			action,
+			"trade-in-valuation",
+			valuation.id,
+			{
+				...this.valuationSnapshot(valuation),
+				status: afterStatus ?? valuation.status,
+				reasonCode,
+			},
+			this.valuationSnapshot(valuation),
+			"denied",
+		);
 	}
 
 	private requireValuation(

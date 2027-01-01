@@ -44,14 +44,19 @@ import { Up26AssetsService } from "./application/up26-assets.service";
 		},
 		{
 			provide: Up26AssetsService,
-			inject: [InMemoryAssetsMaintenanceStore, AssetsMaintenanceService],
+			inject: [
+				InMemoryAssetsMaintenanceStore,
+				AssetsMaintenanceService,
+				AuditStore,
+			],
 			useFactory: (
 				store: InMemoryAssetsMaintenanceStore,
 				assets: AssetsMaintenanceService,
+				audit: AuditStore,
 			) =>
 				registerPersistentStore(
 					"assets-maintenance:Up26AssetsService",
-					new Up26AssetsService(store, assets),
+					new Up26AssetsService(store, assets, audit),
 				),
 		},
 	],

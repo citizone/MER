@@ -112,7 +112,21 @@ export class AssetsMaintenanceService {
 		options: CallOptions = {},
 	): Asset {
 		const code = assertNonEmptyString(input.code, "code").toUpperCase();
-		if (this.store.findAssetByCode(tenantId, code)) {
+		const existingAsset = this.store.findAssetByCode(tenantId, code);
+		if (existingAsset) {
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.asset-created",
+				existingAsset.id,
+				{
+					code,
+					purchasePrice: input.purchasePrice,
+					reasonCode: "ASSET_CODE_TAKEN",
+				},
+				this.assetSnapshot(existingAsset),
+				"denied",
+			);
 			throw new ApiError(
 				"ASSET_CODE_TAKEN",
 				`Asset code is already in use: ${code}`,
@@ -169,10 +183,7 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.asset-created",
 			asset.id,
-			{
-				code,
-				purchasePrice,
-			},
+			this.assetSnapshot(asset),
 		);
 		return asset;
 	}
@@ -250,7 +261,8 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.asset-updated",
 			updated.id,
-			{},
+			this.assetSnapshot(updated),
+			this.assetSnapshot(asset),
 		);
 		return updated;
 	}
@@ -283,8 +295,10 @@ export class AssetsMaintenanceService {
 				"assets-maintenance.asset-retired",
 				updated.id,
 				{
+					...this.assetSnapshot(updated),
 					bookValue: snapshot.bookValue,
 				},
+				this.assetSnapshot(asset),
 			);
 			this.deps.outbox?.append({
 				eventId: `ast.asset-retired:${updated.id}`,
@@ -345,6 +359,15 @@ export class AssetsMaintenanceService {
 	): MaintenanceSchedule {
 		const asset = this.getAsset(tenantId, input.assetId);
 		if (asset.status === "retired") {
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.schedule-created",
+				asset.id,
+				{ ...this.assetSnapshot(asset), reasonCode: "ASSET_RETIRED" },
+				this.assetSnapshot(asset),
+				"denied",
+			);
 			throw new ApiError(
 				"ASSET_RETIRED",
 				"A retired asset cannot take a maintenance schedule",
@@ -374,7 +397,12 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.schedule-created",
 			schedule.id,
-			{ assetId: asset.id, intervalMonths },
+			{
+				assetId: asset.id,
+				intervalMonths,
+				nextDueAt: schedule.nextDueAt,
+			},
+			this.assetSnapshot(asset),
 		);
 		return schedule;
 	}
@@ -417,6 +445,22 @@ export class AssetsMaintenanceService {
 				updatedAt: Date.now(),
 			};
 			this.store.updateSchedule(updated);
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.maintenance-due",
+				schedule.id,
+				{
+					assetId: schedule.assetId,
+					nextDueAt: updated.nextDueAt,
+					lastNotifiedDueAt: updated.lastNotifiedDueAt,
+				},
+				{
+					assetId: schedule.assetId,
+					nextDueAt: schedule.nextDueAt,
+					lastNotifiedDueAt: schedule.lastNotifiedDueAt,
+				},
+			);
 			due.push(updated);
 			if (options.emitSideEffects !== false) {
 				this.deps.outbox?.append({
@@ -452,6 +496,15 @@ export class AssetsMaintenanceService {
 	): MaintenanceTicket {
 		const asset = this.getAsset(tenantId, input.assetId);
 		if (asset.status === "retired") {
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.ticket-reported",
+				asset.id,
+				{ ...this.assetSnapshot(asset), reasonCode: "ASSET_RETIRED" },
+				this.assetSnapshot(asset),
+				"denied",
+			);
 			throw new ApiError(
 				"ASSET_RETIRED",
 				"A retired asset cannot take maintenance work",
@@ -499,7 +552,8 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.ticket-reported",
 			ticket.id,
-			{ assetId: asset.id, title },
+			this.ticketSnapshot(ticket),
+			this.assetSnapshot(asset),
 		);
 		return ticket;
 	}
@@ -553,6 +607,18 @@ export class AssetsMaintenanceService {
 	): MaintenanceTicket {
 		const ticket = this.getTicket(tenantId, ticketId);
 		if (ticket.status !== "reported") {
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.ticket-started",
+				ticket.id,
+				{
+					...this.ticketSnapshot(ticket),
+					reasonCode: "TICKET_NOT_STARTABLE",
+				},
+				this.ticketSnapshot(ticket),
+				"denied",
+			);
 			throw new ApiError(
 				"TICKET_NOT_STARTABLE",
 				`Ticket in status ${ticket.status} cannot be started`,
@@ -571,7 +637,8 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.ticket-started",
 			updated.id,
-			{},
+			this.ticketSnapshot(updated),
+			this.ticketSnapshot(ticket),
 		);
 		return updated;
 	}
@@ -590,6 +657,18 @@ export class AssetsMaintenanceService {
 		const ticket = this.getTicket(tenantId, ticketId);
 		if (ticket.status === "done") return ticket;
 		if (ticket.status !== "reported" && ticket.status !== "in-progress") {
+			this.audit(
+				tenantId,
+				options,
+				"assets-maintenance.ticket-completed",
+				ticket.id,
+				{
+					...this.ticketSnapshot(ticket),
+					reasonCode: "TICKET_NOT_COMPLETABLE",
+				},
+				this.ticketSnapshot(ticket),
+				"denied",
+			);
 			throw new ApiError(
 				"TICKET_NOT_COMPLETABLE",
 				`Ticket in status ${ticket.status} cannot be completed`,
@@ -627,19 +706,48 @@ export class AssetsMaintenanceService {
 			options,
 			"assets-maintenance.ticket-completed",
 			updated.id,
-			{ cost },
+			this.ticketSnapshot(updated),
+			this.ticketSnapshot(ticket),
 		);
 		return updated;
 	}
 
 	// ── Internals ───────────────────────────────────────────────────────
 
+	private assetSnapshot(asset: Asset) {
+		return {
+			code: asset.code,
+			name: asset.name,
+			category: asset.category,
+			purchasedAt: asset.purchasedAt,
+			purchasePrice: asset.purchasePrice,
+			depreciationMonths: asset.depreciationMonths,
+			departmentId: asset.departmentId,
+			location: asset.location,
+			status: asset.status,
+			retiredAt: asset.retiredAt,
+		};
+	}
+	private ticketSnapshot(ticket: MaintenanceTicket) {
+		return {
+			number: ticket.number,
+			assetId: ticket.assetId,
+			scheduleId: ticket.scheduleId,
+			title: ticket.title,
+			status: ticket.status,
+			cost: ticket.cost,
+			assigneeId: ticket.assigneeId,
+			completedAt: ticket.completedAt,
+		};
+	}
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -648,7 +756,10 @@ export class AssetsMaintenanceService {
 			action,
 			objectType: "assets-maintenance",
 			objectId,
+			module: "assets-maintenance",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

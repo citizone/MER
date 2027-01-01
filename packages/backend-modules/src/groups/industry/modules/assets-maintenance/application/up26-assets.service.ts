@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { createHash, randomUUID } from "node:crypto";
 import {
 	ApiError,
@@ -91,7 +92,81 @@ export class Up26AssetsService {
 	constructor(
 		private readonly store: AssetsMaintenanceStore,
 		private readonly assets: AssetsMaintenanceService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "assets-maintenance",
+			objectId,
+			module: "assets-maintenance",
+			result,
+			before,
+			after,
+		});
+	}
 
 	// ── QR payload + lookup ─────────────────────────────────────────────
 
@@ -127,6 +202,18 @@ export class Up26AssetsService {
 			tenantKey(qrTenant) !== tenantKey(tenantId) ||
 			checksum !== qrChecksum(tenantId, code)
 		) {
+			this.audit(
+				tenantId,
+				"assets-maintenance.qr-lookup",
+				code,
+				{
+					code,
+					tenantMatches: tenantKey(qrTenant) === tenantKey(tenantId),
+					reasonCode: "ASSET_QR_INVALID",
+				},
+				undefined,
+				"denied",
+			);
 			throw new ApiError(
 				"ASSET_QR_INVALID",
 				"QR code does not belong to this organization or has a wrong checksum",
@@ -196,6 +283,19 @@ export class Up26AssetsService {
 			)
 			.sort((a, b) => b.recordedAt - a.recordedAt)[0];
 		if (last && usageValue < last.usageValue && input.meterReset !== true) {
+			this.audit(
+				tenantId,
+				"assets-maintenance.usage-recorded",
+				assetId,
+				{
+					usageValue,
+					unit,
+					meterReset: false,
+					reasonCode: "USAGE_REGRESSION",
+				},
+				this.snapshot(last),
+				"denied",
+			);
 			throw new ApiError(
 				"USAGE_REGRESSION",
 				`Usage reading ${usageValue} is lower than the previous reading ${last.usageValue}; send meterReset=true if the meter was replaced`,
@@ -212,6 +312,13 @@ export class Up26AssetsService {
 		};
 		list.push(reading);
 		this.usageReadings.set(key, list);
+		this.audit(
+			tenantId,
+			"assets-maintenance.usage-recorded",
+			reading.id,
+			this.snapshot(reading),
+			last ? this.snapshot(last) : undefined,
+		);
 		return reading;
 	}
 
@@ -241,11 +348,21 @@ export class Up26AssetsService {
 			lastServiceUsage: input.lastServiceUsage ?? 0,
 			updatedAt: Date.now(),
 		};
+		const previous = (this.usagePlans.get(plan.tenantId) ?? []).find(
+			(entry) => entry.assetId === assetId,
+		);
 		const list = (this.usagePlans.get(plan.tenantId) ?? []).filter(
 			(entry) => entry.assetId !== assetId,
 		);
 		list.push(plan);
 		this.usagePlans.set(plan.tenantId, list);
+		this.audit(
+			tenantId,
+			"assets-maintenance.usage-plan-set",
+			assetId,
+			this.snapshot(plan),
+			previous ? this.snapshot(previous) : undefined,
+		);
 		return plan;
 	}
 
@@ -412,6 +529,22 @@ export class Up26AssetsService {
 		};
 		list.push(proposal);
 		this.journalProposals.set(key, list);
+		this.audit(
+			tenantId,
+			"assets-maintenance.depreciation-proposed",
+			proposal.id,
+			{
+				...this.snapshot(proposal),
+				lines: proposal.lines.map(({ memo: _memo, ...line }) => line),
+			},
+			{
+				assetId,
+				assetCode: asset.code,
+				period,
+				monthsElapsed,
+				monthlyAmount: snapshot.monthlyAmount,
+			},
+		);
 		return proposal;
 	}
 

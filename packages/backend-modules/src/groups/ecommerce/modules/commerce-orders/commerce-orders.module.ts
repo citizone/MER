@@ -67,6 +67,7 @@ import { CommerceOrdersController } from "./presentation/http/commerce-orders.co
 					}),
 					inventory,
 					promotions,
+					comboCatalog: catalog,
 				}),
 		},
 	],

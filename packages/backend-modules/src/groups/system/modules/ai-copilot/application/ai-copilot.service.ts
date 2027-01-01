@@ -190,7 +190,11 @@ export function parseSalesOrderDraftContext(
 		context.lines.forEach((raw, index) => {
 			const field = `context.lines[${index}]`;
 			if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-				validator.add(field, "INVALID_LINE", `${field} must be an object`);
+				validator.add(
+					field,
+					"INVALID_LINE",
+					`${field} must be an object`,
+				);
 				return;
 			}
 			const line = raw as Record<string, unknown>;
@@ -203,10 +207,14 @@ export function parseSalesOrderDraftContext(
 					sku = assertString(line.sku, `${field}.sku`);
 				})
 				.check(() => {
-					quantity = assertNumber(line.quantity, `${field}.quantity`, {
-						integer: true,
-						min: 1,
-					});
+					quantity = assertNumber(
+						line.quantity,
+						`${field}.quantity`,
+						{
+							integer: true,
+							min: 1,
+						},
+					);
 				})
 				.check(() => {
 					unitPrice = assertNumber(
@@ -472,8 +480,7 @@ export class AiCopilotService {
 			detail: `extraction ${extraction.id}: ${issues.length} issue(s)`,
 		});
 		this.audit(tenantId, options, "ai.document-extracted", extraction.id, {
-			invoiceNumber: extraction.invoiceNumber,
-			totalAmount: extraction.totalAmount,
+			...this.snapshot(extraction),
 			issueCount: issues.length,
 		});
 		return extraction;
@@ -518,6 +525,20 @@ export class AiCopilotService {
 				{ actorId: options.actorId },
 			);
 			if (!validation.valid) {
+				this.audit(
+					tenantId,
+					options,
+					"ai.proposal-created",
+					extraction.id,
+					{
+						issueCodes: validation.issues.map(
+							(issue) => issue.code,
+						),
+						reasonCode: "INPUT_INVOICE_INVALID",
+					},
+					this.snapshot(extraction),
+					"denied",
+				);
 				throw new ApiError(
 					"INPUT_INVOICE_INVALID",
 					`Input invoice blocked: ${validation.issues
@@ -573,10 +594,14 @@ export class AiCopilotService {
 		this.log(tenantId, "proposal", "accounting", options, {
 			detail: `proposal ${proposal.id} for extraction ${extraction.id}`,
 		});
-		this.audit(tenantId, options, "ai.proposal-created", proposal.id, {
-			extractionId: extraction.id,
-			totalAmount: extraction.totalAmount,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.proposal-created",
+			proposal.id,
+			this.snapshot(proposal),
+			this.snapshot(extraction),
+		);
 		return proposal;
 	}
 
@@ -605,6 +630,15 @@ export class AiCopilotService {
 	): AccountingProposal {
 		const proposal = this.getProposal(tenantId, proposalId);
 		if (proposal.status !== "pending") {
+			this.audit(
+				tenantId,
+				options,
+				"ai.proposal-approved",
+				proposal.id,
+				{ status: "approved", reasonCode: "AI_PROPOSAL_DECIDED" },
+				this.snapshot(proposal),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_PROPOSAL_DECIDED",
 				`Proposal already ${proposal.status}`,
@@ -616,6 +650,19 @@ export class AiCopilotService {
 			extraction.requiresManualConfirmation &&
 			options.manualConfirmed !== true
 		) {
+			this.audit(
+				tenantId,
+				options,
+				"ai.proposal-approved",
+				proposal.id,
+				{
+					extractionId: extraction.id,
+					issueCodes: extraction.issues.map((issue) => issue.code),
+					reasonCode: "AI_MANUAL_CONFIRMATION_REQUIRED",
+				},
+				this.snapshot(proposal),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_MANUAL_CONFIRMATION_REQUIRED",
 				"The source extraction has open issues; approval needs manualConfirmed: true (AIC-08)",
@@ -624,6 +671,15 @@ export class AiCopilotService {
 			);
 		}
 		if (!this.deps.accounting) {
+			this.audit(
+				tenantId,
+				options,
+				"ai.proposal-approved",
+				proposal.id,
+				{ status: "approved", reasonCode: "AI_ACCOUNTING_NOT_WIRED" },
+				this.snapshot(proposal),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_ACCOUNTING_NOT_WIRED",
 				"Accounting service is not wired into the copilot",
@@ -665,10 +721,14 @@ export class AiCopilotService {
 		this.log(tenantId, "proposal-decision", "accounting", options, {
 			detail: `proposal ${proposal.id} approved → journal ${entry.id}`,
 		});
-		this.audit(tenantId, options, "ai.proposal-approved", proposal.id, {
-			journalEntryId: entry.id,
-			totalAmount: proposal.totalCredit,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.proposal-approved",
+			proposal.id,
+			{ ...this.snapshot(updated), totalAmount: proposal.totalCredit },
+			this.snapshot(proposal),
+		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `ai.proposal-approved:${proposal.id}`,
@@ -695,6 +755,19 @@ export class AiCopilotService {
 	): AccountingProposal {
 		const proposal = this.getProposal(tenantId, proposalId);
 		if (proposal.status !== "pending") {
+			this.audit(
+				tenantId,
+				options,
+				"ai.proposal-rejected",
+				proposal.id,
+				{
+					status: "rejected",
+					hasDecisionNote: Boolean(options.note),
+					reasonCode: "AI_PROPOSAL_DECIDED",
+				},
+				this.snapshot(proposal),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_PROPOSAL_DECIDED",
 				`Proposal already ${proposal.status}`,
@@ -712,9 +785,17 @@ export class AiCopilotService {
 		this.log(tenantId, "proposal-decision", "accounting", options, {
 			detail: `proposal ${proposal.id} rejected${options.note ? `: ${options.note}` : ""}`,
 		});
-		this.audit(tenantId, options, "ai.proposal-rejected", proposal.id, {
-			note: options.note,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.proposal-rejected",
+			proposal.id,
+			{
+				...this.snapshot(updated),
+				hasDecisionNote: Boolean(options.note),
+			},
+			this.snapshot(proposal),
+		);
 		return updated;
 	}
 
@@ -891,7 +972,7 @@ export class AiCopilotService {
 				.sort((a, b) => b.available - a.available)[0];
 			if (donor) {
 				const surplus = Math.floor(donor.available - dailySales * 30);
-				this.rememberSuggestion(tenantId, {
+				this.rememberSuggestion(tenantId, options, {
 					kind: "transfer",
 					sku: balance.sku,
 					warehouseId: balance.warehouseId,
@@ -916,7 +997,7 @@ export class AiCopilotService {
 					key: `${today}:transfer:${balance.sku}:${balance.warehouseId}:${donor.warehouseId}`,
 				});
 			} else {
-				this.rememberSuggestion(tenantId, {
+				this.rememberSuggestion(tenantId, options, {
 					kind: "purchase",
 					sku: balance.sku,
 					warehouseId: balance.warehouseId,
@@ -966,11 +1047,27 @@ export class AiCopilotService {
 		const validator = new FieldValidator();
 		const horizonDays = input.horizonDays ?? 7;
 		const windowDays = input.windowDays ?? 28;
-		if (!Number.isInteger(horizonDays) || horizonDays < 1 || horizonDays > 90) {
-			validator.add("horizonDays", "OUT_OF_RANGE", "horizonDays must be an integer 1..90");
+		if (
+			!Number.isInteger(horizonDays) ||
+			horizonDays < 1 ||
+			horizonDays > 90
+		) {
+			validator.add(
+				"horizonDays",
+				"OUT_OF_RANGE",
+				"horizonDays must be an integer 1..90",
+			);
 		}
-		if (!Number.isInteger(windowDays) || windowDays < 7 || windowDays > 90) {
-			validator.add("windowDays", "OUT_OF_RANGE", "windowDays must be an integer 7..90");
+		if (
+			!Number.isInteger(windowDays) ||
+			windowDays < 7 ||
+			windowDays > 90
+		) {
+			validator.add(
+				"windowDays",
+				"OUT_OF_RANGE",
+				"windowDays must be an integer 7..90",
+			);
 		}
 		validator.throwIfInvalid();
 		const todayStart = startOfUtcDay(Date.now());
@@ -1042,6 +1139,13 @@ export class AiCopilotService {
 			createdAt: Date.now(),
 		};
 		this.store.insertForecastRun(run);
+		this.audit(
+			tenantId,
+			options,
+			"ai.forecast-run",
+			run.id,
+			this.snapshot(run),
+		);
 		this.log(tenantId, "forecast", "sales", options, {
 			detail: `forecast ${run.id}: horizon ${horizonDays}d, total ${run.totalForecast}`,
 		});
@@ -1270,6 +1374,10 @@ export class AiCopilotService {
 			createdAt: Date.now(),
 		};
 		this.store.insertDraft(draft);
+		this.audit(tenantId, options, "ai.draft-created", draft.id, {
+			...this.snapshot(draft),
+			contextKeys: Object.keys(context),
+		});
 		this.log(
 			tenantId,
 			"draft",
@@ -1315,6 +1423,19 @@ export class AiCopilotService {
 	): { draft: DraftContent; order: PosOrder; alreadyApproved: boolean } {
 		const draft = this.getDraft(tenantId, draftId);
 		if (draft.kind !== "sales-order") {
+			this.audit(
+				tenantId,
+				options,
+				"ai.draft-approved",
+				draft.id,
+				{
+					kind: draft.kind,
+					status: "approved",
+					reasonCode: "AI_DRAFT_NOT_APPROVABLE",
+				},
+				this.snapshot(draft),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_DRAFT_NOT_APPROVABLE",
 				`Draft of type "${draft.kind}" cannot be approved to create an order; only "sales-order" drafts can be approved through this endpoint`,
@@ -1323,6 +1444,19 @@ export class AiCopilotService {
 			);
 		}
 		if (!this.deps.posSales) {
+			this.audit(
+				tenantId,
+				options,
+				"ai.draft-approved",
+				draft.id,
+				{
+					kind: draft.kind,
+					status: "approved",
+					reasonCode: "AI_POS_NOT_WIRED",
+				},
+				this.snapshot(draft),
+				"denied",
+			);
 			throw new ApiError(
 				"AI_POS_NOT_WIRED",
 				"PosSalesService is not wired into the copilot",
@@ -1372,11 +1506,21 @@ export class AiCopilotService {
 		this.log(tenantId, "draft-approval", "sales", options, {
 			detail: `draft ${draft.id} approved → POS order ${order.id} (${order.total} VND)`,
 		});
-		this.audit(tenantId, options, "ai.draft-approved", draft.id, {
-			orderId: order.id,
-			total: order.total,
-			customerId: spec.customerId,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.draft-approved",
+			draft.id,
+			{
+				...this.snapshot(approved),
+				orderId: order.id,
+				total: order.total,
+				customerId: spec.customerId,
+				warehouseId: spec.warehouseId,
+				lineCount: spec.lines.length,
+			},
+			this.snapshot(draft),
+		);
 		return { draft: approved, order, alreadyApproved: false };
 	}
 
@@ -1583,6 +1727,21 @@ export class AiCopilotService {
 			blocked: true,
 			detail: `blocked: scope ${scope} not granted`,
 		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.question-asked",
+			scope,
+			{
+				scope,
+				role: options.role,
+				grantedScopes: options.scopes ?? [],
+				questionLength: extra.question?.length ?? 0,
+				reasonCode: "AI_SCOPE_FORBIDDEN",
+			},
+			{ scope, sensitive: true },
+			"denied",
+		);
 		throw new ApiError(
 			"AI_SCOPE_FORBIDDEN",
 			`Scope "${scope}" is sensitive: it needs an explicit grant for role ${options.role ?? "unknown"} (AIC-08)`,
@@ -1615,12 +1774,64 @@ export class AiCopilotService {
 		return row;
 	}
 
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"supplierName",
+					"memo",
+					"title",
+					"body",
+					"context",
+					"question",
+					"detail",
+					"decisionNote",
+					"reason",
+				].includes(key)
+			)
+				continue;
+			if (key === "supplierTaxCode" && typeof entry === "string") {
+				out.supplierTaxCodeLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "lines" && Array.isArray(entry)) {
+				out.lines = entry.map((line) => {
+					if (!line || typeof line !== "object") return line;
+					const {
+						description: _description,
+						name: _name,
+						...rest
+					} = line as Record<string, unknown>;
+					return rest;
+				});
+				continue;
+			}
+			if (key === "issues" && Array.isArray(entry)) {
+				out.issueCodes = entry.map(
+					(issue) => (issue as { code?: unknown })?.code,
+				);
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1629,7 +1840,10 @@ export class AiCopilotService {
 			action,
 			objectType: "ai-copilot",
 			objectId,
+			module: "ai-copilot",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}
@@ -1739,6 +1953,7 @@ export class AiCopilotService {
 
 	private rememberSuggestion(
 		tenantId: string,
+		options: CallOptions,
 		input: Omit<Suggestion, "id" | "tenantId" | "createdAt"> & {
 			key: string;
 		},
@@ -1753,6 +1968,13 @@ export class AiCopilotService {
 		};
 		this.store.insertSuggestion(suggestion);
 		this.store.rememberSuggestionKey(tenantId, key, suggestion.id);
+		this.audit(
+			tenantId,
+			options,
+			"ai.suggestion-created",
+			suggestion.id,
+			this.snapshot(suggestion),
+		);
 	}
 
 	private rememberAnomaly(
@@ -1772,10 +1994,13 @@ export class AiCopilotService {
 		};
 		this.store.insertAnomaly(alert);
 		this.store.rememberAnomalyKey(tenantId, key, alert.id);
-		this.audit(tenantId, options, "ai.anomaly-detected", alert.id, {
-			kind: alert.kind,
-			metric: alert.metric,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"ai.anomaly-detected",
+			alert.id,
+			this.snapshot(alert),
+		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `ai.anomaly-detected:${alert.id}`,

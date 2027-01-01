@@ -190,17 +190,30 @@ export class CommerceReviewsService {
 		const tenant = tenantKey(tenantId);
 		const parsed = this.parseReviewInput(input);
 		this.assertVerifiedPurchase(tenant, parsed);
-		if (
-			this.store
-				.listReviews(tenant)
-				.some(
-					(review) =>
-						review.productId === parsed.productId &&
-						review.customerKey === parsed.customerKey &&
-						review.orderId === parsed.orderId &&
-						review.status !== "rejected",
-				)
-		) {
+		const duplicate = this.store
+			.listReviews(tenant)
+			.find(
+				(review) =>
+					review.productId === parsed.productId &&
+					review.customerKey === parsed.customerKey &&
+					review.orderId === parsed.orderId &&
+					review.status !== "rejected",
+			);
+		if (duplicate) {
+			this.audit(
+				options,
+				tenant,
+				"commerce-reviews.review-created",
+				"product-review",
+				duplicate.id,
+				{
+					productId: parsed.productId,
+					rating: parsed.rating,
+					reasonCode: "REVIEW_DUPLICATE",
+				},
+				this.reviewSnapshot(duplicate),
+				"denied",
+			);
 			throw new ApiError(
 				"REVIEW_DUPLICATE",
 				"This customer already reviewed this product for this order",
@@ -226,11 +239,7 @@ export class CommerceReviewsService {
 			"commerce-reviews.review-created",
 			"product-review",
 			review.id,
-			{
-				productId: review.productId,
-				rating: review.rating,
-				verifiedPurchase: review.verifiedPurchase,
-			},
+			this.reviewSnapshot(review),
 		);
 		return review;
 	}
@@ -308,10 +317,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.review-updated",
 			"product-review",
 			review.id,
-			{
-				productId: review.productId,
-				rating: review.rating,
-			},
+			this.reviewSnapshot(review),
+			this.reviewSnapshot(existing),
 		);
 		return review;
 	}
@@ -322,7 +329,7 @@ export class CommerceReviewsService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getReview(tenant, reviewId);
+		const existing = this.getReview(tenant, reviewId);
 		this.store.removeReview(tenant, reviewId);
 		this.audit(
 			options,
@@ -330,6 +337,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.review-deleted",
 			"product-review",
 			reviewId,
+			{ deleted: true, productId: existing.productId },
+			this.reviewSnapshot(existing),
 		);
 		return { id: reviewId, deleted: true };
 	}
@@ -363,10 +372,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.review-moderated",
 			"product-review",
 			review.id,
-			{
-				status,
-				productId: review.productId,
-			},
+			this.reviewSnapshot(review),
+			this.reviewSnapshot(existing),
 		);
 		return review;
 	}
@@ -402,9 +409,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.review-replied",
 			"product-review",
 			review.id,
-			{
-				productId: review.productId,
-			},
+			this.reviewSnapshot(review),
+			this.reviewSnapshot(existing),
 		);
 		return review;
 	}
@@ -619,11 +625,21 @@ export class CommerceReviewsService {
 					item.productId === productId,
 			);
 		if (existing) {
+			const before = this.listSnapshot(existing);
 			// Refresh the display snapshot to the latest server values.
 			existing.slug = slug ?? existing.slug;
 			existing.imageUrl = imageUrl ?? existing.imageUrl;
 			existing.productName = productName ?? existing.productName;
 			existing.priceVnd = priceVnd ?? existing.priceVnd;
+			this.audit(
+				options,
+				tenant,
+				"commerce-reviews.wishlist-added",
+				"wishlist-item",
+				existing.id,
+				this.listSnapshot(existing),
+				before,
+			);
 			return existing;
 		}
 		const item: WishlistItem = {
@@ -644,9 +660,7 @@ export class CommerceReviewsService {
 			"commerce-reviews.wishlist-added",
 			"wishlist-item",
 			item.id,
-			{
-				productId,
-			},
+			this.listSnapshot(item),
 		);
 		return item;
 	}
@@ -695,9 +709,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.wishlist-removed",
 			"wishlist-item",
 			item.id,
-			{
-				productId,
-			},
+			{ removed: true, productId },
+			this.listSnapshot(item),
 		);
 		return { removed: true, productId };
 	}
@@ -772,6 +785,11 @@ export class CommerceReviewsService {
 			{
 				lines: items.length,
 				removedFromWishlist,
+				productIds: items.map((item) => item.productId),
+			},
+			{
+				lines: items.length,
+				productIds: items.map((item) => item.productId),
 			},
 		);
 		return {
@@ -811,20 +829,48 @@ export class CommerceReviewsService {
 			.filter((item) => item.customerKey === customerKey);
 		const existing = current.find((item) => item.productId === productId);
 		if (existing) {
+			const before = this.listSnapshot(existing);
 			// Refresh the display snapshot to the latest server values.
 			existing.slug = slug ?? existing.slug;
 			existing.imageUrl = imageUrl ?? existing.imageUrl;
 			existing.productName = productName ?? existing.productName;
 			existing.priceVnd = priceVnd ?? existing.priceVnd;
+			this.audit(
+				options,
+				tenant,
+				"commerce-reviews.compare-added",
+				"compare-item",
+				existing.id,
+				this.listSnapshot(existing),
+				before,
+			);
 			return existing;
 		}
-		if (current.length >= COMPARE_MAX_ITEMS)
+		if (current.length >= COMPARE_MAX_ITEMS) {
+			this.audit(
+				options,
+				tenant,
+				"commerce-reviews.compare-added",
+				"compare",
+				customerKey,
+				{
+					productId,
+					maxItems: COMPARE_MAX_ITEMS,
+					reasonCode: "COMPARE_LIMIT",
+				},
+				{
+					productIds: current.map((item) => item.productId),
+					count: current.length,
+				},
+				"denied",
+			);
 			throw new ApiError(
 				"COMPARE_LIMIT",
 				`Compare list holds at most ${COMPARE_MAX_ITEMS} products`,
 				422,
 				{ maxItems: COMPARE_MAX_ITEMS },
 			);
+		}
 		const item: CompareItem = {
 			id: randomUUID(),
 			tenantId: tenant,
@@ -843,8 +889,10 @@ export class CommerceReviewsService {
 			"commerce-reviews.compare-added",
 			"compare-item",
 			item.id,
+			this.listSnapshot(item),
 			{
-				productId,
+				count: current.length,
+				productIds: current.map((entry) => entry.productId),
 			},
 		);
 		return item;
@@ -894,9 +942,8 @@ export class CommerceReviewsService {
 			"commerce-reviews.compare-removed",
 			"compare-item",
 			item.id,
-			{
-				productId,
-			},
+			{ removed: true, productId },
+			this.listSnapshot(item),
 		);
 		return { removed: true, productId };
 	}
@@ -918,11 +965,38 @@ export class CommerceReviewsService {
 			"commerce-reviews.compare-cleared",
 			"compare",
 			customerKey,
+			{ removed, productIds: [] },
 			{
-				removed,
+				count: items.length,
+				productIds: items.map((item) => item.productId),
 			},
 		);
 		return { removed };
+	}
+
+	/** Allowlist snapshot: never customerKey/customerName (PII). */
+	private reviewSnapshot(review: ProductReview): Record<string, unknown> {
+		return {
+			productId: review.productId,
+			orderId: review.orderId,
+			rating: review.rating,
+			title: review.title,
+			status: review.status,
+			verifiedPurchase: review.verifiedPurchase,
+			shopReply: review.shopReply,
+			imageCount: review.imageUrls.length,
+		};
+	}
+
+	private listSnapshot(
+		item: WishlistItem | CompareItem,
+	): Record<string, unknown> {
+		return {
+			productId: item.productId,
+			productName: item.productName,
+			priceVnd: item.priceVnd,
+			slug: item.slug,
+		};
 	}
 
 	private audit(
@@ -932,6 +1006,8 @@ export class CommerceReviewsService {
 		objectType: string,
 		objectId: string,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -940,7 +1016,10 @@ export class CommerceReviewsService {
 			action,
 			objectType,
 			objectId,
+			module: "commerce-reviews",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

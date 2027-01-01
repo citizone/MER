@@ -1,3 +1,4 @@
+import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
@@ -81,7 +82,87 @@ export class Up26ReportingService {
 		private readonly store: ReportingAlertsStore,
 		private readonly reporting: ReportingAlertsService,
 		private readonly posSales?: PosSalesService,
+		private readonly auditStore?: AuditStore,
 	) {}
+	private snapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (
+				[
+					"tenantId",
+					"createdAt",
+					"updatedAt",
+					"address",
+					"name",
+					"message",
+					"text",
+					"body",
+					"bodyLines",
+					"subject",
+					"subjectParams",
+					"recipients",
+					"content",
+					"caption",
+					"note",
+					"reason",
+					"description",
+					"secret",
+					"token",
+					"password",
+					"apiKey",
+					"keyHash",
+					"webhookUrl",
+					"qrPayload",
+					"imageRef",
+					"extractedFields",
+				].includes(key)
+			)
+				continue;
+			if (key === "phone" && typeof entry === "string") {
+				out.phoneLast4 = entry.slice(-4);
+				continue;
+			}
+			if (key === "email") {
+				out.hasEmail = Boolean(entry);
+				continue;
+			}
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "validRows" && Array.isArray(entry)) {
+				out.validRowCount = entry.length;
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
+	private audit(
+		tenantId: string,
+		action: string,
+		objectId: string,
+		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
+		actorId?: string,
+	): void {
+		this.auditStore?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: actorId ?? "",
+			action,
+			objectType: "reporting-alerts",
+			objectId,
+			module: "reporting-alerts",
+			result,
+			before,
+			after,
+		});
+	}
 
 	// ── Digest ──────────────────────────────────────────────────────────
 
@@ -162,6 +243,10 @@ export class Up26ReportingService {
 		const list = this.digests.get(digest.tenantId) ?? [];
 		list.push(digest);
 		this.digests.set(digest.tenantId, list);
+		this.audit(tenantId, "reporting-alerts.digest-generated", digest.id, {
+			...this.snapshot(digest),
+			recipientCount: digest.recipients.length,
+		});
 		return digest;
 	}
 
@@ -194,11 +279,25 @@ export class Up26ReportingService {
 				task.alertInstanceId === instanceId && task.status !== "done",
 		);
 		if (existing) {
+			const beforeTask = this.snapshot(existing);
 			existing.assigneeId = assigneeId;
 			existing.dueAt = input.dueAt;
 			existing.note = input.note;
 			existing.updatedAt = Date.now();
-			return { task: this.refreshTask(existing), alert };
+			const refreshed = this.refreshTask(existing);
+			this.audit(
+				tenantId,
+				"reporting-alerts.alert-task-assigned",
+				existing.id,
+				{
+					...this.snapshot(refreshed),
+					hasNote: Boolean(existing.note),
+				},
+				beforeTask,
+				"allowed",
+				options.actorId,
+			);
+			return { task: refreshed, alert };
 		}
 		const task: AlertTask = {
 			id: randomUUID(),
@@ -213,7 +312,17 @@ export class Up26ReportingService {
 		};
 		list.push(task);
 		this.alertTasks.set(key, list);
-		return { task: this.refreshTask(task), alert };
+		const refreshed = this.refreshTask(task);
+		this.audit(
+			tenantId,
+			"reporting-alerts.alert-task-assigned",
+			task.id,
+			{ ...this.snapshot(refreshed), hasNote: Boolean(task.note) },
+			{ alertInstanceId: instanceId, alertStatus: alert.status },
+			"allowed",
+			options.actorId,
+		);
+		return { task: refreshed, alert };
 	}
 
 	private refreshTask(task: AlertTask): AlertTask {
@@ -253,6 +362,7 @@ export class Up26ReportingService {
 				"Not found: alert task",
 				404,
 			);
+		const beforeTask = this.snapshot(task);
 		task.status = "done";
 		task.updatedAt = Date.now();
 		this.reporting.resolveInstance(
@@ -260,6 +370,15 @@ export class Up26ReportingService {
 			task.alertInstanceId,
 			{},
 			options,
+		);
+		this.audit(
+			tenantId,
+			"reporting-alerts.alert-task-completed",
+			task.id,
+			{ ...this.snapshot(task), hasNote: Boolean(task.note) },
+			beforeTask,
+			"allowed",
+			options.actorId,
 		);
 		return task;
 	}

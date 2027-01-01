@@ -134,6 +134,14 @@ export class IndustryPacksService {
 				application.status === "applied",
 		);
 		if (live) return live;
+		const before = {
+			applications: applications.map((application) => ({
+				id: application.id,
+				packCode: application.packCode,
+				status: application.status,
+				enabledModules: application.enabledModules,
+			})),
+		};
 		for (const application of applications) {
 			if (application.packCode === pack.code) {
 				this.store.updateApplication({
@@ -160,8 +168,12 @@ export class IndustryPacksService {
 			application.id,
 			{
 				packCode: pack.code,
+				status: application.status,
+				enabledModules: application.enabledModules,
 				moduleCount: application.enabledModules.length,
+				appliedSettings: application.appliedSettings,
 			},
+			before,
 		);
 		return application;
 	}
@@ -219,6 +231,8 @@ export class IndustryPacksService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -227,7 +241,10 @@ export class IndustryPacksService {
 			action,
 			objectType: "industry-packs",
 			objectId,
+			module: "industry-packs",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

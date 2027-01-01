@@ -6,7 +6,8 @@
 // key so a retry after a lost response never creates a second order.
 const { items, setQty, total } = useCart();
 const api = useMerApi();
-useSeoMeta({ title: "Giỏ hàng — MER Team" });
+useMerSeo({ title: "Giỏ hàng — MER Team", path: "/gio-hang", noIndex: true,
+  description: "Giỏ hàng MER Tech: giá, vận chuyển và khuyến mãi do hệ thống tính trước khi đặt hàng." });
 const form = reactive({ name: "", phone: "", email: "", province: "",
   district: "", ward: "", detail: "", payment: "cod", coupon: "",
   note: "", website: "" });

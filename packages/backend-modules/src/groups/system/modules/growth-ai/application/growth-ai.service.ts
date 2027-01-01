@@ -181,10 +181,14 @@ export class GrowthAiService {
 		};
 		if (existing) this.store.updateModel(model);
 		else this.store.insertModel(model);
-		this.audit(tenantId, options, "growth.model-registered", model.id, {
-			key: model.key,
-			capability: model.capability,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.model-registered",
+			model.id,
+			this.auditSnapshot(model),
+			existing ? this.auditSnapshot(existing) : undefined,
+		);
 		return model;
 	}
 
@@ -234,10 +238,16 @@ export class GrowthAiService {
 			createdAt: Date.now(),
 		};
 		this.store.insertPrompt(prompt);
-		this.audit(tenantId, options, "growth.prompt-registered", prompt.id, {
-			key: prompt.key,
-			version: prompt.version,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.prompt-registered",
+			prompt.id,
+			this.auditSnapshot(prompt),
+			existing.length
+				? this.auditSnapshot(existing[existing.length - 1])
+				: undefined,
+		);
 		return prompt;
 	}
 
@@ -270,7 +280,7 @@ export class GrowthAiService {
 			(inputTokens / 1000) * model.costPer1kInputTokens +
 				(outputTokens / 1000) * model.costPer1kOutputTokens,
 		);
-		this.store.insertUsage({
+		const usage = {
 			id: randomUUID(),
 			tenantId: tenantKey(tenantId),
 			modelKey: model.key,
@@ -280,7 +290,16 @@ export class GrowthAiService {
 			cost,
 			correlationId: options.correlationId,
 			createdAt: Date.now(),
-		});
+		};
+		this.store.insertUsage(usage);
+		this.audit(
+			tenantId,
+			options,
+			"growth.usage-recorded",
+			usage.id,
+			this.auditSnapshot(usage),
+			this.auditSnapshot(model),
+		);
 	}
 
 	usageSummary(tenantId: string): AiUsageSummary {
@@ -386,11 +405,14 @@ export class GrowthAiService {
 			updatedAt: Date.now(),
 		};
 		this.store.setPolicy(next);
-		this.audit(tenantId, options, "growth.policy-updated", next.tenantId, {
-			killSwitch: next.killSwitch,
-			minConfidenceToExecute: next.minConfidenceToExecute,
-			blockedKinds: next.blockedKinds,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.policy-updated",
+			next.tenantId,
+			this.auditSnapshot(next),
+			this.auditSnapshot(current),
+		);
 		return next;
 	}
 
@@ -420,6 +442,13 @@ export class GrowthAiService {
 			createdAt: Date.now(),
 		};
 		this.store.insertIncident(incident);
+		this.audit(
+			tenantId,
+			options,
+			"growth.incident-recorded",
+			incident.id,
+			this.auditSnapshot(incident),
+		);
 		return incident;
 	}
 
@@ -465,6 +494,21 @@ export class GrowthAiService {
 	): PendingAction {
 		const policy = this.getPolicy(tenantId);
 		if (policy.killSwitch) {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-drafted",
+				input.kind,
+				{
+					kind: input.kind,
+					source: input.source,
+					confidence: input.confidence,
+					payloadKeys: Object.keys(input.payload ?? {}),
+					reasonCode: "AI_DISABLED_FOR_TENANT",
+				},
+				this.auditSnapshot(policy),
+				"denied",
+			);
 			this.recordIncident(tenantId, {
 				kind: "kill-switch-blocked",
 				detail: `Draft of ${input.kind} blocked: AI kill switch is on for this tenant`,
@@ -478,6 +522,21 @@ export class GrowthAiService {
 			);
 		}
 		if (policy.blockedKinds.includes(input.kind)) {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-drafted",
+				input.kind,
+				{
+					kind: input.kind,
+					source: input.source,
+					confidence: input.confidence,
+					payloadKeys: Object.keys(input.payload ?? {}),
+					reasonCode: "ACTION_KIND_BLOCKED",
+				},
+				this.auditSnapshot(policy),
+				"denied",
+			);
 			throw new ApiError(
 				"ACTION_KIND_BLOCKED",
 				`Action kind "${input.kind}" is blocked by the tenant AI policy`,
@@ -513,15 +572,20 @@ export class GrowthAiService {
 				actionId: action.id,
 				detail: `Confidence ${confidence} is below the tenant threshold ${policy.minConfidenceToExecute}: action stored as a suggestion only`,
 				detailKey: "mer.system.growth.incidentLowConfidence",
-				detailParams: { v0: confidence, v1: policy.minConfidenceToExecute },
+				detailParams: {
+					v0: confidence,
+					v1: policy.minConfidenceToExecute,
+				},
 			});
 		}
-		this.audit(tenantId, options, "growth.action-drafted", action.id, {
-			kind: action.kind,
-			source: action.source,
-			confidence: action.confidence,
-			executable: action.executable,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.action-drafted",
+			action.id,
+			this.auditSnapshot(action),
+			this.auditSnapshot(policy),
+		);
 		return action;
 	}
 
@@ -583,6 +647,15 @@ export class GrowthAiService {
 		const action = this.getAction(tenantId, actionId);
 		if (action.status === "executed") return action;
 		if (action.status !== "pending" && action.status !== "approved") {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-executed",
+				action.id,
+				{ status: "executed", reasonCode: "ACTION_NOT_PENDING" },
+				this.auditSnapshot(action),
+				"denied",
+			);
 			throw new ApiError(
 				"ACTION_NOT_PENDING",
 				`Action is ${action.status} and cannot be approved`,
@@ -591,6 +664,18 @@ export class GrowthAiService {
 		}
 		const policy = this.getPolicy(tenantId);
 		if (policy.killSwitch) {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-executed",
+				action.id,
+				{ status: "executed", reasonCode: "AI_DISABLED_FOR_TENANT" },
+				{
+					...this.auditSnapshot(action),
+					policy: this.auditSnapshot(policy),
+				},
+				"denied",
+			);
 			this.recordIncident(tenantId, {
 				kind: "kill-switch-blocked",
 				actionId: action.id,
@@ -604,6 +689,20 @@ export class GrowthAiService {
 			);
 		}
 		if (!action.executable) {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-executed",
+				action.id,
+				{
+					status: "executed",
+					confidence: action.confidence,
+					minConfidenceToExecute: policy.minConfidenceToExecute,
+					reasonCode: "CONFIDENCE_BELOW_THRESHOLD",
+				},
+				this.auditSnapshot(action),
+				"denied",
+			);
 			this.recordIncident(tenantId, {
 				kind: "low-confidence-blocked",
 				actionId: action.id,
@@ -642,10 +741,11 @@ export class GrowthAiService {
 				"growth.action-executed",
 				action.id,
 				{
-					kind: action.kind,
+					...this.auditSnapshot(decided),
 					hostModule: execution.hostModule,
 					hostReferenceId: execution.hostReferenceId,
 				},
+				this.auditSnapshot(action),
 			);
 			if (options.emitSideEffects !== false) {
 				this.deps.outbox?.append({
@@ -688,9 +788,15 @@ export class GrowthAiService {
 				"growth.action-failed",
 				action.id,
 				{
-					kind: action.kind,
-					error: failed.executionError,
+					...this.auditSnapshot(failed),
+					executionError: undefined,
+					reasonCode:
+						error instanceof ApiError
+							? error.code
+							: "EXECUTION_FAILED",
 				},
+				this.auditSnapshot(action),
+				"denied",
 			);
 			throw error;
 		}
@@ -703,6 +809,19 @@ export class GrowthAiService {
 	): PendingAction {
 		const action = this.getAction(tenantId, actionId);
 		if (action.status === "executed" || action.status === "rejected") {
+			this.audit(
+				tenantId,
+				options,
+				"growth.action-rejected",
+				action.id,
+				{
+					status: "rejected",
+					hasDecisionNote: Boolean(options.note),
+					reasonCode: "ACTION_NOT_PENDING",
+				},
+				this.auditSnapshot(action),
+				"denied",
+			);
 			throw new ApiError(
 				"ACTION_NOT_PENDING",
 				`Action is ${action.status} and cannot be rejected`,
@@ -718,10 +837,17 @@ export class GrowthAiService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateAction(decided);
-		this.audit(tenantId, options, "growth.action-rejected", action.id, {
-			kind: action.kind,
-			note: options.note,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.action-rejected",
+			action.id,
+			{
+				...this.auditSnapshot(decided),
+				hasDecisionNote: Boolean(options.note),
+			},
+			this.auditSnapshot(action),
+		);
 		return decided;
 	}
 
@@ -840,11 +966,24 @@ export class GrowthAiService {
 					hostModule = "purchasing";
 					hostReferenceId = order.id;
 				}
-				this.store.updateDocumentDraft({
+				const approvedDraft = {
 					...draft,
-					status: "approved",
+					status: "approved" as const,
 					updatedAt: Date.now(),
-				});
+				};
+				this.store.updateDocumentDraft(approvedDraft);
+				this.audit(
+					tenantId,
+					options,
+					"growth.document-approved",
+					draft.id,
+					{
+						...this.auditSnapshot(approvedDraft),
+						hostModule,
+						hostReferenceId,
+					},
+					this.auditSnapshot(draft),
+				);
 				return { hostModule, hostReferenceId };
 			}
 			case "inbox.reply": {
@@ -853,12 +992,21 @@ export class GrowthAiService {
 					String(payload.messageId ?? ""),
 				);
 				if (message) {
-					this.store.updateInboxMessage({
+					const replied = {
 						...message,
-						status: "replied",
+						status: "replied" as const,
 						sentReply: String(payload.reply ?? message.draftReply),
 						updatedAt: Date.now(),
-					});
+					};
+					this.store.updateInboxMessage(replied);
+					this.audit(
+						tenantId,
+						options,
+						"growth.inbox-replied",
+						message.id,
+						this.auditSnapshot(replied),
+						this.auditSnapshot(message),
+					);
 				}
 				return {
 					hostModule: "omnichannel",
@@ -873,9 +1021,7 @@ export class GrowthAiService {
 				// while the action was pending.
 				return {
 					hostModule: "marketing-automation",
-					hostReferenceId: String(
-						payload.customerId ?? action.id,
-					),
+					hostReferenceId: String(payload.customerId ?? action.id),
 				};
 			case "price.change":
 				return { hostModule: "catalog", hostReferenceId: action.id };
@@ -890,11 +1036,20 @@ export class GrowthAiService {
 					String(payload.variantId ?? ""),
 				);
 				if (variant) {
-					this.store.updateSocialVariant({
+					const published = {
 						...variant,
-						status: "published",
+						status: "published" as const,
 						updatedAt: Date.now(),
-					});
+					};
+					this.store.updateSocialVariant(published);
+					this.audit(
+						tenantId,
+						options,
+						"growth.social-published",
+						variant.id,
+						this.auditSnapshot(published),
+						this.auditSnapshot(variant),
+					);
 				}
 				return {
 					hostModule: "social-live-commerce",
@@ -972,11 +1127,7 @@ export class GrowthAiService {
 			options,
 			"growth.seasonal-event-created",
 			event.id,
-			{
-				name: event.name,
-				startDate: event.startDate,
-				endDate: event.endDate,
-			},
+			this.auditSnapshot(event),
 		);
 		return event;
 	}
@@ -986,6 +1137,9 @@ export class GrowthAiService {
 		eventId: string,
 		options: GrowthCallOptions = {},
 	): { deleted: boolean } {
+		const existing = this.store
+			.listSeasonalEvents(tenantId)
+			.find((event) => event.id === eventId);
 		const deleted = this.store.deleteSeasonalEvent(tenantId, eventId);
 		if (!deleted) {
 			throw new ApiError(
@@ -999,7 +1153,8 @@ export class GrowthAiService {
 			options,
 			"growth.seasonal-event-deleted",
 			eventId,
-			{},
+			{ deleted: true },
+			existing ? this.auditSnapshot(existing) : undefined,
 		);
 		return { deleted: true };
 	}
@@ -1072,10 +1227,9 @@ export class GrowthAiService {
 			options,
 		);
 		this.audit(tenantId, options, "growth.forecast-run", run.id, {
-			windowDays,
-			horizonDays,
+			...this.auditSnapshot(run),
 			skuCount: skus.length,
-			stockRisks: run.stockRisks.length,
+			stockRiskCount: run.stockRisks.length,
 			backtestMape: backtest?.mape,
 		});
 		if (options.emitSideEffects !== false) {
@@ -1222,10 +1376,20 @@ export class GrowthAiService {
 				parsed.kind === "unknown"
 					? "I did not understand this command. I can currently execute purchase commands, e.g. “nhập 50 SKU-001 from supplier ABC”. Please describe it in more detail."
 					: `The command is missing information: ${parsed.missing.join(", ")}. Please add it so I can prepare the exact action.`;
-			this.audit(tenantId, options, "growth.command-clarified", "", {
-				text,
-				missing: parsed.missing,
-			});
+			this.audit(
+				tenantId,
+				options,
+				"growth.command-clarified",
+				"",
+				{
+					textLength: text.length,
+					kind: parsed.kind,
+					sku: parsed.sku,
+					quantity: parsed.quantity,
+					missing: parsed.missing,
+				},
+				{ textLength: text.length },
+			);
 			return {
 				status: "clarification-needed",
 				question,
@@ -1259,7 +1423,11 @@ export class GrowthAiService {
 				source: "command",
 				title: `Import ${parsed.quantity} × ${parsed.sku} (command: “${text}”)`,
 				titleKey: "mer.system.growth.importSkuFromCommand",
-				titleParams: { v0: parsed.quantity ?? 0, v1: parsed.sku ?? "", v2: text },
+				titleParams: {
+					v0: parsed.quantity ?? 0,
+					v1: parsed.sku ?? "",
+					v2: text,
+				},
 				explanation: `Prepared from a natural-language command via seam ${this.nlParser.name}; supplier + purchase price taken from the latest purchase history of ${parsed.sku}.`,
 				payload: {
 					supplierId: purchase.supplierId,
@@ -1352,9 +1520,9 @@ export class GrowthAiService {
 					kind: "inbox.reply",
 					source: "inbox",
 					title: `Reply to message ${input.channel} (${classification.intent})`,
-				titleKey: "mer.system.growth.replyToMessage",
-				titleChannelKey: `mer.system.growth.channel.${input.channel}`,
-				titleIntentKey: `mer.system.growth.intent.${classification.intent}`,
+					titleKey: "mer.system.growth.replyToMessage",
+					titleChannelKey: `mer.system.growth.channel.${input.channel}`,
+					titleIntentKey: `mer.system.growth.intent.${classification.intent}`,
 					explanation: classification.sensitive
 						? "Sensitive message (complaint/price): human approval is required per GRW-03."
 						: `Intent ${classification.intent}, confidence ${classification.confidence}.`,
@@ -1367,13 +1535,14 @@ export class GrowthAiService {
 			message.actionId = action.id;
 		}
 		this.store.insertInboxMessage(message);
-		this.audit(tenantId, options, "growth.inbox-classified", message.id, {
-			channel: message.channel,
-			intent: message.intent,
-			confidence: message.confidence,
-			sensitive: message.sensitive,
-			status: message.status,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.inbox-classified",
+			message.id,
+			this.auditSnapshot(message),
+			this.auditSnapshot(policy),
+		);
 		if (options.emitSideEffects !== false) {
 			this.deps.outbox?.append({
 				eventId: `growth.inbox-message-classified:${message.id}`,
@@ -1552,6 +1721,7 @@ export class GrowthAiService {
 				});
 			}
 		}
+		const previousInsights = this.store.listInsights(tenantId);
 		this.store.replaceInsights(tenantId, insights);
 		this.audit(
 			tenantId,
@@ -1559,10 +1729,22 @@ export class GrowthAiService {
 			"growth.cdp-refreshed",
 			tenantKey(tenantId),
 			{
+				windowDays,
 				customers: insights.length,
 				highRisk: insights.filter(
 					(i) => i.churnRisk >= CHURN_FLAG_THRESHOLD,
 				).length,
+				totalClv: insights.reduce((sum, i) => sum + i.clvEstimate, 0),
+			},
+			{
+				customers: previousInsights.length,
+				highRisk: previousInsights.filter(
+					(i) => i.churnRisk >= CHURN_FLAG_THRESHOLD,
+				).length,
+				totalClv: previousInsights.reduce(
+					(sum, i) => sum + i.clvEstimate,
+					0,
+				),
 			},
 		);
 		return insights;
@@ -1714,7 +1896,12 @@ export class GrowthAiService {
 			),
 		);
 		const expiresAt = dayKey(Date.now() + validDays * DAY_MS);
-		const voucherCode = `WINBACK-${customerId.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase() || "MER"}-${discountPercent}`;
+		const voucherCode = `WINBACK-${
+			customerId
+				.replace(/[^a-zA-Z0-9]/g, "")
+				.slice(-6)
+				.toUpperCase() || "MER"
+		}-${discountPercent}`;
 		const offer: WinbackOffer = {
 			customerId,
 			segment: insight.segment,
@@ -1751,13 +1938,14 @@ export class GrowthAiService {
 			},
 			options,
 		);
-		this.audit(tenantId, options, "growth.winback-offer-drafted", action.id, {
-			customerId,
-			discountPercent,
-			maxDiscountAmount,
-			churnRisk: risk,
-			clvEstimate: insight.clvEstimate,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"growth.winback-offer-drafted",
+			action.id,
+			{ ...this.auditSnapshot(offer), actionId: action.id, sent: false },
+			this.auditSnapshot(insight),
+		);
 		return { insight, offer, action, sent: false };
 	}
 
@@ -1866,6 +2054,105 @@ export class GrowthAiService {
 		return best ?? { leadTimeDays: 7 };
 	}
 
+	/** Allowlist-ish snapshot for audit: free text, payloads and secrets never land in the trail. */
+	auditSnapshot(value: unknown): Record<string, unknown> {
+		if (!value || typeof value !== "object") return { value };
+		const omit = new Set([
+			"tenantId",
+			"createdAt",
+			"updatedAt",
+			"title",
+			"titleParams",
+			"explanation",
+			"detail",
+			"detailParams",
+			"decisionNote",
+			"note",
+			"reason",
+			"description",
+			"supplierName",
+			"customerName",
+			"email",
+			"phone",
+			"address",
+			"keyHash",
+			"secret",
+			"apiKey",
+			"token",
+			"accessToken",
+			"refreshToken",
+			"password",
+			"rawPayload",
+			"body",
+			"content",
+			"caption",
+			"message",
+			"reply",
+			"webhookUrl",
+			"qrPayload",
+			"lowConfidenceFields",
+		]);
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(
+			value as Record<string, unknown>,
+		)) {
+			if (omit.has(key)) continue;
+			if (key === "payload" && entry && typeof entry === "object") {
+				out.payloadKeys = Object.keys(entry as Record<string, unknown>);
+				continue;
+			}
+			if (key === "transaction" && entry && typeof entry === "object") {
+				const tx = entry as Record<string, unknown>;
+				out.transaction = {
+					clientTxId: tx.clientTxId,
+					warehouseId: tx.warehouseId,
+					total: tx.total,
+					lineCount: Array.isArray(tx.lines) ? tx.lines.length : 0,
+				};
+				continue;
+			}
+			if (
+				[
+					"template",
+					"text",
+					"draftReply",
+					"sentReply",
+					"messageDraft",
+				].includes(key)
+			) {
+				out[`${key}Length`] =
+					typeof entry === "string" ? entry.length : 0;
+				continue;
+			}
+			if (
+				(key === "voucherCode" || key === "code") &&
+				typeof entry === "string"
+			) {
+				out[`${key}Last4`] = entry.slice(-4);
+				continue;
+			}
+			if (key === "supplierTaxCode" && typeof entry === "string") {
+				out.supplierTaxCodeLast4 = entry.slice(-4);
+				continue;
+			}
+			if ((key === "lines" || key === "skus") && Array.isArray(entry)) {
+				out[key] = entry.map((line) => {
+					if (!line || typeof line !== "object") return line;
+					const {
+						description: _d,
+						name: _n,
+						explanation: _e,
+						...rest
+					} = line as Record<string, unknown>;
+					return rest;
+				});
+				continue;
+			}
+			out[key] = entry;
+		}
+		return out;
+	}
+
 	/** Writes one row to the shared audit trail (audit-activity). */
 	audit(
 		tenantId: string,
@@ -1873,6 +2160,8 @@ export class GrowthAiService {
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1881,7 +2170,10 @@ export class GrowthAiService {
 			action,
 			objectType: "growth-ai",
 			objectId,
+			module: "growth-ai",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

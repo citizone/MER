@@ -13,7 +13,11 @@ import {
 } from "../../content-cms/domain/content-cms";
 import type { ContentCmsService } from "../../content-cms/application/content-cms.service";
 import type { PlatformCoreService } from "../../platform-core/application/platform-core.service";
-import { DEFAULT_THEME, type Site, type ThemeTokens } from "../../site-builder/domain/site-builder";
+import {
+	DEFAULT_THEME,
+	type Site,
+	type ThemeTokens,
+} from "../../site-builder/domain/site-builder";
 import type { SiteBuilderService } from "../../site-builder/application/site-builder.service";
 import { BLUEPRINT_LIBRARY } from "../domain/blueprint-library";
 import {
@@ -81,7 +85,8 @@ export interface ProvisionReport {
 const CODE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const HEX_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-const PERMISSION_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
+const PERMISSION_PATTERN =
+	/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -100,7 +105,10 @@ function isValidDateValue(value: string): boolean {
 			date.getUTCDate() === d
 		);
 	}
-	return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
+	return (
+		/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) &&
+		!Number.isNaN(Date.parse(value))
+	);
 }
 
 function isValidMediaUrl(value: string): boolean {
@@ -199,41 +207,106 @@ export class WebsitePacksService {
 		const tenant = assertNonEmptyString(tenantId, "orgId").toLowerCase();
 		const v = new FieldValidator();
 		const blueprintCode =
-			typeof input?.blueprintCode === "string" ? input.blueprintCode.trim() : "";
-		if (!blueprintCode) v.add("blueprintCode", "REQUIRED", "blueprintCode is required");
-		const siteCode = typeof input?.siteCode === "string" ? input.siteCode.trim() : "";
+			typeof input?.blueprintCode === "string"
+				? input.blueprintCode.trim()
+				: "";
+		if (!blueprintCode)
+			v.add("blueprintCode", "REQUIRED", "blueprintCode is required");
+		const siteCode =
+			typeof input?.siteCode === "string" ? input.siteCode.trim() : "";
 		if (!CODE_PATTERN.test(siteCode)) {
-			v.add("siteCode", "INVALID_SLUG", "siteCode must be a slug starting with a lowercase letter (e.g. tin-tuc-abc)");
+			v.add(
+				"siteCode",
+				"INVALID_SLUG",
+				"siteCode must be a slug starting with a lowercase letter (e.g. tin-tuc-abc)",
+			);
 		}
-		const siteName = typeof input?.siteName === "string" ? input.siteName.trim() : "";
+		const siteName =
+			typeof input?.siteName === "string" ? input.siteName.trim() : "";
 		if (!siteName) v.add("siteName", "REQUIRED", "siteName is required");
 		if (
 			!Array.isArray(input?.domains) ||
 			input.domains.length === 0 ||
 			input.domains.some((d) => typeof d !== "string" || !d.trim())
 		) {
-			v.add("domains", "REQUIRED", "domains must be a non-empty array of hostnames");
+			v.add(
+				"domains",
+				"REQUIRED",
+				"domains must be a non-empty array of hostnames",
+			);
 		}
-		if (input?.primaryDomain !== undefined && typeof input.primaryDomain !== "string") {
-			v.add("primaryDomain", "INVALID_TYPE", "primaryDomain must be a hostname string");
+		if (
+			input?.primaryDomain !== undefined &&
+			typeof input.primaryDomain !== "string"
+		) {
+			v.add(
+				"primaryDomain",
+				"INVALID_TYPE",
+				"primaryDomain must be a hostname string",
+			);
 		}
 		if (input?.locale !== undefined && typeof input.locale !== "string") {
-			v.add("locale", "INVALID_TYPE", "locale must be a string (e.g. vi-VN)");
+			v.add(
+				"locale",
+				"INVALID_TYPE",
+				"locale must be a string (e.g. vi-VN)",
+			);
 		}
-		if (input?.timezone !== undefined && typeof input.timezone !== "string") {
-			v.add("timezone", "INVALID_TYPE", "timezone must be an IANA timezone string (e.g. Asia/Saigon)");
+		if (
+			input?.timezone !== undefined &&
+			typeof input.timezone !== "string"
+		) {
+			v.add(
+				"timezone",
+				"INVALID_TYPE",
+				"timezone must be an IANA timezone string (e.g. Asia/Saigon)",
+			);
 		}
 		if (input?.branding !== undefined && !isRecord(input.branding)) {
-			v.add("branding", "INVALID_TYPE", "branding must be an object {appName, logoUrl}");
+			v.add(
+				"branding",
+				"INVALID_TYPE",
+				"branding must be an object {appName, logoUrl}",
+			);
 		}
-		if (input?.withSampleData !== undefined && typeof input.withSampleData !== "boolean") {
-			v.add("withSampleData", "INVALID_TYPE", "withSampleData must be true or false");
+		if (
+			input?.withSampleData !== undefined &&
+			typeof input.withSampleData !== "boolean"
+		) {
+			v.add(
+				"withSampleData",
+				"INVALID_TYPE",
+				"withSampleData must be true or false",
+			);
 		}
 		v.throwIfInvalid();
 
 		const blueprint = this.getBlueprint(blueprintCode);
 		const { sites, cms, platformCore } = this.deps;
 		if (!sites || !cms || !platformCore) {
+			if (options.emitSideEffects !== false) {
+				this.deps.audit?.append({
+					tenantId: tenant,
+					actorId: options.actorId ?? "system",
+					action: "website-packs.provisioned",
+					objectType: "website-packs",
+					objectId: siteCode,
+					module: "website-packs",
+					result: "denied",
+					correlationId: options.correlationId,
+					before: {
+						blueprintCode: blueprint.code,
+						blueprintVersion: blueprint.version,
+						modules: blueprint.modules,
+					},
+					after: {
+						siteCode,
+						siteName,
+						domains: input.domains,
+						reasonCode: "WEBSITE_PACKS_NOT_WIRED",
+					},
+				});
+			}
 			throw new ApiError(
 				"WEBSITE_PACKS_NOT_WIRED",
 				"Website packs is not connected to site-builder/content-cms/platform-core",
@@ -242,7 +315,8 @@ export class WebsitePacksService {
 			);
 		}
 		const withSampleData = input.withSampleData !== false;
-		const locale = typeof input.locale === "string" ? input.locale : undefined;
+		const locale =
+			typeof input.locale === "string" ? input.locale : undefined;
 
 		// Step 1: create the site carrying the blueprint modules + theme.
 		const site = this.step("create-site", blueprint, () =>
@@ -269,7 +343,10 @@ export class WebsitePacksService {
 			platformCore.enableModules(tenant, blueprint.modules, options),
 		);
 		const enabledModules = enablement.modules
-			.filter((state) => state.enabled && blueprint.modules.includes(state.slug))
+			.filter(
+				(state) =>
+					state.enabled && blueprint.modules.includes(state.slug),
+			)
 			.map((state) => state.slug);
 
 		// Step 3: CMS content types; existing ones are skipped, not
@@ -285,11 +362,19 @@ export class WebsitePacksService {
 				);
 				createdContentTypes.push(type.code);
 			} catch (error) {
-				if (error instanceof ApiError && error.code === "CONTENT_TYPE_EXISTS") {
+				if (
+					error instanceof ApiError &&
+					error.code === "CONTENT_TYPE_EXISTS"
+				) {
 					skippedContentTypes.push(type.code);
 					continue;
 				}
-				throw this.annotateStep(error, "create-content-types", blueprint, site.id);
+				throw this.annotateStep(
+					error,
+					"create-content-types",
+					blueprint,
+					site.id,
+				);
 			}
 		}
 
@@ -317,11 +402,22 @@ export class WebsitePacksService {
 						id: entry.id,
 					});
 				} catch (error) {
-					if (error instanceof ApiError && error.code === "ENTRY_SLUG_EXISTS") {
-						skippedEntries.push({ typeCode: sample.typeCode, slug: sample.slug });
+					if (
+						error instanceof ApiError &&
+						error.code === "ENTRY_SLUG_EXISTS"
+					) {
+						skippedEntries.push({
+							typeCode: sample.typeCode,
+							slug: sample.slug,
+						});
 						continue;
 					}
-					throw this.annotateStep(error, "seed-sample-entries", blueprint, site.id);
+					throw this.annotateStep(
+						error,
+						"seed-sample-entries",
+						blueprint,
+						site.id,
+					);
 				}
 			}
 		}
@@ -342,14 +438,33 @@ export class WebsitePacksService {
 				action: "website-packs.provisioned",
 				objectType: "website-packs",
 				objectId: site.id,
+				module: "website-packs",
+				result: "allowed",
 				correlationId: options.correlationId,
+				before: {
+					blueprintCode: blueprint.code,
+					blueprintVersion: blueprint.version,
+					modules: blueprint.modules,
+					contentTypes: blueprint.contentTypes.map(
+						(type) => type.code,
+					),
+					siteCode,
+					domains: input.domains,
+					withSampleData,
+				},
 				after: {
 					blueprintCode: blueprint.code,
 					blueprintVersion: blueprint.version,
 					siteCode: site.code,
+					siteName: site.name,
+					domains: site.domains,
+					primaryDomain: site.primaryDomain,
+					status: site.status,
 					enabledModules,
 					createdContentTypes,
 					skippedContentTypes,
+					createdEntries,
+					skippedEntries,
 					createdEntryCount: createdEntries.length,
 					skippedEntryCount: skippedEntries.length,
 				},
@@ -362,7 +477,9 @@ export class WebsitePacksService {
 
 	private knownModuleSlugs(): Set<string> | null {
 		if (this.deps.platformCore) {
-			return new Set(this.deps.platformCore.listManifests().map((m) => m.slug));
+			return new Set(
+				this.deps.platformCore.listManifests().map((m) => m.slug),
+			);
 		}
 		if (this.deps.manifestSlugs) return new Set(this.deps.manifestSlugs);
 		return null;
@@ -378,22 +495,36 @@ export class WebsitePacksService {
 
 		const code = typeof raw.code === "string" ? raw.code.trim() : "";
 		if (!CODE_PATTERN.test(code)) {
-			v.add("code", "INVALID_SLUG", "code must be a slug starting with a lowercase letter (e.g. news)");
+			v.add(
+				"code",
+				"INVALID_SLUG",
+				"code must be a slug starting with a lowercase letter (e.g. news)",
+			);
 		}
 		const name = typeof raw.name === "string" ? raw.name.trim() : "";
 		if (!name) v.add("name", "REQUIRED", "name is required");
-		const version = typeof raw.version === "string" ? raw.version.trim() : "";
+		const version =
+			typeof raw.version === "string" ? raw.version.trim() : "";
 		if (!SEMVER_PATTERN.test(version)) {
-			v.add("version", "INVALID_SEMVER", "version must be a semver version (e.g. 1.0.0)");
+			v.add(
+				"version",
+				"INVALID_SEMVER",
+				"version must be a semver version (e.g. 1.0.0)",
+			);
 		}
 		const description =
 			typeof raw.description === "string" ? raw.description.trim() : "";
-		if (!description) v.add("description", "REQUIRED", "description is required");
+		if (!description)
+			v.add("description", "REQUIRED", "description is required");
 
 		const modules = this.validateModules(raw.modules, v);
 		const contentTypes = this.validateContentTypes(raw.contentTypes, v);
 		const theme = this.validateTheme(raw.theme, v);
-		const sampleEntries = this.validateSampleEntries(raw.sampleEntries, contentTypes, v);
+		const sampleEntries = this.validateSampleEntries(
+			raw.sampleEntries,
+			contentTypes,
+			v,
+		);
 		const roles = this.validateRoles(raw.roles, v);
 		const menu = this.validateMenu(raw.menu, v);
 		v.throwIfInvalid();
@@ -414,7 +545,11 @@ export class WebsitePacksService {
 
 	private validateModules(raw: unknown, v: FieldValidator): string[] {
 		if (!Array.isArray(raw) || raw.length === 0) {
-			v.add("modules", "REQUIRED", "modules must be a non-empty array of module slugs");
+			v.add(
+				"modules",
+				"REQUIRED",
+				"modules must be a non-empty array of module slugs",
+			);
 			return [];
 		}
 		const known = this.knownModuleSlugs();
@@ -423,11 +558,19 @@ export class WebsitePacksService {
 		raw.forEach((entry, index) => {
 			const slug = typeof entry === "string" ? entry.trim() : "";
 			if (!CODE_PATTERN.test(slug)) {
-				v.add(`modules[${index}]`, "INVALID_SLUG", `modules[${index}] must be a module slug`);
+				v.add(
+					`modules[${index}]`,
+					"INVALID_SLUG",
+					`modules[${index}] must be a module slug`,
+				);
 				return;
 			}
 			if (seen.has(slug)) {
-				v.add(`modules[${index}]`, "DUPLICATE_MODULE", `Module ${slug} is declared more than once`);
+				v.add(
+					`modules[${index}]`,
+					"DUPLICATE_MODULE",
+					`Module ${slug} is declared more than once`,
+				);
 				return;
 			}
 			seen.add(slug);
@@ -450,7 +593,11 @@ export class WebsitePacksService {
 	): BlueprintContentType[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			v.add("contentTypes", "INVALID_TYPE", "contentTypes must be an array of content type definitions");
+			v.add(
+				"contentTypes",
+				"INVALID_TYPE",
+				"contentTypes must be an array of content type definitions",
+			);
 			return [];
 		}
 		const types: BlueprintContentType[] = [];
@@ -458,19 +605,38 @@ export class WebsitePacksService {
 		raw.forEach((entry, index) => {
 			const at = `contentTypes[${index}]`;
 			if (!isRecord(entry)) {
-				v.add(at, "INVALID_TYPE", `${at} must be an object {code, name, fields}`);
+				v.add(
+					at,
+					"INVALID_TYPE",
+					`${at} must be an object {code, name, fields}`,
+				);
 				return;
 			}
-			const code = typeof entry.code === "string" ? entry.code.trim() : "";
+			const code =
+				typeof entry.code === "string" ? entry.code.trim() : "";
 			if (!SLUG_PATTERN.test(code)) {
-				v.add(`${at}.code`, "INVALID_SLUG", `${at}.code must be a slug (e.g. bai-viet)`);
+				v.add(
+					`${at}.code`,
+					"INVALID_SLUG",
+					`${at}.code must be a slug (e.g. bai-viet)`,
+				);
 			} else if (seenCodes.has(code)) {
-				v.add(`${at}.code`, "DUPLICATE_CODE", `Content type ${code} is declared more than once`);
+				v.add(
+					`${at}.code`,
+					"DUPLICATE_CODE",
+					`Content type ${code} is declared more than once`,
+				);
 			}
 			seenCodes.add(code);
-			const name = typeof entry.name === "string" ? entry.name.trim() : "";
-			if (!name) v.add(`${at}.name`, "REQUIRED", `${at}.name is required`);
-			const fields = this.validateFieldDefinitions(entry.fields, `${at}.fields`, v);
+			const name =
+				typeof entry.name === "string" ? entry.name.trim() : "";
+			if (!name)
+				v.add(`${at}.name`, "REQUIRED", `${at}.name is required`);
+			const fields = this.validateFieldDefinitions(
+				entry.fields,
+				`${at}.fields`,
+				v,
+			);
 			types.push({ code, name, fields });
 		});
 		return types;
@@ -484,7 +650,11 @@ export class WebsitePacksService {
 	): ContentFieldDefinition[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			v.add(at, "INVALID_TYPE", `${at} must be an array of field definitions`);
+			v.add(
+				at,
+				"INVALID_TYPE",
+				`${at} must be an array of field definitions`,
+			);
 			return [];
 		}
 		const definitions: ContentFieldDefinition[] = [];
@@ -492,18 +662,36 @@ export class WebsitePacksService {
 		raw.forEach((entry, index) => {
 			const fieldAt = `${at}[${index}]`;
 			if (!isRecord(entry)) {
-				v.add(fieldAt, "INVALID_TYPE", `${fieldAt} must be a field definition object`);
+				v.add(
+					fieldAt,
+					"INVALID_TYPE",
+					`${fieldAt} must be a field definition object`,
+				);
 				return;
 			}
 			const key = typeof entry.key === "string" ? entry.key.trim() : "";
 			if (!FIELD_KEY_PATTERN.test(key)) {
-				v.add(`${fieldAt}.key`, "INVALID_SLUG", `${fieldAt}.key must be a slug starting with a lowercase letter (e.g. tieu-de-phu)`);
+				v.add(
+					`${fieldAt}.key`,
+					"INVALID_SLUG",
+					`${fieldAt}.key must be a slug starting with a lowercase letter (e.g. tieu-de-phu)`,
+				);
 			} else if (seenKeys.has(key)) {
-				v.add(`${fieldAt}.key`, "DUPLICATE_KEY", `Field ${key} is declared more than once`);
+				v.add(
+					`${fieldAt}.key`,
+					"DUPLICATE_KEY",
+					`Field ${key} is declared more than once`,
+				);
 			}
 			seenKeys.add(key);
-			const label = typeof entry.label === "string" ? entry.label.trim() : "";
-			if (!label) v.add(`${fieldAt}.label`, "REQUIRED", `${fieldAt}.label is required`);
+			const label =
+				typeof entry.label === "string" ? entry.label.trim() : "";
+			if (!label)
+				v.add(
+					`${fieldAt}.label`,
+					"REQUIRED",
+					`${fieldAt}.label is required`,
+				);
 			const type = entry.type as ContentFieldType;
 			if (!CONTENT_FIELD_TYPES.includes(type)) {
 				v.add(
@@ -512,8 +700,15 @@ export class WebsitePacksService {
 					`${fieldAt}.type must be one of: ${CONTENT_FIELD_TYPES.join(", ")}`,
 				);
 			}
-			if (entry.required !== undefined && typeof entry.required !== "boolean") {
-				v.add(`${fieldAt}.required`, "INVALID_TYPE", `${fieldAt}.required must be true or false`);
+			if (
+				entry.required !== undefined &&
+				typeof entry.required !== "boolean"
+			) {
+				v.add(
+					`${fieldAt}.required`,
+					"INVALID_TYPE",
+					`${fieldAt}.required must be true or false`,
+				);
 			}
 			let options: string[] | undefined;
 			if (type === "select") {
@@ -531,7 +726,11 @@ export class WebsitePacksService {
 				} else {
 					options = rawOptions.map((o) => (o as string).trim());
 					if (new Set(options).size !== options.length) {
-						v.add(`${fieldAt}.options`, "DUPLICATE_OPTION", `${fieldAt}.options has duplicate values`);
+						v.add(
+							`${fieldAt}.options`,
+							"DUPLICATE_OPTION",
+							`${fieldAt}.options has duplicate values`,
+						);
 					}
 				}
 			}
@@ -550,17 +749,33 @@ export class WebsitePacksService {
 		const theme = structuredClone(DEFAULT_THEME);
 		if (raw === undefined) return theme;
 		if (!isRecord(raw)) {
-			v.add("theme", "INVALID_TYPE", "theme must be an object theme tokens");
+			v.add(
+				"theme",
+				"INVALID_TYPE",
+				"theme must be an object theme tokens",
+			);
 			return theme;
 		}
 		if (raw.colors !== undefined) {
 			if (!isRecord(raw.colors)) {
-				v.add("theme.colors", "INVALID_TYPE", "theme.colors must be an object");
+				v.add(
+					"theme.colors",
+					"INVALID_TYPE",
+					"theme.colors must be an object",
+				);
 			} else {
-				for (const key of ["primary", "accent", "background", "text"] as const) {
+				for (const key of [
+					"primary",
+					"accent",
+					"background",
+					"text",
+				] as const) {
 					const entry = raw.colors[key];
 					if (entry === undefined) continue;
-					if (typeof entry !== "string" || !HEX_PATTERN.test(entry.trim())) {
+					if (
+						typeof entry !== "string" ||
+						!HEX_PATTERN.test(entry.trim())
+					) {
 						v.add(
 							`theme.colors.${key}`,
 							"INVALID_HEX",
@@ -574,7 +789,11 @@ export class WebsitePacksService {
 		}
 		if (raw.fontFamily !== undefined) {
 			if (typeof raw.fontFamily !== "string" || !raw.fontFamily.trim()) {
-				v.add("theme.fontFamily", "REQUIRED", "theme.fontFamily must be a non-empty string");
+				v.add(
+					"theme.fontFamily",
+					"REQUIRED",
+					"theme.fontFamily must be a non-empty string",
+				);
 			} else {
 				theme.fontFamily = raw.fontFamily.trim();
 			}
@@ -614,7 +833,11 @@ export class WebsitePacksService {
 	): BlueprintSampleEntry[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			v.add("sampleEntries", "INVALID_TYPE", "sampleEntries must be an array sample entries");
+			v.add(
+				"sampleEntries",
+				"INVALID_TYPE",
+				"sampleEntries must be an array sample entries",
+			);
 			return [];
 		}
 		const byCode = new Map(contentTypes.map((type) => [type.code, type]));
@@ -623,10 +846,15 @@ export class WebsitePacksService {
 		raw.forEach((entry, index) => {
 			const at = `sampleEntries[${index}]`;
 			if (!isRecord(entry)) {
-				v.add(at, "INVALID_TYPE", `${at} must be an object {typeCode, slug, title, fields}`);
+				v.add(
+					at,
+					"INVALID_TYPE",
+					`${at} must be an object {typeCode, slug, title, fields}`,
+				);
 				return;
 			}
-			const typeCode = typeof entry.typeCode === "string" ? entry.typeCode.trim() : "";
+			const typeCode =
+				typeof entry.typeCode === "string" ? entry.typeCode.trim() : "";
 			const type = byCode.get(typeCode);
 			if (!type) {
 				v.add(
@@ -635,29 +863,49 @@ export class WebsitePacksService {
 					`${at}.typeCode must match a contentType declared in the blueprint`,
 				);
 			}
-			const slug = typeof entry.slug === "string" ? entry.slug.trim() : "";
+			const slug =
+				typeof entry.slug === "string" ? entry.slug.trim() : "";
 			if (!SLUG_PATTERN.test(slug)) {
-				v.add(`${at}.slug`, "INVALID_SLUG", `${at}.slug must be a slug (e.g. bai-viet-mau)`);
+				v.add(
+					`${at}.slug`,
+					"INVALID_SLUG",
+					`${at}.slug must be a slug (e.g. bai-viet-mau)`,
+				);
 			}
 			const locale =
 				typeof entry.locale === "string" && entry.locale.trim()
 					? entry.locale.trim()
 					: undefined;
 			if (entry.locale !== undefined && !locale) {
-				v.add(`${at}.locale`, "INVALID_TYPE", `${at}.locale must be a string (e.g. vi)`);
+				v.add(
+					`${at}.locale`,
+					"INVALID_TYPE",
+					`${at}.locale must be a string (e.g. vi)`,
+				);
 			}
 			const identity = `${typeCode}/${slug}/${locale ?? ""}`;
 			if (seen.has(identity)) {
-				v.add(`${at}.slug`, "DUPLICATE_SLUG", `Sample entry ${typeCode}/${slug} is declared more than once`);
+				v.add(
+					`${at}.slug`,
+					"DUPLICATE_SLUG",
+					`Sample entry ${typeCode}/${slug} is declared more than once`,
+				);
 			}
 			seen.add(identity);
-			const title = typeof entry.title === "string" ? entry.title.trim() : "";
-			if (!title) v.add(`${at}.title`, "REQUIRED", `${at}.title is required`);
+			const title =
+				typeof entry.title === "string" ? entry.title.trim() : "";
+			if (!title)
+				v.add(`${at}.title`, "REQUIRED", `${at}.title is required`);
 			const fields = isRecord(entry.fields) ? { ...entry.fields } : {};
 			if (entry.fields !== undefined && !isRecord(entry.fields)) {
-				v.add(`${at}.fields`, "INVALID_TYPE", `${at}.fields must be an object`);
+				v.add(
+					`${at}.fields`,
+					"INVALID_TYPE",
+					`${at}.fields must be an object`,
+				);
 			}
-			if (type) this.validateSampleFields(type, fields, `${at}.fields`, v);
+			if (type)
+				this.validateSampleFields(type, fields, `${at}.fields`, v);
 			entries.push({
 				typeCode,
 				slug,
@@ -695,7 +943,11 @@ export class WebsitePacksService {
 				(typeof value === "string" && value.trim() === "");
 			if (missing) {
 				if (field.required) {
-					v.add(fieldAt, "REQUIRED", `${field.label} is required in sample entries`);
+					v.add(
+						fieldAt,
+						"REQUIRED",
+						`${field.label} is required in sample entries`,
+					);
 				}
 				continue;
 			}
@@ -703,26 +955,48 @@ export class WebsitePacksService {
 				case "text":
 				case "richtext":
 					if (typeof value !== "string") {
-						v.add(fieldAt, "INVALID_TYPE", `${field.label} must be a text string`);
+						v.add(
+							fieldAt,
+							"INVALID_TYPE",
+							`${field.label} must be a text string`,
+						);
 					}
 					break;
 				case "number":
 					if (typeof value !== "number" || !Number.isFinite(value)) {
-						v.add(fieldAt, "INVALID_TYPE", `${field.label} must be a number`);
+						v.add(
+							fieldAt,
+							"INVALID_TYPE",
+							`${field.label} must be a number`,
+						);
 					}
 					break;
 				case "boolean":
 					if (typeof value !== "boolean") {
-						v.add(fieldAt, "INVALID_TYPE", `${field.label} must be true or false`);
+						v.add(
+							fieldAt,
+							"INVALID_TYPE",
+							`${field.label} must be true or false`,
+						);
 					}
 					break;
 				case "date":
-					if (typeof value !== "string" || !isValidDateValue(value.trim())) {
-						v.add(fieldAt, "INVALID_DATE", `${field.label} must be a valid date (YYYY-MM-DD)`);
+					if (
+						typeof value !== "string" ||
+						!isValidDateValue(value.trim())
+					) {
+						v.add(
+							fieldAt,
+							"INVALID_DATE",
+							`${field.label} must be a valid date (YYYY-MM-DD)`,
+						);
 					}
 					break;
 				case "select":
-					if (typeof value !== "string" || !(field.options ?? []).includes(value)) {
+					if (
+						typeof value !== "string" ||
+						!(field.options ?? []).includes(value)
+					) {
 						v.add(
 							fieldAt,
 							"INVALID_OPTION",
@@ -731,8 +1005,15 @@ export class WebsitePacksService {
 					}
 					break;
 				case "media":
-					if (typeof value !== "string" || !isValidMediaUrl(value.trim())) {
-						v.add(fieldAt, "INVALID_URL", `${field.label} must be an http/https media file URL`);
+					if (
+						typeof value !== "string" ||
+						!isValidMediaUrl(value.trim())
+					) {
+						v.add(
+							fieldAt,
+							"INVALID_URL",
+							`${field.label} must be an http/https media file URL`,
+						);
 					}
 					break;
 			}
@@ -742,7 +1023,11 @@ export class WebsitePacksService {
 	private validateRoles(raw: unknown, v: FieldValidator): BlueprintRole[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			v.add("roles", "INVALID_TYPE", "roles must be an array sample roles");
+			v.add(
+				"roles",
+				"INVALID_TYPE",
+				"roles must be an array sample roles",
+			);
 			return [];
 		}
 		const roles: BlueprintRole[] = [];
@@ -750,24 +1035,49 @@ export class WebsitePacksService {
 		raw.forEach((entry, index) => {
 			const at = `roles[${index}]`;
 			if (!isRecord(entry)) {
-				v.add(at, "INVALID_TYPE", `${at} must be an object {code, name, permissions}`);
+				v.add(
+					at,
+					"INVALID_TYPE",
+					`${at} must be an object {code, name, permissions}`,
+				);
 				return;
 			}
-			const code = typeof entry.code === "string" ? entry.code.trim() : "";
+			const code =
+				typeof entry.code === "string" ? entry.code.trim() : "";
 			if (!CODE_PATTERN.test(code)) {
-				v.add(`${at}.code`, "INVALID_SLUG", `${at}.code must be a slug (e.g. bien-tap)`);
+				v.add(
+					`${at}.code`,
+					"INVALID_SLUG",
+					`${at}.code must be a slug (e.g. bien-tap)`,
+				);
 			} else if (seen.has(code)) {
-				v.add(`${at}.code`, "DUPLICATE_CODE", `Role ${code} is declared more than once`);
+				v.add(
+					`${at}.code`,
+					"DUPLICATE_CODE",
+					`Role ${code} is declared more than once`,
+				);
 			}
 			seen.add(code);
-			const name = typeof entry.name === "string" ? entry.name.trim() : "";
-			if (!name) v.add(`${at}.name`, "REQUIRED", `${at}.name is required`);
+			const name =
+				typeof entry.name === "string" ? entry.name.trim() : "";
+			if (!name)
+				v.add(`${at}.name`, "REQUIRED", `${at}.name is required`);
 			const permissions: string[] = [];
-			if (!Array.isArray(entry.permissions) || entry.permissions.length === 0) {
-				v.add(`${at}.permissions`, "REQUIRED", `${at}.permissions must be an array non-empty permissions`);
+			if (
+				!Array.isArray(entry.permissions) ||
+				entry.permissions.length === 0
+			) {
+				v.add(
+					`${at}.permissions`,
+					"REQUIRED",
+					`${at}.permissions must be an array non-empty permissions`,
+				);
 			} else {
 				entry.permissions.forEach((permission, pIndex) => {
-					if (typeof permission !== "string" || !PERMISSION_PATTERN.test(permission.trim())) {
+					if (
+						typeof permission !== "string" ||
+						!PERMISSION_PATTERN.test(permission.trim())
+					) {
 						v.add(
 							`${at}.permissions[${pIndex}]`,
 							"INVALID_PERMISSION",
@@ -786,21 +1096,36 @@ export class WebsitePacksService {
 	private validateMenu(raw: unknown, v: FieldValidator): BlueprintMenuItem[] {
 		if (raw === undefined) return [];
 		if (!Array.isArray(raw)) {
-			v.add("menu", "INVALID_TYPE", "menu must be an array sample menu items");
+			v.add(
+				"menu",
+				"INVALID_TYPE",
+				"menu must be an array sample menu items",
+			);
 			return [];
 		}
 		const menu: BlueprintMenuItem[] = [];
 		raw.forEach((entry, index) => {
 			const at = `menu[${index}]`;
 			if (!isRecord(entry)) {
-				v.add(at, "INVALID_TYPE", `${at} must be an object {label, path}`);
+				v.add(
+					at,
+					"INVALID_TYPE",
+					`${at} must be an object {label, path}`,
+				);
 				return;
 			}
-			const label = typeof entry.label === "string" ? entry.label.trim() : "";
-			if (!label) v.add(`${at}.label`, "REQUIRED", `${at}.label is required`);
-			const path = typeof entry.path === "string" ? entry.path.trim() : "";
+			const label =
+				typeof entry.label === "string" ? entry.label.trim() : "";
+			if (!label)
+				v.add(`${at}.label`, "REQUIRED", `${at}.label is required`);
+			const path =
+				typeof entry.path === "string" ? entry.path.trim() : "";
 			if (!path.startsWith("/")) {
-				v.add(`${at}.path`, "INVALID_PATH", `${at}.path must start with /`);
+				v.add(
+					`${at}.path`,
+					"INVALID_PATH",
+					`${at}.path must start with /`,
+				);
 			}
 			menu.push({ label, path });
 		});
@@ -847,7 +1172,11 @@ export class WebsitePacksService {
 				error instanceof Error ? error.message : String(error)
 			}`,
 			500,
-			{ step, blueprintCode: blueprint.code, ...(siteId ? { siteId } : {}) },
+			{
+				step,
+				blueprintCode: blueprint.code,
+				...(siteId ? { siteId } : {}),
+			},
 		);
 	}
 }

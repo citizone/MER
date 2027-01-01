@@ -200,12 +200,29 @@ export class HrmUp26Service {
 			const valid = [at, at - QR_WINDOW_MS].some(
 				(moment) => qrToken(site, moment) === token,
 			);
-			if (!valid)
+			if (!valid) {
+				this.audit(
+					{ ...options, actorId: options.actorId ?? employee.id },
+					tenantId,
+					"hrm.attendance-punch",
+					"attendance-site",
+					site.id,
+					{
+						employeeId: employee.id,
+						direction,
+						method,
+						date: input.date,
+						reasonCode: "QR_TOKEN_INVALID",
+					},
+					this.siteSnapshot(site),
+					"denied",
+				);
 				throw new ApiError(
 					"QR_TOKEN_INVALID",
 					"The QR code has expired or does not belong to this check-in point",
 					403,
 				);
+			}
 		} else {
 			const latitude = assertNumber(input.latitude, "latitude", {
 				min: -90,
@@ -221,13 +238,32 @@ export class HrmUp26Service {
 				site.latitude,
 				site.longitude,
 			);
-			if (distance > site.radiusMeters)
+			if (distance > site.radiusMeters) {
+				this.audit(
+					{ ...options, actorId: options.actorId ?? employee.id },
+					tenantId,
+					"hrm.attendance-punch",
+					"attendance-site",
+					site.id,
+					{
+						employeeId: employee.id,
+						direction,
+						method,
+						date: input.date,
+						distanceMeters: Math.round(distance),
+						radiusMeters: site.radiusMeters,
+						reasonCode: "GPS_OUT_OF_RANGE",
+					},
+					this.siteSnapshot(site),
+					"denied",
+				);
 				throw new ApiError(
 					"GPS_OUT_OF_RANGE",
 					`The location is ${Math.round(distance)}m, from the check-in point, beyond the radius of ${site.radiusMeters}m`,
 					403,
 					{ distanceMeters: Math.round(distance) },
 				);
+			}
 		}
 		const punchOptions = {
 			...options,
@@ -287,12 +323,27 @@ export class HrmUp26Service {
 				400,
 			);
 		}
-		if (punch.status !== "awaiting-verification")
+		if (punch.status !== "awaiting-verification") {
+			this.audit(
+				options,
+				tenantId,
+				"hrm.face-punch-decided",
+				"face-punch",
+				punch.id,
+				{
+					verified: input.verified,
+					hasProviderRef: input.providerRef !== undefined,
+					reasonCode: "FACE_PUNCH_FINISHED",
+				},
+				this.facePunchSnapshot(punch),
+				"denied",
+			);
 			throw new ApiError(
 				"FACE_PUNCH_FINISHED",
 				"This check-in record has already been processed",
 				409,
 			);
+		}
 		// Record the real attendance first: if it conflicts (already
 		// checked in), the punch must stay awaiting-verification rather
 		// than being consumed by a failed callback.
@@ -548,6 +599,7 @@ export class HrmUp26Service {
 		objectId: string,
 		after: Record<string, unknown>,
 		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -557,6 +609,7 @@ export class HrmUp26Service {
 			objectType,
 			objectId,
 			module: "hrm-payroll",
+			result,
 			correlationId: options.correlationId,
 			before,
 			after,

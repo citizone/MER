@@ -228,8 +228,27 @@ vps_preflight() {
         local perm; perm="$(stat -c '%a' .env 2>/dev/null || echo '?')"
         [[ "$perm" == "600" ]] || warn ".env quyền $perm — nên chmod 600 .env (chứa secret)."
     fi
-    info "  Nhánh hiện tại: $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?') @ $(git rev-parse --short HEAD 2>/dev/null || echo '?')"
+    local cur_branch; cur_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    info "  Nhánh hiện tại: $cur_branch @ $(git rev-parse --short HEAD 2>/dev/null || echo '?')"
     info "  Nhánh deploy (MER_DEPLOY_BRANCH): ${MER_DEPLOY_BRANCH:-develop}"
+    # Dừng SỚM trước backup nếu update chắc chắn sẽ dừng (sai nhánh /
+    # cây tracked bẩn) — tránh backup tốn thời gian rồi mới báo lỗi.
+    if [[ "$cur_branch" != "${MER_DEPLOY_BRANCH:-develop}" ]]; then
+        [[ "$DRY_RUN" == "1" ]] && warn "[dry-run] Sai nhánh deploy — trên VPS thật sẽ dừng ở đây." \
+            || die "Đang ở nhánh '$cur_branch', không phải nhánh deploy '${MER_DEPLOY_BRANCH:-develop}'. Chuyển đúng nhánh rồi chạy lại (script không tự checkout)."
+    fi
+    if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+        [[ "$DRY_RUN" == "1" ]] && warn "[dry-run] Cây tracked bẩn — trên VPS thật sẽ dừng ở đây." \
+            || die "Cây thư mục có thay đổi tracked chưa commit — xử lý trước (script không stash/reset), rồi chạy lại."
+    fi
+    # Secret mã hoá: chỉ báo thiếu/rỗng theo TÊN khoá, không in giá trị,
+    # không tự sinh/xoay (thiếu thì tính năng liên quan fail-closed).
+    if [[ -f .env ]]; then
+        local sk
+        for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
+            [[ -n "$(env_get "$sk")" ]] || warn "$sk thiếu/rỗng trong .env — MFA/webhook/payment credentials sẽ từ chối ở production. Sinh CHỈ khi thiếu: openssl rand -base64 32 (không xoay khoá đang dùng)."
+        done
+    fi
 }
 
 # VPS tự động tất cả: backup TRƯỚC -> update (manage.sh: preflight, kéo
@@ -311,6 +330,7 @@ MER menu.sh — Local hay VPS, một cửa vào.
   ./menu.sh verify           Khôi phục thử bản mới nhất vào DB tạm
   ./menu.sh offsite          Đẩy backup mới nhất ra ngoài máy
   ./menu.sh schedule         Cron backup 02:30 hằng ngày + verify hằng tuần
+  ./menu.sh pilot-check      Cổng sẵn sàng pilot 30 ngày/1 chi nhánh (chỉ đọc)
   ./menu.sh status|logs|links
   MER_MENU_DRY_RUN=1 ./menu.sh vps auto    In lệnh sẽ chạy, không thực thi
 
@@ -352,9 +372,10 @@ main() {
                 auto|update|deploy) vps_auto ;;
                 status) run env MER_ENV=vps bash manage.sh status ;;
                 health) run env MER_ENV=vps bash manage.sh health ;;
+                pilot-check) run env MER_ENV=vps bash manage.sh pilot-check ;;
                 logs) shift; run docker compose -f compose.yaml -f compose.prod.yaml logs -f --tail=200 "$@" ;;
                 links) print_vps_links ;;
-                *) die "vps: dùng auto|status|health|logs|links" ;;
+                *) die "vps: dùng auto|status|health|pilot-check|logs|links" ;;
             esac
             ;;
         backup)   run env MER_ENV="$(detect_env)" bash manage.sh backup-full "${2:-}" ;;
@@ -363,6 +384,7 @@ main() {
         verify)   run env MER_ENV="$(detect_env)" bash manage.sh backup-verify "${2:-}" ;;
         offsite)  run env MER_ENV="$(detect_env)" bash manage.sh backup-offsite "${2:-}" ;;
         schedule) run env MER_ENV="$(detect_env)" bash manage.sh backup-schedule ;;
+        pilot-check) run env MER_ENV="$(detect_env)" bash manage.sh pilot-check ;;
         status)   if [[ "$(detect_env)" == "local" ]]; then run local_compose ps; else run env MER_ENV=vps bash manage.sh status; fi ;;
         logs)     shift; if [[ "$(detect_env)" == "local" ]]; then run local_compose logs -f --tail=200 "$@"; else run docker compose -f compose.yaml -f compose.prod.yaml logs -f --tail=200 "$@"; fi ;;
         links)    if [[ "$(detect_env)" == "local" ]]; then print_local_links; else print_vps_links; fi ;;

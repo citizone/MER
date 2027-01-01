@@ -1,4 +1,13 @@
-import { getAccessToken, MER_API_URL, merApi, merGet, merPost } from "./api";
+import {
+  getAccessToken,
+  MER_API_URL,
+  merApi,
+  merDelete,
+  merGet,
+  merPatch,
+  merPost,
+  merPut,
+} from "./api";
 
 // Dev Console API surface (platform operator): server status, REST
 // route inventory, live request tail, plus a raw try-it sender that
@@ -11,6 +20,17 @@ export interface DevConsoleStatus {
   uptimeSeconds: number;
   startedAt: number;
   memoryMb: { rss: number; heapUsed: number; heapTotal: number };
+  memory?: { rssMb: number; heapUsedMb: number; heapTotalMb: number };
+  traceBuffer?: { size: number; capacity: number };
+  eventLoopLagMs?: number;
+  database?: {
+    configured: boolean;
+    connected: boolean;
+    persistedTraces: number | null;
+    ok: boolean;
+    latencyMs: number | null;
+    error: string | null;
+  };
   routeCount: number;
   moduleCount: number;
   requestsSeen: number;
@@ -160,10 +180,81 @@ export interface DevConsoleInsights {
     value: number;
     threshold: number;
   }[];
+  // Smart-insights enrichment (absent on WebSocket ticks, which only
+  // carry the live rollups above).
+  windowHours?: number;
+  granularity?: "minute" | "hour" | "day";
+  source?: "database" | "memory";
+  generatedAt?: number;
+  sampleSize?: number;
+  history?: {
+    bucketStart: number;
+    total: number;
+    errors: number;
+    avgMs: number;
+    p95Ms: number;
+  }[];
+  routeHealth?: {
+    method: string;
+    path: string;
+    module: string | null;
+    count: number;
+    errors: number;
+    errorRatePercent: number;
+    p50Ms: number;
+    p95Ms: number;
+    p99Ms: number;
+    lastStatus: number;
+    lastAt: number;
+  }[];
+  diagnostics?: {
+    errorClusters: {
+      method: string;
+      path: string;
+      status: number;
+      count: number;
+      lastAt: number;
+    }[];
+    unusedRoutes: {
+      count: number;
+      sample: { method: string; path: string; module: string }[];
+    };
+    publicRoutes: {
+      count: number;
+      sample: { method: string; path: string; module: string }[];
+    };
+    duplicateRoutes?: {
+      count: number;
+      sample: { method: string; path: string; count: number; modules: string[] }[];
+    };
+    permissionlessRoutes?: {
+      count: number;
+      sample: { method: string; path: string; module: string }[];
+    };
+    routesByMethod?: Record<string, number>;
+    statusFacets?: {
+      classes: Record<string, number>;
+      topStatuses: { status: number; count: number }[];
+    };
+    crudCoverage: { module: string; present: string[]; missing: string[] }[];
+    slowRegressions: {
+      method: string;
+      path: string;
+      previousP95Ms: number;
+      recentP95Ms: number;
+      deltaPercent: number;
+      previousCount: number;
+      recentCount: number;
+    }[];
+  };
 }
 
-export async function getDevConsoleInsights(): Promise<DevConsoleInsights> {
-  return merGet<DevConsoleInsights>(`/platform/dev-console/insights`);
+export async function getDevConsoleInsights(
+  windowHours = 24
+): Promise<DevConsoleInsights> {
+  return merGet<DevConsoleInsights>(`/platform/dev-console/insights`, {
+    params: { windowHours },
+  });
 }
 
 /**
@@ -204,4 +295,93 @@ export async function exportDevConsoleRequests(
   format: "csv" | "json"
 ): Promise<{ format: string; content: string }> {
   return merGet(`/platform/dev-console/requests/export?format=${format}`);
+}
+
+// ── Saved collections (dev-console own database) ────────────────────
+
+export interface DevConsoleSavedRequest {
+  name: string;
+  method: string;
+  path: string;
+  query: string;
+  body: unknown;
+  expectedStatus: number | null;
+  pathValues: Record<string, string>;
+}
+
+export interface DevConsoleCollection {
+  id: string;
+  name: string;
+  requests: DevConsoleSavedRequest[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listDevConsoleCollections(): Promise<{
+  items: DevConsoleCollection[];
+  total: number;
+}> {
+  return merGet(`/platform/dev-console/collections`);
+}
+
+export async function createDevConsoleCollection(input: {
+  name: string;
+  requests: DevConsoleSavedRequest[];
+}): Promise<DevConsoleCollection> {
+  return merPost(`/platform/dev-console/collections`, input);
+}
+
+export async function replaceDevConsoleCollection(
+  id: string,
+  input: { name: string; requests: DevConsoleSavedRequest[] }
+): Promise<DevConsoleCollection> {
+  return merPut(`/platform/dev-console/collections/${id}`, input);
+}
+
+export async function patchDevConsoleCollection(
+  id: string,
+  input: { name?: string; requests?: DevConsoleSavedRequest[] }
+): Promise<DevConsoleCollection> {
+  return merPatch(`/platform/dev-console/collections/${id}`, input);
+}
+
+export async function deleteDevConsoleCollection(
+  id: string
+): Promise<{ deleted: boolean; id: string }> {
+  return merDelete(`/platform/dev-console/collections/${id}`);
+}
+
+// ── Audit trail (tenant-scoped; orgId required) ─────────────────────
+
+export interface DevConsoleAuditItem {
+  id: string;
+  timestamp: number;
+  actorId: string;
+  actorName: string | null;
+  action: string;
+  module: string | null;
+  objectType: string;
+  objectId: string;
+  objectName: string | null;
+  source: string | null;
+  result: string | null;
+  requestId: string | null;
+  changedFields: string[];
+}
+
+export async function listDevConsoleAudit(query: {
+  orgId: string;
+  module?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+  requestId?: string;
+  limit?: number;
+}): Promise<{
+  orgId: string;
+  total: number;
+  items: DevConsoleAuditItem[];
+  trace: DevConsoleRequest | null;
+}> {
+  return merGet(`/platform/dev-console/audit`, { params: { ...query } });
 }

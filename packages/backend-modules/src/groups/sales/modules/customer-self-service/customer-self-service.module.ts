@@ -93,11 +93,14 @@ import { Up26SelfServiceService } from "./application/up26-self-service.service"
 		},
 		{
 			provide: Up26SelfServiceService,
-			inject: [CustomerSelfServiceService],
-			useFactory: (selfService: CustomerSelfServiceService) =>
+			inject: [CustomerSelfServiceService, AuditStore],
+			useFactory: (
+				selfService: CustomerSelfServiceService,
+				audit: AuditStore,
+			) =>
 				registerPersistentStore(
 					"customer-self-service:Up26SelfServiceService",
-					new Up26SelfServiceService(selfService),
+					new Up26SelfServiceService(selfService, audit),
 				),
 		},
 	],

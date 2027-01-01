@@ -1,5 +1,6 @@
 <script setup lang="ts">
-useSeoMeta({ title: "MER Tech — Linh kiện, laptop, PC, điện thoại" });
+useMerSeo({ title: "MER Tech — Linh kiện, laptop, PC, điện thoại", path: "/mer-tech",
+  description: "MER Tech: linh kiện, máy tính, laptop, PC, điện thoại, máy tính bảng — hàng thật, giá thật từ catalog MER, đặt hàng và tra cứu đơn trực tuyến." });
 const { fetchProducts } = useMerApi();
 const { add } = useCart();
 const { data: products } = await useAsyncData("mer-tech-products", fetchProducts,

@@ -12,6 +12,7 @@ import type { RequestTraceEntry } from "./request-trace";
 export class DevConsoleDatabase {
 	private dataSource: DataSource | null = null;
 	private ready: Promise<boolean> | null = null;
+	private lastError: string | null = null;
 
 	get configured(): boolean {
 		return Boolean(process.env.DEV_CONSOLE_DATABASE_URL);
@@ -53,6 +54,8 @@ export class DevConsoleDatabase {
 					return true;
 				} catch (error) {
 					console.error("dev-console database unavailable:", error);
+					this.lastError =
+						error instanceof Error ? error.message : String(error);
 					this.dataSource = null;
 					return false;
 				}
@@ -85,14 +88,155 @@ export class DevConsoleDatabase {
 		}
 	}
 
+	/**
+	 * Bounded history read for smart insights. Returns null when the
+	 * own database is not configured/connected or the query fails, so
+	 * the caller can fall back to the in-process ring buffer and say
+	 * so honestly. Newest `limit` rows in the window, oldest first.
+	 */
+	async listTraces(input: {
+		fromMs: number;
+		toMs: number;
+		limit: number;
+	}): Promise<RequestTraceEntry[] | null> {
+		if (!(await this.ensure()) || !this.dataSource) return null;
+		const limit = Math.min(Math.max(Math.floor(input.limit) || 1, 1), 5_000);
+		try {
+			const rows = await this.dataSource.query(
+				`SELECT extract(epoch from at) * 1000 AS at_ms, request_id, method,
+						path, module, org_id, actor_id, status, duration_ms
+				   FROM dev_console_request_traces
+				  WHERE at >= to_timestamp($1 / 1000.0)
+				    AND at <= to_timestamp($2 / 1000.0)
+				  ORDER BY at DESC
+				  LIMIT $3`,
+				[input.fromMs, input.toMs, limit],
+			);
+			return rows
+				.map((row: Record<string, unknown>) => ({
+					at: Math.round(Number(row.at_ms)),
+					requestId: String(row.request_id),
+					method: String(row.method),
+					path: String(row.path),
+					module: row.module ? String(row.module) : undefined,
+					orgId: row.org_id ? String(row.org_id) : undefined,
+					actorId: row.actor_id ? String(row.actor_id) : undefined,
+					status: Number(row.status),
+					durationMs: Number(row.duration_ms),
+				}))
+				.reverse();
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * Lightweight measured ping (SELECT 1) with a hard timeout, so the
+	 * status card shows real latency and an honest error instead of a
+	 * guessed "connected". Never throws.
+	 */
+	async ping(timeoutMs = 1_000): Promise<{
+		configured: boolean;
+		ok: boolean;
+		latencyMs: number | null;
+		error: string | null;
+	}> {
+		if (!this.configured) {
+			return {
+				configured: false,
+				ok: false,
+				latencyMs: null,
+				error: "DEV_CONSOLE_DATABASE_URL not configured",
+			};
+		}
+		const bounded = Math.min(Math.max(Math.floor(timeoutMs) || 1, 1), 5_000);
+		const startedAt = Date.now();
+		try {
+			const connected = await Promise.race([
+				this.ensure(),
+				new Promise<false>((resolve) =>
+					setTimeout(() => resolve(false), bounded),
+				),
+			]);
+			if (!connected || !this.dataSource) {
+				return {
+					configured: true,
+					ok: false,
+					latencyMs: null,
+					error: this.lastError ?? "database connection unavailable",
+				};
+			}
+			await Promise.race([
+				this.dataSource.query("SELECT 1"),
+				new Promise((_, reject) =>
+					setTimeout(
+						() => reject(new Error(`ping timeout after ${bounded}ms`)),
+						bounded,
+					),
+				),
+			]);
+			return {
+				configured: true,
+				ok: true,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				error: null,
+			};
+		} catch (error) {
+			return {
+				configured: true,
+				ok: false,
+				latencyMs: null,
+				error: error instanceof Error ? error.message : String(error),
+			};
+		}
+	}
+
+	/**
+	 * Settings read (saved collections live here). Returns undefined
+	 * when the own database is unavailable so callers can fail
+	 * honestly instead of pretending an empty store; null = no row.
+	 */
+	async getSetting(key: string): Promise<unknown> {
+		if (!(await this.ensure()) || !this.dataSource) return undefined;
+		try {
+			const rows = await this.dataSource.query(
+				"SELECT value FROM dev_console_settings WHERE key = $1",
+				[key],
+			);
+			return rows.length === 0 ? null : rows[0].value;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** Settings upsert. False when unavailable — never fakes success. */
+	async setSetting(key: string, value: unknown): Promise<boolean> {
+		if (!(await this.ensure()) || !this.dataSource) return false;
+		try {
+			await this.dataSource.query(
+				`INSERT INTO dev_console_settings (key, value, updated_at)
+				 VALUES ($1, $2::jsonb, now())
+				 ON CONFLICT (key) DO UPDATE
+				 SET value = EXCLUDED.value, updated_at = now()`,
+				[key, JSON.stringify(value)],
+			);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
 	async status(): Promise<{
 		configured: boolean;
 		connected: boolean;
 		persistedTraces: number | null;
+		ok: boolean;
+		latencyMs: number | null;
+		error: string | null;
 	}> {
-		const connected = await this.ensure();
+		const ping = await this.ping();
 		let persistedTraces: number | null = null;
-		if (connected && this.dataSource) {
+		if (ping.ok && this.dataSource) {
 			try {
 				const rows = await this.dataSource.query(
 					"SELECT count(*)::int AS count FROM dev_console_request_traces",
@@ -102,6 +246,13 @@ export class DevConsoleDatabase {
 				persistedTraces = null;
 			}
 		}
-		return { configured: this.configured, connected, persistedTraces };
+		return {
+			configured: ping.configured,
+			connected: ping.ok,
+			persistedTraces,
+			ok: ping.ok,
+			latencyMs: ping.latencyMs,
+			error: ping.error,
+		};
 	}
 }

@@ -154,9 +154,30 @@ export class Up26AuditService {
 			actorId: input.subjectActorId,
 			from: input.from,
 			to: input.to,
-		}).sort(
-			(a, b) => a.timestamp - b.timestamp,
-		);
+		}).sort((a, b) => a.timestamp - b.timestamp);
+		this.store.append({
+			tenantId: tenantKey(tenantId),
+			actorId: "",
+			action: "audit-activity.trace-package-generated",
+			objectType: "audit-activity",
+			objectId: input.objectId ?? input.subjectActorId ?? "",
+			module: "audit-activity",
+			result: "allowed",
+			before: {
+				objectType: input.objectType,
+				hasObjectId: Boolean(input.objectId),
+				hasSubjectActorId: Boolean(input.subjectActorId),
+				from: input.from,
+				to: input.to,
+			},
+			after: {
+				totalEvents: events.length,
+				sensitiveCount: events.filter((event) =>
+					isSensitiveAction(event.action),
+				).length,
+				chainValid: this.store.verifyChain(tenantId),
+			},
+		});
 		return {
 			selector: input,
 			generatedAt: Date.now(),
@@ -273,6 +294,29 @@ export class Up26AuditService {
 			};
 			stored.push(anomaly);
 			found.push(anomaly);
+			this.store.append({
+				tenantId: key,
+				actorId: "",
+				action: "audit-activity.anomaly-detected",
+				objectType: "audit-activity",
+				objectId: anomaly.id,
+				module: "audit-activity",
+				result: "allowed",
+				before: {
+					category,
+					threshold,
+					windowStart: from,
+					windowEnd: at,
+				},
+				after: {
+					category,
+					subjectActorId: actorId,
+					count: anomaly.count,
+					threshold,
+					severity: anomaly.severity,
+					eventCount: anomaly.eventIds.length,
+				},
+			});
 		}
 		this.anomalies.set(key, stored);
 		return found.sort((a, b) => b.count - a.count);

@@ -37,11 +37,16 @@ import { MultiCompanyController } from "./presentation/http/multi-company.contro
 		},
 		{
 			provide: MultiCompanyUp26Service,
-			inject: [InMemoryMultiCompanyStore, MultiCompanyService],
+			inject: [
+				InMemoryMultiCompanyStore,
+				MultiCompanyService,
+				AuditStore,
+			],
 			useFactory: (
 				store: InMemoryMultiCompanyStore,
 				main: MultiCompanyService,
-			) => new MultiCompanyUp26Service(store, main),
+				audit: AuditStore,
+			) => new MultiCompanyUp26Service(store, main, audit),
 		},
 	],
 	exports: [

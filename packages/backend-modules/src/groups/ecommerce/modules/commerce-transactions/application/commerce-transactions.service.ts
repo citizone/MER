@@ -97,11 +97,31 @@ export class CommerceTransactionsService {
 		return this.deps.now ? this.deps.now() : Date.now();
 	}
 
+	/** Allowlist snapshot: never note or the idempotency key. */
+	private snapshot(
+		transaction: CommerceTransaction,
+	): Record<string, unknown> {
+		return {
+			orderId: transaction.orderId,
+			orderCode: transaction.orderCode,
+			type: transaction.type,
+			method: transaction.method,
+			amountVnd: transaction.amountVnd,
+			status: transaction.status,
+			provider: transaction.provider,
+			providerRef: transaction.providerRef,
+			reconciled: transaction.reconciled,
+			reconciledAt: transaction.reconciledAt,
+		};
+	}
+
 	private audit(
 		transaction: CommerceTransaction,
 		action: string,
 		options: CallOptions,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		this.deps.audit?.append({
 			tenantId: transaction.tenantId,
@@ -109,8 +129,34 @@ export class CommerceTransactionsService {
 			action,
 			objectType: "commerce-transaction",
 			objectId: transaction.id,
+			module: "commerce-transactions",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
+		});
+	}
+
+	/** Refused money movement: no ledger row exists yet to attach to. */
+	private auditDeniedRecord(
+		tenantId: string,
+		orderId: string,
+		options: CallOptions,
+		attempted: Record<string, unknown>,
+		before: Record<string, unknown>,
+		reasonCode: string,
+	): void {
+		this.deps.audit?.append({
+			tenantId,
+			actorId: options.actorId ?? "system",
+			action: "commerce-transaction.recorded",
+			objectType: "commerce-transaction",
+			objectId: orderId,
+			module: "commerce-transactions",
+			result: "denied",
+			correlationId: options.correlationId,
+			before,
+			after: { ...attempted, reasonCode },
 		});
 	}
 
@@ -248,6 +294,20 @@ export class CommerceTransactionsService {
 					existing.method !== method ||
 					existing.amountVnd !== amountVnd
 				) {
+					this.audit(
+						existing,
+						"commerce-transaction.recorded",
+						options,
+						{
+							orderId,
+							type,
+							method,
+							amountVnd,
+							reasonCode: "IDEMPOTENCY_KEY_CONFLICT",
+						},
+						this.snapshot(existing),
+						"denied",
+					);
 					throw new ApiError(
 						"IDEMPOTENCY_KEY_CONFLICT",
 						"Idempotency key was already used for a different transaction",
@@ -264,36 +324,66 @@ export class CommerceTransactionsService {
 		const resolvedStatus: TransactionStatus =
 			status ?? (type === "charge" ? "pending" : "succeeded");
 
-		if (
-			order.status === "cancelled" &&
-			(type === "charge" || type === "cod-collection")
-		) {
-			throw new ApiError(
-				"ORDER_NOT_PAYABLE",
-				"A cancelled order cannot take a new charge or collection",
-				409,
-				{ orderId: order.id, status: order.status },
-			);
-		}
-		if (
-			(type === "charge" || type === "cod-collection") &&
-			resolvedStatus !== "failed"
-		) {
-			this.assertCollectionWithinOrder(tenant, order, amountVnd!);
-		}
-		if (type === "refund" && resolvedStatus === "succeeded") {
-			this.assertRefundWithinCollected(tenant, orderId!, amountVnd!);
-		}
-		if (type === "void" && resolvedStatus === "succeeded") {
-			const totals = this.orderTotals(tenant, orderId!);
-			if (amountVnd! > totals.netVnd) {
+		try {
+			if (
+				order.status === "cancelled" &&
+				(type === "charge" || type === "cod-collection")
+			) {
 				throw new ApiError(
-					"VOID_EXCEEDS_COLLECTED",
-					"Void amount exceeds the collected balance of this order",
+					"ORDER_NOT_PAYABLE",
+					"A cancelled order cannot take a new charge or collection",
 					409,
-					{ amountVnd, netVnd: totals.netVnd },
+					{ orderId: order.id, status: order.status },
 				);
 			}
+			if (
+				(type === "charge" || type === "cod-collection") &&
+				resolvedStatus !== "failed"
+			) {
+				this.assertCollectionWithinOrder(tenant, order, amountVnd!, {
+					// A succeeded COD collection settles the pending COD
+					// expectation checkout opened for the same money; it
+					// is not a second collection on top of it. Pending
+					// gateway charges still count (double-charge guard).
+					excludePendingCod:
+						type === "cod-collection" && resolvedStatus === "succeeded",
+				});
+			}
+			if (type === "refund" && resolvedStatus === "succeeded") {
+				this.assertRefundWithinCollected(tenant, orderId!, amountVnd!);
+			}
+			if (type === "void" && resolvedStatus === "succeeded") {
+				const totals = this.orderTotals(tenant, orderId!);
+				if (amountVnd! > totals.netVnd) {
+					throw new ApiError(
+						"VOID_EXCEEDS_COLLECTED",
+						"Void amount exceeds the collected balance of this order",
+						409,
+						{ amountVnd, netVnd: totals.netVnd },
+					);
+				}
+			}
+		} catch (error) {
+			if (error instanceof ApiError) {
+				this.auditDeniedRecord(
+					tenant,
+					order.id,
+					options,
+					{
+						orderId: order.id,
+						type,
+						method,
+						amountVnd,
+						status: resolvedStatus,
+					},
+					{
+						orderStatus: order.status,
+						...this.orderTotals(tenant, order.id),
+					},
+					error.code,
+				);
+			}
+			throw error;
 		}
 
 		const now = this.now();
@@ -315,14 +405,22 @@ export class CommerceTransactionsService {
 			updatedAt: now,
 		};
 		this.store.insert(transaction);
+		if (type === "cod-collection" && resolvedStatus === "succeeded") {
+			this.consumePendingCodExpectation(
+				tenant,
+				order.id,
+				amountVnd!,
+				transaction.id,
+				options,
+			);
+		}
 		this.projectOrderPayment(tenant, order.id, options);
-		this.audit(transaction, "commerce-transaction.recorded", options, {
-			orderId: order.id,
-			type: transaction.type,
-			method: transaction.method,
-			amountVnd: transaction.amountVnd,
-			status: transaction.status,
-		});
+		this.audit(
+			transaction,
+			"commerce-transaction.recorded",
+			options,
+			this.snapshot(transaction),
+		);
 		return transaction;
 	}
 
@@ -335,15 +433,21 @@ export class CommerceTransactionsService {
 		tenantId: string,
 		order: { id: string; totals: { grandTotalVnd: number } },
 		amountVnd: number,
-		excludeTransactionId?: string,
+		exclude?: string | { excludePendingCod?: boolean },
 	): void {
+		const excludeTransactionId =
+			typeof exclude === "string" ? exclude : undefined;
+		const excludePendingCod =
+			typeof exclude === "object" && exclude.excludePendingCod === true;
 		const totals = this.orderTotals(tenantId, order.id);
 		const pendingVnd = this.store
 			.listByOrder(tenantKey(tenantId), order.id)
 			.filter(
 				(row) =>
 					row.status === "pending" &&
-					(row.type === "charge" || row.type === "cod-collection") &&
+					(row.type === "charge" ||
+						(row.type === "cod-collection" &&
+							!excludePendingCod)) &&
 					row.id !== excludeTransactionId,
 			)
 			.reduce((sum, row) => sum + row.amountVnd, 0);
@@ -381,6 +485,63 @@ export class CommerceTransactionsService {
 					collectedVnd: totals.collectedVnd,
 					refundedVnd: totals.refundedVnd,
 					netVnd: totals.netVnd,
+				},
+			);
+		}
+	}
+
+	/**
+	 * Settle the pending COD expectation(s) a succeeded collection
+	 * pays for, oldest first: a fully covered expectation is closed
+	 * (failed, with the settling row named in its note — it was an
+	 * expectation, not money), a partially covered one shrinks to
+	 * the amount still to collect. Without this, checkout's pending
+	 * COD row blocked the real collection as an over-collection and
+	 * then lingered as collectible after the cash was taken.
+	 */
+	private consumePendingCodExpectation(
+		tenantId: string,
+		orderId: string,
+		amountVnd: number,
+		settledByTransactionId: string,
+		options: CallOptions,
+	): void {
+		let remaining = amountVnd;
+		const pending = this.store
+			.listByOrder(tenantKey(tenantId), orderId)
+			.filter(
+				(row) =>
+					row.status === "pending" &&
+					row.type === "cod-collection" &&
+					row.id !== settledByTransactionId,
+			)
+			.sort((a, b) => a.createdAt - b.createdAt);
+		for (const row of pending) {
+			if (remaining <= 0) break;
+			const settled = Math.min(row.amountVnd, remaining);
+			remaining -= settled;
+			if (settled >= row.amountVnd) {
+				row.status = "failed";
+				row.note =
+					`COD expectation settled by collection ${settledByTransactionId}`.slice(
+						0,
+						1_000,
+					);
+			} else {
+				row.amountVnd -= settled;
+			}
+			row.updatedAt = this.now();
+			this.store.update(row);
+			this.audit(
+				row,
+				"commerce-transaction.cod-expectation-settled",
+				options,
+				{
+					orderId,
+					status: row.status,
+					amountVnd: row.amountVnd,
+					settledVnd: settled,
+					settledByTransactionId,
 				},
 			);
 		}
@@ -442,6 +603,7 @@ export class CommerceTransactionsService {
 		options: CallOptions & { providerRef?: string } = {},
 	): CommerceTransaction {
 		const transaction = this.requireTransaction(tenantId, transactionId);
+		const before = this.snapshot(transaction);
 		const v = new FieldValidator();
 		let parsed: TransactionStatus | undefined;
 		v.check(() => {
@@ -449,58 +611,81 @@ export class CommerceTransactionsService {
 		});
 		v.throwIfInvalid();
 		if (transaction.status === parsed) return transaction;
-		if (transaction.status !== "pending") {
-			throw new ApiError(
-				"TRANSACTION_ALREADY_FINAL",
-				`Transaction is already ${transaction.status}`,
-				409,
-				{ status: transaction.status },
-			);
-		}
-		if (parsed === "succeeded" && transaction.type === "refund") {
-			this.assertRefundWithinCollected(
-				transaction.tenantId,
-				transaction.orderId,
-				transaction.amountVnd,
-			);
-		}
-		if (parsed === "succeeded" && transaction.type === "void") {
-			const totals = this.orderTotals(
-				transaction.tenantId,
-				transaction.orderId,
-			);
-			if (transaction.amountVnd > totals.netVnd) {
+		try {
+			if (transaction.status !== "pending") {
 				throw new ApiError(
-					"VOID_EXCEEDS_COLLECTED",
-					"Void amount exceeds the collected balance of this order",
+					"TRANSACTION_ALREADY_FINAL",
+					`Transaction is already ${transaction.status}`,
 					409,
-					{ amountVnd: transaction.amountVnd, netVnd: totals.netVnd },
+					{ status: transaction.status },
 				);
 			}
-		}
-		if (
-			parsed === "succeeded" &&
-			(transaction.type === "charge" ||
-				transaction.type === "cod-collection")
-		) {
-			const order = this.deps.orders.getOrder(
-				transaction.tenantId,
-				transaction.orderId,
-			);
-			if (order.status === "cancelled") {
-				throw new ApiError(
-					"ORDER_NOT_PAYABLE",
-					"A cancelled order cannot take a new charge or collection",
-					409,
-					{ orderId: order.id, status: order.status },
+			if (parsed === "succeeded" && transaction.type === "refund") {
+				this.assertRefundWithinCollected(
+					transaction.tenantId,
+					transaction.orderId,
+					transaction.amountVnd,
 				);
 			}
-			this.assertCollectionWithinOrder(
-				transaction.tenantId,
-				order,
-				transaction.amountVnd,
-				transaction.id,
-			);
+			if (parsed === "succeeded" && transaction.type === "void") {
+				const totals = this.orderTotals(
+					transaction.tenantId,
+					transaction.orderId,
+				);
+				if (transaction.amountVnd > totals.netVnd) {
+					throw new ApiError(
+						"VOID_EXCEEDS_COLLECTED",
+						"Void amount exceeds the collected balance of this order",
+						409,
+						{
+							amountVnd: transaction.amountVnd,
+							netVnd: totals.netVnd,
+						},
+					);
+				}
+			}
+			if (
+				parsed === "succeeded" &&
+				(transaction.type === "charge" ||
+					transaction.type === "cod-collection")
+			) {
+				const order = this.deps.orders.getOrder(
+					transaction.tenantId,
+					transaction.orderId,
+				);
+				if (order.status === "cancelled") {
+					throw new ApiError(
+						"ORDER_NOT_PAYABLE",
+						"A cancelled order cannot take a new charge or collection",
+						409,
+						{ orderId: order.id, status: order.status },
+					);
+				}
+				this.assertCollectionWithinOrder(
+					transaction.tenantId,
+					order,
+					transaction.amountVnd,
+					// Confirming this row settles its own expectation;
+					// other pending COD expectations for the same order
+					// must not block it (the net-collected cap still
+					// stops a second confirmation over-collecting).
+					transaction.type === "cod-collection"
+						? { excludePendingCod: true }
+						: transaction.id,
+				);
+			}
+		} catch (error) {
+			if (error instanceof ApiError) {
+				this.audit(
+					transaction,
+					"commerce-transaction.status-changed",
+					options,
+					{ status: parsed, reasonCode: error.code },
+					before,
+					"denied",
+				);
+			}
+			throw error;
 		}
 		transaction.status = parsed!;
 		if (options.providerRef) transaction.providerRef = options.providerRef;
@@ -515,9 +700,8 @@ export class CommerceTransactionsService {
 			transaction,
 			"commerce-transaction.status-changed",
 			options,
-			{
-				status: parsed,
-			},
+			this.snapshot(transaction),
+			before,
 		);
 		return transaction;
 	}
@@ -530,6 +714,7 @@ export class CommerceTransactionsService {
 		options: CallOptions = {},
 	): CommerceTransaction {
 		const transaction = this.requireTransaction(tenantId, transactionId);
+		const before = this.snapshot(transaction);
 		transaction.reconciled = input.reconciled ?? true;
 		transaction.reconciledAt = transaction.reconciled
 			? this.now()
@@ -537,9 +722,13 @@ export class CommerceTransactionsService {
 		if (input.note) transaction.reconcileNote = input.note.slice(0, 1_000);
 		transaction.updatedAt = this.now();
 		this.store.update(transaction);
-		this.audit(transaction, "commerce-transaction.reconciled", options, {
-			reconciled: transaction.reconciled,
-		});
+		this.audit(
+			transaction,
+			"commerce-transaction.reconciled",
+			options,
+			this.snapshot(transaction),
+			before,
+		);
 		return transaction;
 	}
 

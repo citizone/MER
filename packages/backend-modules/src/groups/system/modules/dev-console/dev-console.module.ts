@@ -1,8 +1,10 @@
 import { Module, OnModuleInit } from "@nestjs/common";
 import {
+	AuditStore,
 	DevConsoleDatabase,
 	subscribeRequestTraces,
 } from "@mer/backend-platform";
+import { AuditActivityModule } from "../audit-activity/audit-activity.module";
 import { DevConsoleService } from "./application/dev-console.service";
 import { DevConsoleController } from "./presentation/http/dev-console.controller";
 
@@ -12,14 +14,15 @@ import { DevConsoleController } from "./presentation/http/dev-console.controller
  * for persisted traces. Platform-operator surface only.
  */
 @Module({
+	imports: [AuditActivityModule],
 	controllers: [DevConsoleController],
 	providers: [
 		DevConsoleDatabase,
 		{
 			provide: DevConsoleService,
-			inject: [DevConsoleDatabase],
-			useFactory: (database: DevConsoleDatabase) =>
-				new DevConsoleService(database),
+			inject: [DevConsoleDatabase, { token: AuditStore, optional: true }],
+			useFactory: (database: DevConsoleDatabase, auditStore?: AuditStore) =>
+				new DevConsoleService(database, auditStore),
 		},
 	],
 	exports: [DevConsoleService, DevConsoleDatabase],

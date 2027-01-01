@@ -32,10 +32,7 @@ export interface DocumentsApprovalsServiceDeps {
 	 * without user-accounts keep the legacy free-form approver ids.
 	 */
 	accounts?: {
-		getAccount(
-			tenantId: string,
-			accountId: string,
-		): { status: string };
+		getAccount(tenantId: string, accountId: string): { status: string };
 	};
 }
 
@@ -123,12 +120,7 @@ export class DocumentsApprovalsService {
 			"documents.document-created",
 			"document",
 			document.id,
-			{
-				title: document.title,
-				documentType: document.documentType,
-				sourceType: document.sourceType,
-				sourceId: document.sourceId,
-			},
+			{ ...this.documentSnapshot(document), version: 1 },
 		);
 		return document;
 	}
@@ -195,6 +187,19 @@ export class DocumentsApprovalsService {
 	): DocumentVersion {
 		const document = this.getDocument(tenantId, documentId);
 		if (document.status === "in-approval") {
+			this.audit(
+				options,
+				document.tenantId,
+				"documents.version-added",
+				"document",
+				document.id,
+				{
+					...this.documentSnapshot(document),
+					reasonCode: "DOCUMENT_IN_APPROVAL",
+				},
+				this.documentSnapshot(document),
+				"denied",
+			);
 			throw new ApiError(
 				"DOCUMENT_IN_APPROVAL",
 				"Versions are frozen while an approval workflow is running",
@@ -228,9 +233,12 @@ export class DocumentsApprovalsService {
 			"document",
 			document.id,
 			{
+				...this.documentSnapshot(document),
+				currentVersion: version.version,
 				version: version.version,
 				contentHash: version.contentHash,
 			},
+			this.documentSnapshot(document),
 		);
 		return version;
 	}
@@ -268,6 +276,19 @@ export class DocumentsApprovalsService {
 	): ApprovalWorkflow {
 		const document = this.getDocument(tenantId, documentId);
 		if (document.status === "in-approval") {
+			this.audit(
+				options,
+				document.tenantId,
+				"documents.approval-started",
+				"document",
+				document.id,
+				{
+					...this.documentSnapshot(document),
+					reasonCode: "APPROVAL_ALREADY_RUNNING",
+				},
+				this.documentSnapshot(document),
+				"denied",
+			);
 			throw new ApiError(
 				"APPROVAL_ALREADY_RUNNING",
 				"An approval workflow is already running for this document",
@@ -275,6 +296,19 @@ export class DocumentsApprovalsService {
 			);
 		}
 		if (document.status === "approved") {
+			this.audit(
+				options,
+				document.tenantId,
+				"documents.approval-started",
+				"document",
+				document.id,
+				{
+					...this.documentSnapshot(document),
+					reasonCode: "DOCUMENT_ALREADY_APPROVED",
+				},
+				this.documentSnapshot(document),
+				"denied",
+			);
 			throw new ApiError(
 				"DOCUMENT_ALREADY_APPROVED",
 				"An approved document cannot be approved again",
@@ -317,7 +351,8 @@ export class DocumentsApprovalsService {
 		if (this.deps.accounts) {
 			const uuid =
 				/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-			const fields: { field: string; code: string; message: string }[] = [];
+			const fields: { field: string; code: string; message: string }[] =
+				[];
 			steps.forEach((step, index) => {
 				if (!step.approverId || !uuid.test(step.approverId)) return;
 				let status: string | undefined;
@@ -371,9 +406,11 @@ export class DocumentsApprovalsService {
 			"approval-workflow",
 			workflow.id,
 			{
-				documentId: document.id,
+				...this.workflowSnapshot(workflow),
 				stepCount: steps.length,
+				documentStatus: "in-approval",
 			},
+			this.documentSnapshot(document),
 		);
 		return workflow;
 	}
@@ -420,6 +457,20 @@ export class DocumentsApprovalsService {
 		] as const);
 		const workflow = this.getWorkflow(tenantId, workflowId);
 		if (workflow.status !== "in-progress") {
+			this.audit(
+				options,
+				workflow.tenantId,
+				"documents.approval-decided",
+				"approval-workflow",
+				workflow.id,
+				{
+					...this.workflowSnapshot(workflow),
+					decision: input.decision,
+					reasonCode: "APPROVAL_ALREADY_DECIDED",
+				},
+				this.workflowSnapshot(workflow),
+				"denied",
+			);
 			throw new ApiError(
 				"APPROVAL_ALREADY_DECIDED",
 				`Workflow already finished: ${workflow.status}`,
@@ -430,6 +481,20 @@ export class DocumentsApprovalsService {
 			(entry) => entry.stepOrder === workflow.currentStep,
 		);
 		if (!step || step.status !== "pending") {
+			this.audit(
+				options,
+				workflow.tenantId,
+				"documents.approval-decided",
+				"approval-workflow",
+				workflow.id,
+				{
+					...this.workflowSnapshot(workflow),
+					decision: input.decision,
+					reasonCode: "APPROVAL_STEP_ALREADY_DECIDED",
+				},
+				this.workflowSnapshot(workflow),
+				"denied",
+			);
 			throw new ApiError(
 				"APPROVAL_STEP_ALREADY_DECIDED",
 				"The current step was already decided",
@@ -438,6 +503,20 @@ export class DocumentsApprovalsService {
 		}
 		const decider = options.actorId ?? "system";
 		if (step.approverId && step.approverId !== decider) {
+			this.audit(
+				options,
+				workflow.tenantId,
+				"documents.approval-decided",
+				"approval-workflow",
+				workflow.id,
+				{
+					...this.workflowSnapshot(workflow),
+					decision: input.decision,
+					reasonCode: "NOT_STEP_APPROVER",
+				},
+				this.workflowSnapshot(workflow),
+				"denied",
+			);
 			throw new ApiError(
 				"NOT_STEP_APPROVER",
 				"Only the named approver can decide this step",
@@ -481,6 +560,8 @@ export class DocumentsApprovalsService {
 				"dms.approval-rejected",
 				decider,
 				correlationId,
+				workflow,
+				document,
 			);
 			return updated;
 		}
@@ -501,9 +582,10 @@ export class DocumentsApprovalsService {
 				"approval-workflow",
 				updated.id,
 				{
-					documentId: document.id,
+					...this.workflowSnapshot(updated),
 					stepOrder: step.stepOrder,
 				},
+				this.workflowSnapshot(workflow),
 			);
 			return updated;
 		}
@@ -544,6 +626,8 @@ export class DocumentsApprovalsService {
 			"dms.approval-approved",
 			decider,
 			correlationId,
+			workflow,
+			document,
 		);
 		return updated;
 	}
@@ -565,6 +649,8 @@ export class DocumentsApprovalsService {
 		type: "dms.approval-approved" | "dms.approval-rejected",
 		decider: string,
 		correlationId: string,
+		beforeWorkflow?: ApprovalWorkflow,
+		beforeDocument?: DocumentRecord,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -573,12 +659,23 @@ export class DocumentsApprovalsService {
 			action: type,
 			objectType: "document",
 			objectId: document.id,
+			module: "documents-approvals",
+			result: "allowed",
 			correlationId,
+			before: beforeWorkflow
+				? {
+						...this.workflowSnapshot(beforeWorkflow),
+						documentStatus: beforeDocument?.status,
+					}
+				: undefined,
 			after: {
+				...this.workflowSnapshot(workflow),
 				workflowId: workflow.id,
 				sourceType: document.sourceType,
 				sourceId: document.sourceId,
 				stepCount: workflow.steps.length,
+				documentStatus:
+					type === "dms.approval-approved" ? "approved" : "rejected",
 			},
 		});
 		this.deps.outbox?.append({
@@ -598,6 +695,32 @@ export class DocumentsApprovalsService {
 		});
 	}
 
+	/** Allowlist snapshot: never document content. */
+	private documentSnapshot(document: DocumentRecord) {
+		return {
+			title: document.title,
+			documentType: document.documentType,
+			sourceType: document.sourceType,
+			sourceId: document.sourceId,
+			currentVersion: document.currentVersion,
+			status: document.status,
+			createdBy: document.createdBy,
+		};
+	}
+	private workflowSnapshot(workflow: ApprovalWorkflow) {
+		return {
+			documentId: workflow.documentId,
+			status: workflow.status,
+			currentStep: workflow.currentStep,
+			steps: workflow.steps.map((step) => ({
+				stepOrder: step.stepOrder,
+				approverId: step.approverId,
+				role: step.role,
+				status: step.status,
+				decidedBy: step.decidedBy,
+			})),
+		};
+	}
 	private audit(
 		options: CallOptions,
 		tenantId: string,
@@ -605,6 +728,8 @@ export class DocumentsApprovalsService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -613,7 +738,10 @@ export class DocumentsApprovalsService {
 			action,
 			objectType,
 			objectId,
+			module: "documents-approvals",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

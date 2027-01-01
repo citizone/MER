@@ -1,5 +1,8 @@
 <script setup lang="ts">
-useSeoMeta({ title: "Tra cứu đơn — MER Team" });
+// Personal order lookup: noindex (robots.txt deliberately does
+// not block it, so Google can read this noindex).
+useMerSeo({ title: "Tra cứu đơn — MER Team", path: "/tra-cuu", noIndex: true,
+  description: "Tra cứu trạng thái đơn hàng MER bằng mã đơn và số điện thoại đặt hàng." });
 const { trackOrder } = useMerApi();
 const route = useRoute();
 const code = ref(String(route.query.q || ""));

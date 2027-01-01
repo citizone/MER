@@ -74,9 +74,9 @@ function withSeededNameKey<
 	return nameKey ? { ...record, nameKey } : record;
 }
 
-function withSeededTitleKey<
-	T extends { title: string; titleKey?: string },
->(record: T): T {
+function withSeededTitleKey<T extends { title: string; titleKey?: string }>(
+	record: T,
+): T {
 	if (record.titleKey) return record;
 	const titleKey = seededBiNameKey(record);
 	return titleKey ? { ...record, titleKey } : record;
@@ -92,10 +92,22 @@ function withSeededCategoryKey<
 
 /** nameKey/titleKey for an update: explicit wins, a rename re-derives. */
 function updatedNameKey(
-	current: { name?: string; title?: string; nameKey?: string | null; titleKey?: string | null; key?: string },
-	input: { name?: string; title?: string; nameKey?: string | null; titleKey?: string | null },
+	current: {
+		name?: string;
+		title?: string;
+		nameKey?: string | null;
+		titleKey?: string | null;
+		key?: string;
+	},
+	input: {
+		name?: string;
+		title?: string;
+		nameKey?: string | null;
+		titleKey?: string | null;
+	},
 ): string | undefined {
-	const explicit = input.nameKey !== undefined ? input.nameKey : input.titleKey;
+	const explicit =
+		input.nameKey !== undefined ? input.nameKey : input.titleKey;
 	if (explicit !== undefined) return assertNameKey(explicit);
 	const renamed =
 		(input.name !== undefined && input.name !== current.name) ||
@@ -112,7 +124,10 @@ function updatedNameKey(
 const REVENUE_ACCOUNT = "511";
 
 /** Accent/whitespace/case-insensitive match for admin auto-search (`q`). */
-function matchesQuery(query: string | undefined, ...fields: (string | undefined)[]): boolean {
+function matchesQuery(
+	query: string | undefined,
+	...fields: (string | undefined)[]
+): boolean {
 	return matchesSearch(query, ...fields);
 }
 
@@ -235,10 +250,13 @@ export class BiBudgetingService {
 			updatedAt: now,
 		};
 		this.store.insertBudget(budget);
-		this.audit(tenantId, options, "bi.budget-created", budget.id, {
-			period: budget.period,
-			version: budget.version,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.budget-created",
+			budget.id,
+			this.snapshot(budget),
+		);
 		return budget;
 	}
 
@@ -246,29 +264,31 @@ export class BiBudgetingService {
 		tenantId: string,
 		filter: { period?: string; status?: Budget["status"]; q?: string } = {},
 	): BudgetWithLines[] {
-		return this.store
-			.listBudgets(tenantId)
-			.filter((entry) => {
-				if (
-					filter.period !== undefined &&
-					entry.period !== filter.period
+		return (
+			this.store
+				.listBudgets(tenantId)
+				.filter((entry) => {
+					if (
+						filter.period !== undefined &&
+						entry.period !== filter.period
+					)
+						return false;
+					if (
+						filter.status !== undefined &&
+						entry.status !== filter.status
+					)
+						return false;
+					return matchesQuery(filter.q, entry.name, entry.period);
+				})
+				// Newest period first, then newest version/creation.
+				.sort(
+					(a, b) =>
+						b.period.localeCompare(a.period) ||
+						b.version - a.version ||
+						b.createdAt - a.createdAt,
 				)
-					return false;
-				if (
-					filter.status !== undefined &&
-					entry.status !== filter.status
-				)
-					return false;
-				return matchesQuery(filter.q, entry.name, entry.period);
-			})
-			// Newest period first, then newest version/creation.
-			.sort(
-				(a, b) =>
-					b.period.localeCompare(a.period) ||
-					b.version - a.version ||
-					b.createdAt - a.createdAt,
-			)
-			.map((budget) => this.withLines(tenantId, budget));
+				.map((budget) => this.withLines(tenantId, budget))
+		);
 	}
 
 	getBudget(tenantId: string, budgetId: string): BudgetWithLines {
@@ -305,9 +325,14 @@ export class BiBudgetingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateBudget(updated);
-		this.audit(tenantId, options, "bi.budget-updated", updated.id, {
-			status: updated.status,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.budget-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(current),
+		);
 		return this.withLines(tenantId, updated);
 	}
 
@@ -316,10 +341,20 @@ export class BiBudgetingService {
 		budgetId: string,
 		options: CallOptions = {},
 	): void {
-		this.requireBudget(tenantId, budgetId);
+		const existing = this.requireBudget(tenantId, budgetId);
+		const beforeLines = this.store
+			.listLines(tenantId, budgetId)
+			.map((line) => this.snapshot(line));
 		this.store.deleteLinesOfBudget(tenantId, budgetId);
 		this.store.deleteBudget(tenantId, budgetId);
-		this.audit(tenantId, options, "bi.budget-deleted", budgetId, {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.budget-deleted",
+			budgetId,
+			{ deleted: true },
+			{ ...this.snapshot(existing), lines: beforeLines },
+		);
 	}
 
 	addBudgetLine(
@@ -338,6 +373,19 @@ export class BiBudgetingService {
 	): BudgetWithLines {
 		const budget = this.requireBudget(tenantId, budgetId);
 		if (budget.status === "closed") {
+			this.audit(
+				tenantId,
+				options,
+				"bi.budget-line-added",
+				budgetId,
+				{
+					accountCode: input.accountCode,
+					amount: input.amount,
+					reasonCode: "BUDGET_CLOSED",
+				},
+				this.snapshot(budget),
+				"denied",
+			);
 			throw new ApiError(
 				"BUDGET_CLOSED",
 				"Lines cannot be added to a closed budget",
@@ -362,6 +410,19 @@ export class BiBudgetingService {
 						(input.departmentId ?? undefined),
 			);
 		if (duplicate) {
+			this.audit(
+				tenantId,
+				options,
+				"bi.budget-line-added",
+				budgetId,
+				{
+					accountCode,
+					amount: input.amount,
+					reasonCode: "BUDGET_LINE_EXISTS",
+				},
+				this.snapshot(budget),
+				"denied",
+			);
 			throw new ApiError(
 				"BUDGET_LINE_EXISTS",
 				`Budget already has a line for account ${accountCode}`,
@@ -388,10 +449,14 @@ export class BiBudgetingService {
 			updatedAt: now,
 		};
 		this.store.insertLine(line);
-		this.audit(tenantId, options, "bi.budget-line-added", budgetId, {
-			accountCode,
-			amount: line.amount,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.budget-line-added",
+			budgetId,
+			this.snapshot(line),
+			this.snapshot(budget),
+		);
 		return this.withLines(tenantId, budget);
 	}
 
@@ -537,9 +602,13 @@ export class BiBudgetingService {
 			updatedAt: now,
 		};
 		this.store.insertScenario(scenario);
-		this.audit(tenantId, options, "bi.scenario-created", scenario.id, {
-			budgetId: scenario.budgetId,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.scenario-created",
+			scenario.id,
+			this.snapshot(scenario),
+		);
 		return scenario;
 	}
 
@@ -555,7 +624,10 @@ export class BiBudgetingService {
 						entry.budgetId === filter.budgetId) &&
 					matchesQuery(filter.q, entry.name),
 			)
-			.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name))
+			.sort(
+				(a, b) =>
+					b.createdAt - a.createdAt || a.name.localeCompare(b.name),
+			)
 			.map((entry) => withSeededNameKey(entry));
 	}
 
@@ -590,7 +662,10 @@ export class BiBudgetingService {
 			revenueGrowthPct:
 				input.revenueGrowthPct === undefined
 					? current.revenueGrowthPct
-					: assertGrowthPct(input.revenueGrowthPct, "revenueGrowthPct"),
+					: assertGrowthPct(
+							input.revenueGrowthPct,
+							"revenueGrowthPct",
+						),
 			costGrowthPct:
 				input.costGrowthPct === undefined
 					? current.costGrowthPct
@@ -603,12 +678,22 @@ export class BiBudgetingService {
 								adjustment.accountCode,
 								"accountCode",
 							),
-							deltaPct: assertGrowthPct(adjustment.deltaPct, "deltaPct"),
+							deltaPct: assertGrowthPct(
+								adjustment.deltaPct,
+								"deltaPct",
+							),
 						})),
 			updatedAt: Date.now(),
 		};
 		this.store.updateScenario(updated);
-		this.audit(tenantId, options, "bi.scenario-updated", updated.id, {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.scenario-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(current),
+		);
 		return updated;
 	}
 
@@ -617,9 +702,16 @@ export class BiBudgetingService {
 		scenarioId: string,
 		options: CallOptions = {},
 	): void {
-		this.getScenario(tenantId, scenarioId);
+		const existing = this.getScenario(tenantId, scenarioId);
 		this.store.deleteScenario(tenantId, scenarioId);
-		this.audit(tenantId, options, "bi.scenario-deleted", scenarioId, {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.scenario-deleted",
+			scenarioId,
+			{ deleted: true },
+			this.snapshot(existing),
+		);
 	}
 
 	/** Deterministic projection of the base budget under a scenario. */
@@ -686,10 +778,18 @@ export class BiBudgetingService {
 			),
 			projectedAt: Date.now(),
 		};
-		this.audit(tenantId, options, "bi.scenario-projected", scenario.id, {
-			totalBase: projection.totalBase,
-			totalProjected: projection.totalProjected,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.scenario-projected",
+			scenario.id,
+			{
+				totalBase: projection.totalBase,
+				totalProjected: projection.totalProjected,
+				lines: projection.lines,
+			},
+			this.snapshot(scenario),
+		);
 		return projection;
 	}
 
@@ -716,7 +816,17 @@ export class BiBudgetingService {
 				400,
 			);
 		}
-		if (this.store.findKpi(tenantId, key)) {
+		const existingKpi = this.store.findKpi(tenantId, key);
+		if (existingKpi) {
+			this.audit(
+				tenantId,
+				options,
+				"bi.kpi-created",
+				existingKpi.id,
+				{ key, kind: input.kind, reasonCode: "KPI_KEY_TAKEN" },
+				this.snapshot(existingKpi),
+				"denied",
+			);
 			throw new ApiError(
 				"KPI_KEY_TAKEN",
 				`KPI key already exists: ${key}`,
@@ -763,21 +873,24 @@ export class BiBudgetingService {
 			updatedAt: now,
 		};
 		this.store.insertKpi(definition);
-		this.audit(tenantId, options, "bi.kpi-created", definition.id, {
-			key: definition.key,
-			kind: definition.kind,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.kpi-created",
+			definition.id,
+			this.snapshot(definition),
+		);
 		return definition;
 	}
 
-	listKpis(
-		tenantId: string,
-		filter: { q?: string } = {},
-	): KpiDefinition[] {
+	listKpis(tenantId: string, filter: { q?: string } = {}): KpiDefinition[] {
 		return this.store
 			.listKpis(tenantId)
 			.filter((entry) => matchesQuery(filter.q, entry.name, entry.key))
-			.sort((a, b) => b.createdAt - a.createdAt || a.key.localeCompare(b.key))
+			.sort(
+				(a, b) =>
+					b.createdAt - a.createdAt || a.key.localeCompare(b.key),
+			)
 			.map((entry) => withSeededNameKey(entry));
 	}
 
@@ -816,7 +929,9 @@ export class BiBudgetingService {
 			);
 		}
 		const accountCode =
-			input.accountCode === undefined ? current.accountCode : input.accountCode;
+			input.accountCode === undefined
+				? current.accountCode
+				: input.accountCode;
 		if (kind === "ledger.balance" && !accountCode) {
 			throw new ApiError(
 				"KPI_CONFIG_INVALID",
@@ -837,7 +952,8 @@ export class BiBudgetingService {
 				input.unit ??
 				(kind === current.kind
 					? current.unit
-					: kind === "sales.orders" || kind === "inventory.lowStockCount"
+					: kind === "sales.orders" ||
+						  kind === "inventory.lowStockCount"
 						? "count"
 						: "VND"),
 			target:
@@ -847,17 +963,28 @@ export class BiBudgetingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateKpi(updated);
-		this.audit(tenantId, options, "bi.kpi-updated", updated.id, {
-			key: updated.key,
-			kind: updated.kind,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.kpi-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(current),
+		);
 		return updated;
 	}
 
 	deleteKpi(tenantId: string, key: string, options: CallOptions = {}): void {
-		this.getKpi(tenantId, key);
+		const existing = this.getKpi(tenantId, key);
 		this.store.deleteKpi(tenantId, key.toLowerCase());
-		this.audit(tenantId, options, "bi.kpi-deleted", key.toLowerCase(), {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.kpi-deleted",
+			key.toLowerCase(),
+			{ deleted: true, key: existing.key },
+			this.snapshot(existing),
+		);
 	}
 
 	/**
@@ -1095,10 +1222,13 @@ export class BiBudgetingService {
 			updatedAt: now,
 		};
 		this.store.insertWidget(widget);
-		this.audit(tenantId, options, "bi.widget-created", widget.id, {
-			role: widget.role,
-			type: widget.type,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"bi.widget-created",
+			widget.id,
+			this.snapshot(widget),
+		);
 		return widget;
 	}
 
@@ -1106,16 +1236,22 @@ export class BiBudgetingService {
 		tenantId: string,
 		filter: { role?: string; q?: string } = {},
 	): DashboardWidget[] {
-		return this.store
-			.listWidgets(tenantId)
-			.filter(
-				(entry) =>
-					(filter.role === undefined || entry.role === filter.role) &&
-					matchesQuery(filter.q, entry.title, entry.role),
-			)
-			// Position is the dashboard layout order, kept ascending.
-			.sort((a, b) => a.position - b.position || b.createdAt - a.createdAt)
-			.map((entry) => withSeededTitleKey(entry));
+		return (
+			this.store
+				.listWidgets(tenantId)
+				.filter(
+					(entry) =>
+						(filter.role === undefined ||
+							entry.role === filter.role) &&
+						matchesQuery(filter.q, entry.title, entry.role),
+				)
+				// Position is the dashboard layout order, kept ascending.
+				.sort(
+					(a, b) =>
+						a.position - b.position || b.createdAt - a.createdAt,
+				)
+				.map((entry) => withSeededTitleKey(entry))
+		);
 	}
 
 	updateWidget(
@@ -1159,7 +1295,14 @@ export class BiBudgetingService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateWidget(updated);
-		this.audit(tenantId, options, "bi.widget-updated", updated.id, {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.widget-updated",
+			updated.id,
+			this.snapshot(updated),
+			this.snapshot(current),
+		);
 		return updated;
 	}
 
@@ -1168,7 +1311,8 @@ export class BiBudgetingService {
 		widgetId: string,
 		options: CallOptions = {},
 	): void {
-		if (!this.store.findWidget(tenantId, widgetId)) {
+		const existing = this.store.findWidget(tenantId, widgetId);
+		if (!existing) {
 			throw new ApiError(
 				"WIDGET_NOT_FOUND",
 				"Dashboard widget not found",
@@ -1176,7 +1320,14 @@ export class BiBudgetingService {
 			);
 		}
 		this.store.deleteWidget(tenantId, widgetId);
-		this.audit(tenantId, options, "bi.widget-deleted", widgetId, {});
+		this.audit(
+			tenantId,
+			options,
+			"bi.widget-deleted",
+			widgetId,
+			{ deleted: true },
+			this.snapshot(existing),
+		);
 	}
 
 	// ── Helpers ────────────────────────────────────────────────────────
@@ -1199,12 +1350,25 @@ export class BiBudgetingService {
 		};
 	}
 
+	/** Snapshot without tenant/timestamps; store redacts sensitive keys. */
+	private snapshot(entity: object): Record<string, unknown> {
+		const {
+			tenantId: _t,
+			createdAt: _c,
+			updatedAt: _u,
+			...rest
+		} = entity as Record<string, unknown>;
+		return rest;
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		result: "allowed" | "denied" = "allowed",
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1213,7 +1377,10 @@ export class BiBudgetingService {
 			action,
 			objectType: "bi-budgeting",
 			objectId,
+			module: "bi-budgeting",
+			result,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

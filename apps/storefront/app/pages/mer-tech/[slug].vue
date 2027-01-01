@@ -11,10 +11,37 @@ if (!product.value) {
 const { data: reviews } = await useAsyncData(`reviews-${slug}`,
   () => api.fetchReviews(slug),
   { default: () => ({ total: 0, averageRating: null, items: [] }) });
-useSeoMeta({
+useMerSeo({
   title: `${product.value.name} — MER Tech`,
   description: product.value.description || `${product.value.name} tại MER Tech. Liên hệ Zalo 093.878.8091.`,
-  ogImage: product.value.coverUrl || undefined,
+  path: `/mer-tech/${product.value.slug}`,
+  image: product.value.coverUrl || undefined,
+  // Product schema only with a real published price; rating only
+  // from real approved reviews. Nothing is invented for rich results.
+  jsonLd: product.value.priceVnd ? {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.value.name,
+    ...(product.value.description
+      ? { description: product.value.description } : {}),
+    ...(product.value.sku ? { sku: product.value.sku } : {}),
+    ...(product.value.coverUrl ? { image: product.value.coverUrl } : {}),
+    ...(reviews.value?.total > 0 && reviews.value.averageRating
+      ? { aggregateRating: { "@type": "AggregateRating",
+          ratingValue: reviews.value.averageRating,
+          reviewCount: reviews.value.total } }
+      : {}),
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "VND",
+      price: product.value.priceVnd,
+      ...(product.value.stockStatus === "in-stock"
+        ? { availability: "https://schema.org/InStock" }
+        : product.value.stockStatus === "out-of-stock"
+          ? { availability: "https://schema.org/OutOfStock" } : {}),
+      seller: { "@type": "Organization", name: "MER Team" },
+    },
+  } : null,
 });
 const added = ref(false);
 function addToCart() {
@@ -70,7 +97,7 @@ async function submitReview() {
 
 <template>
   <div v-if="product" class="mer-detail">
-    <img v-if="product.coverUrl" :src="product.coverUrl" :alt="product.name" class="mer-detail-cover">
+    <img v-if="product.coverUrl" :src="product.coverUrl" :alt="product.name" class="mer-detail-cover" width="1200" height="900" fetchpriority="high" decoding="async">
     <div class="mer-card">
       <h1>{{ product.name }}</h1>
       <p v-if="product.sku" class="mer-muted">Mã: {{ product.sku }}</p>

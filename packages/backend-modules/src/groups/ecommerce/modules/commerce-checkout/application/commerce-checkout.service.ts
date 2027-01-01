@@ -181,7 +181,12 @@ function notFound(): ApiError {
  * and converts the source cart.
  */
 export class CommerceCheckoutService {
-	/** In-flight placements by tenant+idempotencyKey. */
+	/**
+	 * In-flight placements serialized per cart (or per session for
+	 * buy-now). One process only: multi-instance deployments still
+	 * need a DB unique constraint on (tenant, idempotencyKey) /
+	 * (tenant, cartId) — see the MER-003-004 report.
+	 */
 	private readonly inFlight = new Map<string, Promise<PlaceOrderResult>>();
 
 	constructor(
@@ -552,26 +557,30 @@ export class CommerceCheckoutService {
 		options: CallOptions & { accessToken?: string } = {},
 	): Promise<PlaceOrderResult> {
 		const tenant = tenantKey(tenantId);
-		// Concurrent placements with the same key join one flight: the
-		// async price re-check must not let a double-submit create two
-		// orders (or reserve the last unit twice).
-		const flightKey =
-			typeof input?.idempotencyKey === "string" && input.idempotencyKey
-				? `${tenant}:${sessionId}:${options.accessToken ?? options.channel ?? ""}:${input.idempotencyKey}`
-				: undefined;
-		if (flightKey) {
-			const inFlight = this.inFlight.get(flightKey);
-			if (inFlight) return inFlight;
-			const flight = this.placeOrderOnce(
-				tenant,
-				sessionId,
-				input,
-				options,
-			).finally(() => this.inFlight.delete(flightKey));
-			this.inFlight.set(flightKey, flight);
-			return flight;
-		}
-		return this.placeOrderOnce(tenant, sessionId, input, options);
+		// Serialize placements per cart (buy-now: per session), not
+		// per idempotency key: a double-submit that regenerates its
+		// key, or two checkout sessions opened from the same cart,
+		// must not race the async price re-check into two orders
+		// reserving the last unit twice. The queued placement runs
+		// after the first settles and then replays (placed session)
+		// or is refused (cart already converted) instead of placing
+		// a second order. The cart id is peeked only to pick the
+		// queue; ownership is still enforced inside placeOrderOnce.
+		const cartId = this.store.get(tenant, sessionId)?.cartId;
+		const flightKey = cartId
+			? `${tenant}:cart:${cartId}`
+			: `${tenant}:session:${sessionId}`;
+		const prior = this.inFlight.get(flightKey);
+		const flight = (async () => {
+			if (prior) await prior.catch(() => undefined);
+			return this.placeOrderOnce(tenant, sessionId, input, options);
+		})().finally(() => {
+			if (this.inFlight.get(flightKey) === flight) {
+				this.inFlight.delete(flightKey);
+			}
+		});
+		this.inFlight.set(flightKey, flight);
+		return flight;
 	}
 
 	private async placeOrderOnce(
@@ -693,6 +702,20 @@ export class CommerceCheckoutService {
 		this.refresh(session);
 		this.assertTotalsIntegrity(tenant, session);
 		this.refresh(session);
+		// A second session opened from the same cart must not place
+		// a duplicate order once the cart has been converted (or
+		// merged away) by the first placement.
+		if (session.cartId) {
+			const cart = this.deps.carts.getCart(tenant, session.cartId);
+			if (cart.status === "converted" || cart.status === "merged") {
+				throw new ApiError(
+					"CART_NOT_CHECKOUTABLE",
+					`Cart is ${cart.status} and cannot be checked out`,
+					409,
+					{ status: cart.status },
+				);
+			}
+		}
 
 		const order = await this.deps.orders.createOrder(
 			tenant,
@@ -730,10 +753,13 @@ export class CommerceCheckoutService {
 		);
 
 		// Post-order steps, rolled back as a unit on failure: flash
-		// claims first (releasable), then the coupon, then the ledger
-		// row. Cancelling the order releases its stock reservation and
-		// flash claims; a redeemed coupon has no un-redeem, so it is
-		// consumed only after the releasable steps succeed.
+		// claims first (releasable), then the ledger row, then the
+		// coupon last — a ledger failure must never burn the coupon.
+		// Cancelling the order releases its stock reservation, flash
+		// claims and coupon slot (un-redeem); the pending ledger row
+		// is failed explicitly so a cancelled order carries no
+		// collectible expectation.
+		let ledgerTransactionId: string | undefined;
 		try {
 			if (this.deps.promotions) {
 				const flashQuantities = new Map<string, number>();
@@ -756,28 +782,11 @@ export class CommerceCheckoutService {
 				}
 			}
 
-			// Consume the coupon exactly once for this order (idempotent
-			// per order id, so a retried place-order never double-counts).
-			if (this.deps.promotions && session.couponCode) {
-				this.deps.promotions.redeemCoupon(
-					tenant,
-					{
-						code: session.couponCode,
-						orderId: order.id,
-						customerKey:
-							session.customer!.customerId ??
-							session.customer!.phone,
-						subtotalVnd: session.totals.subtotalVnd,
-					},
-					options,
-				);
-			}
-
 			// Open the first ledger row: COD waits for delivery collection,
 			// every other method waits for provider confirmation. A zero
 			// grand total (fully discounted) needs no ledger row.
 			if (order.totals.grandTotalVnd > 0) {
-				this.deps.transactions.record(
+				ledgerTransactionId = this.deps.transactions.record(
 					tenant,
 					{
 						orderId: order.id,
@@ -795,11 +804,29 @@ export class CommerceCheckoutService {
 						idempotencyKey: `checkout:${idempotencyKey}`,
 					},
 					options,
+				).id;
+			}
+			// Consume the coupon exactly once for this order (idempotent
+			// per order id, so a retried place-order never double-counts).
+			if (this.deps.promotions && session.couponCode) {
+				this.deps.promotions.redeemCoupon(
+					tenant,
+					{
+						code: session.couponCode,
+						orderId: order.id,
+						customerKey:
+							session.customer!.customerId ??
+							session.customer!.phone,
+						subtotalVnd: session.totals.subtotalVnd,
+					},
+					options,
 				);
 			}
 		} catch (error) {
-			// Roll back: cancel releases stock + flash claims. The
-			// session stays open so the shopper can retry.
+			// Roll back: cancel releases stock + flash claims + the
+			// coupon slot; the pending ledger row is failed and the
+			// coupon un-redeemed directly as a belt-and-braces step
+			// (both idempotent). The session stays open for retry.
 			try {
 				this.deps.orders.cancelOrder(
 					tenant,
@@ -809,6 +836,27 @@ export class CommerceCheckoutService {
 				);
 			} catch {
 				// Surface the original failure, not the rollback's.
+			}
+			if (ledgerTransactionId) {
+				try {
+					this.deps.transactions.updateStatus(
+						tenant,
+						ledgerTransactionId,
+						"failed",
+						options,
+					);
+				} catch {
+					// Already final / settled: nothing to fail.
+				}
+			}
+			try {
+				this.deps.promotions?.unredeemCouponForOrder(
+					tenant,
+					order.id,
+					options,
+				);
+			} catch {
+				// Best effort; the original error is the one to surface.
 			}
 			throw error;
 		}

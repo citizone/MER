@@ -114,9 +114,15 @@ async function bootstrap() {
 	// the repair continues in the background (catalog work is
 	// already background-only inside the bootstrap service).
 	const bootstrapStartedAt = Date.now();
-	const bootstrapTimeoutMs = Number(
+	// Invalid/negative/huge values must not re-block listen: fall back
+	// to 30s and clamp to [1s, 120s].
+	const rawBootstrapTimeoutMs = Number(
 		process.env.MER_BOOTSTRAP_TIMEOUT_MS ?? 30_000,
 	);
+	const bootstrapTimeoutMs =
+		Number.isFinite(rawBootstrapTimeoutMs) && rawBootstrapTimeoutMs > 0
+			? Math.min(Math.max(rawBootstrapTimeoutMs, 1_000), 120_000)
+			: 30_000;
 	let bootstrapTimer: NodeJS.Timeout | undefined;
 	const bootstrapDone = app
 		.get(MerPlatformBootstrapService)

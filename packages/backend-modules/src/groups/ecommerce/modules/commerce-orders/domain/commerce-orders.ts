@@ -66,6 +66,14 @@ export interface OrderItem {
 	/** Server price authority that priced this line (see commerce-cart). */
 	priceSource?: "catalog" | "storefront" | "flash-sale" | "manual";
 	flashSaleId?: string;
+	/**
+	 * Server-resolved combo components (PIM-02): a combo line holds
+	 * no stock of its own, so reservation/release run against these
+	 * component SKUs (quantity per combo), never the combo SKU.
+	 * Set only by the orders service from the catalog definition;
+	 * client input cannot forge it.
+	 */
+	comboComponents?: Array<{ sku: string; quantity: number }>;
 }
 
 /** One warehouse slice of the stock reserved for an order. */
