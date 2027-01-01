@@ -198,20 +198,44 @@ export class CommerceCheckoutService {
 		return this.deps.now ? this.deps.now() : Date.now();
 	}
 
+	/** Safe session snapshot: money/method fields, no customer PII. */
+	private sessionSnapshot(
+		session: CheckoutSession,
+	): Record<string, unknown> {
+		return {
+			status: session.status,
+			cartId: session.cartId ?? null,
+			itemCount: session.totals.itemCount,
+			shippingMethod: session.shippingMethod ?? null,
+			shippingFeeVnd: session.shippingFeeVnd,
+			taxVnd: session.taxVnd,
+			discountVnd: session.discountVnd,
+			couponCode: session.couponCode ?? null,
+			paymentMethod: session.paymentMethod ?? null,
+			grandTotalVnd: session.totals.grandTotalVnd,
+			hasCustomer: session.customer !== undefined,
+			hasAddress: session.address !== undefined,
+		};
+	}
+
 	private audit(
 		session: CheckoutSession,
 		action: string,
 		options: CallOptions,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		this.deps.audit?.append({
 			tenantId: session.tenantId,
 			actorId: options.actorId ?? "system",
 			action,
+			module: "commerce-checkout",
 			objectType: "commerce-checkout-session",
 			objectId: session.id,
+			result: "allowed",
 			correlationId: options.correlationId,
-			after,
+			before,
+			after: after ?? this.sessionSnapshot(session),
 		});
 	}
 
@@ -255,9 +279,17 @@ export class CommerceCheckoutService {
 
 	private expireIfStale(session: CheckoutSession): CheckoutSession {
 		if (session.status === "open" && this.now() > session.expiresAt) {
+			const before = this.sessionSnapshot(session);
 			session.status = "expired";
 			session.updatedAt = this.now();
 			this.store.update(session);
+			this.audit(
+				session,
+				"commerce-checkout.session-expired",
+				{},
+				this.sessionSnapshot(session),
+				before,
+			);
 		}
 		return session;
 	}
@@ -390,16 +422,17 @@ export class CommerceCheckoutService {
 			updatedAt: now,
 		};
 		this.store.insert(session);
+		this.audit(session, "commerce-checkout.session-created", options, {
+			...this.sessionSnapshot(session),
+			cartId: cartId ?? null,
+			grandTotalVnd: session.totals.grandTotalVnd,
+		});
 		if (input && this.hasDetails(input)) {
 			return this.updateSession(tenant, session.id, input, {
 				...options,
 				accessToken: session.accessToken,
 			});
 		}
-		this.audit(session, "commerce-checkout.session-created", options, {
-			cartId: cartId ?? null,
-			grandTotalVnd: session.totals.grandTotalVnd,
-		});
 		return session;
 	}
 
@@ -434,95 +467,112 @@ export class CommerceCheckoutService {
 				{ status: session.status },
 			);
 		}
-		const v = new FieldValidator();
-		if (input?.customer) {
-			const customer = this.parseCustomer(input.customer, v);
-			if (customer) session.customer = customer;
-		}
-		if (input?.address) {
-			const address = this.parseAddress(input.address, v);
-			if (address) session.address = address;
-		}
-		if (input?.shippingMethod !== undefined) {
-			v.check(() => {
-				session.shippingMethod = assertString(
-					input.shippingMethod,
-					"shippingMethod",
-					{ maxLength: 128 },
-				);
-			});
-		}
-		if (input?.shippingFeeVnd !== undefined) {
-			v.check(() => {
-				session.shippingFeeVnd = assertNumber(
-					input.shippingFeeVnd,
-					"shippingFeeVnd",
-					{ integer: true, min: 0, max: MAX_MONEY_VND },
-				);
-			});
-		}
-		if (input?.taxVnd !== undefined) {
-			v.check(() => {
-				session.taxVnd = assertNumber(input.taxVnd, "taxVnd", {
-					integer: true,
-					min: 0,
-					max: MAX_MONEY_VND,
+		const before = this.sessionSnapshot(session);
+		// Validation mutates the stored object in place; back it up so a
+		// rejected update leaves no partial, unaudited change behind.
+		const backup = { ...session };
+		try {
+			const v = new FieldValidator();
+			if (input?.customer) {
+				const customer = this.parseCustomer(input.customer, v);
+				if (customer) session.customer = customer;
+			}
+			if (input?.address) {
+				const address = this.parseAddress(input.address, v);
+				if (address) session.address = address;
+			}
+			if (input?.shippingMethod !== undefined) {
+				v.check(() => {
+					session.shippingMethod = assertString(
+						input.shippingMethod,
+						"shippingMethod",
+						{ maxLength: 128 },
+					);
 				});
-			});
-		}
-		if (input?.taxClassId !== undefined) {
-			v.check(() => {
-				session.taxClassId = assertString(
-					input.taxClassId,
-					"taxClassId",
-					{ maxLength: 128 },
-				);
-			});
-		}
-		if (input?.discountVnd !== undefined) {
-			v.check(() => {
-				session.discountVnd = assertNumber(
-					input.discountVnd,
-					"discountVnd",
-					{
+			}
+			if (input?.shippingFeeVnd !== undefined) {
+				v.check(() => {
+					session.shippingFeeVnd = assertNumber(
+						input.shippingFeeVnd,
+						"shippingFeeVnd",
+						{ integer: true, min: 0, max: MAX_MONEY_VND },
+					);
+				});
+			}
+			if (input?.taxVnd !== undefined) {
+				v.check(() => {
+					session.taxVnd = assertNumber(input.taxVnd, "taxVnd", {
 						integer: true,
 						min: 0,
 						max: MAX_MONEY_VND,
-					},
-				);
-			});
+					});
+				});
+			}
+			if (input?.taxClassId !== undefined) {
+				v.check(() => {
+					session.taxClassId = assertString(
+						input.taxClassId,
+						"taxClassId",
+						{ maxLength: 128 },
+					);
+				});
+			}
+			if (input?.discountVnd !== undefined) {
+				v.check(() => {
+					session.discountVnd = assertNumber(
+						input.discountVnd,
+						"discountVnd",
+						{
+							integer: true,
+							min: 0,
+							max: MAX_MONEY_VND,
+						},
+					);
+				});
+			}
+			if (input?.couponCode !== undefined) {
+				v.check(() => {
+					session.couponCode = assertString(
+						input.couponCode,
+						"couponCode",
+						{
+							maxLength: 64,
+						},
+					).toUpperCase();
+				});
+			}
+			if (input?.paymentMethod !== undefined) {
+				v.check(() => {
+					session.paymentMethod = assertEnum(
+						input.paymentMethod,
+						"paymentMethod",
+						CHECKOUT_PAYMENT_METHODS,
+					);
+				});
+			}
+			if (input?.customerNote !== undefined) {
+				v.check(() => {
+					session.customerNote = assertString(
+						input.customerNote,
+						"customerNote",
+						{ maxLength: 2_000 },
+					);
+				});
+			}
+			v.throwIfInvalid();
+		} catch (error) {
+			Object.assign(session, backup);
+			throw error;
 		}
-		if (input?.couponCode !== undefined) {
-			v.check(() => {
-				session.couponCode = assertString(
-					input.couponCode,
-					"couponCode",
-					{
-						maxLength: 64,
-					},
-				).toUpperCase();
-			});
-		}
-		if (input?.paymentMethod !== undefined) {
-			v.check(() => {
-				session.paymentMethod = assertEnum(
-					input.paymentMethod,
-					"paymentMethod",
-					CHECKOUT_PAYMENT_METHODS,
-				);
-			});
-		}
-		if (input?.customerNote !== undefined) {
-			v.check(() => {
-				session.customerNote = assertString(
-					input.customerNote,
-					"customerNote",
-					{ maxLength: 2_000 },
-				);
-			});
-		}
-		v.throwIfInvalid();
-		return this.save(session);
+		const saved = this.save(session);
+		this.audit(
+			saved,
+			"commerce-checkout.session-updated",
+			options,
+			this.sessionSnapshot(saved),
+			before,
+		);
+		return saved;
 	}
 
 	getSession(tenantId: string, sessionId: string): CheckoutSession {
@@ -536,13 +586,15 @@ export class CommerceCheckoutService {
 	): CheckoutSession {
 		const session = this.resolveSessionForMutation(tenantId, sessionId, options);
 		if (session.status === "open") {
+			const before = this.sessionSnapshot(session);
 			session.status = "cancelled";
 			this.save(session);
 			this.audit(
 				session,
 				"commerce-checkout.session-cancelled",
 				options,
-				{},
+				this.sessionSnapshot(session),
+				before,
 			);
 		}
 		return session;

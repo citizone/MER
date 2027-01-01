@@ -26,6 +26,26 @@ export function isAuditSource(value: unknown): value is AuditSource {
 	);
 }
 
+/**
+ * Sources an HTTP client may declare for itself (x-mer-source).
+ * "system" / "seed" / "job" are reserved for in-process callers that
+ * set the source directly in code; honouring them from a request
+ * header would let any client forge internal-looking audit entries.
+ */
+export const CLIENT_AUDIT_SOURCES: readonly AuditSource[] = [
+	"admin",
+	"api",
+	"pos",
+	"storefront",
+];
+
+export function isClientAuditSource(value: unknown): value is AuditSource {
+	return (
+		typeof value === "string" &&
+		(CLIENT_AUDIT_SOURCES as readonly string[]).includes(value)
+	);
+}
+
 /** Whether the audited action was allowed through or refused. */
 export type AuditResult = "allowed" | "denied";
 

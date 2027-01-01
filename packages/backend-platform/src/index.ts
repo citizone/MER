@@ -39,6 +39,7 @@ export * from "./observability/request-trace";
 export * from "./observability/dev-console-db";
 export * from "./audit/audit-event";
 export * from "./audit/audit-context";
+export * from "./audit/actor-identity";
 export * from "./audit/diff";
 export * from "./audit/audit-store";
 export * from "./events/index";

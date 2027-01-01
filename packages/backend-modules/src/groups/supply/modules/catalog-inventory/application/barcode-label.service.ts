@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	ApiError,
 	assertNonEmptyString,
+	getAuditContext,
 	paginate,
 	parsePageQuery,
 } from "@mer/backend-platform";
@@ -93,6 +94,44 @@ export class BarcodeLabelService {
 		private readonly deps: BarcodeLabelServiceDeps = {},
 	) {}
 
+	private audit(
+		tenantId: string,
+		action: string,
+		objectType: string,
+		objectId: string,
+		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
+		objectName?: string,
+	): void {
+		this.deps.audit?.append({
+			tenantId: tenantId.trim().toLowerCase(),
+			actorId: getAuditContext()?.actorId ?? "system",
+			action,
+			module: "catalog-inventory",
+			objectType,
+			objectId,
+			objectName,
+			result: "allowed",
+			before,
+			after,
+		});
+	}
+
+	private templateSnapshot(
+		template: BarcodeLabelTemplate,
+	): Record<string, unknown> {
+		return {
+			name: template.name,
+			widthMm: template.widthMm,
+			heightMm: template.heightMm,
+			showName: template.showName,
+			showPrice: template.showPrice,
+			showSku: template.showSku,
+			showExpiry: template.showExpiry,
+			defaultCopies: template.defaultCopies,
+		};
+	}
+
 	// ── Templates ───────────────────────────────────────────────────────
 
 	createTemplate(
@@ -132,6 +171,7 @@ export class BarcodeLabelService {
 			tenantId: template.tenantId,
 			actorId: input.actorId ?? "system",
 			action: "inventory.label-template-created",
+			module: "catalog-inventory",
 			objectType: "label-template",
 			objectId: template.id,
 			after: { name: template.name },
@@ -201,16 +241,35 @@ export class BarcodeLabelService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateTemplate(updated);
+		this.audit(
+			tenantId,
+			"inventory.label-template-updated",
+			"label-template",
+			updated.id,
+			this.templateSnapshot(updated),
+			this.templateSnapshot(current),
+			updated.name,
+		);
 		return updated;
 	}
 
 	deleteTemplate(tenantId: string, templateId: string): void {
+		const current = this.getTemplate(tenantId, templateId);
 		if (!this.store.deleteTemplate(tenantId, templateId))
 			throw new ApiError(
 				"LABEL_TEMPLATE_NOT_FOUND",
 				"Label template not found",
 				404,
 			);
+		this.audit(
+			tenantId,
+			"inventory.label-template-deleted",
+			"label-template",
+			current.id,
+			undefined,
+			this.templateSnapshot(current),
+			current.name,
+		);
 	}
 
 	// ── Barcode registry ────────────────────────────────────────────────
@@ -235,6 +294,15 @@ export class BarcodeLabelService {
 			createdAt: Date.now(),
 		};
 		this.store.insertAssignment(assignment);
+		this.audit(
+			tenantId,
+			"inventory.barcode-assigned",
+			"barcode-assignment",
+			assignment.sku,
+			{ sku: assignment.sku, ean13Last4: assignment.barcode.slice(-4), internal: true },
+			undefined,
+			assignment.sku,
+		);
 		return assignment;
 	}
 
@@ -278,6 +346,15 @@ export class BarcodeLabelService {
 			createdAt: Date.now(),
 		};
 		this.store.insertAssignment(assignment);
+		this.audit(
+			tenantId,
+			"inventory.barcode-registered",
+			"barcode-assignment",
+			assignment.sku,
+			{ sku: assignment.sku, ean13Last4: assignment.barcode.slice(-4), internal: false },
+			undefined,
+			assignment.sku,
+		);
 		return assignment;
 	}
 
@@ -302,15 +379,25 @@ export class BarcodeLabelService {
 		) {
 			barcode = internalBarcode(this.store.nextBarcodeSequence(tenantId));
 		}
+		const previous = this.store.findAssignment(tenantId, normalized);
 		const assignment: BarcodeAssignment = {
 			tenantId: tenantId.trim().toLowerCase(),
 			sku: normalized,
 			barcode,
-			createdAt:
-				this.store.findAssignment(tenantId, normalized)?.createdAt ??
-				Date.now(),
+			createdAt: previous?.createdAt ?? Date.now(),
 		};
 		this.store.updateAssignment(assignment);
+		this.audit(
+			tenantId,
+			"inventory.barcode-replaced",
+			"barcode-assignment",
+			assignment.sku,
+			{ sku: assignment.sku, ean13Last4: assignment.barcode.slice(-4) },
+			previous
+				? { sku: previous.sku, ean13Last4: previous.barcode.slice(-4) }
+				: { sku: normalized, ean13Last4: rejectedCode.slice(-4) },
+			assignment.sku,
+		);
 		return assignment;
 	}
 
@@ -408,6 +495,7 @@ export class BarcodeLabelService {
 			tenantId: job.tenantId,
 			actorId: input.actorId ?? "system",
 			action: "inventory.label-print-job-created",
+			module: "catalog-inventory",
 			objectType: "label-print-job",
 			objectId: job.id,
 			correlationId: input.correlationId,
@@ -462,6 +550,20 @@ export class BarcodeLabelService {
 			printedAt: Date.now(),
 		};
 		this.store.updatePrintJob(updated);
+		this.audit(
+			tenantId,
+			"inventory.label-print-job-printed",
+			"label-print-job",
+			updated.id,
+			{
+				number: updated.number,
+				status: updated.status,
+				totalLabels: updated.totalLabels,
+				printedAt: updated.printedAt,
+			},
+			{ number: job.number, status: job.status, totalLabels: job.totalLabels },
+			updated.number,
+		);
 		return updated;
 	}
 }

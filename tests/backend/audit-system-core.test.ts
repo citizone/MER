@@ -549,7 +549,7 @@ test("retention stats + apply marks cold per tenant, chain intact", () => {
 	assert.equal(store.verifyChain(TENANT_A), true);
 });
 
-test("onAppend sink mirrors events; DB sink disables itself on error", async () => {
+test("onAppend sink mirrors events; DB sink queues and retries on error", async () => {
 	const seen: string[] = [];
 	const store = new AuditStore(undefined, {
 		onAppend: (event) => {
@@ -566,18 +566,26 @@ test("onAppend sink mirrors events; DB sink disables itself on error", async () 
 	append(store);
 	assert.equal(store.count(TENANT_A), 2);
 
-	// DB mirror: first failure disables, later events are skipped.
+	// DB mirror: failure queues for retry with backoff instead of
+	// disabling the sink for the process (Muse 006 work 003).
 	let calls = 0;
-	const sink = createAuditEventsSink({
-		query: async () => {
-			calls += 1;
-			throw new Error("relation audit_events does not exist");
+	const sink = createAuditEventsSink(
+		{
+			query: async () => {
+				calls += 1;
+				throw new Error("relation audit_events does not exist");
+			},
 		},
-	})!;
+		{ logger: { error: () => undefined, info: () => undefined } },
+	)!;
 	const event = append(store);
 	await sink(event);
 	await sink(event);
-	assert.equal(calls, 1);
+	assert.equal(calls, 1, "cooldown holds the retry");
+	assert.equal(sink.health().state, "degraded");
+	assert.equal(sink.health().queued, 1);
+	await sink.flush();
+	assert.equal(calls, 2, "forced flush retries the queued event");
 
 	// Happy path passes redacted, parameterised values.
 	const captured: unknown[][] = [];

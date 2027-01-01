@@ -237,20 +237,38 @@ export class CommerceCartService {
 		return this.deps.now ? this.deps.now() : Date.now();
 	}
 
+	/** Safe cart snapshot: totals/status only, never the access token. */
+	private cartSnapshot(cart: Cart): Record<string, unknown> {
+		return {
+			status: cart.status,
+			customerId: cart.customerId ?? null,
+			itemCount: cart.totals.itemCount,
+			lineCount: cart.items.length,
+			couponCode: cart.couponCode ?? null,
+			subtotalVnd: cart.totals.subtotalVnd,
+			discountVnd: cart.totals.discountVnd,
+			totalVnd: cart.totals.totalVnd,
+		};
+	}
+
 	private audit(
 		cart: Cart,
 		action: string,
 		options: CallOptions,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		this.deps.audit?.append({
 			tenantId: cart.tenantId,
 			actorId: options.actorId ?? "system",
 			action,
+			module: "commerce-cart",
 			objectType: "commerce-cart",
 			objectId: cart.id,
+			result: "allowed",
 			correlationId: options.correlationId,
-			after,
+			before,
+			after: after ?? this.cartSnapshot(cart),
 		});
 	}
 
@@ -422,10 +440,20 @@ export class CommerceCartService {
 				customerId,
 			);
 			if (existing) {
+				const before = this.cartSnapshot(existing);
 				for (const parsed of parsedItems) {
 					if (parsed) this.mergeLine(existing, parsed);
 				}
 				this.touch(existing);
+				if (parsedItems.some(Boolean)) {
+					this.audit(
+						existing,
+						"commerce-cart.item-added",
+						options,
+						this.cartSnapshot(existing),
+						before,
+					);
+				}
 				return existing;
 			}
 		}
@@ -540,13 +568,21 @@ export class CommerceCartService {
 			[parsed!],
 			options.channel ?? "public",
 		);
+		const before = this.cartSnapshot(cart);
 		this.mergeLine(cart, parsed!);
 		if (cart.status === "abandoned") this.reactivate(cart);
 		this.touch(cart);
-		this.audit(cart, "commerce-cart.item-added", options, {
-			sku: parsed!.sku,
-			quantity: parsed!.quantity,
-		});
+		this.audit(
+			cart,
+			"commerce-cart.item-added",
+			options,
+			{
+				...this.cartSnapshot(cart),
+				sku: parsed!.sku,
+				quantity: parsed!.quantity,
+			},
+			before,
+		);
 		return cart;
 	}
 
@@ -577,6 +613,11 @@ export class CommerceCartService {
 				404,
 			);
 		}
+		const before = {
+			...this.cartSnapshot(cart),
+			sku: item.sku,
+			quantity: item.quantity,
+		};
 		if (parsedQuantity === 0) {
 			cart.items = cart.items.filter((line) => line.id !== itemId);
 		} else {
@@ -585,6 +626,19 @@ export class CommerceCartService {
 		}
 		if (cart.status === "abandoned") this.reactivate(cart);
 		this.touch(cart);
+		this.audit(
+			cart,
+			parsedQuantity === 0
+				? "commerce-cart.item-removed"
+				: "commerce-cart.item-quantity-updated",
+			options,
+			{
+				...this.cartSnapshot(cart),
+				sku: item.sku,
+				quantity: parsedQuantity,
+			},
+			before,
+		);
 		return cart;
 	}
 
@@ -604,10 +658,18 @@ export class CommerceCartService {
 	): Cart {
 		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
+		const before = this.cartSnapshot(cart);
 		cart.items = [];
 		cart.couponCode = undefined;
 		cart.couponDiscountVnd = 0;
 		this.touch(cart);
+		this.audit(
+			cart,
+			"commerce-cart.cleared",
+			options,
+			this.cartSnapshot(cart),
+			before,
+		);
 		return cart;
 	}
 
@@ -660,14 +722,22 @@ export class CommerceCartService {
 			discountVnd = validation.discountVnd;
 			couponCode = validation.code;
 		}
+		const before = this.cartSnapshot(cart);
 		cart.couponCode = couponCode;
 		// Preview is capped at the subtotal by computeCartTotals.
 		cart.couponDiscountVnd = discountVnd!;
 		this.touch(cart);
-		this.audit(cart, "commerce-cart.coupon-applied", options, {
-			couponCode,
-			discountVnd: cart.totals.discountVnd,
-		});
+		this.audit(
+			cart,
+			"commerce-cart.coupon-applied",
+			options,
+			{
+				...this.cartSnapshot(cart),
+				couponCode,
+				discountVnd: cart.totals.discountVnd,
+			},
+			before,
+		);
 		return cart;
 	}
 
@@ -678,9 +748,20 @@ export class CommerceCartService {
 	): Cart {
 		const cart = this.resolveCartForMutation(tenantId, cartId, options);
 		this.requireMutable(cart);
+		const before = this.cartSnapshot(cart);
+		const hadCoupon = cart.couponCode !== undefined;
 		cart.couponCode = undefined;
 		cart.couponDiscountVnd = 0;
 		this.touch(cart);
+		if (hadCoupon) {
+			this.audit(
+				cart,
+				"commerce-cart.coupon-removed",
+				options,
+				this.cartSnapshot(cart),
+				before,
+			);
+		}
 		return cart;
 	}
 
