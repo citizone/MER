@@ -1382,6 +1382,7 @@ export class CustomerCrmService {
 				409,
 			)
 		}
+		const pointsBefore = customer.loyaltyPoints
 		const transaction = this.consumeLots(
 			customer,
 			points,
@@ -1399,6 +1400,8 @@ export class CustomerCrmService {
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
+				before: { loyaltyPoints: pointsBefore },
+				after: { loyaltyPoints: updated.loyaltyPoints },
 				metadata: { points, reference, vndValue: transaction.vndValue },
 			})
 		}
@@ -1440,6 +1443,7 @@ export class CustomerCrmService {
 			reference,
 		)
 		if (existing) return { transaction: existing, customer }
+		const pointsBefore = customer.loyaltyPoints
 		let transaction: PointTransaction
 		if (input.points > 0) {
 			const now = Date.now()
@@ -1477,6 +1481,8 @@ export class CustomerCrmService {
 				objectType: "customer",
 				objectId: customer.id,
 				correlationId: options.correlationId,
+				before: { loyaltyPoints: pointsBefore },
+				after: { loyaltyPoints: updated.loyaltyPoints },
 				metadata: {
 					points: input.points,
 					reference,
@@ -1499,6 +1505,7 @@ export class CustomerCrmService {
 		options: CallOptions = {},
 	): { expiredPoints: number; transactions: PointTransaction[] } {
 		const customer = this.resolveCustomer(tenantId, customerId)
+		const pointsBefore = customer.loyaltyPoints
 		const transactions: PointTransaction[] = []
 		let expiredPoints = 0
 		for (const lot of this.listPointLots(tenantId, customer.id)) {
@@ -1532,7 +1539,7 @@ export class CustomerCrmService {
 			expiredPoints += amount
 		}
 		if (expiredPoints > 0) {
-			this.refreshLoyalty(customer)
+			const updated = this.refreshLoyalty(customer)
 			if (options.emitSideEffects !== false) {
 				this.deps.audit?.append({
 					tenantId: customer.tenantId,
@@ -1541,6 +1548,8 @@ export class CustomerCrmService {
 					objectType: "customer",
 					objectId: customer.id,
 					correlationId: options.correlationId,
+					before: { loyaltyPoints: pointsBefore },
+					after: { loyaltyPoints: updated.loyaltyPoints },
 					metadata: { expiredPoints },
 				})
 			}
