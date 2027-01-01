@@ -11479,5 +11479,8 @@
   "mer.devConsole.moduleStats": "Traffic by module",
   "mer.devConsole.topSlow": "Slowest requests",
   "mer.devConsole.allStatuses": "All statuses",
-  "mer.devConsole.searchLogs": "Search path, module, request id…"
+  "mer.devConsole.searchLogs": "Search path, module, request id…",
+  "mer.devConsole.streamConnected": "WebSocket live",
+  "mer.devConsole.streamPolling": "Polling (WebSocket offline)",
+  "mer.devConsole.ownDatabase": "Own database"
 }
