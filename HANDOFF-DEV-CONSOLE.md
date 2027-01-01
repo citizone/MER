@@ -1,0 +1,74 @@
+# HANDOFF — MER Dev Console (phiên Muse 002 → phiên tiếp theo)
+
+Ngày ghi: 2027-01-01. Trạng thái tại thời điểm ghi:
+`MER`=`ea1131a96`, `main`=`0e8072f3c`, `develop`=`2e529b49c`, cùng cây `f359168d6`.
+74 backend module, OpenAPI 1.777 route / 1.369 path.
+
+## Đã làm (đều đã push MER + main + develop, cây giống hệt)
+
+### Chart/Calendar API (việc 001–006 của Muse 002, đã gom)
+- `GET /orgs/:orgId/reporting/charts/time-series|breakdown|kpis` (day/week/month/quarter/year, compare, UTC)
+- `GET /orgs/:orgId/projects/calendar/events`, `GET /orgs/:orgId/services/calendar/events` (FullCalendar)
+- `GET /orgs/:orgId/inventory/movements/time-series`
+- `GET /orgs/:orgId/customers/leads/charts/time-series|breakdown`
+- `GET /orgs/:orgId/finance/charts/time-series|breakdown`
+- `GET /orgs/:orgId/purchasing/charts/time-series|breakdown`
+- i18n `mer.chart.*` en/vi, route inventory, OpenAPI/api-client đã regenerate. Không migration (read-only).
+
+### Dev Console — 1 module riêng
+- Backend module `dev-console` (system): `packages/backend-modules/src/groups/system/modules/dev-console/`
+  (module/service/controller/domain/permission/public), catalog `module-catalog.ts`, barrel system, `apps/api/src/app.module.ts`.
+- REST (platform session, quyền `platform.tenants.read` / `.manage`):
+  `GET /api/v1/platform/dev-console/status|modules|routes|requests|insights|requests/export`,
+  `POST /api/v1/platform/dev-console/requests/clear`.
+  Routes: search chuẩn hoá dấu/hoa-thường, lọc method/module, phân trang. Requests: lọc method/statusClass/search.
+- Trace: `packages/backend-platform/src/observability/request-trace.ts` (ring buffer 500, chỉ metadata,
+  không body/query/header/secret) + interceptor `apps/api/src/request-trace.interceptor.ts`.
+  Insights: throughput 30 phút, top routes, module stats, top slow, health score, alerts bất thường
+  (error-rate/latency/failing-route/traffic-spike).
+- WebSocket real-time: `apps/api/src/dev-console-stream.ts` (RFC6455, không thư viện),
+  `wss://…/api/v1/platform/dev-console/stream?token=<session>`, auth session platform + `platform.tenants.read`,
+  đẩy từng request + insights mỗi giây. Gắn trong `apps/api/src/main.ts`.
+- Database RIÊNG: `packages/backend-platform/src/observability/dev-console-db.ts`,
+  env `DEV_CONSOLE_DATABASE_URL`, bảng `dev_console_request_traces` + `dev_console_settings`
+  (tự tạo khi kết nối). Không có URL thì chạy live tail RAM, status báo trung thực.
+- Frontend: `frontend/src/app/(with-layout)/dev-console/page.tsx` + `frontend/src/lib/mer/devConsole.ts`
+  (status cards, health/throughput chart, top routes/modules/slow, API explorer + Try it gửi request thật,
+  request log lọc + live WebSocket + polling dự phòng, export CSV, banner alerts). i18n `mer.devConsole.*` en/vi.
+- Docker: `compose.yaml` thêm service `dev-console-db` (Postgres riêng, volume `mer-dev-console-db`)
+  + service `dev-console` profile opt-in, port localhost **13002**.
+  `compose.dev-console.yaml` chạy độc lập (project `mer-dev-console`).
+  Chạy: `docker compose --profile dev-console up -d dev-console`
+  hoặc `docker compose -f compose.dev-console.yaml up -d` (cần `DATABASE_URL` chính).
+- Subdomain/SSL riêng: nginx `infra/nginx/templates/mer.conf.template` vhost `dev.${DOMAIN}`,
+  cert riêng `/etc/letsencrypt/live/dev.${DOMAIN}/`, noindex, WS upgrade, proxy `/api/` → `dev-console:3001`,
+  `/` → web. Mẫu áp dụng cho REST: `api.`/`admin.`/`docs.`/`dev.` mỗi subdomain một cert.
+
+## Kiểm chứng đã chạy
+- `tsc -p tsconfig.build.json --noEmit` sạch; test dev-console + contract 12/12 (lát cuối);
+  trước đó platform-admin + dev-console + contract 18/18; module chart/calendar 83/83.
+- YAML compose parse ok. Máy Muse không có docker.
+
+## Chưa kiểm chứng / việc tiếp theo (ưu tiên)
+1. Deploy production + cấp cert `dev.mercms.shop`, click-test live Dev Console bằng platform session.
+2. Build frontend (máy này chưa cài frontend deps) + kiểm tra trang `/dev-console` thật.
+3. Lịch sử trace từ database riêng: `GET history?from&to&granularity` + biểu đồ ngày/giờ từ DB.
+4. Saved try-it requests + settings (ngưỡng alert, retention) lưu `dev_console_settings`.
+5. Audit log ngay trong Dev Console (tái dùng audit-activity), liên kết trace ↔ audit theo requestId.
+6. Menu admin trỏ `/dev-console`; restart/bật-tắt service từ console (cần Peter chốt phạm vi).
+7. Múi giờ Việt Nam cho chart/calendar (hiện UTC); nối component dashboard template_admin vào chart/calendar API.
+8. Peter tự xoá 12 nhánh rác trên GitHub (`MER-001-001-116d5d8`, `MER-002-001..006-116d5d8`,
+   `MER-003-001..005-116d5d8`) — khi Peter báo xong, verify `git ls-remote`.
+
+## Quy tắc làm việc của Peter (tóm tắt, bản đầy đủ trong MEMORY của Muse)
+- Ngắn gọn/trực diện, chỉ diff/snippet, không tạo file rác, cảnh báo context sắp đầy, checklist done/running/blocked.
+- Frontend kế thừa `template_admin`, admin không popup (detail riêng URL/breadcrumb);
+  backend RESTful đủ CRUD + validation chặt; FK `ID`/`idd4`, select có default seeded;
+  chỉ vi/en qua file ngôn ngữ; search chuẩn hoá dấu; dữ liệu thật, không mock;
+  catalog nguồn chuẩn, public fail-closed; SEO Google từ đầu; audit logs append-only before/after.
+- `pnpm` (không npm/yarn), Docker Compose qua `menu.sh`/`manage.sh`; không `git clean -fdx`,
+  không xoá volume/`docker compose down -v`. Commit English Conventional Commits.
+- Không công khai tên/ảnh thật chủ dự án (chỉ "Leader team dev MER"/"MER Team").
+- Phiên Muse 002 chưa được cấp dải migration — hỏi Peter trước khi làm migration.
+- Cách push hiện tại: GitHub connector snapshot push (máy không có git credential trực tiếp),
+  file lớn (OpenAPI/api-client) push riêng từng file, đồng bộ MER/main/develop cùng cây.
