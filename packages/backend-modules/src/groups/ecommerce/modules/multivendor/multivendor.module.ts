@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
-import { DATABASE } from "@mer/backend-platform";
+import { AuditStore, DATABASE } from "@mer/backend-platform";
+import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { MultivendorController } from "./presentation/http/multivendor.controller";
 import {
 	MultivendorRepository,
@@ -12,13 +13,14 @@ import {
  * (migration 017-multivendor.sql).
  */
 @Module({
+	imports: [AuditActivityModule],
 	controllers: [MultivendorController],
 	providers: [
 		{
 			provide: MultivendorRepository,
-			inject: [DATABASE],
-			useFactory: (db: MultivendorDatabase) =>
-				new MultivendorRepository(db),
+			inject: [DATABASE, AuditStore],
+			useFactory: (db: MultivendorDatabase, audit: AuditStore) =>
+				new MultivendorRepository(db, audit),
 		},
 	],
 	exports: [MultivendorRepository],

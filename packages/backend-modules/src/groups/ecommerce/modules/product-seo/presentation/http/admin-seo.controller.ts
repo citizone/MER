@@ -3,6 +3,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -100,9 +101,11 @@ export class AdminSeoController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId") productId: string,
 		@Body() body: { slug: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.seo.renameProductSlug(orgId, productId, body?.slug),
+			data: this.seo.renameProductSlug(orgId, productId, body?.slug, { actorId }),
 		};
 	}
 
@@ -150,8 +153,10 @@ export class AdminSeoController {
 	async createCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CategoryInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.createCategory(orgId, body) };
+		return { data: this.seo.createCategory(orgId, body, { actorId }) };
 	}
 
 	@Patch("categories/:categoryId")
@@ -160,8 +165,10 @@ export class AdminSeoController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
 		@Body() body: CategoryInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.updateCategory(orgId, categoryId, body) };
+		return { data: this.seo.updateCategory(orgId, categoryId, body, { actorId }) };
 	}
 
 	@Delete("categories/:categoryId")
@@ -169,8 +176,10 @@ export class AdminSeoController {
 	async deleteCategory(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("categoryId") categoryId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		this.seo.deleteCategory(orgId, categoryId);
+		this.seo.deleteCategory(orgId, categoryId, { actorId });
 		return { data: { deleted: true } };
 	}
 
@@ -179,8 +188,10 @@ export class AdminSeoController {
 	async createTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: TagInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.createTag(orgId, body) };
+		return { data: this.seo.createTag(orgId, body, { actorId }) };
 	}
 
 	@Get("tags/:tagId")
@@ -198,8 +209,10 @@ export class AdminSeoController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
 		@Body() body: TagInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.updateTag(orgId, tagId, body) };
+		return { data: this.seo.updateTag(orgId, tagId, body, { actorId }) };
 	}
 
 	@Delete("tags/:tagId")
@@ -207,8 +220,10 @@ export class AdminSeoController {
 	async deleteTag(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("tagId") tagId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		this.seo.deleteTag(orgId, tagId);
+		this.seo.deleteTag(orgId, tagId, { actorId });
 		return { data: { deleted: true } };
 	}
 
@@ -223,9 +238,11 @@ export class AdminSeoController {
 	async registerStorefront(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: Omit<StorefrontConfig, "tenantId">,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.seo.registerStorefront({ ...body, tenantId: orgId }),
+			data: this.seo.registerStorefront({ ...body, tenantId: orgId }, { actorId }),
 		};
 	}
 
@@ -255,8 +272,10 @@ export class AdminSeoController {
 			featuredProductIds?: string[];
 			status?: "draft" | "published";
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.upsertBrandLanding(orgId, body) };
+		return { data: this.seo.upsertBrandLanding(orgId, body, { actorId }) };
 	}
 
 	@Get("brands")
@@ -285,8 +304,10 @@ export class AdminSeoController {
 			}[];
 			status?: "draft" | "published";
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.seo.upsertTradeInConfig(orgId, body) };
+		return { data: this.seo.upsertTradeInConfig(orgId, body, { actorId }) };
 	}
 
 	@Get("trade-in/config")
@@ -323,8 +344,10 @@ export class AdminSeoController {
 	@Post("bulk-metadata")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async bulkMetadata(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { productIds?: string[]; overwrite?: boolean }) {
-		return { data: this.seo.bulkGenerateSeoMetadata(orgId, body ?? {}) };
+		@Body() body: { productIds?: string[]; overwrite?: boolean },
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.seo.bulkGenerateSeoMetadata(orgId, body ?? {}, { actorId }) };
 	}
 
 	@Post("traffic-alerts")
@@ -337,7 +360,9 @@ export class AdminSeoController {
 	@Post("feed-auto-fix")
 	@SetMetadata(PRODUCT_SEO_PERMISSION, "product-seo.manage")
 	async feedAutoFix(@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: { productIds?: string[] }) {
-		return { data: this.seo.autoFixFeedData(orgId, body ?? {}) };
+		@Body() body: { productIds?: string[] },
+		@Headers("x-actor-id") actorId?: string,
+	) {
+		return { data: this.seo.autoFixFeedData(orgId, body ?? {}, { actorId }) };
 	}
 }

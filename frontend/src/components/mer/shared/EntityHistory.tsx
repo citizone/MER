@@ -3,9 +3,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Spinner } from "reactstrap";
 import { useTranslation } from "react-i18next";
-import { queryAuditLogs, type AuditEvent } from "@/lib/mer/audit";
+import {
+  getRecordHistory,
+  queryAuditLogs,
+  shortAuditId,
+  type AuditEvent,
+} from "@/lib/mer/audit";
 import {
   auditActionLabel,
+  enumLabel,
   fieldLabel,
   groupConsecutiveHistory,
   localizeHistorySummary,
@@ -16,12 +22,16 @@ import { ReadableValue } from "./KeyValue";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Audit/history timeline for one record, inside its detail page
-// (no-popup standard). Reads the real append-only audit store filtered
-// by objectId (and objectType when the caller knows it), newest first,
-// with field-level before → after changes. Read-only for every role —
-// the audit store has no write surface. Actor ids are never shown raw
-// (admin shows no technical identifiers); a named actor from metadata
-// wins, otherwise the system-user label.
+// (no-popup standard). Reads the real append-only audit store, newest
+// first, with field-level before → after changes. When the caller
+// knows objectType + objectId it uses the per-record history endpoint
+// (GET …/audit-logs/records/:objectType/:objectId/history); callers
+// with only an objectId keep the filtered log query. A 404 from the
+// history endpoint (older backend) falls back to that query with a
+// visible notice — errors are never swallowed silently. Read-only for
+// every role — the audit store has no write surface. Actor ids are
+// never shown raw (admin shows no technical identifiers); the resolved
+// actor name wins, then metadata, then a shortened id.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface EntityHistoryProps {
@@ -38,9 +48,11 @@ const actorLabel = (
   systemUser: string,
   system: string
 ): string => {
+  if (event.actorName?.trim()) return event.actorName.trim();
   const named = event.metadata?.actorName;
   if (typeof named === "string" && named.trim()) return named;
-  return event.actorId ? systemUser : system;
+  if (event.actorId) return shortAuditId(event.actorId) || systemUser;
+  return system;
 };
 
 export function EntityHistory({
@@ -56,18 +68,46 @@ export function EntityHistory({
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (nextPage: number, append: boolean) => {
       if (!orgId || !objectId) return;
       setLoading(true);
       try {
-        const result = await queryAuditLogs(
-          orgId,
-          { objectId, objectType },
-          nextPage,
-          pageSize
-        );
+        let result;
+        if (objectType) {
+          try {
+            result = await getRecordHistory(
+              orgId,
+              objectType,
+              objectId,
+              nextPage,
+              pageSize
+            );
+            setFallbackNotice(null);
+          } catch (historyError) {
+            // Older backend without the history endpoint: fall back to
+            // the filtered log query, but say so on screen.
+            if ((historyError as { status?: number })?.status !== 404) {
+              throw historyError;
+            }
+            result = await queryAuditLogs(
+              orgId,
+              { objectId, objectType },
+              nextPage,
+              pageSize
+            );
+            setFallbackNotice(t("mer.audit.historyLoadFailedFallback"));
+          }
+        } else {
+          result = await queryAuditLogs(
+            orgId,
+            { objectId },
+            nextPage,
+            pageSize
+          );
+        }
         setEvents(prev => (append ? [...prev, ...result.items] : result.items));
         setTotal(result.total);
         setPage(nextPage);
@@ -87,6 +127,9 @@ export function EntityHistory({
 
   const body = (
     <React.Fragment>
+      {fallbackNotice && (
+        <p className="text-muted fs-12 mb-2">{fallbackNotice}</p>
+      )}
       {events.length === 0 && !loading && !error && (
         <p className="text-muted fs-13 mb-0">
           {t("mer.adminOps.historyEmpty")}
@@ -142,6 +185,24 @@ export function EntityHistory({
                     t("mer.audit.system")
                   )}
                 </span>
+                {event.source && (
+                  <Badge color="light" className="text-muted">
+                    {enumLabel(t, event.source)}
+                  </Badge>
+                )}
+                {event.result === "allowed" && (
+                  <Badge color="success">{t("mer.audit.resultAllowed")}</Badge>
+                )}
+                {event.result === "denied" && (
+                  <Badge color="danger">{t("mer.audit.resultDenied")}</Badge>
+                )}
+                {event.result &&
+                  event.result !== "allowed" &&
+                  event.result !== "denied" && (
+                    <Badge color="light" className="text-muted">
+                      {enumLabel(t, event.result)}
+                    </Badge>
+                  )}
               </div>
               {(event.changes ?? []).length > 0 && (
                 <ul className="list-unstyled mb-0 mt-1 fs-13">

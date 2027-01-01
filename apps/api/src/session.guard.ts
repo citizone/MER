@@ -4,14 +4,17 @@ import {
 	ForbiddenException,
 	Inject,
 	Injectable,
+	Optional,
 	UnauthorizedException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import {
+	AuditStore,
 	DATABASE,
 	PLATFORM_TENANT_ID,
 	PUBLIC_ROUTE,
 	checkModuleEntitlement,
+	isAuditSource,
 	createDatabase,
 	entitlementEnforcementMode,
 	moduleSlugFromApiPath,
@@ -24,6 +27,7 @@ import {
 	PublicSeoController,
 } from "@mer/backend-modules";
 import { Reflector } from "@nestjs/core";
+import type { AuditSource } from "@mer/backend-platform";
 
 /**
  * Deterministic demo-tenant id (same name-based UUID scheme as the
@@ -114,15 +118,113 @@ export class SessionGuard implements CanActivate {
 		@Inject(DATABASE)
 		private readonly db: ReturnType<typeof createDatabase>,
 		@Inject(Reflector) private readonly reflector: Reflector,
+		@Optional()
+		@Inject(AuditStore)
+		private readonly audit?: AuditStore,
 	) {}
+
+	/**
+	 * Records a refused request in the audit trail (result=denied).
+	 * Guard refusals never reach the audit interceptor, so without
+	 * this the most security-relevant events — permission denials,
+	 * read-only writes, suspended/entitlement refusals, bad tokens —
+	 * would be invisible. Never logs the token itself, and an audit
+	 * failure never changes the refusal response.
+	 */
+	private logDenied(input: {
+		tenantId: string;
+		actorId: string;
+		action: "authz.denied" | "auth.unauthenticated";
+		reason: string;
+		requiredPermission?: string;
+		actorPermissions?: string[];
+		sessionTenantId?: string;
+		moduleSlug?: string;
+		req: {
+			headers: Record<string, string | string[] | undefined>;
+			method?: string;
+			url?: string;
+			originalUrl?: string;
+			socket?: { remoteAddress?: string };
+			ip?: string;
+		};
+	}): void {
+		if (!this.audit) return;
+		try {
+			const path = (input.req.originalUrl ?? input.req.url ?? "/").split(
+				"?",
+			)[0]!;
+			const declaredSource = input.req.headers["x-mer-source"];
+			const source: AuditSource =
+				typeof declaredSource === "string" &&
+				isAuditSource(declaredSource.toLowerCase())
+					? (declaredSource.toLowerCase() as AuditSource)
+					: input.actorId === "unknown"
+						? "api"
+						: "admin";
+			const userAgent = input.req.headers["user-agent"];
+			const requestId = input.req.headers["x-request-id"];
+			this.audit.append({
+				tenantId: input.tenantId,
+				actorId: input.actorId,
+				actorPermissions: input.actorPermissions,
+				source,
+				ip: (input.req.socket?.remoteAddress ?? input.req.ip)?.slice(
+					0,
+					64,
+				),
+				userAgent:
+					typeof userAgent === "string"
+						? userAgent.slice(0, 256)
+						: undefined,
+				result: "denied",
+				module: input.moduleSlug,
+				action: input.action,
+				objectType:
+					input.action === "auth.unauthenticated" ? "auth" : "authz",
+				objectId: input.requiredPermission ?? "session",
+				requestId:
+					typeof requestId === "string" &&
+					/^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/.test(requestId)
+						? requestId
+						: undefined,
+				metadata: {
+					reason: input.reason,
+					requiredPermission: input.requiredPermission,
+					actorPermissions: input.actorPermissions,
+					sessionTenantId: input.sessionTenantId,
+					method: (input.req.method ?? "GET").toUpperCase(),
+					path,
+					status: input.action === "auth.unauthenticated" ? 401 : 403,
+				},
+			});
+		} catch {
+			// Auditing a refusal must never mask the refusal itself.
+		}
+	}
 	async canActivate(ctx: ExecutionContext) {
 		const req = ctx.switchToHttp().getRequest<{
-			headers: { authorization?: string; "x-actor-id"?: string };
+			headers: {
+				authorization?: string;
+				"x-actor-id"?: string;
+				"x-mer-source"?: string;
+				"user-agent"?: string;
+				"x-request-id"?: string;
+			};
 			params: { orgId?: string };
 			method?: string;
 			url?: string;
 			originalUrl?: string;
+			socket?: { remoteAddress?: string };
+			ip?: string;
 		}>();
+		const requestedTenantId =
+			typeof req.params.orgId === "string" &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				req.params.orgId,
+			)
+				? req.params.orgId.toLowerCase()
+				: PLATFORM_TENANT_ID;
 		// Never trust a client-supplied actor identity: it is only
 		// set below, from the authenticated session row. This strip
 		// runs BEFORE every exemption — public/health handlers and
@@ -147,7 +249,16 @@ export class SessionGuard implements CanActivate {
 		const token = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(
 			req.headers.authorization ?? "",
 		)?.[1];
-		if (!token) throw new UnauthorizedException();
+		if (!token) {
+			this.logDenied({
+				tenantId: requestedTenantId,
+				actorId: "unknown",
+				action: "auth.unauthenticated",
+				reason: "missing_token",
+				req,
+			});
+			throw new UnauthorizedException();
+		}
 		const rows = await this.db.query<
 			{
 				tenant_id: string;
@@ -159,7 +270,16 @@ export class SessionGuard implements CanActivate {
 			[createHash("sha256").update(token).digest("hex")],
 		);
 		const row = rows[0];
-		if (!row) throw new UnauthorizedException();
+		if (!row) {
+			this.logDenied({
+				tenantId: requestedTenantId,
+				actorId: "unknown",
+				action: "auth.unauthenticated",
+				reason: "invalid_token",
+				req,
+			});
+			throw new UnauthorizedException();
+		}
 		// A corrupt session row must degrade to "no permissions"
 		// (403 below), never crash the guard into a 500.
 		const session = {
@@ -195,8 +315,22 @@ export class SessionGuard implements CanActivate {
 					req.originalUrl ?? req.url ?? "",
 					session.account_id,
 				)
-			)
+			) {
+				this.logDenied({
+					tenantId: session.tenant_id,
+					actorId: session.account_id ?? "unknown",
+					action: "authz.denied",
+					reason: "read_only",
+					actorPermissions: session.permissions,
+					sessionTenantId: session.tenant_id,
+					moduleSlug:
+						moduleSlugFromApiPath(
+							req.originalUrl ?? req.url ?? "",
+						) ?? undefined,
+					req,
+				});
 				throw new ForbiddenException(READ_ONLY_FORBIDDEN_MESSAGE);
+			}
 		}
 		// Logout: revoking your OWN session needs no module permission
 		// (the route declares user-accounts.manage, which staff/demo
@@ -232,8 +366,21 @@ export class SessionGuard implements CanActivate {
 				PRODUCT_LIST_PERMISSION,
 				ctx.getClass(),
 			);
-		if (typeof permission !== "string" || permission.length === 0)
+		if (typeof permission !== "string" || permission.length === 0) {
+			this.logDenied({
+				tenantId: requestedTenantId,
+				actorId: session.account_id ?? "unknown",
+				action: "authz.denied",
+				reason: "missing_permission_metadata",
+				actorPermissions: session.permissions,
+				sessionTenantId: session.tenant_id,
+				moduleSlug:
+					moduleSlugFromApiPath(req.originalUrl ?? req.url ?? "") ??
+					undefined,
+				req,
+			});
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		}
 		if (session.account_id) req.headers["x-actor-id"] = session.account_id;
 		// Stamp the session's permission set for handlers that re-check
 		// it in the service layer (platform-admin): the value comes
@@ -249,8 +396,19 @@ export class SessionGuard implements CanActivate {
 			if (
 				session.tenant_id !== PLATFORM_TENANT_ID ||
 				!session.permissions.includes(permission)
-			)
+			) {
+				this.logDenied({
+					tenantId: PLATFORM_TENANT_ID,
+					actorId: session.account_id ?? "unknown",
+					action: "authz.denied",
+					reason: "platform_permission",
+					requiredPermission: permission,
+					actorPermissions: session.permissions,
+					sessionTenantId: session.tenant_id,
+					req,
+				});
 				throw new ForbiddenException(FORBIDDEN_MESSAGE);
+			}
 			return true;
 		}
 		// Super admin CRUDs everything in its own tenant; other
@@ -260,12 +418,48 @@ export class SessionGuard implements CanActivate {
 			session.tenant_id !== req.params.orgId?.toLowerCase() ||
 			(!session.permissions.includes(permission) &&
 				!isSuperAdminPermissions(session.permissions))
-		)
+		) {
+			this.logDenied({
+				// Target tenant when addressable, so the probed org's
+				// admins see the refusal; session tenant otherwise.
+				tenantId:
+					requestedTenantId !== PLATFORM_TENANT_ID
+						? requestedTenantId
+						: session.tenant_id,
+				actorId: session.account_id ?? "unknown",
+				action: "authz.denied",
+				reason:
+					session.tenant_id !== req.params.orgId?.toLowerCase()
+						? "tenant_mismatch"
+						: "missing_permission",
+				requiredPermission: permission,
+				actorPermissions: session.permissions,
+				sessionTenantId: session.tenant_id,
+				moduleSlug:
+					moduleSlugFromApiPath(req.originalUrl ?? req.url ?? "") ??
+					undefined,
+				req,
+			});
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		}
 		// CORE-01 lifecycle: while a tenant is suspended on the
 		// platform registry, all of its org-scoped traffic is refused.
-		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id))
+		if (sharedTenantStatusRegistry.isSuspended(session.tenant_id)) {
+			this.logDenied({
+				tenantId: session.tenant_id,
+				actorId: session.account_id ?? "unknown",
+				action: "authz.denied",
+				reason: "tenant_suspended",
+				requiredPermission: permission,
+				actorPermissions: session.permissions,
+				sessionTenantId: session.tenant_id,
+				moduleSlug:
+					moduleSlugFromApiPath(req.originalUrl ?? req.url ?? "") ??
+					undefined,
+				req,
+			});
 			throw new ForbiddenException(FORBIDDEN_MESSAGE);
+		}
 		// Package entitlements (Platform P0, CONT-BE-2112 migration
 		// path): MER_ENTITLEMENT_ENFORCEMENT=report is the dry-run —
 		// the decision is stamped on response headers and the request
@@ -300,6 +494,17 @@ export class SessionGuard implements CanActivate {
 						refused ? `would-refuse:${decision.reason}` : "allowed",
 					);
 				} else if (refused) {
+					this.logDenied({
+						tenantId: session.tenant_id,
+						actorId: session.account_id ?? "unknown",
+						action: "authz.denied",
+						reason: `entitlement:${decision.reason}`,
+						requiredPermission: permission,
+						actorPermissions: session.permissions,
+						sessionTenantId: session.tenant_id,
+						moduleSlug,
+						req,
+					});
 					throw new ForbiddenException(
 						`Module ${moduleSlug} is not included in this organisation's package (${decision.reason}). / Module ${moduleSlug} không thuộc gói của tổ chức (${decision.reason}).`,
 					);

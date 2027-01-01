@@ -225,19 +225,61 @@ export class UserAccountsService {
 		private readonly mailer?: AccountMailer,
 	) {}
 
+	/**
+	 * Safe audit snapshot: display/identity fields only. Password
+	 * hashes, MFA secrets, recovery codes and every token hash stay
+	 * out of the trail by construction (allowlist, never spread).
+	 */
+	private accountSnapshot(
+		account: UserAccount,
+	): Record<string, unknown> {
+		return {
+			displayName: account.displayName,
+			email: account.email,
+			kind: account.kind,
+			status: account.status,
+			roles: [...account.roles],
+			jobRoles: [...(account.jobRoles ?? [])],
+			activeJobRoles: [...(account.activeJobRoles ?? [])],
+			permissions: [...account.permissions],
+			mfaEnabled: account.mfa.enabled,
+			mfaRequired: account.mfaRequired,
+		};
+	}
+
 	private emit(
 		actorId: string,
 		action: string,
 		account: UserAccount,
 		metadata?: Record<string, unknown>,
+		snapshot?: {
+			before?: Record<string, unknown>;
+			after?: Record<string, unknown>;
+		},
 	): void {
+		const isPermissionChange = action === "permission.change";
 		this.audit?.append({
 			tenantId: account.tenantId,
 			actorId,
 			action,
 			objectType: "user-account",
 			objectId: account.id,
-			metadata,
+			module: "user-accounts",
+			objectName: account.displayName,
+			...(isPermissionChange ? { grantedById: actorId } : {}),
+			before: snapshot?.before,
+			after: snapshot?.after ?? this.accountSnapshot(account),
+			metadata: {
+				...metadata,
+				targetId: account.id,
+				...(isPermissionChange
+					? {
+							grantedBy: actorId,
+							grantedById: actorId,
+							effectiveAt: this.now(),
+						}
+					: {}),
+			},
 		});
 	}
 
@@ -828,7 +870,7 @@ export class UserAccountsService {
 			resetToken: token,
 			expiresAt: account.passwordResetExpiresAt,
 		});
-		this.emit(account.id, "user-account.password_reset_requested", account);
+		this.emit(account.id, "user-account.password_reset_requested", account, { result: "requested" });
 	}
 
 	/**
@@ -861,6 +903,7 @@ export class UserAccountsService {
 				400,
 			);
 		}
+		const before = this.accountSnapshot(account);
 		this.assertPasswordAcceptable(account, newPassword);
 		this.setPassword(account, newPassword);
 		account.passwordResetTokenHash = undefined;
@@ -870,7 +913,7 @@ export class UserAccountsService {
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
 		this.revokeAllSessions(tenantId, account.id);
-		this.emit(account.id, "user-account.password_reset", account);
+		this.emit(account.id, "user-account.password_reset", account, { result: "succeeded" }, { before });
 		return toAccountView(account);
 	}
 
@@ -898,6 +941,7 @@ export class UserAccountsService {
 			normalizeEmail(typeof input?.email === "string" ? input.email : ""),
 		);
 		const now = this.now();
+		const beforeLogin = account ? this.accountSnapshot(account) : undefined;
 		const passwordMatches =
 			typeof input?.password === "string" &&
 			input.password.length > 0 &&
@@ -914,13 +958,15 @@ export class UserAccountsService {
 			!account.publicDemo
 		) {
 			this.emit(
-				account.id,
-				"user-account.login_locked_attempt",
-				account,
-				{
-					lockedUntil: account.lockedUntil,
-				},
-			);
+					account.id,
+					"user-account.login_locked_attempt",
+					account,
+					{
+						lockedUntil: account.lockedUntil,
+						result: "locked",
+					},
+					{ before: beforeLogin },
+				);
 			throw new ApiError(
 				"ACCOUNT_LOCKED",
 				"Account is temporarily locked after repeated failed sign-ins",
@@ -952,9 +998,13 @@ export class UserAccountsService {
 				}
 				account.updatedAt = now;
 				this.store.saveAccount(account);
-				this.emit(account.id, "user-account.login_failed", account, {
-					locked,
-				});
+				this.emit(
+					account.id,
+					"user-account.login_failed",
+					account,
+					{ locked, result: "failed" },
+					{ before: beforeLogin },
+				);
 			}
 			throw new ApiError(
 				"INVALID_CREDENTIALS",
@@ -972,10 +1022,17 @@ export class UserAccountsService {
 		account.lastLoginAt = now;
 		account.updatedAt = now;
 		this.store.saveAccount(account);
-		this.emit(account.id, "user-account.login_succeeded", account, {
-			mfaRequired: false,
-			mfaEnabled: account.mfa.enabled,
-		});
+		this.emit(
+			account.id,
+			"user-account.login_succeeded",
+			account,
+			{
+				mfaRequired: false,
+				mfaEnabled: account.mfa.enabled,
+				result: "succeeded",
+			},
+			{ before: beforeLogin },
+		);
 		const proof = createOneTimeToken();
 		const loginProofExpiresAt = now + 5 * 60 * 1000;
 		this.loginProofs.set(proof.tokenHash, {
@@ -1051,15 +1108,24 @@ export class UserAccountsService {
 				400,
 			);
 		}
+		const before = this.accountSnapshot(account);
 		const held = account.jobRoles ?? [];
 		if (!held.includes(jobRole)) account.jobRoles = [...held, jobRole];
 		this.refreshRoleDerivedFields(account);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "permission.change", account, {
-			jobRole,
-			jobRoles: account.jobRoles,
-		});
+		this.emit(
+			actorId,
+			"permission.change",
+			account,
+			{
+				jobRole,
+				jobRoles: account.jobRoles,
+				change: "job-role-granted",
+				permissions: [...account.permissions],
+			},
+			{ before },
+		);
 		return toAccountView(account);
 	}
 
@@ -1078,6 +1144,7 @@ export class UserAccountsService {
 				400,
 			);
 		}
+		const before = this.accountSnapshot(account);
 		account.jobRoles = (account.jobRoles ?? []).filter(
 			(held) => held !== jobRole,
 		);
@@ -1091,10 +1158,18 @@ export class UserAccountsService {
 		this.refreshRoleDerivedFields(account);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "permission.change", account, {
-			removedJobRole: jobRole,
-			jobRoles: account.jobRoles,
-		});
+		this.emit(
+			actorId,
+			"permission.change",
+			account,
+			{
+				removedJobRole: jobRole,
+				jobRoles: account.jobRoles,
+				change: "job-role-revoked",
+				permissions: [...account.permissions],
+			},
+			{ before },
+		);
 		return toAccountView(account);
 	}
 
@@ -1136,15 +1211,24 @@ export class UserAccountsService {
 				);
 			}
 		}
+		const before = this.accountSnapshot(account);
 		account.activeJobRoles =
 			activeJobRoles.length > 0 ? [...activeJobRoles] : undefined;
 		this.refreshRoleDerivedFields(account);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "user-account.role-context-switched", account, {
-			activeJobRoles: account.activeJobRoles ?? [],
-			jobRoles: held,
-		});
+		this.emit(
+			actorId,
+			"user-account.role-context-switched",
+			account,
+			{
+				activeJobRoles: account.activeJobRoles ?? [],
+				jobRoles: held,
+				grantedById: actorId,
+				effectiveAt: this.now(),
+			},
+			{ before },
+		);
 		return toAccountView(account);
 	}
 
@@ -1194,10 +1278,11 @@ export class UserAccountsService {
 				"A closed account cannot be activated",
 				409,
 			);
+		const before = this.accountSnapshot(account);
 		account.status = "active";
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "user-account.activated", account, { via: "admin" });
+		this.emit(actorId, "user-account.activated", account, { via: "admin" }, { before });
 		return toAccountView(account);
 	}
 
@@ -1214,11 +1299,12 @@ export class UserAccountsService {
 				"A closed account cannot be suspended",
 				409,
 			);
+		const before = this.accountSnapshot(account);
 		account.status = "suspended";
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
 		this.revokeAllSessions(tenantId, accountId);
-		this.emit(actorId, "user-account.suspended", account);
+		this.emit(actorId, "user-account.suspended", account, undefined, { before });
 		return toAccountView(account);
 	}
 
@@ -1234,6 +1320,7 @@ export class UserAccountsService {
 		options?: { anonymize?: boolean },
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
+		const before = this.accountSnapshot(account);
 		account.status = "closed";
 		account.inviteTokenHash = undefined;
 		account.verificationTokenHash = undefined;
@@ -1251,9 +1338,13 @@ export class UserAccountsService {
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
 		this.revokeAllSessions(tenantId, accountId);
-		this.emit(actorId, "user-account.closed", account, {
-			anonymized: options?.anonymize === true,
-		});
+		this.emit(
+			actorId,
+			"user-account.closed",
+			account,
+			{ anonymized: options?.anonymize === true },
+			{ before },
+		);
 		return toAccountView(account);
 	}
 
@@ -1286,6 +1377,7 @@ export class UserAccountsService {
 				409,
 			);
 		}
+		const before = this.accountSnapshot(primary);
 		primary.roles = [...new Set([...primary.roles, ...duplicate.roles])];
 		this.refreshRoleDerivedFields(primary);
 		primary.updatedAt = this.now();
@@ -1296,10 +1388,13 @@ export class UserAccountsService {
 		duplicate.updatedAt = this.now();
 		this.store.saveAccount(duplicate);
 		this.revokeAllSessions(tenantId, duplicateId);
-		this.emit(actorId, "user-account.merged", primary, {
-			primaryId: primary.id,
-			duplicateId: duplicate.id,
-		});
+		this.emit(
+			actorId,
+			"user-account.merged",
+			primary,
+			{ primaryId: primary.id, duplicateId: duplicate.id },
+			{ before },
+		);
 		return toAccountView(primary);
 	}
 
@@ -1311,11 +1406,12 @@ export class UserAccountsService {
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
 		this.assertNotPublicDemo(account);
+		const before = this.accountSnapshot(account);
 		this.assertPasswordAcceptable(account, newPassword);
 		this.setPassword(account, newPassword);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(account.id, "user-account.password_changed", account);
+		this.emit(account.id, "user-account.password_changed", account, { result: "succeeded" }, { before });
 		return toAccountView(account);
 	}
 
@@ -1333,15 +1429,24 @@ export class UserAccountsService {
 		assertRoleName(role);
 		const account = this.requireAccount(tenantId, accountId);
 		this.assertNotPublicDemo(account);
+		const before = this.accountSnapshot(account);
 		if (!account.roles.includes(role))
 			account.roles = [...account.roles, role];
 		this.refreshRoleDerivedFields(account);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "permission.change", account, {
-			role,
-			roles: account.roles,
-		});
+		this.emit(
+			actorId,
+			"permission.change",
+			account,
+			{
+				role,
+				roles: account.roles,
+				change: "role-granted",
+				permissions: [...account.permissions],
+			},
+			{ before },
+		);
 		return toAccountView(account);
 	}
 
@@ -1404,6 +1509,7 @@ export class UserAccountsService {
 				400,
 			);
 		}
+		const before = this.accountSnapshot(account);
 		const recoveryCodes = generateRecoveryCodes();
 		account.mfa.enabled = true;
 		account.mfa.enrolledAt = this.now();
@@ -1411,7 +1517,7 @@ export class UserAccountsService {
 		this.refreshRoleDerivedFields(account);
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(account.id, "user-account.mfa_enrolled", account);
+		this.emit(account.id, "user-account.mfa_enrolled", account, { result: "enabled" }, { before });
 		return { recoveryCodes };
 	}
 
@@ -1441,7 +1547,7 @@ export class UserAccountsService {
 			account.mfa.recoveryCodeHashes.splice(index, 1);
 			account.updatedAt = this.now();
 			this.store.saveAccount(account);
-			this.emit(account.id, "user-account.mfa_recovery_used", account);
+			this.emit(account.id, "user-account.mfa_recovery_used", account, { result: "succeeded" });
 			this.mfaFailures.delete(failureKey);
 			return true;
 		}
@@ -1466,6 +1572,7 @@ export class UserAccountsService {
 	 */
 	disableMfa(tenantId: string, accountId: string, code: string): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
+		const before = this.accountSnapshot(account);
 		if (!account.mfa.enabled) {
 			// Never activated (or already off): clearing a pending
 			// enrolment needs no code — MFA was never protecting sign-in.
@@ -1473,7 +1580,7 @@ export class UserAccountsService {
 				account.mfa = { enabled: false, recoveryCodeHashes: [] };
 				account.updatedAt = this.now();
 				this.store.saveAccount(account);
-				this.emit(account.id, "user-account.mfa_disabled", account);
+				this.emit(account.id, "user-account.mfa_disabled", account, { result: "disabled" }, { before });
 			}
 			return toAccountView(account);
 		}
@@ -1488,7 +1595,7 @@ export class UserAccountsService {
 		account.mfaRequired = false;
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(account.id, "user-account.mfa_disabled", account);
+		this.emit(account.id, "user-account.mfa_disabled", account, { result: "disabled" }, { before });
 		return toAccountView(account);
 	}
 
@@ -1541,6 +1648,7 @@ export class UserAccountsService {
 			account.mfa.secretHash !== undefined ||
 			account.mfa.recoveryCodeHashes.length > 0;
 		if (changed) {
+			const before = this.accountSnapshot(account);
 			account.mfa = { enabled: false, recoveryCodeHashes: [] };
 			account.mfaRequired = false;
 			account.updatedAt = this.now();
@@ -1549,6 +1657,8 @@ export class UserAccountsService {
 				options.actorId ?? "operator:mfa-reset",
 				"user-account.mfa_reset",
 				account,
+				{ result: "disabled" },
+				{ before },
 			);
 		}
 		return {
@@ -1847,6 +1957,7 @@ export class UserAccountsService {
 				"A closed account cannot be updated",
 				409,
 			);
+		const before = this.accountSnapshot(account);
 		const input = patch && typeof patch === "object" ? patch : {};
 		if (input.displayName !== undefined) {
 			if (typeof input.displayName !== "string") {
@@ -1925,7 +2036,7 @@ export class UserAccountsService {
 		account.profile = profile;
 		account.updatedAt = this.now();
 		this.store.saveAccount(account);
-		this.emit(actorId, "user-account.profile_updated", account);
+		this.emit(actorId, "user-account.profile_updated", account, undefined, { before });
 		return toAccountView(account);
 	}
 

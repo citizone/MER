@@ -43,8 +43,10 @@ export class MultivendorController {
 	async registerSeller(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: SellerInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.registerSeller(orgId, body) };
+		return { data: await this.mv.registerSeller(orgId, body, { actorId }) };
 	}
 
 	@Post("sellers/:code/kyc")
@@ -54,9 +56,11 @@ export class MultivendorController {
 		@Param("code") code: string,
 		@Body()
 		body: { decision: "approved" | "rejected" | "suspended"; note?: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.mv.decideKyc(orgId, code, body.decision, body.note),
+			data: await this.mv.decideKyc(orgId, code, body.decision, body.note, { actorId }),
 		};
 	}
 
@@ -91,12 +95,15 @@ export class MultivendorController {
 	async setCommissionRule(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { categorySlug: string; commissionPercent: number },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: await this.mv.setCommissionRule(
 				orgId,
 				body.categorySlug,
 				body.commissionPercent,
+				{ actorId },
 			),
 		};
 	}
@@ -112,8 +119,10 @@ export class MultivendorController {
 			grossVnd: number;
 			categorySlug?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.recordSale(orgId, body) };
+		return { data: await this.mv.recordSale(orgId, body, { actorId }) };
 	}
 
 	@Post("refunds")
@@ -121,8 +130,10 @@ export class MultivendorController {
 	async recordRefund(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { sellerCode: string; orderCode: string; amountVnd: number },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.recordRefund(orgId, body) };
+		return { data: await this.mv.recordRefund(orgId, body, { actorId }) };
 	}
 
 	@Get("payouts")
@@ -139,8 +150,10 @@ export class MultivendorController {
 	async requestPayout(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { sellerCode: string; code: string; amountVnd: number },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.requestPayout(orgId, body) };
+		return { data: await this.mv.requestPayout(orgId, body, { actorId }) };
 	}
 
 	@Post("payouts/:code/decision")
@@ -149,8 +162,10 @@ export class MultivendorController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("code") code: string,
 		@Body() body: { decision: "approved" | "paid" | "rejected" },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.decidePayout(orgId, code, body.decision) };
+		return { data: await this.mv.decidePayout(orgId, code, body.decision, { actorId }) };
 	}
 
 	@Get("reports/summary")
@@ -181,8 +196,10 @@ export class MultivendorController {
 	async submitSellerProduct(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { sellerCode: string; productSku: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.submitSellerProduct(orgId, body) };
+		return { data: await this.mv.submitSellerProduct(orgId, body, { actorId }) };
 	}
 
 	@Post("seller-products/:sku/decision")
@@ -196,12 +213,15 @@ export class MultivendorController {
 			note?: string;
 			actorId?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		const data = await this.mv.decideSellerProduct(
 			orgId,
 			sku,
 			body.decision,
 			body.note,
+			{ actorId: actorId ?? body.actorId },
 		);
 		if (data) {
 			await this.mv.audit(
@@ -227,8 +247,10 @@ export class MultivendorController {
 			buyerPhone?: string;
 			shippingAddress?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.splitOrder(orgId, body) };
+		return { data: await this.mv.splitOrder(orgId, body, { actorId }) };
 	}
 
 	@Get("sub-orders")
@@ -259,11 +281,14 @@ export class MultivendorController {
 		@Param("code") code: string,
 		@Body()
 		body: { to: string; carrier?: string; trackingCode?: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: await this.mv.transitionSubOrder(orgId, code, body.to, {
 				carrier: body.carrier,
 				trackingCode: body.trackingCode,
+				actorId,
 			}),
 		};
 	}
@@ -288,8 +313,10 @@ export class MultivendorController {
 			reason?: string;
 			amountVnd: number;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.requestReturn(orgId, body) };
+		return { data: await this.mv.requestReturn(orgId, body, { actorId }) };
 	}
 
 	@Post("returns/:code/decision")
@@ -303,12 +330,15 @@ export class MultivendorController {
 			note?: string;
 			actorId?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		const data = await this.mv.decideReturn(
 			orgId,
 			code,
 			body.decision,
 			body.note,
+			{ actorId: actorId ?? body.actorId },
 		);
 		if (data) {
 			await this.mv.audit(
@@ -343,8 +373,10 @@ export class MultivendorController {
 			reason?: string;
 			amountVnd?: number;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.openDispute(orgId, body) };
+		return { data: await this.mv.openDispute(orgId, body, { actorId }) };
 	}
 
 	@Post("disputes/:code/resolve")
@@ -358,12 +390,15 @@ export class MultivendorController {
 			note?: string;
 			actorId?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		const data = await this.mv.resolveDispute(
 			orgId,
 			code,
 			body.decision,
 			body.note,
+			{ actorId: actorId ?? body.actorId },
 		);
 		if (data) {
 			await this.mv.audit(
@@ -388,8 +423,10 @@ export class MultivendorController {
 			comment?: string;
 			buyerName?: string;
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.mv.reviewSeller(orgId, body) };
+		return { data: await this.mv.reviewSeller(orgId, body, { actorId }) };
 	}
 
 	@Get("sellers/:code/reviews")
@@ -415,12 +452,15 @@ export class MultivendorController {
 	async generateSettlements(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: { periodStart: string; periodEnd: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: await this.mv.generateSettlements(
 				orgId,
 				body.periodStart,
 				body.periodEnd,
+				{ actorId },
 			),
 		};
 	}
@@ -432,11 +472,14 @@ export class MultivendorController {
 		@Param("code") code: string,
 		@Body()
 		body: { decision: "finalized" | "paid"; actorId?: string },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		const data = await this.mv.decideSettlement(
 			orgId,
 			code,
 			body.decision,
+			{ actorId: actorId ?? body.actorId },
 		);
 		if (data) {
 			await this.mv.audit(
@@ -483,10 +526,14 @@ export class MultivendorController {
 		);
 		if (!seller) return { data: null };
 		return {
-			data: await this.mv.submitSellerProduct(orgId, {
-				sellerCode: String(seller.code),
-				productSku: body.productSku,
-			}),
+			data: await this.mv.submitSellerProduct(
+				orgId,
+				{
+					sellerCode: String(seller.code),
+					productSku: body.productSku,
+				},
+				{ actorId: body.actorId },
+			),
 		};
 	}
 
@@ -513,6 +560,7 @@ export class MultivendorController {
 				sellerCode: String(seller.code),
 				carrier: body.carrier,
 				trackingCode: body.trackingCode,
+				actorId: body.actorId,
 			}),
 		};
 	}
@@ -535,6 +583,7 @@ export class MultivendorController {
 				code,
 				String(seller.code),
 				body.response,
+				{ actorId: body.actorId },
 			),
 		};
 	}
@@ -552,11 +601,15 @@ export class MultivendorController {
 		);
 		if (!seller) return { data: null };
 		return {
-			data: await this.mv.requestPayout(orgId, {
-				sellerCode: String(seller.code),
-				code: body.code,
-				amountVnd: body.amountVnd,
-			}),
+			data: await this.mv.requestPayout(
+				orgId,
+				{
+					sellerCode: String(seller.code),
+					code: body.code,
+					amountVnd: body.amountVnd,
+				},
+				{ actorId: body.actorId },
+			),
 		};
 	}
 
