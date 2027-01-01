@@ -37,6 +37,8 @@ x-app: &app
     # 2026-12-09 production login outage — nginx and the frontend
     # build received DOMAIN, the api never did).
     DOMAIN: ${DOMAIN:-}
+    # Dev Console own database (separate Postgres service below).
+    DEV_CONSOLE_DATABASE_URL: ${DEV_CONSOLE_DATABASE_URL:-postgres://mer_dev_console:${DEV_CONSOLE_DB_PASSWORD:-mer_dev_console_local}@dev-console-db:5432/mer_dev_console}
     CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     CORS_ALLOWED_ORIGIN_SUFFIXES: ${CORS_ALLOWED_ORIGIN_SUFFIXES:-}
     # Trust X-Forwarded-For/Proto by default: in production the API is
@@ -108,6 +110,24 @@ services:
     logging: *default-logging
     networks: [mer-net]
 
+  # Dev Console OWN database — developer telemetry never touches
+  # tenant data. Separate container, volume and credentials.
+  dev-console-db:
+    container_name: mer-cms-dev-console-db
+    image: postgres:16.11-bookworm
+    environment:
+      POSTGRES_DB: mer_dev_console
+      POSTGRES_USER: mer_dev_console
+      POSTGRES_PASSWORD: ${DEV_CONSOLE_DB_PASSWORD:-mer_dev_console_local}
+    volumes: [mer-dev-console-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U mer_dev_console -d mer_dev_console"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    logging: *default-logging
+    networks: [mer-net]
+
   migrate:
     <<: *app
     container_name: mer-cms-migrate
@@ -129,6 +149,24 @@ services:
     # Rebuilding or recreating this container can never delete uploads.
     # See docs/data-safety.md.
     volumes: ["${MER_UPLOADS_DIR:-/www/wwwroot/mer-uploads}:/app/uploads"]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  # Dev Console dedicated API instance: own localhost port 13002,
+  # own subdomain dev.${DOMAIN} (nginx, own SSL cert). Opt-in:
+  #   docker compose --profile dev-console up -d dev-console
+  dev-console:
+    <<: *app
+    container_name: mer-cms-dev-console
+    profiles: ["dev-console"]
+    ports: ["127.0.0.1:${DEV_CONSOLE_PORT:-13002}:3001"]
+    depends_on:
+      db: { condition: service_healthy }
+      dev-console-db: { condition: service_healthy }
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -214,4 +252,5 @@ networks:
 
 volumes:
   mer-db:
+  mer-dev-console-db:
   mer-pgadmin:

@@ -9,6 +9,7 @@ import {
 import { AppModule } from "./app.module";
 import { MerPlatformBootstrapService } from "./bootstrap/mer-platform-bootstrap.service";
 import { buildCorsOptions } from "./cors-options";
+import { attachDevConsoleStream } from "./dev-console-stream";
 import {
 	FixedWindowRateLimiter,
 	PostgresRateLimiter,
@@ -149,6 +150,8 @@ async function bootstrap() {
 	}
 	const port = Number(process.env.PORT ?? 3001);
 	await app.listen(port, "0.0.0.0");
+	// Dev Console real-time stream (WebSocket, platform session only).
+	attachDevConsoleStream(app.getHttpServer(), db);
 	console.log(`api listening on 0.0.0.0:${port} (/api/v1/health)`);
 }
 void bootstrap().catch((error) => {

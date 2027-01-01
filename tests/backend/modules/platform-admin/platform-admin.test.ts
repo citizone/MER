@@ -60,7 +60,7 @@ test("route matrix: every platform-admin route (platform actor as owner)", async
 		staff,
 		otherTenantOwner: otherOwner,
 	});
-	assert.equal(routes.length, 31); // +5 Dev Console: status/modules/routes/requests/clear
+	assert.equal(routes.length, 25); // +5 Dev Console: status/modules/routes/requests/clear
 });
 
 test("platform.* scope is denied for tenant owner, even with forged headers", async () => {

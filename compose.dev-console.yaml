@@ -1,0 +1,58 @@
+# MER Dev Console — STANDALONE stack (own project, own database,
+# own localhost port). Run without the main stack:
+#   docker compose -f compose.dev-console.yaml up -d
+# Dev Console UI/API/WebSocket: http://127.0.0.1:13002
+#   REST      /api/v1/platform/dev-console/*
+#   WebSocket /api/v1/platform/dev-console/stream?token=<session>
+# Production: put dev.${DOMAIN} in front with its OWN SSL cert
+# (see infra/nginx/templates/mer.conf.template, dev vhost).
+# DATABASE_URL still points at the main MER database (sessions +
+# tenant data are read through the normal API); telemetry persists
+# only into dev-console-db below.
+
+name: mer-dev-console
+
+services:
+  dev-console-db:
+    container_name: mer-dev-console-db
+    image: postgres:16.11-bookworm
+    environment:
+      POSTGRES_DB: mer_dev_console
+      POSTGRES_USER: mer_dev_console
+      POSTGRES_PASSWORD: ${DEV_CONSOLE_DB_PASSWORD:-mer_dev_console_local}
+    volumes: [mer-dev-console-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U mer_dev_console -d mer_dev_console"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [mer-dev-console-net]
+
+  dev-console:
+    container_name: mer-dev-console-api
+    image: mer-cms-app:latest
+    build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-api }
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DOMAIN: ${DOMAIN:-}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL of the main MER database is required}
+      DEV_CONSOLE_DATABASE_URL: postgres://mer_dev_console:${DEV_CONSOLE_DB_PASSWORD:-mer_dev_console_local}@dev-console-db:5432/mer_dev_console
+      API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
+    ports: ["127.0.0.1:${DEV_CONSOLE_PORT:-13002}:3001"]
+    depends_on:
+      dev-console-db: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health', { signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+    networks: [mer-dev-console-net]
+
+networks:
+  mer-dev-console-net:
+    name: mer-dev-console-net
+    driver: bridge
+
+volumes:
+  mer-dev-console-db:

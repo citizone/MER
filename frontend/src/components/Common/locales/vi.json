@@ -11479,5 +11479,8 @@
   "mer.devConsole.moduleStats": "Lưu lượng theo module",
   "mer.devConsole.topSlow": "Request chậm nhất",
   "mer.devConsole.allStatuses": "Mọi trạng thái",
-  "mer.devConsole.searchLogs": "Tìm path, module, request id…"
+  "mer.devConsole.searchLogs": "Tìm path, module, request id…",
+  "mer.devConsole.streamConnected": "WebSocket trực tiếp",
+  "mer.devConsole.streamPolling": "Đang polling (WebSocket chưa nối)",
+  "mer.devConsole.ownDatabase": "Database riêng"
 }
