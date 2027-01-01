@@ -145,10 +145,13 @@ export class FnbKitchenService {
 			updatedAt: now,
 		};
 		this.store.insertTable(table);
-		this.audit(tenantId, options, "fnb-kitchen.table-created", table.id, {
-			code,
-			areaId: table.areaId,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"fnb-kitchen.table-created",
+			table.id,
+			this.tableSnapshot(table),
+		);
 		return table;
 	}
 
@@ -237,9 +240,22 @@ export class FnbKitchenService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateTable(updated);
-		this.audit(tenantId, options, "fnb-kitchen.table-closed", updated.id, {
-			orderId: order.id,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"fnb-kitchen.table-closed",
+			updated.id,
+			{
+				...this.tableSnapshot(updated),
+				orderId: order.id,
+				orderStatus: "closed",
+			},
+			{
+				...this.tableSnapshot(table),
+				orderId: order.id,
+				orderStatus: order.status,
+			},
+		);
 		return updated;
 	}
 
@@ -299,10 +315,8 @@ export class FnbKitchenService {
 			options,
 			"fnb-kitchen.recipe-upserted",
 			recipe.id,
-			{
-				dishSku,
-				ingredientCount: ingredients.length,
-			},
+			this.recipeSnapshot(recipe),
+			existing ? this.recipeSnapshot(existing) : undefined,
 		);
 		return recipe;
 	}
@@ -452,11 +466,28 @@ export class FnbKitchenService {
 			currentOrderId: order.id,
 			updatedAt: now,
 		});
-		this.audit(tenantId, options, "fnb-kitchen.order-opened", order.id, {
-			tableId: table.id,
-			posOrderId: posOrder.id,
-			total: posOrder.total,
-		});
+		this.audit(
+			tenantId,
+			options,
+			"fnb-kitchen.order-opened",
+			order.id,
+			{
+				tableId: table.id,
+				tableStatus: "occupied",
+				posOrderId: posOrder.id,
+				total: posOrder.total,
+				status: order.status,
+				ticketCount: tickets.length,
+			},
+			{
+				tableId: table.id,
+				tableStatus: table.status,
+				posOrderId: null,
+				total: null,
+				status: null,
+				ticketCount: 0,
+			},
+		);
 		return order;
 	}
 
@@ -575,7 +606,8 @@ export class FnbKitchenService {
 			options,
 			"fnb-kitchen.ticket-started",
 			updated.id,
-			{},
+			this.ticketSnapshot(updated),
+			this.ticketSnapshot(ticket),
 		);
 		return updated;
 	}
@@ -661,9 +693,10 @@ export class FnbKitchenService {
 				"fnb-kitchen.ticket-completed",
 				updated.id,
 				{
-					orderId: updated.orderId,
+					...this.ticketSnapshot(updated),
 					lineCount: updated.lines.length,
 				},
+				this.ticketSnapshot(ticket),
 			);
 			this.deps.outbox?.append({
 				eventId: `fnb.ticket-completed:${updated.id}`,
@@ -708,7 +741,8 @@ export class FnbKitchenService {
 			options,
 			"fnb-kitchen.ticket-cancelled",
 			updated.id,
-			{},
+			this.ticketSnapshot(updated),
+			this.ticketSnapshot(ticket),
 		);
 		return updated;
 	}
@@ -853,12 +887,54 @@ export class FnbKitchenService {
 
 	// ── Internals ───────────────────────────────────────────────────────
 
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps). */
+	private tableSnapshot(table: DiningTable): Record<string, unknown> {
+		return {
+			code: table.code,
+			areaId: table.areaId,
+			seats: table.seats,
+			status: table.status,
+			currentOrderId: table.currentOrderId ?? null,
+		};
+	}
+
+	private recipeSnapshot(recipe: Recipe): Record<string, unknown> {
+		return {
+			dishSku: recipe.dishSku,
+			station: recipe.station ?? null,
+			ingredientCount: recipe.ingredients.length,
+			ingredients: recipe.ingredients.map((ingredient) => ({
+				sku: ingredient.sku,
+				quantity: ingredient.quantity,
+				unitCost: ingredient.unitCost ?? null,
+			})),
+		};
+	}
+
+	private ticketSnapshot(
+		ticket: KitchenTicket,
+	): Record<string, unknown> {
+		return {
+			number: ticket.number,
+			orderId: ticket.orderId,
+			tableId: ticket.tableId,
+			station: ticket.station,
+			status: ticket.status,
+			lines: ticket.lines.map((line) => ({
+				dishSku: line.dishSku,
+				quantity: line.quantity,
+				station: line.station,
+			})),
+		};
+	}
+
 	private audit(
 		tenantId: string,
 		options: CallOptions,
 		action: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -867,7 +943,9 @@ export class FnbKitchenService {
 			action,
 			objectType: "fnb-kitchen",
 			objectId,
+			module: "fnb-kitchen",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

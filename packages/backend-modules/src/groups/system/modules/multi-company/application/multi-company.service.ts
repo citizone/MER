@@ -104,11 +104,7 @@ export class MultiCompanyService {
 			"multi-company.company-registered",
 			"company",
 			company.id,
-			{
-				code: company.code,
-				name: company.name,
-				parentCompanyId: company.parentCompanyId,
-			},
+			this.companySnapshot(company),
 		);
 		return company;
 	}
@@ -159,6 +155,7 @@ export class MultiCompanyService {
 			parentCompanyId?: string;
 			status?: CompanyStatus;
 		},
+		options: CallOptions = {},
 	): Company {
 		const company = this.getCompany(tenantId, companyId);
 		patch = patch ?? {};
@@ -188,6 +185,15 @@ export class MultiCompanyService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateCompany(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"multi-company.company-updated",
+			"company",
+			updated.id,
+			this.companySnapshot(updated),
+			this.companySnapshot(company),
+		);
 		return updated;
 	}
 
@@ -268,10 +274,13 @@ export class MultiCompanyService {
 			"intercompany-transaction",
 			transaction.id,
 			{
-				fromCompanyId: transaction.fromCompanyId,
-				toCompanyId: transaction.toCompanyId,
+				// fromId/toId: "*CompanyId" keys trip the /pan/i redactor.
+				fromId: transaction.fromCompanyId,
+				toId: transaction.toCompanyId,
 				type: transaction.type,
 				amount: transaction.amount,
+				date: transaction.date,
+				reference: transaction.reference ?? null,
 			},
 		);
 		return transaction;
@@ -452,6 +461,21 @@ export class MultiCompanyService {
 
 	// ── Internals ───────────────────────────────────────────────────────
 
+	/**
+	 * Allowlist snapshot for the audit trail (no tenant/timestamps).
+	 * The parent link is keyed ownerId: the redactor masks any key
+	 * matching /pan/i, which every "*CompanyId" key would trip.
+	 */
+	private companySnapshot(company: Company): Record<string, unknown> {
+		return {
+			code: company.code,
+			name: company.name,
+			taxCode: company.taxCode ?? null,
+			ownerId: company.parentCompanyId ?? null,
+			status: company.status,
+		};
+	}
+
 	private audit(
 		options: CallOptions,
 		tenantId: string,
@@ -459,6 +483,7 @@ export class MultiCompanyService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -467,7 +492,9 @@ export class MultiCompanyService {
 			action,
 			objectType,
 			objectId,
+			module: "multi-company",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

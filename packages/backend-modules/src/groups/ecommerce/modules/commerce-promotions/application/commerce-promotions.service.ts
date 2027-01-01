@@ -365,11 +365,7 @@ export class CommercePromotionsService {
 			"commerce-promotions.coupon-created",
 			"coupon",
 			coupon.id,
-			{
-				code: coupon.code,
-				discountType: coupon.discountType,
-				discountValue: coupon.discountValue,
-			},
+			this.couponSnapshot(coupon),
 		);
 		return coupon;
 	}
@@ -428,9 +424,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.coupon-updated",
 			"coupon",
 			coupon.id,
-			{
-				code: coupon.code,
-			},
+			this.couponSnapshot(coupon),
+			this.couponSnapshot(existing),
 		);
 		return coupon;
 	}
@@ -441,7 +436,7 @@ export class CommercePromotionsService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getCoupon(tenant, couponId);
+		const existing = this.getCoupon(tenant, couponId);
 		const redeemed = this.store
 			.listRedemptions(tenant)
 			.some((redemption) => redemption.couponId === couponId);
@@ -458,6 +453,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.coupon-deleted",
 			"coupon",
 			couponId,
+			{ code: existing.code, deleted: true },
+			this.couponSnapshot(existing),
 		);
 		return { id: couponId, deleted: true };
 	}
@@ -652,10 +649,12 @@ export class CommercePromotionsService {
 			"coupon",
 			coupon.id,
 			{
-				code: coupon.code,
+				...this.couponSnapshot(coupon),
+				usedCount: coupon.usedCount + 1,
 				orderId,
 				discountVnd,
 			},
+			this.couponSnapshot(coupon),
 		);
 		return { redemption, alreadyRedeemed: false };
 	}
@@ -813,10 +812,7 @@ export class CommercePromotionsService {
 			"commerce-promotions.promotion-created",
 			"promotion",
 			promotion.id,
-			{
-				name: promotion.name,
-				kind: promotion.kind,
-			},
+			this.promotionSnapshot(promotion),
 		);
 		return promotion;
 	}
@@ -875,9 +871,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.promotion-updated",
 			"promotion",
 			promotion.id,
-			{
-				name: promotion.name,
-			},
+			this.promotionSnapshot(promotion),
+			this.promotionSnapshot(existing),
 		);
 		return promotion;
 	}
@@ -888,7 +883,7 @@ export class CommercePromotionsService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getPromotion(tenant, promotionId);
+		const existing = this.getPromotion(tenant, promotionId);
 		this.store.removePromotion(tenant, promotionId);
 		this.audit(
 			options,
@@ -896,6 +891,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.promotion-deleted",
 			"promotion",
 			promotionId,
+			{ name: existing.name, deleted: true },
+			this.promotionSnapshot(existing),
 		);
 		return { id: promotionId, deleted: true };
 	}
@@ -1050,11 +1047,7 @@ export class CommercePromotionsService {
 			"commerce-promotions.flash-sale-created",
 			"flash-sale",
 			flashSale.id,
-			{
-				productId: flashSale.productId,
-				salePriceVnd: flashSale.salePriceVnd,
-				quantityLimit: flashSale.quantityLimit,
-			},
+			this.flashSaleSnapshot(flashSale),
 		);
 		return flashSale;
 	}
@@ -1124,9 +1117,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.flash-sale-updated",
 			"flash-sale",
 			flashSale.id,
-			{
-				productId: flashSale.productId,
-			},
+			this.flashSaleSnapshot(flashSale),
+			this.flashSaleSnapshot(existing),
 		);
 		return flashSale;
 	}
@@ -1137,7 +1129,7 @@ export class CommercePromotionsService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getFlashSale(tenant, flashSaleId);
+		const existing = this.getFlashSale(tenant, flashSaleId);
 		const claimed = this.store
 			.listClaims(tenant)
 			.some((claim) => claim.flashSaleId === flashSaleId);
@@ -1154,6 +1146,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.flash-sale-deleted",
 			"flash-sale",
 			flashSaleId,
+			{ productId: existing.productId, deleted: true },
+			this.flashSaleSnapshot(existing),
 		);
 		return { id: flashSaleId, deleted: true };
 	}
@@ -1319,10 +1313,8 @@ export class CommercePromotionsService {
 			"commerce-promotions.flash-sale-claimed",
 			"flash-sale",
 			flashSaleId,
-			{
-				orderId,
-				quantity,
-			},
+			{ ...this.flashSaleSnapshot(updated), orderId, quantity },
+			this.flashSaleSnapshot(flashSale),
 		);
 		return {
 			claim,
@@ -1379,11 +1371,67 @@ export class CommercePromotionsService {
 			"flash-sale",
 			flashSaleId,
 			{
+				...this.flashSaleSnapshot(updated),
 				orderId,
 				quantity: claim.quantity,
 			},
+			this.flashSaleSnapshot(flashSale),
 		);
 		return { flashSale: updated, releasedQuantity: claim.quantity };
+	}
+
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps). */
+	private couponSnapshot(coupon: Coupon): Record<string, unknown> {
+		return {
+			code: coupon.code,
+			name: coupon.name,
+			discountType: coupon.discountType,
+			discountValue: coupon.discountValue,
+			minSubtotalVnd: coupon.minSubtotalVnd,
+			maxDiscountVnd: coupon.maxDiscountVnd,
+			usageLimit: coupon.usageLimit,
+			perCustomerLimit: coupon.perCustomerLimit,
+			usedCount: coupon.usedCount,
+			startsAt: coupon.startsAt,
+			endsAt: coupon.endsAt,
+			active: coupon.active,
+		};
+	}
+
+	private promotionSnapshot(
+		promotion: Promotion,
+	): Record<string, unknown> {
+		return {
+			name: promotion.name,
+			kind: promotion.kind,
+			value: promotion.value,
+			minSubtotalVnd: promotion.minSubtotalVnd,
+			maxDiscountVnd: promotion.maxDiscountVnd,
+			startsAt: promotion.startsAt,
+			endsAt: promotion.endsAt,
+			active: promotion.active,
+			sortOrder: promotion.sortOrder,
+			scope: promotion.scope
+				? { type: promotion.scope.type, refs: [...promotion.scope.refs] }
+				: null,
+		};
+	}
+
+	private flashSaleSnapshot(
+		flashSale: FlashSale,
+	): Record<string, unknown> {
+		return {
+			productId: flashSale.productId,
+			productName: flashSale.productName,
+			variantSku: flashSale.variantSku ?? null,
+			salePriceVnd: flashSale.salePriceVnd,
+			originalPriceVnd: flashSale.originalPriceVnd,
+			quantityLimit: flashSale.quantityLimit,
+			soldCount: flashSale.soldCount,
+			startsAt: flashSale.startsAt,
+			endsAt: flashSale.endsAt,
+			active: flashSale.active,
+		};
 	}
 
 	private audit(
@@ -1393,6 +1441,7 @@ export class CommercePromotionsService {
 		objectType: string,
 		objectId: string,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -1401,7 +1450,9 @@ export class CommercePromotionsService {
 			action,
 			objectType,
 			objectId,
+			module: "commerce-promotions",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

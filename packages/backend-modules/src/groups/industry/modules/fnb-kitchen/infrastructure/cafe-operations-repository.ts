@@ -6,7 +6,14 @@
  * the database level (unique partial indexes), so completing an
  * order or recording a payment twice cannot double-deduct or
  * double-post.
+ *
+ * Every mutation also lands in the shared append-only AuditStore
+ * (when wired by fnb-kitchen.module) with before/after snapshots,
+ * following the multivendor repository pattern. Bank account
+ * numbers are masked to last-4 before they reach the trail.
  */
+import type { AuditStore } from "@mer/backend-platform";
+
 export interface CafeDatabase {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
 }
@@ -33,10 +40,126 @@ function rows(result: unknown): Record<string, unknown>[] {
 	return Array.isArray(result) ? (result as Record<string, unknown>[]) : [];
 }
 
-export class CafeOperationsRepository {
-	constructor(private readonly db: CafeDatabase) {}
+function num(value: unknown): number | null {
+	if (value === null || value === undefined) return null;
+	const parsed = Number(value);
+	return Number.isFinite(parsed) ? parsed : null;
+}
 
-	async upsertIngredient(tenantId: string, input: CafeIngredientInput) {
+export interface CafeCallOptions {
+	actorId?: string;
+}
+
+export class CafeOperationsRepository {
+	constructor(
+		private readonly db: CafeDatabase,
+		private readonly auditStore?: AuditStore,
+	) {}
+
+	private auditShared(
+		tenantId: string,
+		options: CafeCallOptions | undefined,
+		action: string,
+		objectType: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+	): void {
+		try {
+			this.auditStore?.append({
+				tenantId,
+				actorId: options?.actorId || "system",
+				action,
+				objectType,
+				objectId,
+				module: "fnb-kitchen",
+				before,
+				after,
+			});
+		} catch {
+			/* audit must never break a cafe flow */
+		}
+	}
+
+	/** Pre-read for before/after; only when the shared trail is wired. */
+	private async beforeRow(
+		sql: string,
+		params: unknown[],
+	): Promise<Record<string, unknown> | undefined> {
+		if (!this.auditStore) return undefined;
+		try {
+			return rows(await this.db.query(sql, params))[0];
+		} catch {
+			return undefined;
+		}
+	}
+
+	private ingredientSnapshot(
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		return {
+			code: row.code ?? null,
+			name: row.name ?? null,
+			unit: row.unit ?? null,
+			stockQuantity: num(row.stock_quantity),
+			minStock: num(row.min_stock),
+			unitCostVnd: num(row.unit_cost_vnd),
+			supplierName: row.supplier_name ?? null,
+		};
+	}
+
+	private recipeSnapshot(
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		return {
+			dishSku: row.dish_sku ?? null,
+			dishName: row.dish_name ?? null,
+			ingredientId: row.ingredient_id ?? null,
+			quantityPerDish: num(row.quantity_per_dish),
+			unit: row.unit ?? null,
+		};
+	}
+
+	private shiftSnapshot(
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		return {
+			code: row.code ?? null,
+			status: row.status ?? null,
+			openedBy: row.opened_by ?? null,
+			openingCashVnd: num(row.opening_cash_vnd),
+			revenueVnd: num(row.revenue_vnd),
+			cashRevenueVnd: num(row.cash_revenue_vnd),
+			transferRevenueVnd: num(row.transfer_revenue_vnd),
+			orderCount: num(row.order_count),
+			expectedCashVnd: num(row.expected_cash_vnd),
+			actualCashVnd: num(row.actual_cash_vnd),
+			cashDifferenceVnd: num(row.cash_difference_vnd),
+		};
+	}
+
+	private bankSnapshot(
+		row: Record<string, unknown>,
+	): Record<string, unknown> {
+		const account =
+			typeof row.account_number === "string" ? row.account_number : "";
+		return {
+			bankBin: row.bank_bin ?? null,
+			bankLast4: account ? account.slice(-4) : null,
+			accountName: row.account_name ?? null,
+		};
+	}
+
+	async upsertIngredient(
+		tenantId: string,
+		input: CafeIngredientInput,
+		options?: CafeCallOptions,
+	) {
+		const before = await this.beforeRow(
+			`SELECT * FROM cafe_ingredients
+			  WHERE tenant_id = $1 AND code = $2`,
+			[tenantId, input.code.trim()],
+		);
 		const result = await this.db.query(
 			`INSERT INTO cafe_ingredients
 			   (tenant_id, code, name, unit, stock_quantity, min_stock,
@@ -60,7 +183,21 @@ export class CafeOperationsRepository {
 				input.supplierName?.trim() ?? "",
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				before
+					? "cafe.ingredient-updated"
+					: "cafe.ingredient-created",
+				"cafe-ingredient",
+				String(saved.id ?? saved.code ?? input.code.trim()),
+				before ? this.ingredientSnapshot(before) : undefined,
+				this.ingredientSnapshot(saved),
+			);
+		}
+		return saved;
 	}
 
 	async listIngredients(tenantId: string) {
@@ -74,7 +211,17 @@ export class CafeOperationsRepository {
 		);
 	}
 
-	async upsertRecipeLine(tenantId: string, line: CafeRecipeLine) {
+	async upsertRecipeLine(
+		tenantId: string,
+		line: CafeRecipeLine,
+		options?: CafeCallOptions,
+	) {
+		const before = await this.beforeRow(
+			`SELECT r.* FROM cafe_recipes r
+			   JOIN cafe_ingredients i ON i.id = r.ingredient_id
+			  WHERE r.tenant_id = $1 AND r.dish_sku = $2 AND i.code = $3`,
+			[tenantId, line.dishSku.trim(), line.ingredientCode.trim()],
+		);
 		const result = await this.db.query(
 			`INSERT INTO cafe_recipes
 			   (tenant_id, dish_sku, dish_name, ingredient_id,
@@ -95,7 +242,19 @@ export class CafeOperationsRepository {
 				line.unit.trim(),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				before ? "cafe.recipe-updated" : "cafe.recipe-created",
+				"cafe-recipe",
+				String(saved.id ?? line.dishSku.trim()),
+				before ? this.recipeSnapshot(before) : undefined,
+				this.recipeSnapshot(saved),
+			);
+		}
+		return saved;
 	}
 
 	/**
@@ -108,6 +267,7 @@ export class CafeOperationsRepository {
 		tenantId: string,
 		orderCode: string,
 		items: { dishSku: string; quantity: number }[],
+		options?: CafeCallOptions,
 	) {
 		let deducted = 0;
 		for (const item of items) {
@@ -137,6 +297,24 @@ export class CafeOperationsRepository {
 			);
 			deducted += rows(result).length;
 		}
+		if (deducted > 0) {
+			this.auditShared(
+				tenantId,
+				options,
+				"cafe.stock-deducted",
+				"cafe-order",
+				orderCode.trim(),
+				undefined,
+				{
+					orderCode: orderCode.trim(),
+					items: items.map((item) => ({
+						dishSku: item.dishSku.trim(),
+						quantity: item.quantity,
+					})),
+					deductedMovements: deducted,
+				},
+			);
+		}
 		return deducted;
 	}
 
@@ -150,6 +328,7 @@ export class CafeOperationsRepository {
 			paymentCode?: string;
 			note?: string;
 		},
+		options?: CafeCallOptions,
 	) {
 		const result = await this.db.query(
 			`INSERT INTO cafe_cashbook
@@ -168,12 +347,33 @@ export class CafeOperationsRepository {
 				input.note?.trim() ?? "",
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			// Audit keys avoid "payment*": the redactor masks any key
+			// matching /payment/i, which would hide the money trail.
+			this.auditShared(
+				tenantId,
+				options,
+				"cafe.cashbook-income-recorded",
+				"cafe-cashbook",
+				String(saved.id ?? saved.code ?? input.code.trim()),
+				undefined,
+				{
+					code: saved.code ?? input.code.trim(),
+					amountVnd: num(saved.amount_vnd),
+					method: saved.method ?? input.method.trim(),
+					orderCode: saved.order_code ?? input.orderCode ?? null,
+					refCode: saved.payment_code ?? input.paymentCode ?? null,
+				},
+			);
+		}
+		return saved;
 	}
 
 	async openShift(
 		tenantId: string,
 		input: { code: string; openedBy?: string; openingCashVnd?: number },
+		options?: CafeCallOptions,
 	) {
 		const result = await this.db.query(
 			`INSERT INTO cafe_shifts
@@ -188,14 +388,32 @@ export class CafeOperationsRepository {
 				Math.max(0, Math.round(input.openingCashVnd ?? 0)),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"cafe.shift-opened",
+				"cafe-shift",
+				String(saved.id ?? saved.code ?? input.code.trim()),
+				undefined,
+				this.shiftSnapshot(saved),
+			);
+		}
+		return saved;
 	}
 
 	async closeShift(
 		tenantId: string,
 		code: string,
 		actualCashVnd: number,
+		options?: CafeCallOptions,
 	) {
+		const before = await this.beforeRow(
+			`SELECT * FROM cafe_shifts
+			  WHERE tenant_id = $1 AND code = $2`,
+			[tenantId, code.trim()],
+		);
 		const result = await this.db.query(
 			`WITH totals AS (
 			   SELECT COALESCE(SUM(amount_vnd), 0) AS revenue,
@@ -224,7 +442,19 @@ export class CafeOperationsRepository {
 			 RETURNING s.*`,
 			[tenantId, code.trim(), Math.round(actualCashVnd)],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"cafe.shift-closed",
+				"cafe-shift",
+				String(saved.id ?? saved.code ?? code.trim()),
+				before ? this.shiftSnapshot(before) : undefined,
+				this.shiftSnapshot(saved),
+			);
+		}
+		return saved;
 	}
 
 	async listDebts(tenantId: string) {
@@ -258,7 +488,13 @@ export class CafeOperationsRepository {
 	async saveBankSettings(
 		tenantId: string,
 		input: { bankBin: string; accountNumber: string; accountName: string },
+		options?: CafeCallOptions,
 	) {
+		const before = await this.beforeRow(
+			`SELECT bank_bin, account_number, account_name
+			   FROM cafe_bank_settings WHERE tenant_id = $1`,
+			[tenantId],
+		);
 		const result = await this.db.query(
 			`INSERT INTO cafe_bank_settings
 			   (tenant_id, bank_bin, account_number, account_name)
@@ -276,7 +512,19 @@ export class CafeOperationsRepository {
 				input.accountName.trim(),
 			],
 		);
-		return rows(result)[0] ?? null;
+		const saved = rows(result)[0] ?? null;
+		if (saved) {
+			this.auditShared(
+				tenantId,
+				options,
+				"cafe.bank-settings-saved",
+				"cafe-bank-settings",
+				tenantId,
+				before ? this.bankSnapshot(before) : undefined,
+				this.bankSnapshot(saved),
+			);
+		}
+		return saved;
 	}
 
 	/** VietQR image URL for an order amount; null until bank is set. */
