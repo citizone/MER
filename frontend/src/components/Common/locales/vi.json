@@ -11482,5 +11482,7 @@
   "mer.devConsole.searchLogs": "Tìm path, module, request id…",
   "mer.devConsole.streamConnected": "WebSocket trực tiếp",
   "mer.devConsole.streamPolling": "Đang polling (WebSocket chưa nối)",
-  "mer.devConsole.ownDatabase": "Database riêng"
+  "mer.devConsole.ownDatabase": "Database riêng",
+  "mer.devConsole.alert": "Cảnh báo thông minh",
+  "mer.devConsole.exportCsv": "Xuất CSV"
 }

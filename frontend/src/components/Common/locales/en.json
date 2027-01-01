@@ -11482,5 +11482,7 @@
   "mer.devConsole.searchLogs": "Search path, module, request id…",
   "mer.devConsole.streamConnected": "WebSocket live",
   "mer.devConsole.streamPolling": "Polling (WebSocket offline)",
-  "mer.devConsole.ownDatabase": "Own database"
+  "mer.devConsole.ownDatabase": "Own database",
+  "mer.devConsole.alert": "Smart alert",
+  "mer.devConsole.exportCsv": "Export CSV"
 }
