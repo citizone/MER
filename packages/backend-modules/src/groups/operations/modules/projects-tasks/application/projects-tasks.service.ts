@@ -7,6 +7,7 @@ import {
 	assertNumber,
 	assertString,
 	createCorrelationId,
+	getAuditContext,
 	paginate,
 	parsePageQuery,
 	matchesSearch,
@@ -355,6 +356,15 @@ export class ProjectsTasksService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateProject(updated);
+		this.audit(
+			{},
+			updated.tenantId,
+			"projects.project-updated",
+			"project",
+			updated.id,
+			this.projectSnapshot(updated),
+			this.projectSnapshot(project),
+		);
 		return updated;
 	}
 
@@ -402,10 +412,14 @@ export class ProjectsTasksService {
 				tenantId: updated.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "projects.project-completed",
+				module: "projects-tasks",
+				result: "allowed",
 				objectType: "project",
 				objectId: updated.id,
 				correlationId,
+				before: this.projectSnapshot(project),
 				after: {
+					status: updated.status,
 					code: updated.code,
 					totalCost: report.totalCost,
 					budget: updated.budget,
@@ -498,6 +512,17 @@ export class ProjectsTasksService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateMilestone(updated);
+		if (milestone.status !== "done") {
+			this.audit(
+				{},
+				updated.tenantId,
+				"projects.milestone-completed",
+				"milestone",
+				updated.id,
+				{ projectId: updated.projectId, status: updated.status },
+				{ projectId: milestone.projectId, status: milestone.status },
+			);
+		}
 		return updated;
 	}
 
@@ -846,6 +871,15 @@ export class ProjectsTasksService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateTask(updated);
+		this.audit(
+			{},
+			updated.tenantId,
+			"projects.task-updated",
+			"project-task",
+			updated.id,
+			this.taskSnapshot(updated),
+			this.taskSnapshot(task),
+		);
 		return updated;
 	}
 
@@ -877,6 +911,17 @@ export class ProjectsTasksService {
 			updatedAt: Date.now(),
 		};
 		this.store.updateTask(updated);
+		if (status !== "done") {
+			this.audit(
+				options,
+				updated.tenantId,
+				"projects.task-status-changed",
+				"project-task",
+				updated.id,
+				this.taskSnapshot(updated),
+				this.taskSnapshot(task),
+			);
+		}
 		if (status === "done") {
 			const loggedMinutes = this.store
 				.listTimeLogs(tenantId)
@@ -889,10 +934,16 @@ export class ProjectsTasksService {
 					tenantId: updated.tenantId,
 					actorId: options.actorId ?? "system",
 					action: "projects.task-completed",
+					module: "projects-tasks",
+					result: "allowed",
 					objectType: "project-task",
 					objectId: updated.id,
 					correlationId,
-					after: { projectId: updated.projectId, loggedMinutes },
+					before: this.taskSnapshot(task),
+					after: {
+						...this.taskSnapshot(updated),
+						loggedMinutes,
+					},
 				});
 				this.deps.outbox?.append({
 					eventId: `prj.task-completed:${updated.id}`,
@@ -2001,9 +2052,11 @@ export class ProjectsTasksService {
 			updated.id,
 			{
 				taskId: updated.taskId,
+				status: updated.status,
 				minutes,
 				cost: timeLog.cost,
 			},
+			{ taskId: timer.taskId, status: timer.status },
 		);
 		return { timer: updated, timeLog };
 	}
@@ -2118,16 +2171,42 @@ export class ProjectsTasksService {
 		objectType: string,
 		objectId: string,
 		after: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
 			tenantId,
-			actorId: options.actorId ?? "system",
+			actorId: options.actorId ?? getAuditContext()?.actorId ?? "system",
 			action,
+			module: "projects-tasks",
+			result: "allowed",
 			objectType,
 			objectId,
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
+	}
+
+	private projectSnapshot(project: Project): Record<string, unknown> {
+		return {
+			code: project.code,
+			status: project.status,
+			budget: project.budget,
+			contractValue: project.contractValue,
+			hourlyRate: project.hourlyRate,
+			nameLength: project.name.length,
+		};
+	}
+
+	private taskSnapshot(task: ProjectTask): Record<string, unknown> {
+		return {
+			projectId: task.projectId,
+			status: task.status,
+			priority: task.priority,
+			assigneeId: task.assigneeId ?? null,
+			dueDate: task.dueDate ?? null,
+			titleLength: task.title.length,
+		};
 	}
 }
