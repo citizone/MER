@@ -95,13 +95,11 @@ export interface MvReport {
   payout_pending_vnd: string;
 }
 
-const list = async <T>(path: string): Promise<T[]> => {
-  const data: any = await merGet<any>(path);
-  return Array.isArray(data) ? data : (data?.items ?? []);
-};
+const unwrapList = <T>(data: any): T[] =>
+  Array.isArray(data) ? data : (data?.items ?? []);
 
 export const listMvSellers = (orgId: string) =>
-  list<MvSeller>(`${base(orgId)}/sellers`);
+  merGet(`${base(orgId)}/sellers`).then((data) => unwrapList<MvSeller>(data));
 export const registerMvSeller = (orgId: string, body: unknown) =>
   merPost(`${base(orgId)}/sellers`, body);
 export const decideMvKyc = (
@@ -113,7 +111,7 @@ export const decideMvKyc = (
     decision,
   });
 export const listMvSellerProducts = (orgId: string) =>
-  list<MvSellerProduct>(`${base(orgId)}/seller-products`);
+  merGet(`${base(orgId)}/seller-products`).then((data) => unwrapList<MvSellerProduct>(data));
 export const submitMvSellerProduct = (
   orgId: string,
   sellerCode: string,
@@ -129,7 +127,7 @@ export const decideMvSellerProduct = (
     { decision }
   );
 export const listMvSubOrders = (orgId: string) =>
-  list<MvSubOrder>(`${base(orgId)}/sub-orders`);
+  merGet(`${base(orgId)}/sub-orders`).then((data) => unwrapList<MvSubOrder>(data));
 export const transitionMvSubOrder = (
   orgId: string,
   code: string,
@@ -142,7 +140,7 @@ export const transitionMvSubOrder = (
     { to, carrier, trackingCode }
   );
 export const listMvPayouts = (orgId: string) =>
-  list<MvPayout>(`${base(orgId)}/payouts`);
+  merGet(`${base(orgId)}/payouts`).then((data) => unwrapList<MvPayout>(data));
 export const decideMvPayout = (
   orgId: string,
   code: string,
@@ -152,7 +150,7 @@ export const decideMvPayout = (
     decision,
   });
 export const listMvReturns = (orgId: string) =>
-  list<MvReturn>(`${base(orgId)}/returns`);
+  merGet(`${base(orgId)}/returns`).then((data) => unwrapList<MvReturn>(data));
 export const decideMvReturn = (
   orgId: string,
   code: string,
@@ -162,7 +160,7 @@ export const decideMvReturn = (
     decision,
   });
 export const listMvDisputes = (orgId: string) =>
-  list<MvDispute>(`${base(orgId)}/disputes`);
+  merGet(`${base(orgId)}/disputes`).then((data) => unwrapList<MvDispute>(data));
 export const resolveMvDispute = (
   orgId: string,
   code: string,
@@ -172,7 +170,7 @@ export const resolveMvDispute = (
     decision,
   });
 export const listMvSettlements = (orgId: string) =>
-  list<MvSettlement>(`${base(orgId)}/settlements`);
+  merGet(`${base(orgId)}/settlements`).then((data) => unwrapList<MvSettlement>(data));
 export const generateMvSettlements = (
   orgId: string,
   periodStart: string,
@@ -200,6 +198,6 @@ export const setMvCommissionRule = (
     commissionPercent,
   });
 export const listMvCommissionRules = (orgId: string) =>
-  list<{ category_slug: string; commission_percent: string }>(
-    `${base(orgId)}/commission-rules`
+  merGet(`${base(orgId)}/commission-rules`).then((data) =>
+    unwrapList<{ category_slug: string; commission_percent: string }>(data)
   );
