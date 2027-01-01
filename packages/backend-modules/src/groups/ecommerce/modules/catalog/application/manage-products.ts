@@ -9,7 +9,7 @@ import {
 	createStructuredLogger,
 	toCsv,
 } from "@mer/backend-platform"
-import type { PaginatedResult } from "@mer/backend-platform"
+import type { AuditStore, PaginatedResult } from "@mer/backend-platform"
 import {
 	FACET_SORTS,
 	PUBLIC_CATALOG_SORTS,
@@ -649,6 +649,10 @@ function legacyRating(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) ? value : 0
 }
 
+export interface CatalogCallOptions {
+	actorId?: string
+}
+
 export class ManageProducts {
 	/** PIM-01: SKU rules by `${tenant}` and `${tenant}:${categoryId}`. */
 	private readonly skuRules = new Map<string, SkuGenerationRule>()
@@ -665,6 +669,7 @@ export class ManageProducts {
 
 	private taxonomySync?: CatalogTaxonomySyncPort
 	private seoProjection?: CatalogSeoProjectionPort
+	private auditStore?: AuditStore
 	/** Tenants whose bootstrap vocabulary is already ensured this process. */
 	private readonly bootstrappedTenants = new Set<string>()
 
@@ -677,6 +682,109 @@ export class ManageProducts {
 
 	setTaxonomySync(port: CatalogTaxonomySyncPort): void {
 		this.taxonomySync = port
+	}
+
+	/** Shared append-only audit trail, wired by catalog.module. */
+	setAuditStore(audit: AuditStore): void {
+		this.auditStore = audit
+	}
+
+	private audit(
+		tenantId: string,
+		options: CatalogCallOptions | undefined,
+		action: string,
+		objectType: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			this.auditStore?.append({
+				tenantId,
+				actorId: options?.actorId || "system",
+				action,
+				objectType,
+				objectId,
+				before,
+				after,
+				metadata,
+			})
+		} catch {
+			/* audit must never break a catalog write */
+		}
+	}
+
+	private productSnapshot(
+		product: ProductRecord,
+	): Record<string, unknown> {
+		const storefront = isPlainRecord(product.storefront)
+			? product.storefront
+			: undefined
+		const seo = isPlainRecord(storefront?.seo) ? storefront.seo : undefined
+		return {
+			sku: product.sku,
+			name: product.name,
+			status: product.status,
+			slug: product.slug ?? null,
+			brandId: product.brandId ?? null,
+			brandName: product.brandName ?? null,
+			categoryId: product.categoryId ?? null,
+			publishStatus: storefront?.publishStatus ?? null,
+			seoTitle: seo?.title ?? null,
+			seoDescription: seo?.description ?? null,
+			condition: product.condition ?? "new",
+			barcode: product.barcode ?? null,
+			productType: product.productType ?? "standard",
+			comboPriceVnd: product.comboSpec?.price ?? null,
+			attributeValues: isPlainRecord(product.attributeValues)
+				? { ...product.attributeValues }
+				: {},
+		}
+	}
+
+	private variantSnapshot(
+		variant: ProductVariant,
+		stockQuantity?: number | null,
+	): Record<string, unknown> {
+		return {
+			productId: variant.productId,
+			sku: variant.sku,
+			status: variant.status,
+			priceVnd: variant.price,
+			compareAtPriceVnd: variant.compareAtPrice ?? null,
+			stockQuantity: stockQuantity ?? null,
+			attributes: { ...variant.attributes },
+			condition: variant.condition ?? "new",
+			barcode: variant.barcode ?? null,
+			isDefault: variant.isDefault ?? false,
+		}
+	}
+
+	private async stockFor(
+		tenantId: string,
+		sku: string,
+	): Promise<number | null> {
+		if (!this.stockLookup) return null
+		try {
+			return (await this.stockLookup.availableQuantity(tenantId, sku)) ?? null
+		} catch {
+			return null
+		}
+	}
+
+	private taxonomySnapshot(
+		item: ProductTaxonomyItem,
+	): Record<string, unknown> {
+		return {
+			kind: item.kind,
+			name: item.name,
+			slug: item.slug,
+			parentSlug: item.parentSlug ?? null,
+			seoTitle: item.seoTitle ?? null,
+			seoDescription: item.seoDescription ?? null,
+			sortOrder: item.sortOrder ?? null,
+		}
 	}
 
 	setSeoProjection(port: CatalogSeoProjectionPort): void {
@@ -1134,6 +1242,17 @@ export class ManageProducts {
 			created += 1
 		}
 		this.bootstrappedTenants.add(tenant)
+		if (created > 0) {
+			this.audit(
+				tenant,
+				undefined,
+				"catalog.taxonomy.bootstrapped",
+				"catalog-taxonomy",
+				tenant,
+				undefined,
+				{ created, existing, byKind },
+			)
+		}
 		return {
 			tenantId: tenant,
 			created,
@@ -1434,7 +1553,11 @@ export class ManageProducts {
 	// ── PIM-01: automatic SKU generation ────────────────────────────
 
 	/** Creates or replaces one SKU generation rule of the tenant. */
-	setSkuRule(tenantId: string, rule: SkuGenerationRule): SkuGenerationRule {
+	setSkuRule(
+		tenantId: string,
+		rule: SkuGenerationRule,
+		options?: CatalogCallOptions,
+	): SkuGenerationRule {
 		const prefix = assertNonEmptyString(rule.prefix, "prefix")
 			.trim()
 			.toUpperCase()
@@ -1472,6 +1595,25 @@ export class ManageProducts {
 			categoryId: rule.categoryId,
 		}
 		this.skuRules.set(this.skuRuleKey(tenantId, rule.categoryId), stored)
+		this.audit(
+			tenantId,
+			options,
+			existing ? "catalog.sku-rule.updated" : "catalog.sku-rule.created",
+			"catalog-sku-rule",
+			stored.id ?? tenantId,
+			existing
+				? {
+						prefix: existing.prefix,
+						sequenceWidth: existing.sequenceWidth ?? null,
+						categoryId: existing.categoryId ?? null,
+					}
+				: undefined,
+			{
+				prefix: stored.prefix,
+				sequenceWidth: stored.sequenceWidth ?? null,
+				categoryId: stored.categoryId ?? null,
+			},
+		)
 		return stored
 	}
 
@@ -1761,6 +1903,7 @@ export class ManageProducts {
 	async migrateTechProducts(
 		tenantId: string,
 		items: TechProductMigrationInput[],
+		options?: CatalogCallOptions,
 	): Promise<TechProductMigrationReport> {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const report: TechProductMigrationReport = {
@@ -1799,6 +1942,7 @@ export class ManageProducts {
 					tenantId,
 					item,
 					report,
+					options,
 				)
 				report[outcome].push(item.slug)
 			} catch (error) {
@@ -1811,6 +1955,20 @@ export class ManageProducts {
 				})
 			}
 		}
+		this.audit(
+			tenant,
+			options,
+			"catalog.product.migration-completed",
+			"catalog-product",
+			tenant,
+			undefined,
+			{
+				created: report.created.length,
+				updated: report.updated.length,
+				unchanged: report.unchanged.length,
+				conflicts: report.conflicts.length,
+			},
+		)
 		return report
 	}
 
@@ -1818,6 +1976,7 @@ export class ManageProducts {
 		tenantId: string,
 		item: TechProductMigrationInput,
 		report: TechProductMigrationReport,
+		options?: CatalogCallOptions,
 	): Promise<"created" | "updated" | "unchanged"> {
 		const publishStatus =
 			item.status === "published"
@@ -1860,7 +2019,7 @@ export class ManageProducts {
 						? { "tinh-trang": "Tân trang (refurbished)" }
 						: undefined,
 				storefront,
-			})
+			}, options)
 			if (item.priceVnd !== undefined && item.priceVnd !== null) {
 				await this.createVariant(tenantId, created.id, {
 					sku: `${variantSku}-V1`.slice(0, 64),
@@ -1870,12 +2029,12 @@ export class ManageProducts {
 					warrantyMonths,
 					isDefault: true,
 					image: item.coverImageUrl?.trim() || undefined,
-				})
+				}, options)
 				const fresh = await this.get(tenantId, created.id)
 				await this.syncSeoProjection(tenantId, fresh)
 			}
 			if (item.status === "archived") {
-				await this.close(tenantId, created.id)
+				await this.close(tenantId, created.id, options)
 			}
 			return "created"
 		}
@@ -1929,7 +2088,7 @@ export class ManageProducts {
 			patch.warrantyMonths = warrantyMonths
 			changed = true
 		}
-		if (changed) await this.update(tenantId, existing.id, patch)
+		if (changed) await this.update(tenantId, existing.id, patch, options)
 		const variants = await this.listVariants(tenantId, existing.id)
 		const migrationVariant = variants.find(
 			(variant) => variant.sku === `${variantSku}-V1`.slice(0, 64),
@@ -1943,7 +2102,7 @@ export class ManageProducts {
 					condition,
 					warrantyMonths,
 					isDefault: true,
-				})
+				}, options)
 				changed = true
 			} else if (
 				migrationVariant &&
@@ -1994,6 +2153,7 @@ export class ManageProducts {
 	async create(
 		tenantId: string,
 		input: { sku?: string; name: string } & ProductMasterDataInput,
+		options?: CatalogCallOptions,
 	): Promise<ProductRecord> {
 		// PIM-01: the SKU is optional now — without one, the tenant's
 		// generation rule mints the next free SKU. A supplied SKU keeps
@@ -2076,6 +2236,16 @@ export class ManageProducts {
 			slug,
 			storefront,
 		})
+		this.audit(
+			tenantId,
+			options,
+			"catalog.product.created",
+			"catalog-product",
+			created.id,
+			undefined,
+			this.productSnapshot(created),
+			{ idd4: created.id, sku: created.sku },
+		)
 		return this.afterProductWrite(tenantId, created)
 	}
 
@@ -2083,8 +2253,10 @@ export class ManageProducts {
 		tenantId: string,
 		productId: string,
 		patch: { sku?: string; name?: string } & ProductMasterDataInput,
+		options?: CatalogCallOptions,
 	): Promise<ProductRecord> {
 		const product = await this.requireProduct(tenantId, productId)
+		const before = this.productSnapshot(product)
 		if (product.attributeValues !== undefined) {
 			product.attributeValues = coerceStringAttributeMap(
 				product.attributeValues,
@@ -2241,14 +2413,45 @@ export class ManageProducts {
 			product.storefront = canonical.storefront
 		}
 		const updated = await this.products.update(product)
+		const after = this.productSnapshot(updated)
+		const publishChanged = before.publishStatus !== after.publishStatus
+		this.audit(
+			tenantId,
+			options,
+			publishChanged
+				? after.publishStatus === "published"
+					? "catalog.product.published"
+					: "catalog.product.unpublished"
+				: "catalog.product.updated",
+			"catalog-product",
+			updated.id,
+			before,
+			after,
+			{ idd4: updated.id, sku: updated.sku },
+		)
 		return this.afterProductWrite(tenantId, updated)
 	}
 
 	/** Soft delete: the record stays, flagged closed, and leaves list defaults. */
-	async close(tenantId: string, productId: string): Promise<ProductRecord> {
+	async close(
+		tenantId: string,
+		productId: string,
+		options?: CatalogCallOptions,
+	): Promise<ProductRecord> {
 		const product = await this.requireProduct(tenantId, productId)
+		const before = this.productSnapshot(product)
 		product.status = "closed"
 		const updated = await this.products.update(product)
+		this.audit(
+			tenantId,
+			options,
+			"catalog.product.deleted",
+			"catalog-product",
+			updated.id,
+			before,
+			this.productSnapshot(updated),
+			{ idd4: updated.id, sku: updated.sku, softDelete: true },
+		)
 		// Already saved: projection sync must not 500 the close.
 		try {
 			await this.syncSeoProjection(tenantId, updated)
@@ -2297,6 +2500,7 @@ export class ManageProducts {
 			barcode?: string
 		} & VariantConditionInput &
 			VariantStorefrontInput,
+		options?: CatalogCallOptions,
 	): Promise<ProductVariant> {
 		const product = await this.requireProduct(tenantId, productId)
 		// PIM-01: variants mint SKUs from the same generator (the
@@ -2357,6 +2561,19 @@ export class ManageProducts {
 			)
 		}
 		await this.syncSeoProjection(tenantId, product)
+		this.audit(
+			tenantId,
+			options,
+			"catalog.variant.created",
+			"catalog-variant",
+			created.id,
+			undefined,
+			this.variantSnapshot(
+				created,
+				await this.stockFor(tenantId, created.sku),
+			),
+			{ idd4: created.id, productId, sku: created.sku },
+		)
 		return created
 	}
 
@@ -2373,11 +2590,16 @@ export class ManageProducts {
 			barcode?: string
 		} & VariantConditionInput &
 			VariantStorefrontInput,
+		options?: CatalogCallOptions,
 	): Promise<ProductVariant> {
 		const variant = await this.requireVariant(
 			tenantId,
 			productId,
 			variantId,
+		)
+		const before = this.variantSnapshot(
+			variant,
+			await this.stockFor(tenantId, variant.sku),
 		)
 		if (patch.sku !== undefined) {
 			const sku = normalizeSku(assertNonEmptyString(patch.sku, "sku"))
@@ -2463,6 +2685,22 @@ export class ManageProducts {
 			tenantId,
 			await this.requireProduct(tenantId, productId),
 		)
+		const after = this.variantSnapshot(
+			updated,
+			await this.stockFor(tenantId, updated.sku),
+		)
+		this.audit(
+			tenantId,
+			options,
+			before.priceVnd !== after.priceVnd
+				? "catalog.variant.price-changed"
+				: "catalog.variant.updated",
+			"catalog-variant",
+			updated.id,
+			before,
+			after,
+			{ idd4: updated.id, productId, sku: updated.sku },
+		)
 		return updated
 	}
 
@@ -2486,17 +2724,35 @@ export class ManageProducts {
 		tenantId: string,
 		productId: string,
 		variantId: string,
+		options?: CatalogCallOptions,
 	): Promise<ProductVariant> {
 		const variant = await this.requireVariant(
 			tenantId,
 			productId,
 			variantId,
 		)
+		const before = this.variantSnapshot(
+			variant,
+			await this.stockFor(tenantId, variant.sku),
+		)
 		variant.status = "closed"
 		const updated = await this.products.updateVariant(variant)
 		await this.syncSeoProjection(
 			tenantId,
 			await this.requireProduct(tenantId, productId),
+		)
+		this.audit(
+			tenantId,
+			options,
+			"catalog.variant.deleted",
+			"catalog-variant",
+			updated.id,
+			before,
+			this.variantSnapshot(
+				updated,
+				await this.stockFor(tenantId, updated.sku),
+			),
+			{ idd4: updated.id, productId, sku: updated.sku, softDelete: true },
 		)
 		return updated
 	}
@@ -4496,6 +4752,7 @@ export class ManageProducts {
 	async duplicate(
 		tenantId: string,
 		productId: string,
+		options?: CatalogCallOptions,
 	): Promise<ProductRecord> {
 		const source = await this.requireProduct(tenantId, productId)
 		let sku = ""
@@ -4557,6 +4814,22 @@ export class ManageProducts {
 				updatedAt: undefined,
 			})
 		}
+		this.audit(
+			tenantId,
+			options,
+			"catalog.product.duplicated",
+			"catalog-product",
+			copy.id,
+			this.productSnapshot(source),
+			this.productSnapshot(copy),
+			{
+				idd4: copy.id,
+				sourceProductId: source.id,
+				sourceSku: source.sku,
+				sku: copy.sku,
+				variantCount: variants.length,
+			},
+		)
 		return copy
 	}
 
@@ -4574,6 +4847,7 @@ export class ManageProducts {
 			price?: number
 			compareAtPrice?: number
 		},
+		options?: CatalogCallOptions,
 	): Promise<{
 		created: ProductVariant[]
 		skipped: number
@@ -4671,6 +4945,21 @@ export class ManageProducts {
 			variationAttributes: attributes,
 		}
 		await this.products.update(product)
+		for (const variant of created) {
+			this.audit(
+				tenantId,
+				options,
+				"catalog.variant.created",
+				"catalog-variant",
+				variant.id,
+				undefined,
+				this.variantSnapshot(
+					variant,
+					await this.stockFor(tenantId, variant.sku),
+				),
+				{ idd4: variant.id, productId, sku: variant.sku, generated: true },
+			)
+		}
 		return {
 			created,
 			skipped,
@@ -4696,6 +4985,7 @@ export class ManageProducts {
 	createGlobalOption(
 		tenantId: string,
 		input: GlobalOptionInput,
+		options?: CatalogCallOptions,
 	): GlobalProductOption {
 		const tenant = this.tenantKey(tenantId)
 		const cleaned = assertGlobalOption(input ?? {})
@@ -4708,6 +4998,20 @@ export class ManageProducts {
 			updatedAt: now,
 		}
 		this.globalOptions.set(`${tenant}:${option.id}`, option)
+		this.audit(
+			tenant,
+			options,
+			"catalog.global-option.created",
+			"catalog-global-option",
+			option.id,
+			undefined,
+			{
+				name: option.name,
+				optionType: option.optionType,
+				required: option.required,
+				values: option.values,
+			},
+		)
 		return option
 	}
 
@@ -4715,6 +5019,7 @@ export class ManageProducts {
 		tenantId: string,
 		optionId: string,
 		input: GlobalOptionInput,
+		options?: CatalogCallOptions,
 	): GlobalProductOption {
 		const tenant = this.tenantKey(tenantId)
 		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
@@ -4737,12 +5042,32 @@ export class ManageProducts {
 			updatedAt: Date.now(),
 		}
 		this.globalOptions.set(`${tenant}:${optionId}`, updated)
+		this.audit(
+			tenant,
+			options,
+			"catalog.global-option.updated",
+			"catalog-global-option",
+			optionId,
+			{
+				name: existing.name,
+				optionType: existing.optionType,
+				required: existing.required,
+				values: existing.values,
+			},
+			{
+				name: updated.name,
+				optionType: updated.optionType,
+				required: updated.required,
+				values: updated.values,
+			},
+		)
 		return updated
 	}
 
 	async deleteGlobalOption(
 		tenantId: string,
 		optionId: string,
+		options?: CatalogCallOptions,
 	): Promise<GlobalProductOption> {
 		const tenant = this.tenantKey(tenantId)
 		const existing = this.globalOptions.get(`${tenant}:${optionId}`)
@@ -4755,6 +5080,20 @@ export class ManageProducts {
 		}
 		this.globalOptions.delete(`${tenant}:${optionId}`)
 		await this.stripStorefrontReference(tenantId, "optionIds", optionId)
+		this.audit(
+			tenant,
+			options,
+			"catalog.global-option.deleted",
+			"catalog-global-option",
+			optionId,
+			{
+				name: existing.name,
+				optionType: existing.optionType,
+				required: existing.required,
+				values: existing.values,
+			},
+			{ deleted: true },
+		)
 		return existing
 	}
 
@@ -4945,6 +5284,7 @@ export class ManageProducts {
 		tenantId: string,
 		kindInput: unknown,
 		input: TaxonomyItemInput,
+		options?: CatalogCallOptions,
 	): ProductTaxonomyItem {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const kind = assertTaxonomyKind(kindInput)
@@ -4979,7 +5319,18 @@ export class ManageProducts {
 			createdAt: now,
 			updatedAt: now,
 		}
-		return this.putTaxonomyItem(item)
+		const saved = this.putTaxonomyItem(item)
+		this.audit(
+			tenant,
+			options,
+			`catalog.${kind}.created`,
+			`catalog-${kind}`,
+			saved.id,
+			undefined,
+			this.taxonomySnapshot(saved),
+			{ idd4: saved.id, slug: saved.slug },
+		)
+		return saved
 	}
 
 	async updateTaxonomyItem(
@@ -4987,6 +5338,7 @@ export class ManageProducts {
 		kindInput: unknown,
 		itemId: string,
 		input: TaxonomyItemInput,
+		options?: CatalogCallOptions,
 	): Promise<ProductTaxonomyItem> {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const kind = assertTaxonomyKind(kindInput)
@@ -5000,6 +5352,7 @@ export class ManageProducts {
 				404,
 			)
 		}
+		const before = this.taxonomySnapshot(existing)
 		const cleaned = assertTaxonomyItem(kind, {
 			name: input?.name ?? existing.name,
 			slug: input?.slug ?? existing.slug,
@@ -5070,6 +5423,16 @@ export class ManageProducts {
 				updated.slug,
 			)
 		}
+		this.audit(
+			tenant,
+			options,
+			`catalog.${kind}.updated`,
+			`catalog-${kind}`,
+			updated.id,
+			before,
+			this.taxonomySnapshot(updated),
+			{ idd4: updated.id, slug: updated.slug },
+		)
 		return updated
 	}
 
@@ -5130,6 +5493,7 @@ export class ManageProducts {
 		tenantId: string,
 		kindInput: unknown,
 		itemId: string,
+		options?: CatalogCallOptions,
 	): Promise<ProductTaxonomyItem> {
 		const tenant = this.ensureBootstrapped(tenantId)
 		const kind = assertTaxonomyKind(kindInput)
@@ -5206,6 +5570,16 @@ export class ManageProducts {
 						: "taxIds"
 			await this.stripStorefrontReference(tenantId, field, existing.id)
 		}
+		this.audit(
+			tenant,
+			options,
+			`catalog.${kind}.deleted`,
+			`catalog-${kind}`,
+			existing.id,
+			this.taxonomySnapshot(existing),
+			{ deleted: true },
+			{ idd4: existing.id, slug: existing.slug },
+		)
 		return existing
 	}
 
@@ -5382,6 +5756,7 @@ export class ManageProducts {
 			forcePending?: boolean
 			/** CONT-BE-2112: replay-safe public review submission. */
 			idempotencyKey?: string
+			actorId?: string
 		} = {},
 	): Promise<ProductReview> {
 		await this.requireProduct(tenantId, productId)
@@ -5463,6 +5838,20 @@ export class ManageProducts {
 		}
 		this.productReviews.set(`${tenant}:${review.id}`, review)
 		this.resyncProjectionForReview(tenantId, productId)
+		this.audit(
+			tenant,
+			{ actorId: options.actorId },
+			"catalog.review.created",
+			"catalog-review",
+			review.id,
+			undefined,
+			{
+				productId,
+				authorName: review.authorName,
+				rating: review.rating,
+				status: review.status,
+			},
+		)
 		return review
 	}
 
@@ -5475,6 +5864,7 @@ export class ManageProducts {
 	async exportProductsCsv(
 		tenantId: string,
 		filter: ProductListFilter & { stock?: string } = {},
+		options?: CatalogCallOptions,
 	): Promise<string> {
 		const rows: unknown[][] = []
 		let pageNo = 1
@@ -5507,6 +5897,15 @@ export class ManageProducts {
 				break
 			pageNo += 1
 		}
+		this.audit(
+			tenantId,
+			options,
+			"catalog.product.export",
+			"catalog-product",
+			tenantId.trim().toLowerCase(),
+			undefined,
+			{ rowCount: rows.length },
+		)
 		return toCsv(
 			[
 				"sku", "name", "slug", "status", "publishStatus", "category",
@@ -5535,6 +5934,7 @@ export class ManageProducts {
 	async importProducts(
 		tenantId: string,
 		input: unknown,
+		options?: CatalogCallOptions,
 	): Promise<{
 		dryRun: boolean
 		created: { sku: string; id: string; slug?: string }[]
@@ -5653,15 +6053,30 @@ export class ManageProducts {
 					description: row.description,
 					featuredImage: row.featuredImage,
 				},
-			})
+			}, options)
 			if (row.priceVnd !== undefined) {
 				await this.createVariant(tenantId, product.id, {
 					sku: `${row.sku}-1`,
 					price: row.priceVnd,
 					compareAtPrice: row.compareAtPriceVnd,
-				})
+				}, options)
 			}
 			created.push({ sku: row.sku, id: product.id, slug: product.slug })
+		}
+		if (!dryRun) {
+			this.audit(
+				tenantId,
+				options,
+				"catalog.product.imported",
+				"catalog-product",
+				tenantId.trim().toLowerCase(),
+				undefined,
+				{
+					created: created.length,
+					skipped: skipped.length,
+					createdSkus: created.map((row) => row.sku),
+				},
+			)
 		}
 		return { dryRun, created, skipped, wouldCreate }
 	}
@@ -5756,11 +6171,19 @@ export class ManageProducts {
 		tenantId: string,
 		reviewId: string,
 		patch: { status?: unknown; reply?: unknown },
+		options?: CatalogCallOptions,
 	): ProductReview {
 		const tenant = this.tenantKey(tenantId)
 		const review = this.productReviews.get(`${tenant}:${reviewId}`)
 		if (!isPlainRecord(review)) {
 			throw new ApiError("REVIEW_NOT_FOUND", "Review not found", 404)
+		}
+		const before = {
+			productId: review.productId,
+			authorName: review.authorName,
+			rating: review.rating,
+			status: review.status,
+			hasReply: Boolean(review.reply),
 		}
 		if (patch?.status !== undefined) {
 			if (
@@ -5791,10 +6214,29 @@ export class ManageProducts {
 		review.updatedAt = Date.now()
 		this.productReviews.set(`${tenant}:${reviewId}`, review)
 		this.resyncProjectionForReview(tenantId, review.productId)
+		this.audit(
+			tenant,
+			options,
+			"catalog.review.updated",
+			"catalog-review",
+			review.id,
+			before,
+			{
+				productId: review.productId,
+				authorName: review.authorName,
+				rating: review.rating,
+				status: review.status,
+				hasReply: Boolean(review.reply),
+			},
+		)
 		return review
 	}
 
-	deleteReview(tenantId: string, reviewId: string): ProductReview {
+	deleteReview(
+		tenantId: string,
+		reviewId: string,
+		options?: CatalogCallOptions,
+	): ProductReview {
 		const tenant = this.tenantKey(tenantId)
 		const review = this.productReviews.get(`${tenant}:${reviewId}`)
 		if (!isPlainRecord(review)) {
@@ -5802,6 +6244,20 @@ export class ManageProducts {
 		}
 		this.productReviews.delete(`${tenant}:${reviewId}`)
 		this.resyncProjectionForReview(tenantId, review.productId)
+		this.audit(
+			tenant,
+			options,
+			"catalog.review.deleted",
+			"catalog-review",
+			review.id,
+			{
+				productId: review.productId,
+				authorName: review.authorName,
+				rating: review.rating,
+				status: review.status,
+			},
+			{ deleted: true },
+		)
 		return review
 	}
 

@@ -5,6 +5,7 @@ import {
 	Delete,
 	Get,
 	Header,
+	Headers,
 	Inject,
 	Param,
 	ParseUUIDPipe,
@@ -257,17 +258,23 @@ export class ProductsController {
 	async exportCsv(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Query() query: ProductListQuery,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		const refs = (value?: string) =>
 			value
 				? value.split(",").map((entry) => entry.trim()).filter(Boolean)
 				: undefined
-		return this.products.exportProductsCsv(orgId, {
-			search: query.q,
-			status: parseStatus(query.status),
-			categoryRefs: refs(query.category),
-			brandRefs: refs(query.brand),
-		})
+		return this.products.exportProductsCsv(
+			orgId,
+			{
+				search: query.q,
+				status: parseStatus(query.status),
+				categoryRefs: refs(query.category),
+				brandRefs: refs(query.brand),
+			},
+			{ actorId },
+		)
 	}
 
 	@Post("import")
@@ -275,8 +282,10 @@ export class ProductsController {
 	async importProducts(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: unknown,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.importProducts(orgId, body ?? {}) }
+		return { data: await this.products.importProducts(orgId, body ?? {}, { actorId }) }
 	}
 
 	@Post("bootstrap")
@@ -318,8 +327,10 @@ export class ProductsController {
 	async setSkuRule(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: SkuGenerationRule,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.products.setSkuRule(orgId, body) }
+		return { data: this.products.setSkuRule(orgId, body, { actorId }) }
 	}
 
 	@Get("sku-rules")
@@ -345,8 +356,10 @@ export class ProductsController {
 	async createOption(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: GlobalOptionInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.products.createGlobalOption(orgId, body ?? {}) }
+		return { data: this.products.createGlobalOption(orgId, body ?? {}, { actorId }) }
 	}
 
 	@Patch("options/:optionId")
@@ -355,9 +368,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("optionId", new ParseUUIDPipe()) optionId: string,
 		@Body() body: GlobalOptionInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.products.updateGlobalOption(orgId, optionId, body ?? {}),
+			data: this.products.updateGlobalOption(orgId, optionId, body ?? {}, { actorId }),
 		}
 	}
 
@@ -366,8 +381,10 @@ export class ProductsController {
 	async deleteOption(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("optionId", new ParseUUIDPipe()) optionId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.deleteGlobalOption(orgId, optionId) }
+		return { data: await this.products.deleteGlobalOption(orgId, optionId, { actorId }) }
 	}
 
 	@Get("taxonomies/:kind")
@@ -395,9 +412,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("kind") kind: string,
 		@Body() body: TaxonomyItemInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.products.createTaxonomyItem(orgId, kind, body ?? {}),
+			data: this.products.createTaxonomyItem(orgId, kind, body ?? {}, { actorId }),
 		}
 	}
 
@@ -408,6 +427,8 @@ export class ProductsController {
 		@Param("kind") kind: string,
 		@Param("itemId", new ParseUUIDPipe()) itemId: string,
 		@Body() body: TaxonomyItemInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: await this.products.updateTaxonomyItem(
@@ -415,6 +436,7 @@ export class ProductsController {
 				kind,
 				itemId,
 				body ?? {},
+				{ actorId },
 			),
 		}
 	}
@@ -425,9 +447,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("kind") kind: string,
 		@Param("itemId", new ParseUUIDPipe()) itemId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.deleteTaxonomyItem(orgId, kind, itemId),
+			data: await this.products.deleteTaxonomyItem(orgId, kind, itemId, { actorId }),
 		}
 	}
 
@@ -462,9 +486,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("reviewId", new ParseUUIDPipe()) reviewId: string,
 		@Body() body: { status?: unknown; reply?: unknown },
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: this.products.updateReview(orgId, reviewId, body ?? {}),
+			data: this.products.updateReview(orgId, reviewId, body ?? {}, { actorId }),
 		}
 	}
 
@@ -473,8 +499,10 @@ export class ProductsController {
 	async deleteReview(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("reviewId", new ParseUUIDPipe()) reviewId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: this.products.deleteReview(orgId, reviewId) }
+		return { data: this.products.deleteReview(orgId, reviewId, { actorId }) }
 	}
 
 	@Get(":productId")
@@ -535,8 +563,10 @@ export class ProductsController {
 	async create(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: CreateProductBody,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.create(orgId, body) }
+		return { data: await this.products.create(orgId, body, { actorId }) }
 	}
 
 	@Patch(":productId")
@@ -545,8 +575,10 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Body() body: UpdateProductBody,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.update(orgId, productId, body) }
+		return { data: await this.products.update(orgId, productId, body, { actorId }) }
 	}
 
 	/** Replace the configurable-build spec (admin build editor). */
@@ -556,12 +588,19 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Body() body: BuildSpec,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.update(orgId, productId, {
-				productType: "configurable-build",
-				buildSpec: body ?? ({} as BuildSpec),
-			}),
+			data: await this.products.update(
+				orgId,
+				productId,
+				{
+					productType: "configurable-build",
+					buildSpec: body ?? ({} as BuildSpec),
+				},
+				{ actorId },
+			),
 		}
 	}
 
@@ -572,12 +611,19 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Body() body: ComboSpec,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.update(orgId, productId, {
-				productType: "combo",
-				comboSpec: body ?? ({} as ComboSpec),
-			}),
+			data: await this.products.update(
+				orgId,
+				productId,
+				{
+					productType: "combo",
+					comboSpec: body ?? ({} as ComboSpec),
+				},
+				{ actorId },
+			),
 		}
 	}
 
@@ -587,8 +633,10 @@ export class ProductsController {
 	async close(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.close(orgId, productId) }
+		return { data: await this.products.close(orgId, productId, { actorId }) }
 	}
 
 	/** STOREFRONT-01: duplicate product + profile + variations as a draft. */
@@ -597,8 +645,10 @@ export class ProductsController {
 	async duplicate(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
-		return { data: await this.products.duplicate(orgId, productId) }
+		return { data: await this.products.duplicate(orgId, productId, { actorId }) }
 	}
 
 	/** STOREFRONT-01: materialise variation attribute combinations. */
@@ -613,9 +663,11 @@ export class ProductsController {
 			price?: number
 			compareAtPrice?: number
 		},
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.generateVariants(orgId, productId, body ?? {}),
+			data: await this.products.generateVariants(orgId, productId, body ?? {}, { actorId }),
 		}
 	}
 
@@ -644,9 +696,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Body() body: ProductReviewInput,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.createReview(orgId, productId, body ?? {}),
+			data: await this.products.createReview(orgId, productId, body ?? {}, { actorId }),
 		}
 	}
 
@@ -678,9 +732,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Body() body: CreateVariantBody,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.createVariant(orgId, productId, body),
+			data: await this.products.createVariant(orgId, productId, body, { actorId }),
 		}
 	}
 
@@ -703,6 +759,8 @@ export class ProductsController {
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Param("variantId", new ParseUUIDPipe()) variantId: string,
 		@Body() body: UpdateVariantBody,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
 			data: await this.products.updateVariant(
@@ -710,6 +768,7 @@ export class ProductsController {
 				productId,
 				variantId,
 				body,
+				{ actorId },
 			),
 		}
 	}
@@ -721,9 +780,11 @@ export class ProductsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("productId", new ParseUUIDPipe()) productId: string,
 		@Param("variantId", new ParseUUIDPipe()) variantId: string,
+	
+		@Headers("x-actor-id") actorId?: string,
 	) {
 		return {
-			data: await this.products.closeVariant(orgId, productId, variantId),
+			data: await this.products.closeVariant(orgId, productId, variantId, { actorId }),
 		}
 	}
 }

@@ -7,7 +7,8 @@ import { RedirectRegistry } from "./domain/slug";
 import { InMemoryTagStore } from "./domain/tag";
 import { AdminSeoController } from "./presentation/http/admin-seo.controller";
 import { PublicSeoController } from "./presentation/http/public-seo.controller";
-import { registerPersistentStore } from "@mer/backend-platform";
+import { AuditStore, registerPersistentStore } from "@mer/backend-platform";
+import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 
 /**
  * modules-product-seo: the public storefront SEO pipeline (published
@@ -16,6 +17,7 @@ import { registerPersistentStore } from "@mer/backend-platform";
  * behind stable interfaces, ready for PostgreSQL implementations.
  */
 @Module({
+	imports: [AuditActivityModule],
 	controllers: [PublicSeoController, AdminSeoController],
 	providers: [
 		{
@@ -66,6 +68,7 @@ import { registerPersistentStore } from "@mer/backend-platform";
 				InMemoryTagStore,
 				RedirectRegistry,
 				InMemoryLandingPageStore,
+				AuditStore,
 			],
 			useFactory: (
 				products: InMemoryPublishedProductStore,
@@ -73,6 +76,7 @@ import { registerPersistentStore } from "@mer/backend-platform";
 				tags: InMemoryTagStore,
 				redirects: RedirectRegistry,
 				landings: InMemoryLandingPageStore,
+				audit: AuditStore,
 			) =>
 				// Registered for its own storefront-config map; injected
 				// stores are class instances and excluded from the snapshot.
@@ -85,6 +89,7 @@ import { registerPersistentStore } from "@mer/backend-platform";
 						redirects,
 						undefined,
 						landings,
+						audit,
 					),
 				),
 		},

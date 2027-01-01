@@ -1,9 +1,11 @@
 import { Module } from "@nestjs/common";
 import {
+	AuditStore,
 	DATABASE,
 	createDatabase,
 	registerPersistentStore,
 } from "@mer/backend-platform";
+import { AuditActivityModule } from "../../../system/modules/audit-activity/audit-activity.module";
 import { ProductSeoService } from "../product-seo/application/product-seo.service";
 import {
 	InMemoryCategoryStore,
@@ -26,7 +28,7 @@ import { ProductsController } from "./presentation/http/products.controller";
  * never imports catalog, so there is no cycle.
  */
 @Module({
-	imports: [ProductSeoModule],
+	imports: [AuditActivityModule, ProductSeoModule],
 	controllers: [ProductsController],
 	providers: [
 		{
@@ -42,6 +44,7 @@ import { ProductsController } from "./presentation/http/products.controller";
 				InMemoryCategoryStore,
 				InMemoryTagStore,
 				ProductSeoService,
+				AuditStore,
 			],
 			// Registered for its SKU rule/sequence + taxonomy registry
 			// maps; products themselves live in catalog_products.
@@ -50,11 +53,13 @@ import { ProductsController } from "./presentation/http/products.controller";
 				categories: InMemoryCategoryStore,
 				tags: InMemoryTagStore,
 				seo: ProductSeoService,
+				audit: AuditStore,
 			) => {
 				const manage = registerPersistentStore(
 					"catalog:ManageProductsState",
 					new ManageProducts(productRepository(db)),
 				);
+				manage.setAuditStore(audit);
 				manage.setTaxonomySync({
 					upsertCategory(tenantId, item) {
 						const existing = categories.getById(tenantId, item.id);

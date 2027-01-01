@@ -28,6 +28,7 @@ import {
 	type NotificationTab,
 	type NotificationView,
 } from "../domain/notifications";
+import type { AuditStore } from "@mer/backend-platform";
 import type { NotificationsStore } from "./notifications-store";
 
 /**
@@ -49,6 +50,8 @@ export interface NotificationAccountsPort {
 
 export interface NotificationsServiceDeps {
 	accounts?: NotificationAccountsPort;
+	/** Shared append-only audit trail (AuditActivityModule). */
+	audit?: AuditStore;
 	/** Clock override for tests; defaults to Date.now. */
 	now?: () => number;
 }
@@ -253,6 +256,47 @@ export class NotificationsService {
 
 	private nowIso(): string {
 		return new Date(this.nowMs()).toISOString();
+	}
+
+	/** Safe snapshot: lifecycle + routing fields, never body/metadata. */
+	private snapshot(
+		record: NotificationRecord,
+	): Record<string, unknown> {
+		return {
+			recipientUserId: record.recipientUserId,
+			tab: record.tab,
+			category: record.category,
+			severity: record.severity,
+			title: record.title,
+			actionUrl: record.actionUrl ?? null,
+			readAt: record.readAt,
+			archivedAt: record.archivedAt,
+		};
+	}
+
+	private audit(
+		orgId: string,
+		actorId: string,
+		action: string,
+		objectId: string,
+		before?: Record<string, unknown>,
+		after?: Record<string, unknown>,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			this.deps.audit?.append({
+				tenantId: orgId,
+				actorId: actorId || "system",
+				action,
+				objectType: "notification",
+				objectId,
+				before,
+				after,
+				metadata,
+			});
+		} catch {
+			/* audit must never break a notification flow */
+		}
 	}
 
 	/** updatedAt must strictly advance so /changes pollers see the edit. */
@@ -537,6 +581,15 @@ export class NotificationsService {
 				break;
 			pageNo += 1;
 		}
+		this.audit(
+			orgId,
+			recipientUserId,
+			"notifications.notification.export",
+			recipientUserId,
+			undefined,
+			{ rowCount: rows.length },
+			{ recipientUserId },
+		);
 		return toCsv(
 			[
 				"id", "createdAt", "tab", "category", "severity", "title",
@@ -666,6 +719,7 @@ export class NotificationsService {
 		validator.throwIfInvalid();
 
 		const record = this.ownOr404(org, recipient, id);
+		const before = this.snapshot(record);
 		const now = this.bumpedIso(record.updatedAt);
 		if (body.read === true && record.readAt === null) record.readAt = now;
 		if (body.read === false) record.readAt = null;
@@ -675,6 +729,17 @@ export class NotificationsService {
 		if (body.archived === false) record.archivedAt = null;
 		record.updatedAt = now;
 		this.store.update(record);
+		this.audit(
+			org,
+			recipient,
+			body.read !== undefined
+				? "notifications.notification.read-state-changed"
+				: "notifications.notification.archive-state-changed",
+			record.id,
+			before,
+			this.snapshot(record),
+			{ recipientUserId: recipient },
+		);
 		return toNotificationView(record);
 	}
 
@@ -686,12 +751,22 @@ export class NotificationsService {
 		const org = this.org(orgId);
 		const recipient = this.recipient(recipientUserId);
 		const record = this.ownOr404(org, recipient, id);
+		const before = this.snapshot(record);
 		this.store.remove(org, record.id);
 		this.store.addTombstone(org, {
 			id: record.id,
 			recipientUserId: recipient,
 			deletedAt: this.nowIso(),
 		});
+		this.audit(
+			org,
+			recipient,
+			"notifications.notification.deleted",
+			record.id,
+			before,
+			{ deleted: true },
+			{ recipientUserId: recipient },
+		);
 		return { deleted: true, id: record.id };
 	}
 
@@ -769,6 +844,7 @@ export class NotificationsService {
 				skipped += 1;
 				continue;
 			}
+			const before = this.snapshot(record);
 			if (action === "delete") {
 				this.store.remove(org, record.id);
 				this.store.addTombstone(org, {
@@ -777,6 +853,15 @@ export class NotificationsService {
 					deletedAt: this.nowIso(),
 				});
 				updated += 1;
+				this.audit(
+					org,
+					recipient,
+					"notifications.notification.deleted",
+					record.id,
+					before,
+					{ deleted: true },
+					{ recipientUserId: recipient, bulk: true },
+				);
 				continue;
 			}
 			const now = this.bumpedIso(record.updatedAt);
@@ -798,6 +883,15 @@ export class NotificationsService {
 				record.updatedAt = now;
 				this.store.update(record);
 				updated += 1;
+				this.audit(
+					org,
+					recipient,
+					"notifications.notification.bulk-updated",
+					record.id,
+					before,
+					this.snapshot(record),
+					{ recipientUserId: recipient, bulkAction: action },
+				);
 			} else {
 				unchanged += 1;
 			}
@@ -835,11 +929,21 @@ export class NotificationsService {
 		for (const record of this.own(org, recipient)) {
 			if (record.archivedAt !== null || record.readAt !== null) continue;
 			if (tab !== "all" && record.tab !== tab) continue;
+			const before = this.snapshot(record);
 			const now = this.bumpedIso(record.updatedAt);
 			record.readAt = now;
 			record.updatedAt = now;
 			this.store.update(record);
 			updated += 1;
+			this.audit(
+				org,
+				recipient,
+				"notifications.notification.read-state-changed",
+				record.id,
+				before,
+				this.snapshot(record),
+				{ recipientUserId: recipient, markAllRead: true, tab },
+			);
 		}
 		return { updated, unread: this.summary(org, recipient).unread };
 	}
@@ -895,6 +999,9 @@ export class NotificationsService {
 		}
 
 		const current = this.getPreferences(org, recipient);
+		const beforePreferences = JSON.parse(
+			JSON.stringify(current.categories),
+		) as Record<string, unknown>;
 		let touched = 0;
 		for (const [category, channels] of Object.entries(source)) {
 			if (category === "actorId") continue; // interceptor stamp
@@ -961,6 +1068,19 @@ export class NotificationsService {
 			categories: current.categories,
 			updatedAt,
 		});
+		this.audit(
+			org,
+			recipient,
+			"notifications.preferences.updated",
+			recipient,
+			{ categories: beforePreferences },
+			{
+				categories: JSON.parse(
+					JSON.stringify(current.categories),
+				) as Record<string, unknown>,
+			},
+			{ recipientUserId: recipient },
+		);
 		return { categories: current.categories, updatedAt };
 	}
 
@@ -1304,6 +1424,18 @@ export class NotificationsService {
 			this.store.insert(record);
 			items.push(toNotificationView(record));
 			created += 1;
+			this.audit(
+				org,
+				actor,
+				"notifications.notification.created",
+				record.id,
+				undefined,
+				this.snapshot(record),
+				{
+					recipientUserId: recipientId,
+					dedupeKey: dedupeKey ?? null,
+				},
+			);
 		}
 		return { items, created, deduped, total: items.length };
 	}

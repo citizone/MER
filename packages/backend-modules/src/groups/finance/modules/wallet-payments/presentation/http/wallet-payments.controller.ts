@@ -1,7 +1,7 @@
 import {
 	Body, Controller, Get, HttpCode, Headers, Inject, Param, ParseUUIDPipe, Post, Query, SetMetadata,
 } from "@nestjs/common";
-import { ApiError, PUBLIC_ROUTE } from "@mer/backend-platform";
+import { ApiError, AuditStore, PUBLIC_ROUTE } from "@mer/backend-platform";
 import { PaymentGatewaysService } from "../../../payment-gateways/application/payment-gateways.service";
 import { WALLET_PAYMENTS_PERMISSION } from "./permission";
 
@@ -17,7 +17,78 @@ export class WalletPaymentsController {
 	constructor(
 		@Inject(PaymentGatewaysService)
 		private readonly payments: PaymentGatewaysService,
+		@Inject(AuditStore)
+		private readonly auditStore: AuditStore,
 	) {}
+
+	/**
+	 * Facade-level audit in the shared trail (the payment-gateways
+	 * engine logs its own core events). Allowlist snapshot only:
+	 * provider/amount/status/ids — never credentials, bank account
+	 * numbers, QR payloads or webhook bodies.
+	 */
+	private audit(
+		orgId: string,
+		actorId: string | undefined,
+		action: string,
+		objectId: string,
+		before: Record<string, unknown> | undefined,
+		result: unknown,
+		metadata?: Record<string, unknown>,
+	): void {
+		try {
+			const row =
+				result && typeof result === "object"
+					? (result as Record<string, unknown>)
+					: {};
+			const after: Record<string, unknown> = {};
+			for (const field of [
+				"id",
+				"provider",
+				"amount",
+				"status",
+				"orderCode",
+				"refundedAmount",
+				"transactionId",
+				"currency",
+			]) {
+				if (row[field] !== undefined) after[field] = row[field];
+			}
+			this.auditStore.append({
+				tenantId: orgId,
+				actorId: actorId || "system",
+				action,
+				objectType: "wallet-payment",
+				objectId,
+				before,
+				after,
+				metadata: { category: "wallet", ...metadata },
+			});
+		} catch {
+			/* audit must never break a payment flow */
+		}
+	}
+
+	private beforeTransaction(
+		orgId: string,
+		transactionId: string,
+	): Record<string, unknown> | undefined {
+		try {
+			const tx = this.payments.getTransaction(
+				orgId,
+				transactionId,
+				"wallet",
+			) as unknown as Record<string, unknown>;
+			return {
+				provider: tx.provider ?? null,
+				amount: tx.amount ?? null,
+				status: tx.status ?? null,
+				refundedAmount: tx.refundedAmount ?? null,
+			};
+		} catch {
+			return undefined;
+		}
+	}
 
 	@Get("dashboard")
 	@SetMetadata(WALLET_PAYMENTS_PERMISSION, "wallet-payments.read")
@@ -46,11 +117,18 @@ export class WalletPaymentsController {
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body() body: BodyRecord,
 	) {
-		return {
-			data: await this.payments.createTransaction(
-				orgId, body ?? {}, { actorId: body?.actorId }, "wallet",
-			),
-		};
+		const data = await this.payments.createTransaction(
+			orgId, body ?? {}, { actorId: body?.actorId }, "wallet",
+		);
+		this.audit(
+			orgId,
+			body?.actorId,
+			"wallet-payments.transaction.created",
+			String((data as { id?: unknown })?.id ?? orgId),
+			undefined,
+			data,
+		);
+		return { data };
 	}
 
 	@Get("transactions")
@@ -78,11 +156,19 @@ export class WalletPaymentsController {
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
 		@Body() body: BodyRecord,
 	) {
-		return {
-			data: await this.payments.queryTransaction(
-				orgId, transactionId, { actorId: body?.actorId }, "wallet",
-			),
-		};
+		const before = this.beforeTransaction(orgId, transactionId);
+		const data = await this.payments.queryTransaction(
+			orgId, transactionId, { actorId: body?.actorId }, "wallet",
+		);
+		this.audit(
+			orgId,
+			body?.actorId,
+			"wallet-payments.transaction.queried",
+			transactionId,
+			before,
+			data,
+		);
+		return { data };
 	}
 
 	@Post("transactions/:transactionId/cancel")
@@ -92,11 +178,19 @@ export class WalletPaymentsController {
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
 		@Body() body: BodyRecord,
 	) {
-		return {
-			data: await this.payments.cancelTransaction(
-				orgId, transactionId, { actorId: body?.actorId }, "wallet",
-			),
-		};
+		const before = this.beforeTransaction(orgId, transactionId);
+		const data = await this.payments.cancelTransaction(
+			orgId, transactionId, { actorId: body?.actorId }, "wallet",
+		);
+		this.audit(
+			orgId,
+			body?.actorId,
+			"wallet-payments.transaction.cancelled",
+			transactionId,
+			before,
+			data,
+		);
+		return { data };
 	}
 
 	@Post("transactions/:transactionId/refunds")
@@ -106,11 +200,20 @@ export class WalletPaymentsController {
 		@Param("transactionId", new ParseUUIDPipe()) transactionId: string,
 		@Body() body: BodyRecord,
 	) {
-		return {
-			data: await this.payments.createRefund(
-				orgId, transactionId, body ?? {}, { actorId: body?.actorId }, "wallet",
-			),
-		};
+		const before = this.beforeTransaction(orgId, transactionId);
+		const data = await this.payments.createRefund(
+			orgId, transactionId, body ?? {}, { actorId: body?.actorId }, "wallet",
+		);
+		this.audit(
+			orgId,
+			body?.actorId,
+			"wallet-payments.refund.created",
+			String((data as { id?: unknown })?.id ?? transactionId),
+			before,
+			data,
+			{ transactionId },
+		);
+		return { data };
 	}
 
 	@Get("refunds")
@@ -141,6 +244,18 @@ export class WalletPaymentsController {
 		if (provider !== "momo" && provider !== "zalopay") {
 			throw new ApiError("NOT_FOUND", "Wallet webhook provider not found", 404);
 		}
-		return this.payments.handleWebhook(orgId, provider, body ?? {}, headers);
+		const result = await this.payments.handleWebhook(
+			orgId, provider, body ?? {}, headers,
+		);
+		this.audit(
+			orgId,
+			"system:webhook",
+			"wallet-payments.webhook.received",
+			provider,
+			undefined,
+			result,
+			{ provider },
+		);
+		return result;
 	}
 }

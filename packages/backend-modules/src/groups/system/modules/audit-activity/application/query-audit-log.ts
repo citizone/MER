@@ -7,7 +7,9 @@ import {
 import type {
 	AuditAlert,
 	AuditEvent,
+	AuditFilterOptions,
 	AuditQueryFilter,
+	AuditRetentionStats,
 	AuditStore,
 	InMemoryAlertSink,
 	PaginatedResult,
@@ -44,9 +46,16 @@ export class QueryAuditLogs {
 					event.id,
 					new Date(event.timestamp).toISOString(),
 					event.actorId,
+					event.actorName ?? "",
 					event.action,
+					event.module ?? "",
 					event.objectType,
 					event.objectId,
+					event.objectName ?? "",
+					event.source ?? "",
+					event.result ?? "",
+					event.ip ?? "",
+					event.branchId ?? "",
 					event.requestId ?? "",
 					event.correlationId ?? "",
 					event.tier,
@@ -66,12 +75,89 @@ export class QueryAuditLogs {
 		}
 		return toCsv(
 			[
-				"id", "timestamp", "actorId", "action", "objectType",
-				"objectId", "requestId", "correlationId", "tier", "prevHash",
-				"hash", "changedFields",
+				"id",
+				"timestamp",
+				"actorId",
+				"actorName",
+				"action",
+				"module",
+				"objectType",
+				"objectId",
+				"objectName",
+				"source",
+				"result",
+				"ip",
+				"branchId",
+				"requestId",
+				"correlationId",
+				"tier",
+				"prevHash",
+				"hash",
+				"changedFields",
 			],
 			rows,
 		);
+	}
+
+	/** Distinct filter values for the admin selects (seeded enums
+	 * for source/result, observed values for the rest). */
+	options(tenantId: string): AuditFilterOptions {
+		return this.store.options(tenantId);
+	}
+
+	/**
+	 * Full history of one record (objectType + objectId), newest
+	 * first, paginated, tenant-isolated. Extra filters (q, action,
+	 * actor, source, result, window) narrow within the record.
+	 */
+	recordHistory(
+		tenantId: string,
+		objectType: string,
+		objectId: string,
+		filter: AuditQueryFilter = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<AuditEvent> {
+		return this.store.query(
+			tenantId,
+			{ ...filter, objectType, objectId },
+			pageInput,
+		);
+	}
+
+	/** Retention policy + hot/cold counts for one tenant. */
+	retention(tenantId: string): AuditRetentionStats {
+		return this.store.retentionStats(tenantId);
+	}
+
+	/**
+	 * Runs the retention sweep for one tenant (hot -> cold marking,
+	 * never deletion). Optionally updates the hot window first.
+	 */
+	applyRetention(
+		tenantId: string,
+		input: { hotRetentionDays?: number; now?: number } = {},
+	): AuditRetentionStats & { markedCold: number } {
+		if (input.hotRetentionDays !== undefined) {
+			if (
+				!Number.isFinite(input.hotRetentionDays) ||
+				input.hotRetentionDays < 1 ||
+				input.hotRetentionDays > 3650
+			) {
+				throw new ApiError(
+					"INVALID_RETENTION",
+					"hotRetentionDays must be between 1 and 3650",
+					400,
+				);
+			}
+			this.store.setRetentionPolicy(tenantId, {
+				hotRetentionDays: input.hotRetentionDays,
+			});
+		}
+		const markedCold = this.store.applyRetention(
+			input.now ?? Date.now(),
+			tenantId,
+		);
+		return { ...this.store.retentionStats(tenantId), markedCold };
 	}
 }
 
