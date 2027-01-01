@@ -45,7 +45,7 @@ test("route matrix: every data-migration route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 17);
+	assert.equal(routes.length, 19);
 });
 
 test("data-migration: CRUD with seeded defaults, FK, search, isolation", async () => {

@@ -35,7 +35,7 @@ test("route matrix: every automation-api route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 24);
+	assert.equal(routes.length, 29);
 });
 
 test("api keys: hash-only storage, verify, revoke idempotent, validation", async () => {
@@ -87,14 +87,16 @@ test("api keys: hash-only storage, verify, revoke idempotent, validation", async
 	assert.equal((await req(biz, "POST", `/api-keys/${randomUUID()}/revoke`, {})).status, 404);
 });
 
-test("webhooks + rules: simulated delivery, idempotent events, pause/resume", async () => {
+test("webhooks + rules: real dispatch ledger, idempotent events, pause/resume", async () => {
 	const ok = await req(biz, "POST", "/webhooks", {
 		url: "https://hooks.example.com/mer",
 		eventTypes: ["pos.order-completed"],
 		secret: "whsec-test-1",
 	});
 	assert.equal(ok.status, 201, JSON.stringify(ok.body));
-	assert.notEqual(ok.body.data.secretHash, "whsec-test-1");
+	assert.equal(ok.body.data.secretHash, undefined, "secret hash never leaves the server");
+	assert.equal(ok.body.data.secretCiphertext, undefined);
+	assert.equal(ok.body.data.secretConfigured, true);
 	assert.ok(!JSON.stringify(ok.body).includes("whsec-test-1"));
 	const badHook = await req(biz, "POST", "/webhooks", {
 		url: "https://unreachable.example.com/hook",
@@ -137,13 +139,15 @@ test("webhooks + rules: simulated delivery, idempotent events, pause/resume", as
 	const okDelivery = handled.body.data.deliveries.find(
 		(d: any) => d.subscriptionId === ok.body.data.id,
 	);
-	assert.equal(okDelivery.status, "succeeded");
-	assert.equal(okDelivery.simulatedStatusCode, 200);
+	// hooks.example.com is not a real receiver: real dispatch fails
+	// honestly (DNS/SSRF guard) instead of simulating success.
+	assert.equal(okDelivery.status, "failed");
+	assert.ok(okDelivery.error);
 	const failed = handled.body.data.deliveries.find(
 		(d: any) => d.subscriptionId === badHook.body.data.id,
 	);
 	assert.equal(failed.status, "failed");
-	assert.equal(failed.attempts, 3);
+	assert.ok(failed.error);
 	assert.equal(handled.body.data.executions.length, 1);
 	assert.equal(handled.body.data.executions[0].status, "succeeded");
 

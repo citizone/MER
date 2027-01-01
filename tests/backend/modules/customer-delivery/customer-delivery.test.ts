@@ -45,7 +45,7 @@ test("route matrix: every customer-delivery route", async () => {
 		staff,
 		otherTenantOwner: other,
 	});
-	assert.equal(routes.length, 17);
+	assert.equal(routes.length, 19);
 });
 
 test("customer-delivery: CRUD with seeded defaults, FK, search, isolation", async () => {

@@ -10,10 +10,12 @@ import { matchesSearch } from "@mer/backend-platform/src/text-normalize";
  * - API keys authenticate machine clients. Only the SHA-256 hash of a
  *   key is ever stored; the plain key is shown once at creation. Keys
  *   carry scopes and a per-minute rate-limit setting.
- * - Webhooks subscribe an external URL to outbox event types. Delivery
- *   is modelled as records — attempts, retries, outcome — produced by a
- *   simulated dispatch: this module never performs real outbound HTTP,
- *   the delivery ledger is the contract a real dispatcher would fill.
+ * - Webhooks subscribe an external URL to outbox event types. Each
+ *   event is delivered as a real signed HTTP POST (HMAC-SHA256,
+ *   SSRF-guarded, retried — see application/webhook-dispatcher) and
+ *   the delivery ledger records attempts and outcome. The signing
+ *   secret is stored AES-256-GCM-encrypted (never returned by the
+ *   API); secretHash is kept only as a fingerprint.
  * - Automation rules are the no-code layer on the same backbone:
  *   when an event of a type arrives and its payload matches a simple
  *   field condition, an internal action runs (raise a notification
@@ -48,14 +50,21 @@ export interface WebhookSubscription {
 	url: string;
 	/** Domain event types to deliver; "*" means every type. */
 	eventTypes: string[];
-	/** SHA-256 hex of the signing secret — never the secret itself. */
+	/** SHA-256 hex fingerprint of the signing secret. */
 	secretHash: string;
+	/**
+	 * AES-256-GCM ciphertext of the signing secret (needed to sign
+	 * deliveries). Internal only — stripped from every API response.
+	 * Absent on subscriptions created before real dispatch existed;
+	 * those fail delivery until the secret is rotated.
+	 */
+	secretCiphertext?: string;
 	status: WebhookStatus;
 	createdAt: number;
 	updatedAt: number;
 }
 
-export type WebhookDeliveryStatus = "succeeded" | "failed";
+export type WebhookDeliveryStatus = "pending" | "succeeded" | "failed";
 
 export interface WebhookDelivery {
 	id: string;
@@ -64,13 +73,18 @@ export interface WebhookDelivery {
 	eventId: string;
 	eventType: string;
 	status: WebhookDeliveryStatus;
-	/** Dispatch attempts made (simulated retries included). */
+	/** Dispatch attempts made (retries included). */
 	attempts: number;
-	/** Simulated HTTP status code of the final attempt. */
+	/** HTTP status code of the final attempt, when one was received. */
+	statusCode?: number;
+	/** @deprecated Pre-real-dispatch alias of statusCode. */
 	simulatedStatusCode?: number;
 	error?: string;
+	/** Envelope data snapshot, kept so a failed delivery can redeliver. */
+	payload?: Record<string, unknown>;
 	deliveredAt?: number;
 	createdAt: number;
+	updatedAt?: number;
 }
 
 export type RuleConditionOperator =
