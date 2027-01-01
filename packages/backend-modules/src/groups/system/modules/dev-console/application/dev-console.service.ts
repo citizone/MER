@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import {
 	ApiError,
+	DEFAULT_ALERT_THRESHOLDS,
 	DevConsoleDatabase,
 	clearRequestTraces,
+	getAuditContext,
 	listRequestTraces,
 	normalizeSearchText,
 	requestTraceBufferStats,
 	requestTraceInsights,
 	requestTraceTotalSeen,
 	routeRegistry,
+	setAlertThresholds,
 } from "@mer/backend-platform";
 import type {
+	AlertThresholds,
 	AuditStore,
 	RegisteredRoute,
 	RequestTraceEntry,
@@ -27,6 +31,67 @@ import type {
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const STATUS_CLASSES = ["2xx", "3xx", "4xx", "5xx"] as const;
 
+/** Restart defaults: short delay so the HTTP response flushes first,
+ * then SIGTERM (Nest shutdown hooks + snapshot flush in main.ts);
+ * Docker Compose prod runs the api with restart: unless-stopped, so
+ * the container comes back on its own. Cooldown is single-flight
+ * anti-double-click state in this process only. */
+export const RESTART_DELAY_MS = 750;
+export const RESTART_COOLDOWN_MS = 30_000;
+const RESTART_HARD_EXIT_MS = 15_000;
+
+export interface DevConsoleServiceOptions {
+	/** Injectable for tests: must never kill the test process. */
+	scheduleRestart?: (delayMs: number) => void;
+	restartDelayMs?: number;
+	restartCooldownMs?: number;
+	/** Injectable kill-switch; defaults to DEV_CONSOLE_ALLOW_RESTART. */
+	restartEnabled?: () => boolean;
+	now?: () => number;
+	/** Periodic retention cleanup (own DB only); tests disable it. */
+	autoCleanup?: boolean;
+	cleanupIntervalMs?: number;
+	cleanupBatchLimit?: number;
+}
+
+/** Alert thresholds + trace retention, persisted as one singleton
+ * in the own database (dev_console_settings, key alerts:v1). */
+export interface AlertSettings extends AlertThresholds {
+	retentionDays: number;
+}
+
+export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
+	...DEFAULT_ALERT_THRESHOLDS,
+	enabled: { ...DEFAULT_ALERT_THRESHOLDS.enabled },
+	retentionDays: 30,
+};
+
+const ALERT_SETTINGS_KEY = "alerts:v1";
+export const CLEANUP_BATCH_LIMIT = 5_000;
+const CLEANUP_INTERVAL_MS = 6 * 3_600_000;
+const CLEANUP_MAX_BATCHES_PER_RUN = 10;
+
+function restartEnabledFromEnv(): boolean {
+	const raw = (process.env.DEV_CONSOLE_ALLOW_RESTART ?? "")
+		.trim()
+		.toLowerCase();
+	return raw !== "false" && raw !== "0" && raw !== "no" && raw !== "off";
+}
+
+function scheduleProcessRestart(delayMs: number): void {
+	const term = setTimeout(() => {
+		try {
+			process.kill(process.pid, "SIGTERM");
+		} catch {
+			process.exit(0);
+		}
+		// If shutdown hooks hang, still exit so Compose restarts us.
+		const hard = setTimeout(() => process.exit(0), RESTART_HARD_EXIT_MS);
+		hard.unref?.();
+	}, delayMs);
+	term.unref?.();
+}
+
 let cachedRoutes: RegisteredRoute[] | null = null;
 
 function routes(): RegisteredRoute[] {
@@ -35,14 +100,147 @@ function routes(): RegisteredRoute[] {
 }
 
 export class DevConsoleService {
+	private lastRestartRequestedAt: number | null = null;
+	private alertSettingsCache: {
+		settings: AlertSettings;
+		source: "database" | "default";
+	} | null = null;
+	private cleanupRunning = false;
+	private lastCleanupAt: number | null = null;
+	private lastCleanupDeleted: number | null = null;
+
 	constructor(
 		private readonly database: DevConsoleDatabase = new DevConsoleDatabase(),
 		private readonly auditStore?: AuditStore,
-	) {}
+		private readonly options: DevConsoleServiceOptions = {},
+	) {
+		// Periodic retention cleanup: own database only, unref'd so
+		// it never keeps the process (or a test) alive, single-flight
+		// via cleanupRunning, failures are swallowed inside the run.
+		if (this.database.configured && options.autoCleanup !== false) {
+			const timer = setInterval(
+				() => void this.runScheduledCleanup(),
+				options.cleanupIntervalMs ?? CLEANUP_INTERVAL_MS,
+			);
+			timer.unref?.();
+		}
+	}
+
+	/** Append-only audit (restart pattern): actor/IP/source/request
+	 * id ride the ambient context; tenant scope is the reserved
+	 * platform scope. A failed append must not block the action —
+	 * the audit interceptor writes its generic mutation entry. */
+	private appendAudit(input: {
+		action: string;
+		objectType: string;
+		objectId: string;
+		metadata?: Record<string, unknown>;
+		before?: Record<string, unknown>;
+		after?: Record<string, unknown>;
+		actorId?: string;
+	}) {
+		try {
+			const context = getAuditContext();
+			this.auditStore?.append({
+				tenantId: context?.tenantId ?? "platform",
+				actorId: input.actorId ?? context?.actorId ?? "unknown",
+				action: input.action,
+				module: "dev-console",
+				objectType: input.objectType,
+				objectId: input.objectId,
+				result: "allowed",
+				metadata: input.metadata,
+				before: input.before,
+				after: input.after,
+			});
+		} catch {
+			// Generic interceptor entry is the fallback.
+		}
+	}
+
+	private restartCapability() {
+		const now = this.options.now?.() ?? Date.now();
+		const cooldownMs = this.options.restartCooldownMs ?? RESTART_COOLDOWN_MS;
+		const elapsed =
+			this.lastRestartRequestedAt === null
+				? cooldownMs
+				: now - this.lastRestartRequestedAt;
+		return {
+			allowed: (this.options.restartEnabled ?? restartEnabledFromEnv)(),
+			cooldownMs,
+			cooldownRemainingMs: Math.max(0, cooldownMs - elapsed),
+			lastRequestedAt: this.lastRestartRequestedAt,
+		};
+	}
+
+	/**
+	 * Restart the API service (platform manage only, enforced by the
+	 * route permission + SessionGuard; denied attempts are audited by
+	 * the guard). Explicit {confirm:true} required, kill-switch via
+	 * DEV_CONSOLE_ALLOW_RESTART=false, single-flight cooldown, audit
+	 * append before scheduling, response returns before SIGTERM.
+	 */
+	requestRestart(input: unknown) {
+		if (!isPlainObject(input) || input.confirm !== true) {
+			throw new ApiError(
+				"RESTART_CONFIRM_REQUIRED",
+				'body must be {"confirm":true} to restart the API service',
+				400,
+			);
+		}
+		const extra = Object.keys(input).filter((key) => key !== "confirm");
+		if (extra.length > 0) {
+			throw new ApiError(
+				"RESTART_CONFIRM_REQUIRED",
+				`unexpected field(s): ${extra.join(", ")}`,
+				400,
+			);
+		}
+		const capability = this.restartCapability();
+		if (!capability.allowed) {
+			throw new ApiError(
+				"RESTART_DISABLED",
+				"service restart is disabled (DEV_CONSOLE_ALLOW_RESTART=false)",
+				403,
+			);
+		}
+		if (capability.cooldownRemainingMs > 0) {
+			throw new ApiError(
+				"RESTART_COOLDOWN",
+				"a restart was already requested; wait for the cooldown",
+				409,
+				{
+					retryAfterMs: capability.cooldownRemainingMs,
+					retryAfterSeconds: Math.ceil(
+						capability.cooldownRemainingMs / 1000,
+					),
+					lastRequestedAt: capability.lastRequestedAt,
+				},
+			);
+		}
+		const now = this.options.now?.() ?? Date.now();
+		const delayMs = this.options.restartDelayMs ?? RESTART_DELAY_MS;
+		this.lastRestartRequestedAt = now;
+		this.appendAudit({
+			action: "dev-console.restart",
+			objectType: "api-service",
+			objectId: "api",
+			metadata: { delayMs, cooldownMs: capability.cooldownMs },
+		});
+		(this.options.scheduleRestart ?? scheduleProcessRestart)(delayMs);
+		return {
+			restarting: true,
+			requestedAt: now,
+			delayMs,
+			cooldownMs: capability.cooldownMs,
+			uptimeSeconds: Math.round(process.uptime()),
+		};
+	}
 
 	async getStatus() {
 		const all = routes();
 		const memory = process.memoryUsage();
+		const alertSettings = await this.loadAlertSettings();
 		return {
 			status: "ok",
 			environment: process.env.NODE_ENV ?? "development",
@@ -67,6 +265,17 @@ export class DevConsoleService {
 			openApiPath: "/api/v1/platform/dev-console/routes",
 			healthPath: "/api/v1/health",
 			streamPath: "/api/v1/platform/dev-console/stream",
+			restart: this.restartCapability(),
+			alertSettings: {
+				source: alertSettings.source,
+				settings: alertSettings.settings,
+			},
+			retention: {
+				days: alertSettings.settings.retentionDays,
+				lastCleanupAt: this.lastCleanupAt,
+				lastDeleted: this.lastCleanupDeleted,
+				batchLimit: this.cleanupBatchLimit(),
+			},
 			database: await this.database.status(),
 		};
 	}
@@ -187,8 +396,10 @@ export class DevConsoleService {
 		)
 			.filter((entry) => entry.at >= fromMs && entry.at <= now)
 			.sort((a, b) => a.at - b.at);
+		const alertSettings = await this.loadAlertSettings();
 		return {
-			...requestTraceInsights(now),
+			...requestTraceInsights(now, alertSettings.settings),
+			alertSettingsSource: alertSettings.source,
 			windowHours,
 			granularity,
 			source,
@@ -311,6 +522,245 @@ export class DevConsoleService {
 	private async writeCollections(collections: SavedCollection[]) {
 		const ok = await this.database.setSetting(COLLECTIONS_KEY, collections);
 		if (!ok) throw collectionsUnavailable();
+	}
+
+	// ── Alert settings + trace retention (own database) ────────────
+
+	private cleanupBatchLimit(): number {
+		return this.options.cleanupBatchLimit ?? CLEANUP_BATCH_LIMIT;
+	}
+
+	/**
+	 * Cached alert settings. First load reads the own database;
+	 * unavailable/corrupt stored value falls back to the defaults
+	 * with source "default" (honest, alerts keep working). Every
+	 * load also publishes the thresholds process-wide so the
+	 * WebSocket stream alerts on the same numbers as REST insights.
+	 */
+	private async loadAlertSettings(force = false): Promise<{
+		settings: AlertSettings;
+		source: "database" | "default";
+	}> {
+		if (this.alertSettingsCache && !force) return this.alertSettingsCache;
+		let loaded: { settings: AlertSettings; source: "database" | "default" } = {
+			settings: structuredClone(DEFAULT_ALERT_SETTINGS),
+			source: "default",
+		};
+		if (typeof this.database.getSetting === "function") {
+			const value = await this.database.getSetting(ALERT_SETTINGS_KEY);
+			if (value !== undefined && value !== null) {
+				try {
+					loaded = {
+						settings: parseAlertSettings(value),
+						source: "database",
+					};
+				} catch {
+					// Corrupt stored row: defaults win, source says so.
+				}
+			}
+		}
+		this.alertSettingsCache = loaded;
+		setAlertThresholds(loaded.settings);
+		return loaded;
+	}
+
+	async getAlertSettings() {
+		const loaded = await this.loadAlertSettings(true);
+		return {
+			settings: loaded.settings,
+			source: loaded.source,
+			defaults: structuredClone(DEFAULT_ALERT_SETTINGS),
+		};
+	}
+
+	async replaceAlertSettings(input: unknown) {
+		const settings = parseAlertSettings(input);
+		return this.saveAlertSettings(settings, "replace");
+	}
+
+	async patchAlertSettings(input: unknown) {
+		if (!isPlainObject(input)) {
+			throw invalidAlertSettings("body must be an object");
+		}
+		const keys = Object.keys(input);
+		if (keys.length === 0) {
+			throw invalidAlertSettings("patch must change at least one field");
+		}
+		const current = (await this.loadAlertSettings()).settings;
+		const merged = {
+			...current,
+			...input,
+			enabled: isPlainObject(input.enabled)
+				? { ...current.enabled, ...input.enabled }
+				: (input.enabled ?? current.enabled),
+		};
+		const settings = parseAlertSettings(merged);
+		return this.saveAlertSettings(settings, "patch");
+	}
+
+	private async saveAlertSettings(
+		settings: AlertSettings,
+		mode: "replace" | "patch",
+	) {
+		const before = (await this.loadAlertSettings()).settings;
+		const ok =
+			typeof this.database.setSetting === "function"
+				? await this.database.setSetting(ALERT_SETTINGS_KEY, settings)
+				: false;
+		if (!ok) throw alertSettingsUnavailable();
+		this.alertSettingsCache = { settings, source: "database" };
+		setAlertThresholds(settings);
+		this.appendAudit({
+			action: "dev-console.alert-settings.update",
+			objectType: "alert-settings",
+			objectId: ALERT_SETTINGS_KEY,
+			metadata: {
+				mode,
+				changedFields: changedAlertFields(before, settings),
+			},
+			before: { ...before, enabled: { ...before.enabled } },
+			after: { ...settings, enabled: { ...settings.enabled } },
+		});
+		return { settings, source: "database" as const };
+	}
+
+	async resetAlertSettings() {
+		const before = (await this.loadAlertSettings()).settings;
+		const ok =
+			typeof this.database.deleteSetting === "function"
+				? await this.database.deleteSetting(ALERT_SETTINGS_KEY)
+				: false;
+		if (!ok) throw alertSettingsUnavailable();
+		const settings = structuredClone(DEFAULT_ALERT_SETTINGS);
+		this.alertSettingsCache = { settings, source: "default" };
+		setAlertThresholds(settings);
+		this.appendAudit({
+			action: "dev-console.alert-settings.reset",
+			objectType: "alert-settings",
+			objectId: ALERT_SETTINGS_KEY,
+			metadata: { changedFields: changedAlertFields(before, settings) },
+			before: { ...before, enabled: { ...before.enabled } },
+			after: { ...settings, enabled: { ...settings.enabled } },
+		});
+		return { settings, source: "default" as const, reset: true };
+	}
+
+	/**
+	 * Retention cleanup of persisted traces. Dry-run only counts;
+	 * a real run deletes ONE bounded batch (oldest first) and
+	 * reports what remains — repeat to drain a backlog. Settings
+	 * and collections are never touched.
+	 */
+	async cleanupTraces(input: unknown) {
+		const parsed = parseCleanupInput(input);
+		const retentionDays =
+			parsed.retentionDays ??
+			(await this.loadAlertSettings()).settings.retentionDays;
+		const now = this.options.now?.() ?? Date.now();
+		const cutoffAt = now - retentionDays * 86_400_000;
+		const batchLimit = this.cleanupBatchLimit();
+		if (parsed.dryRun) {
+			const wouldDelete =
+				typeof this.database.countTracesBefore === "function"
+					? await this.database.countTracesBefore(cutoffAt)
+					: null;
+			if (wouldDelete === null) throw alertSettingsUnavailable();
+			return {
+				dryRun: true,
+				retentionDays,
+				cutoffAt,
+				wouldDelete,
+				deleted: 0,
+				remaining: wouldDelete,
+				batchLimit,
+			};
+		}
+		if (this.cleanupRunning) {
+			throw new ApiError(
+				"CLEANUP_IN_PROGRESS",
+				"a retention cleanup is already running",
+				409,
+			);
+		}
+		this.cleanupRunning = true;
+		try {
+			const result =
+				typeof this.database.deleteTracesBefore === "function"
+					? await this.database.deleteTracesBefore(cutoffAt, batchLimit)
+					: null;
+			if (result === null) throw alertSettingsUnavailable();
+			this.lastCleanupAt = now;
+			this.lastCleanupDeleted = result.deleted;
+			this.appendAudit({
+				action: "dev-console.traces-cleanup",
+				objectType: "request-traces",
+				objectId: "dev_console_request_traces",
+				metadata: {
+					dryRun: false,
+					retentionDays,
+					cutoffAt,
+					deleted: result.deleted,
+					remaining: result.remaining,
+					batchLimit,
+				},
+			});
+			return {
+				dryRun: false,
+				retentionDays,
+				cutoffAt,
+				wouldDelete: result.deleted + result.remaining,
+				deleted: result.deleted,
+				remaining: result.remaining,
+				batchLimit,
+			};
+		} finally {
+			this.cleanupRunning = false;
+		}
+	}
+
+	/** Scheduled cleanup: bounded batches, never crashes the API. */
+	private async runScheduledCleanup(): Promise<void> {
+		if (this.cleanupRunning) return;
+		this.cleanupRunning = true;
+		try {
+			const { settings } = await this.loadAlertSettings(true);
+			const now = this.options.now?.() ?? Date.now();
+			const cutoffAt = now - settings.retentionDays * 86_400_000;
+			let deleted = 0;
+			let remaining = 0;
+			for (let batch = 0; batch < CLEANUP_MAX_BATCHES_PER_RUN; batch++) {
+				const result = await this.database.deleteTracesBefore(
+					cutoffAt,
+					this.cleanupBatchLimit(),
+				);
+				if (result === null) return;
+				deleted += result.deleted;
+				remaining = result.remaining;
+				if (result.deleted === 0 || remaining === 0) break;
+			}
+			this.lastCleanupAt = now;
+			this.lastCleanupDeleted = deleted;
+			if (deleted > 0) {
+				this.appendAudit({
+					action: "dev-console.traces-cleanup",
+					objectType: "request-traces",
+					objectId: "dev_console_request_traces",
+					actorId: "system",
+					metadata: {
+						dryRun: false,
+						auto: true,
+						retentionDays: settings.retentionDays,
+						cutoffAt,
+						deleted,
+						remaining,
+					},
+				});
+			}
+		} catch {
+			// Telemetry cleanup must never break request handling.
+		} finally {
+			this.cleanupRunning = false;
+		}
 	}
 
 	/**
@@ -891,6 +1341,175 @@ function parseSavedRequest(raw: unknown): SavedCollectionRequest {
 			? raw.name.trim().slice(0, 120)
 			: `${method} ${path}`;
 	return { name, method, path, query, body, expectedStatus, pathValues };
+}
+
+// ── Alert settings: strict validation ───────────────────────────────
+
+const ALERT_NUMERIC_FIELDS = [
+	"errorRateWarnPercent",
+	"errorRateCriticalPercent",
+	"p95WarnMs",
+	"p95CriticalMs",
+	"routeFailRatePercent",
+	"trafficSpikeMultiplier",
+	"minRequests",
+	"retentionDays",
+] as const;
+const ALERT_ENABLED_FIELDS = [
+	"errorRate",
+	"latency",
+	"failingRoute",
+	"trafficSpike",
+] as const;
+
+function invalidAlertSettings(message: string): ApiError {
+	return new ApiError("INVALID_ALERT_SETTINGS", message, 400);
+}
+
+function alertSettingsUnavailable(): ApiError {
+	return new ApiError(
+		"DEV_CONSOLE_DATABASE_UNAVAILABLE",
+		"alert settings and trace retention need the dev-console own database (DEV_CONSOLE_DATABASE_URL)",
+		503,
+	);
+}
+
+function alertNumber(
+	input: Record<string, unknown>,
+	field: string,
+	min: number,
+	max: number,
+	integer = false,
+): number {
+	const value = input[field];
+	if (
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		value < min ||
+		value > max ||
+		(integer && !Number.isInteger(value))
+	) {
+		throw invalidAlertSettings(
+			`${field} must be a${integer ? "n integer" : " number"} ${min}..${max}`,
+		);
+	}
+	return value;
+}
+
+/**
+ * Full singleton parse (PUT / stored row / merged PATCH). Unknown
+ * or dangerous keys, non-finite/out-of-range numbers, string
+ * numbers and warn >= critical are all rejected — nothing partial
+ * ever reaches the database or the alert engine.
+ */
+function parseAlertSettings(input: unknown): AlertSettings {
+	if (!isPlainObject(input)) {
+		throw invalidAlertSettings("body must be an object");
+	}
+	const allowed = new Set<string>([...ALERT_NUMERIC_FIELDS, "enabled"]);
+	for (const key of Object.keys(input)) {
+		if (!allowed.has(key)) {
+			throw invalidAlertSettings(`unexpected field: ${key}`);
+		}
+	}
+	const settings: AlertSettings = {
+		errorRateWarnPercent: alertNumber(input, "errorRateWarnPercent", 0.1, 100),
+		errorRateCriticalPercent: alertNumber(
+			input,
+			"errorRateCriticalPercent",
+			0.1,
+			100,
+		),
+		p95WarnMs: alertNumber(input, "p95WarnMs", 1, 600_000),
+		p95CriticalMs: alertNumber(input, "p95CriticalMs", 1, 600_000),
+		routeFailRatePercent: alertNumber(input, "routeFailRatePercent", 0.1, 100),
+		trafficSpikeMultiplier: alertNumber(
+			input,
+			"trafficSpikeMultiplier",
+			1.1,
+			100,
+		),
+		minRequests: alertNumber(input, "minRequests", 1, 10_000, true),
+		retentionDays: alertNumber(input, "retentionDays", 1, 3_650, true),
+		enabled: { ...DEFAULT_ALERT_SETTINGS.enabled },
+	};
+	if (settings.errorRateWarnPercent >= settings.errorRateCriticalPercent) {
+		throw invalidAlertSettings(
+			"errorRateWarnPercent must be < errorRateCriticalPercent",
+		);
+	}
+	if (settings.p95WarnMs >= settings.p95CriticalMs) {
+		throw invalidAlertSettings("p95WarnMs must be < p95CriticalMs");
+	}
+	if (input.enabled !== undefined) {
+		if (!isPlainObject(input.enabled)) {
+			throw invalidAlertSettings("enabled must be an object");
+		}
+		for (const [key, value] of Object.entries(input.enabled)) {
+			if (!(ALERT_ENABLED_FIELDS as readonly string[]).includes(key)) {
+				throw invalidAlertSettings(`unexpected enabled field: ${key}`);
+			}
+			if (typeof value !== "boolean") {
+				throw invalidAlertSettings(`enabled.${key} must be a boolean`);
+			}
+			settings.enabled[key as (typeof ALERT_ENABLED_FIELDS)[number]] = value;
+		}
+	}
+	return settings;
+}
+
+function changedAlertFields(
+	before: AlertSettings,
+	after: AlertSettings,
+): string[] {
+	const changed: string[] = [];
+	for (const field of ALERT_NUMERIC_FIELDS) {
+		if (before[field] !== after[field]) changed.push(field);
+	}
+	for (const field of ALERT_ENABLED_FIELDS) {
+		if (before.enabled[field] !== after.enabled[field]) {
+			changed.push(`enabled.${field}`);
+		}
+	}
+	return changed;
+}
+
+function parseCleanupInput(input: unknown): {
+	dryRun: boolean;
+	retentionDays?: number;
+} {
+	if (!isPlainObject(input)) {
+		throw new ApiError("INVALID_CLEANUP", "body must be an object", 400);
+	}
+	for (const key of Object.keys(input)) {
+		if (key !== "dryRun" && key !== "retentionDays") {
+			throw new ApiError("INVALID_CLEANUP", `unexpected field: ${key}`, 400);
+		}
+	}
+	if (typeof input.dryRun !== "boolean") {
+		throw new ApiError(
+			"INVALID_CLEANUP",
+			"dryRun must be a boolean (true counts only, false deletes)",
+			400,
+		);
+	}
+	let retentionDays: number | undefined;
+	if (input.retentionDays !== undefined) {
+		if (
+			typeof input.retentionDays !== "number" ||
+			!Number.isInteger(input.retentionDays) ||
+			input.retentionDays < 1 ||
+			input.retentionDays > 3_650
+		) {
+			throw new ApiError(
+				"INVALID_CLEANUP",
+				"retentionDays must be an integer 1..3650",
+				400,
+			);
+		}
+		retentionDays = input.retentionDays;
+	}
+	return { dryRun: input.dryRun, retentionDays };
 }
 
 function parseAuditLimit(value: string | undefined): number {

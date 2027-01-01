@@ -59,6 +59,7 @@ const MODULE_META = {
   notifications: { title: "Thông báo", icon: "ri-notification-3-line", group: "system" },
   "multi-company": { title: "Đa công ty", icon: "ri-building-4-line", group: "finance" },
   "platform-admin": { title: "Quản trị nền tảng", icon: "ri-settings-3-line", group: "system" },
+  "dev-console": { title: "Dev Console", icon: "ri-terminal-box-line", group: "system" },
   "platform-seo": { title: "SEO nền tảng & Google", icon: "ri-search-eye-line", group: "website" },
   "industry-packs": { title: "Gói ngành", icon: "ri-stack-line", group: "website" },
   "automation-api": { title: "Tự động hoá & API", icon: "ri-robot-line", group: "system" },
@@ -172,7 +173,7 @@ const MODULE_ORDER = [
   "headless-api", "extension-sdk", "site-operations", "platform-core",
   "customer-delivery", "data-migration", "frontend-delivery-kit",
   // Hệ thống
-  "user-accounts", "notifications", "platform-admin", "automation-api", "ai-copilot", "growth-ai",
+  "user-accounts", "notifications", "platform-admin", "dev-console", "automation-api", "ai-copilot", "growth-ai",
   "audit-activity", "architecture-operations", "release-progress",
 ];
 
@@ -795,6 +796,7 @@ const MENU_ALLOWLIST = {
   // Hệ thống
   "user-accounts": ["user-accounts", "roles"],
   "platform-admin": ["root", "branding", "support-sessions"],
+  "dev-console": ["console"],
   "automation-api": ["rules", "api-keys", "webhooks", "executions"],
   "ai-copilot": ["ask", "forecasts", "suggestions"],
   "growth-ai": ["owner", "forecasts", "pricing"],
@@ -840,6 +842,23 @@ const merPlatformItemsSection = id => ({
 });
 
 const SYNTHETIC_SECTIONS = {
+  // Dev Console is a platform-operator screen at its own top-level
+  // route (/dev-console), not a /modules/<slug>/<section> screen.
+  // Endpoints stay the real platform.* surface so the sidebar
+  // permission filter only shows it to a platform session.
+  "dev-console": [
+    {
+      id: "console",
+      kind: "functions",
+      sourceSegment: "root",
+      suppressSource: true,
+      path: "/dev-console",
+      endpoints: [
+        { method: "GET", path: "/platform/dev-console/status", permission: "platform.tenants.read" },
+        { method: "POST", path: "/platform/dev-console/restart", permission: "platform.tenants.manage" },
+      ],
+    },
+  ],
   // Cart/checkout admin reads live under /admin/* while the derived
   // segments (carts/sessions) are the public storefront surface; the
   // sidebar screens are the admin ones, declared synthetically.
@@ -984,6 +1003,7 @@ const MENU_LABEL_OVERRIDES = {
   "product-seo:root": "Tổng quan SEO sản phẩm",
   "product-seo:categories": "SEO danh mục",
   "platform-admin:root": "Tổng quan nền tảng",
+  "dev-console:console": "Dev Console",
   "platform-seo:settings": "Cài đặt SEO",
   "media-publishing:categories": "Chuyên mục tin tức",
   "media-publishing:breaking": "Tin nóng",
@@ -1724,7 +1744,7 @@ const modules = Object.keys(inventory).map(slug => {
       label,
       labelKey,
       kind: synthetic.kind,
-      path: `/modules/${slug}/${synthetic.id}`,
+      path: synthetic.path || `/modules/${slug}/${synthetic.id}`,
       inMenu: menuOrder.has(synthetic.id),
       endpoints: sourceRoutes
         ? sourceRoutes.map(r => ({ method: r.method, path: r.path, permission: r.permission }))

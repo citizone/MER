@@ -17,6 +17,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { getStoredSession, MER_API_URL, userFacingErrorText } from "@/lib/mer/api";
 import { getDefaultOrgId } from "@/lib/mer/auth";
+import { getSessionPermissions } from "@/lib/mer/permissions";
 import {
   clearDevConsoleRequests,
   createDevConsoleCollection,
@@ -31,6 +32,11 @@ import {
   listDevConsoleModules,
   listDevConsoleRequests,
   listDevConsoleRoutes,
+  restartDevConsoleService,
+  getDevConsoleAlertSettings,
+  replaceDevConsoleAlertSettings,
+  resetDevConsoleAlertSettings,
+  cleanupDevConsoleTraces,
   tryItRequest,
   type DevConsoleRequest,
   type DevConsoleRequestStats,
@@ -40,6 +46,8 @@ import {
   type DevConsoleAuditItem,
   type DevConsoleCollection,
   type DevConsoleSavedRequest,
+  type DevConsoleAlertSettings,
+  type DevConsoleCleanupResult,
   type TryItResult,
 } from "@/lib/mer/devConsole";
 
@@ -137,6 +145,27 @@ export default function DevConsolePage() {
   const [auditAction, setAuditAction] = useState("");
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditLoaded, setAuditLoaded] = useState(false);
+  const [restartStep, setRestartStep] = useState<0 | 1>(0);
+  const [restartState, setRestartState] = useState<
+    "idle" | "waiting" | "back" | "timeout" | "error"
+  >("idle");
+  const [restartMsg, setRestartMsg] = useState<string | null>(null);
+  const [restartElapsed, setRestartElapsed] = useState(0);
+  const restartPoll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [alertForm, setAlertForm] = useState<Record<string, string>>({});
+  const [alertEnabled, setAlertEnabled] = useState<
+    DevConsoleAlertSettings["enabled"] | null
+  >(null);
+  const [alertSource, setAlertSource] = useState<"database" | "default" | null>(
+    null
+  );
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [resetStep, setResetStep] = useState<0 | 1>(0);
+  const [cleanupStep, setCleanupStep] = useState<0 | 1>(0);
+  const [cleanupResult, setCleanupResult] =
+    useState<DevConsoleCleanupResult | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const session = typeof window !== "undefined" ? getStoredSession() : null;
@@ -180,6 +209,9 @@ export default function DevConsolePage() {
     listDevConsoleCollections()
       .then(data => setCollections(data.items))
       .catch(e => setCollectionsError(userFacingErrorText(e)));
+    getDevConsoleAlertSettings()
+      .then(data => applyAlertSettings(data.settings, data.source))
+      .catch(e => setSettingsError(userFacingErrorText(e)));
     loadRequests();
   }, [loadRequests]);
 
@@ -499,6 +531,174 @@ export default function DevConsolePage() {
     }
   };
 
+  const ALERT_FIELDS: { key: string; label: string; step: string }[] = [
+    { key: "errorRateWarnPercent", label: t("mer.devConsole.errorRateWarn"), step: "0.1" },
+    { key: "errorRateCriticalPercent", label: t("mer.devConsole.errorRateCritical"), step: "0.1" },
+    { key: "p95WarnMs", label: t("mer.devConsole.p95Warn"), step: "1" },
+    { key: "p95CriticalMs", label: t("mer.devConsole.p95Critical"), step: "1" },
+    { key: "routeFailRatePercent", label: t("mer.devConsole.routeFailRate"), step: "0.1" },
+    { key: "trafficSpikeMultiplier", label: t("mer.devConsole.trafficSpike"), step: "0.1" },
+    { key: "minRequests", label: t("mer.devConsole.minRequests"), step: "1" },
+    { key: "retentionDays", label: t("mer.devConsole.retentionDays"), step: "1" },
+  ];
+  const ALERT_ENABLED_FIELDS: {
+    key: keyof DevConsoleAlertSettings["enabled"];
+    label: string;
+  }[] = [
+    { key: "errorRate", label: t("mer.devConsole.alertEnabledErrorRate") },
+    { key: "latency", label: t("mer.devConsole.alertEnabledLatency") },
+    { key: "failingRoute", label: t("mer.devConsole.alertEnabledFailingRoute") },
+    { key: "trafficSpike", label: t("mer.devConsole.alertEnabledTrafficSpike") },
+  ];
+
+  const applyAlertSettings = (
+    settings: DevConsoleAlertSettings,
+    source: "database" | "default"
+  ) => {
+    const form: Record<string, string> = {};
+    for (const field of ALERT_FIELDS) {
+      form[field.key] = String(
+        settings[field.key as keyof DevConsoleAlertSettings]
+      );
+    }
+    setAlertForm(form);
+    setAlertEnabled(settings.enabled);
+    setAlertSource(source);
+  };
+
+  const canManage =
+    getSessionPermissions()?.includes("platform.tenants.manage") ?? false;
+  const ownDbOk = status?.database?.ok ?? false;
+  const settingsDisabled = !canManage || !ownDbOk || settingsBusy;
+
+  const saveAlertSettings = async () => {
+    if (!alertEnabled) return;
+    setSettingsBusy(true);
+    setSettingsError(null);
+    setSettingsMsg(null);
+    try {
+      const settings = { enabled: alertEnabled } as DevConsoleAlertSettings;
+      for (const field of ALERT_FIELDS) {
+        (settings as unknown as Record<string, number>)[field.key] = Number(
+          alertForm[field.key]
+        );
+      }
+      const data = await replaceDevConsoleAlertSettings(settings);
+      applyAlertSettings(data.settings, data.source);
+      setSettingsMsg(t("mer.devConsole.settingsSaved"));
+      loadRequests();
+    } catch (e) {
+      setSettingsError(userFacingErrorText(e));
+    } finally {
+      setSettingsBusy(false);
+    }
+  };
+
+  const resetAlertSettings = async () => {
+    setResetStep(0);
+    setSettingsBusy(true);
+    setSettingsError(null);
+    setSettingsMsg(null);
+    try {
+      const data = await resetDevConsoleAlertSettings();
+      applyAlertSettings(data.settings, data.source);
+      setSettingsMsg(t("mer.devConsole.settingsReset"));
+      loadRequests();
+    } catch (e) {
+      setSettingsError(userFacingErrorText(e));
+    } finally {
+      setSettingsBusy(false);
+    }
+  };
+
+  const runCleanup = async (dryRun: boolean) => {
+    setCleanupStep(0);
+    setSettingsBusy(true);
+    setSettingsError(null);
+    try {
+      const retentionDays = Number(alertForm.retentionDays);
+      const data = await cleanupDevConsoleTraces({
+        dryRun,
+        retentionDays: Number.isFinite(retentionDays)
+          ? retentionDays
+          : undefined,
+      });
+      setCleanupResult(data);
+      if (!dryRun) {
+        getDevConsoleStatus().then(setStatus).catch(() => undefined);
+      }
+    } catch (e) {
+      setSettingsError(userFacingErrorText(e));
+    } finally {
+      setSettingsBusy(false);
+    }
+  };
+
+  const canRestart = canManage;
+  const restartCapability = status?.restart;
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const restartCooldownSeconds = restartCapability?.lastRequestedAt
+    ? Math.max(
+        0,
+        Math.ceil(
+          (restartCapability.lastRequestedAt +
+            restartCapability.cooldownMs -
+            nowTick) /
+            1000
+        )
+      )
+    : Math.ceil((restartCapability?.cooldownRemainingMs ?? 0) / 1000);
+  useEffect(() => {
+    if (restartCooldownSeconds <= 0) return;
+    const handle = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(handle);
+  }, [restartCooldownSeconds > 0]);
+
+  const confirmRestart = async () => {
+    const startedAtBefore = status?.startedAt ?? 0;
+    setRestartStep(0);
+    setRestartState("waiting");
+    setRestartMsg(null);
+    setRestartElapsed(0);
+    try {
+      await restartDevConsoleService();
+    } catch (e) {
+      setRestartState("error");
+      setRestartMsg(userFacingErrorText(e));
+      getDevConsoleStatus().then(setStatus).catch(() => undefined);
+      return;
+    }
+    // Poll status until a new process answers (startedAt moved) or
+    // the wait budget runs out; the old process may answer briefly
+    // before SIGTERM lands, so only a newer startedAt counts.
+    const waitStarted = Date.now();
+    if (restartPoll.current) clearInterval(restartPoll.current);
+    restartPoll.current = setInterval(() => {
+      const elapsed = Math.round((Date.now() - waitStarted) / 1000);
+      setRestartElapsed(elapsed);
+      getDevConsoleStatus()
+        .then(next => {
+          if (next.startedAt > startedAtBefore) {
+            if (restartPoll.current) clearInterval(restartPoll.current);
+            setStatus(next);
+            setRestartState("back");
+          }
+        })
+        .catch(() => undefined);
+      if (elapsed >= 90) {
+        if (restartPoll.current) clearInterval(restartPoll.current);
+        setRestartState("timeout");
+      }
+    }, 2000);
+  };
+
+  useEffect(
+    () => () => {
+      if (restartPoll.current) clearInterval(restartPoll.current);
+    },
+    []
+  );
+
   return (
     <div className="page-content">
       <Row>
@@ -578,6 +778,270 @@ export default function DevConsolePage() {
         </Col>
       </Row>
 
+
+      <Row>
+        <Col xl={12}>
+          <Card>
+            <CardHeader>
+              <h5 className="mb-0">{t("mer.devConsole.restart")}</h5>
+            </CardHeader>
+            <CardBody>
+              <p className="text-muted small mb-2">
+                {t("mer.devConsole.restartHint")}
+              </p>
+              {restartState === "waiting" && (
+                <Alert color="warning" className="py-2">
+                  <Spinner size="sm" className="me-2" />
+                  {t("mer.devConsole.restarting")}{" "}
+                  {t("mer.devConsole.restartElapsed", {
+                    seconds: restartElapsed,
+                  })}
+                </Alert>
+              )}
+              {restartState === "back" && (
+                <Alert color="success" className="py-2">
+                  {t("mer.devConsole.restartBack")}
+                </Alert>
+              )}
+              {restartState === "timeout" && (
+                <Alert color="danger" className="py-2">
+                  {t("mer.devConsole.restartTimeout")}
+                </Alert>
+              )}
+              {restartState === "error" && restartMsg && (
+                <Alert color="danger" className="py-2">
+                  {restartMsg}
+                </Alert>
+              )}
+              {!canRestart && (
+                <p className="text-muted small mb-2">
+                  {t("mer.devConsole.restartNoPermission")}
+                </p>
+              )}
+              {restartCapability && !restartCapability.allowed && (
+                <p className="text-muted small mb-2">
+                  {t("mer.devConsole.restartDisabled")}
+                </p>
+              )}
+              {restartCooldownSeconds > 0 && restartState !== "waiting" && (
+                <p className="text-muted small mb-2">
+                  {t("mer.devConsole.restartCooldown", {
+                    seconds: restartCooldownSeconds,
+                  })}
+                </p>
+              )}
+              {restartStep === 0 ? (
+                <Button
+                  color="danger"
+                  outline
+                  disabled={
+                    !canRestart ||
+                    !restartCapability?.allowed ||
+                    restartCooldownSeconds > 0 ||
+                    restartState === "waiting"
+                  }
+                  onClick={() => setRestartStep(1)}
+                >
+                  <i className="ri-restart-line me-1" />
+                  {t("mer.devConsole.restart")}
+                </Button>
+              ) : (
+                <span className="d-inline-flex align-items-center gap-2">
+                  <strong>{t("mer.devConsole.restartConfirm")}</strong>
+                  <Button color="danger" onClick={confirmRestart}>
+                    {t("mer.devConsole.restartConfirmButton")}
+                  </Button>
+                  <Button
+                    color="secondary"
+                    outline
+                    onClick={() => setRestartStep(0)}
+                  >
+                    {t("mer.devConsole.restartCancel")}
+                  </Button>
+                </span>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col xl={12}>
+          <Card>
+            <CardHeader>
+              <h5 className="mb-0">{t("mer.devConsole.alertSettings")}</h5>
+            </CardHeader>
+            <CardBody>
+              <p className="text-muted small mb-2">
+                {t("mer.devConsole.alertSettingsHint")}{" "}
+                {alertSource &&
+                  t(
+                    alertSource === "database"
+                      ? "mer.devConsole.alertSourceDatabase"
+                      : "mer.devConsole.alertSourceDefault"
+                  )}
+              </p>
+              {!canManage && (
+                <p className="text-muted small mb-2">
+                  {t("mer.devConsole.settingsNoPermission")}
+                </p>
+              )}
+              {status && !ownDbOk && (
+                <p className="text-muted small mb-2">
+                  {t("mer.devConsole.settingsDbUnavailable")}
+                </p>
+              )}
+              {settingsError && (
+                <Alert color="danger" className="py-2">
+                  {settingsError}
+                </Alert>
+              )}
+              {settingsMsg && (
+                <Alert color="success" className="py-2">
+                  {settingsMsg}
+                </Alert>
+              )}
+              <Row>
+                {ALERT_FIELDS.map(field => (
+                  <Col key={field.key} md={3} sm={6} className="mb-2">
+                    <label className="form-label small" htmlFor={`alert-${field.key}`}>
+                      {field.label}
+                    </label>
+                    <Input
+                      id={`alert-${field.key}`}
+                      type="number"
+                      step={field.step}
+                      value={alertForm[field.key] ?? ""}
+                      disabled={settingsDisabled}
+                      onChange={e =>
+                        setAlertForm(prev => ({
+                          ...prev,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                    />
+                  </Col>
+                ))}
+              </Row>
+              <Row className="mb-2">
+                {ALERT_ENABLED_FIELDS.map(field => (
+                  <Col key={field.key} md={3} sm={6}>
+                    <label className="form-check-label small">
+                      <Input
+                        type="checkbox"
+                        className="form-check-input me-1"
+                        checked={alertEnabled?.[field.key] ?? false}
+                        disabled={settingsDisabled || !alertEnabled}
+                        onChange={e =>
+                          setAlertEnabled(prev =>
+                            prev
+                              ? { ...prev, [field.key]: e.target.checked }
+                              : prev
+                          )
+                        }
+                      />
+                      {field.label}
+                    </label>
+                  </Col>
+                ))}
+              </Row>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <Button
+                  color="primary"
+                  disabled={settingsDisabled || !alertEnabled}
+                  onClick={saveAlertSettings}
+                >
+                  {t("mer.devConsole.saveSettings")}
+                </Button>
+                {resetStep === 0 ? (
+                  <Button
+                    color="secondary"
+                    outline
+                    disabled={settingsDisabled}
+                    onClick={() => setResetStep(1)}
+                  >
+                    {t("mer.devConsole.resetSettings")}
+                  </Button>
+                ) : (
+                  <span className="d-inline-flex align-items-center gap-2">
+                    <strong>{t("mer.devConsole.resetSettingsConfirm")}</strong>
+                    <Button color="danger" onClick={resetAlertSettings}>
+                      {t("mer.devConsole.resetSettings")}
+                    </Button>
+                    <Button
+                      color="secondary"
+                      outline
+                      onClick={() => setResetStep(0)}
+                    >
+                      {t("mer.devConsole.restartCancel")}
+                    </Button>
+                  </span>
+                )}
+              </div>
+              <p className="text-muted small mb-2">
+                {status?.retention?.lastCleanupAt
+                  ? t("mer.devConsole.lastCleanup", {
+                      at: new Date(
+                        status.retention.lastCleanupAt
+                      ).toLocaleString(),
+                      deleted: status.retention.lastDeleted ?? 0,
+                    })
+                  : t("mer.devConsole.neverCleaned")}
+              </p>
+              {cleanupResult && (
+                <Alert color="info" className="py-2">
+                  {cleanupResult.dryRun
+                    ? t("mer.devConsole.cleanupPreview", {
+                        count: cleanupResult.wouldDelete,
+                        cutoff: new Date(
+                          cleanupResult.cutoffAt
+                        ).toLocaleString(),
+                        batch: cleanupResult.batchLimit,
+                      })
+                    : t("mer.devConsole.cleanupDone", {
+                        deleted: cleanupResult.deleted,
+                        remaining: cleanupResult.remaining,
+                      })}
+                </Alert>
+              )}
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <Button
+                  color="info"
+                  outline
+                  disabled={settingsDisabled}
+                  onClick={() => runCleanup(true)}
+                >
+                  {t("mer.devConsole.cleanupDryRun")}
+                </Button>
+                {cleanupStep === 0 ? (
+                  <Button
+                    color="danger"
+                    outline
+                    disabled={settingsDisabled}
+                    onClick={() => setCleanupStep(1)}
+                  >
+                    {t("mer.devConsole.cleanupRun")}
+                  </Button>
+                ) : (
+                  <span className="d-inline-flex align-items-center gap-2">
+                    <strong>{t("mer.devConsole.cleanupConfirm")}</strong>
+                    <Button color="danger" onClick={() => runCleanup(false)}>
+                      {t("mer.devConsole.cleanupRun")}
+                    </Button>
+                    <Button
+                      color="secondary"
+                      outline
+                      onClick={() => setCleanupStep(0)}
+                    >
+                      {t("mer.devConsole.restartCancel")}
+                    </Button>
+                  </span>
+                )}
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
 
       {insights && insights.alerts.length > 0 && (
         <Row>
