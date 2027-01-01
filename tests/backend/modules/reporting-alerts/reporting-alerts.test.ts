@@ -19,7 +19,7 @@ let definitionId = "";
 
 test("route matrix + dashboard metrics never Forbidden for owner (regression)", async () => {
   const routes = await runRouteMatrix(api, "reporting-alerts", { owner, staff, otherTenantOwner: other });
-  assert.equal(routes.length, 33);
+  assert.equal(routes.length, 36);
   for (const path of ["/metrics", "/metrics/time-series?days=7", "/definitions", "/alerts/instances"]) {
     const r = await req("GET", path); assert.equal(r.status, 200, path);
   }
@@ -60,6 +60,15 @@ test("metrics, time-series validation, bogus metric must not 500", async () => {
   assert.equal((await req("GET", "/metrics/time-series?days=abc")).status, 400);
   assert.equal((await req("GET", "/metrics/time-series?days=-5")).status, 400);
   assert.equal((await req("GET", "/metrics/time-series?days=100000")).status, 400);
+  const chart = await req("GET", "/charts/time-series?granularity=month&from=2026-01-01&to=2026-03-31&compare=previousYear");
+  assert.equal(chart.status, 200);
+  assert.deepEqual(chart.body.data.categories.map((c: any) => c.key), ["2026-01", "2026-02", "2026-03"]);
+  assert.equal(chart.body.data.series[0].data.length, 3);
+  assert.equal((await req("GET", "/charts/breakdown?groupBy=paymentMethod")).status, 200);
+  assert.equal((await req("GET", "/charts/kpis?granularity=year")).status, 200);
+  assert.equal((await req("GET", "/charts/time-series?granularity=hour")).status, 400);
+  assert.equal((await req("GET", "/charts/time-series?metrics=inventory.availableUnits")).status, 400);
+  assert.equal((await req("GET", "/charts/time-series", undefined, staff.token)).status, 403);
 });
 
 test("schedules run-due and delete", async () => {

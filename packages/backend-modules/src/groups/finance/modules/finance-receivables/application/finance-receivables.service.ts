@@ -25,7 +25,11 @@ import {
 } from "../domain/finance-receivables";
 import type {
 	AgencyCollection,
+	CashflowBreakdown,
+	CashflowBreakdownGroup,
 	CashflowForecast,
+	CashflowGranularity,
+	CashflowTimeSeries,
 	AgencyPartner,
 	AgencySettlementRun,
 	AgingBucket,
@@ -285,6 +289,162 @@ export class FinanceReceivablesService {
 		sourceId: string,
 	): FinanceDocument | undefined {
 		return this.store.findDocumentBySource(tenantId, sourceType, sourceId);
+	}
+
+	/**
+	 * Cash in/out/net chart series by day/week/month/quarter/year
+	 * from real payments, alongside receivable/payable documents
+	 * issued in each bucket (void excluded). Read-only.
+	 */
+	getCashflowTimeSeries(
+		tenantId: string,
+		input: {
+			granularity?: string;
+			from?: string;
+			to?: string;
+			counterpartyId?: string;
+			method?: string;
+		} = {},
+	): CashflowTimeSeries {
+		const granularity = assertCashflowGranularity(input.granularity);
+		const range = resolveCashflowRange(input, granularity);
+		const buckets = buildCashflowBuckets(range, granularity);
+		const indexByKey = new Map(buckets.map((b, i) => [b.key, i]));
+		const method = assertCashflowMethod(input.method);
+		const data = {
+			cashIn: buckets.map(() => 0),
+			cashOut: buckets.map(() => 0),
+			netCash: buckets.map(() => 0),
+			receivableIssued: buckets.map(() => 0),
+			payableIssued: buckets.map(() => 0),
+		};
+		const add = (series: number[], index: number, amount: number) => {
+			series[index] = (series[index] ?? 0) + amount;
+		};
+		for (const payment of this.store.listPayments(tenantId)) {
+			if (payment.createdAt < range.from || payment.createdAt >= range.to)
+				continue;
+			if (
+				input.counterpartyId &&
+				payment.counterpartyId !== input.counterpartyId
+			)
+				continue;
+			if (method && payment.method !== method) continue;
+			const index = indexByKey.get(
+				cashflowBucketKey(payment.createdAt, granularity),
+			);
+			if (index === undefined) continue;
+			if (payment.direction === "in") {
+				add(data.cashIn, index, payment.amount);
+				add(data.netCash, index, payment.amount);
+			} else {
+				add(data.cashOut, index, payment.amount);
+				add(data.netCash, index, -payment.amount);
+			}
+		}
+		for (const document of this.store.listDocuments(tenantId)) {
+			if (document.status === "void") continue;
+			if (document.issueDate < range.from || document.issueDate >= range.to)
+				continue;
+			if (
+				input.counterpartyId &&
+				document.counterpartyId !== input.counterpartyId
+			)
+				continue;
+			const index = indexByKey.get(
+				cashflowBucketKey(document.issueDate, granularity),
+			);
+			if (index === undefined) continue;
+			add(
+				document.direction === "receivable"
+					? data.receivableIssued
+					: data.payableIssued,
+				index,
+				document.total,
+			);
+		}
+		const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+		return {
+			granularity,
+			timezone: "UTC",
+			range,
+			categories: buckets,
+			series: (
+				[
+					"cashIn",
+					"cashOut",
+					"netCash",
+					"receivableIssued",
+					"payableIssued",
+				] as const
+			).map((key) => ({ key, unit: "VND" as const, data: data[key] })),
+			totals: {
+				cashIn: sum(data.cashIn),
+				cashOut: sum(data.cashOut),
+				netCash: sum(data.netCash),
+				receivableIssued: sum(data.receivableIssued),
+				payableIssued: sum(data.payableIssued),
+			},
+		};
+	}
+
+	/**
+	 * Cashflow breakdown for donut/bar: payment amount by method, or
+	 * document total by status/direction (void excluded), in range.
+	 */
+	getCashflowBreakdown(
+		tenantId: string,
+		input: { groupBy?: string; from?: string; to?: string } = {},
+	): CashflowBreakdown {
+		const groupBy = assertCashflowBreakdownGroup(input.groupBy);
+		const range = resolveCashflowRange(input, "day");
+		const counts = new Map<string, number>();
+		let total = 0;
+		const bump = (key: string, amount: number) => {
+			counts.set(key, (counts.get(key) ?? 0) + amount);
+			total += amount;
+		};
+		if (groupBy === "paymentMethod") {
+			for (const payment of this.store.listPayments(tenantId)) {
+				if (payment.createdAt < range.from || payment.createdAt >= range.to)
+					continue;
+				bump(payment.method, payment.amount);
+			}
+		} else {
+			for (const document of this.store.listDocuments(tenantId)) {
+				if (document.status === "void") continue;
+				if (document.issueDate < range.from || document.issueDate >= range.to)
+					continue;
+				bump(
+					groupBy === "documentStatus" ? document.status : document.direction,
+					document.total,
+				);
+			}
+		}
+		const order: readonly string[] =
+			groupBy === "paymentMethod"
+				? ["cash", "bank-transfer"]
+				: groupBy === "documentStatus"
+					? ["open", "partially-paid", "paid"]
+					: ["receivable", "payable"];
+		const items = order
+			.filter((key) => (counts.get(key) ?? 0) > 0)
+			.map((key) => {
+				const value = counts.get(key) ?? 0;
+				return {
+					key,
+					value,
+					percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+				};
+			});
+		return {
+			groupBy,
+			range,
+			labels: items.map((item) => item.key),
+			series: items.map((item) => item.value),
+			items,
+			total,
+		};
 	}
 
 	listDocuments(
@@ -2493,3 +2653,230 @@ export class FinanceReceivablesService {
 }
 
 export { AGING_BUCKETS };
+
+// ── Cashflow chart bucketing (UTC calendar buckets) ─────────────────
+
+const CASHFLOW_GRANULARITIES: readonly CashflowGranularity[] = [
+	"day",
+	"week",
+	"month",
+	"quarter",
+	"year",
+];
+const CASHFLOW_MAX_BUCKETS: Record<CashflowGranularity, number> = {
+	day: 366,
+	week: 260,
+	month: 120,
+	quarter: 80,
+	year: 50,
+};
+const CASHFLOW_DEFAULT_BUCKETS: Record<CashflowGranularity, number> = {
+	day: 30,
+	week: 12,
+	month: 12,
+	quarter: 8,
+	year: 5,
+};
+const CASHFLOW_DAY_MS = 86_400_000;
+
+function assertCashflowGranularity(
+	value: string | undefined,
+): CashflowGranularity {
+	if (value === undefined || value === "") return "day";
+	if ((CASHFLOW_GRANULARITIES as readonly string[]).includes(value)) {
+		return value as CashflowGranularity;
+	}
+	throw new ApiError(
+		"INVALID_GRANULARITY",
+		`granularity must be one of ${CASHFLOW_GRANULARITIES.join("|")}`,
+		400,
+	);
+}
+
+function assertCashflowMethod(
+	value: string | undefined,
+): PaymentMethod | undefined {
+	if (value === undefined || value === "") return undefined;
+	if (value !== "cash" && value !== "bank-transfer") {
+		throw new ApiError(
+			"INVALID_METHOD",
+			"method must be one of cash|bank-transfer",
+			400,
+		);
+	}
+	return value;
+}
+
+function assertCashflowBreakdownGroup(
+	value: string | undefined,
+): CashflowBreakdownGroup {
+	if (value === undefined || value === "") return "paymentMethod";
+	const groups: readonly CashflowBreakdownGroup[] = [
+		"paymentMethod",
+		"documentStatus",
+		"direction",
+	];
+	if (!groups.includes(value as CashflowBreakdownGroup)) {
+		throw new ApiError(
+			"INVALID_GROUP_BY",
+			`groupBy must be one of ${groups.join("|")}`,
+			400,
+		);
+	}
+	return value as CashflowBreakdownGroup;
+}
+
+function parseCashflowBound(
+	value: string | undefined,
+	field: "from" | "to",
+): number | undefined {
+	if (value === undefined || value.trim() === "") return undefined;
+	const text = value.trim();
+	if (/^\d+$/.test(text)) return Number(text);
+	if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+		const ms = Date.parse(`${text}T00:00:00.000Z`);
+		if (
+			!Number.isFinite(ms) ||
+			new Date(ms).toISOString().slice(0, 10) !== text
+		) {
+			throw new ApiError("INVALID_DATE", `${field} is not a real date`, 400);
+		}
+		return field === "to" ? ms + CASHFLOW_DAY_MS : ms;
+	}
+	const ms = Date.parse(text);
+	if (!Number.isFinite(ms)) {
+		throw new ApiError(
+			"INVALID_DATE",
+			`${field} must be YYYY-MM-DD, ISO datetime, or epoch ms`,
+			400,
+		);
+	}
+	return ms;
+}
+
+function cashflowBucketStart(ms: number, g: CashflowGranularity): number {
+	const d = new Date(ms);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return Date.UTC(y, m, d.getUTCDate());
+		case "week": {
+			const day = Date.UTC(y, m, d.getUTCDate());
+			return day - ((new Date(day).getUTCDay() + 6) % 7) * CASHFLOW_DAY_MS;
+		}
+		case "month":
+			return Date.UTC(y, m, 1);
+		case "quarter":
+			return Date.UTC(y, Math.floor(m / 3) * 3, 1);
+		case "year":
+			return Date.UTC(y, 0, 1);
+	}
+}
+
+function nextCashflowBucket(start: number, g: CashflowGranularity): number {
+	const d = new Date(start);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return start + CASHFLOW_DAY_MS;
+		case "week":
+			return start + 7 * CASHFLOW_DAY_MS;
+		case "month":
+			return Date.UTC(y, m + 1, 1);
+		case "quarter":
+			return Date.UTC(y, m + 3, 1);
+		case "year":
+			return Date.UTC(y + 1, 0, 1);
+	}
+}
+
+function previousCashflowBucket(
+	start: number,
+	g: CashflowGranularity,
+): number {
+	const d = new Date(start);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return start - CASHFLOW_DAY_MS;
+		case "week":
+			return start - 7 * CASHFLOW_DAY_MS;
+		case "month":
+			return Date.UTC(y, m - 1, 1);
+		case "quarter":
+			return Date.UTC(y, m - 3, 1);
+		case "year":
+			return Date.UTC(y - 1, 0, 1);
+	}
+}
+
+function cashflowBucketKey(ms: number, g: CashflowGranularity): string {
+	const start = cashflowBucketStart(ms, g);
+	const iso = new Date(start).toISOString();
+	if (g === "day" || g === "week") return iso.slice(0, 10);
+	if (g === "month") return iso.slice(0, 7);
+	if (g === "year") return iso.slice(0, 4);
+	return `${iso.slice(0, 4)}-Q${Math.floor(new Date(start).getUTCMonth() / 3) + 1}`;
+}
+
+function resolveCashflowRange(
+	input: { from?: string; to?: string },
+	g: CashflowGranularity,
+): { from: number; to: number } {
+	let to = parseCashflowBound(input.to, "to");
+	let from = parseCashflowBound(input.from, "from");
+	if (to === undefined) {
+		to = nextCashflowBucket(cashflowBucketStart(Date.now(), g), g);
+	}
+	if (from === undefined) {
+		from = to;
+		for (let i = 0; i < CASHFLOW_DEFAULT_BUCKETS[g]; i++) {
+			from = previousCashflowBucket(from, g);
+		}
+	}
+	if (from >= to) {
+		throw new ApiError("INVALID_RANGE", "from must be before to", 400);
+	}
+	return {
+		from: cashflowBucketStart(from, g),
+		to: nextCashflowBucket(cashflowBucketStart(to - 1, g), g),
+	};
+}
+
+function buildCashflowBuckets(
+	range: { from: number; to: number },
+	g: CashflowGranularity,
+): { key: string; label: string; bucketStart: number }[] {
+	const buckets: { key: string; label: string; bucketStart: number }[] = [];
+	let start = cashflowBucketStart(range.from, g);
+	while (start < range.to) {
+		if (buckets.length >= CASHFLOW_MAX_BUCKETS[g]) {
+			throw new ApiError(
+				"INVALID_RANGE",
+				`range exceeds ${CASHFLOW_MAX_BUCKETS[g]} ${g} buckets`,
+				400,
+			);
+		}
+		const d = new Date(start);
+		const dd = String(d.getUTCDate()).padStart(2, "0");
+		const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+		const label =
+			g === "day" || g === "week"
+				? `${dd}/${mm}`
+				: g === "month"
+					? `${mm}/${d.getUTCFullYear()}`
+					: g === "quarter"
+						? `Q${Math.floor(d.getUTCMonth() / 3) + 1}/${d.getUTCFullYear()}`
+						: `${d.getUTCFullYear()}`;
+		buckets.push({
+			key: cashflowBucketKey(start, g),
+			label,
+			bucketStart: start,
+		});
+		start = nextCashflowBucket(start, g);
+	}
+	return buckets;
+}

@@ -53,7 +53,7 @@ test("route matrix: auth, cross-tenant, staff permission, owner probes", async (
 		staff,
 		otherTenantOwner: otherOwner,
 	});
-	assert.equal(routes.length, 25);
+	assert.equal(routes.length, 26);
 });
 
 test("projects: create, duplicate, search, pagination, update guards", async () => {

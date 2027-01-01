@@ -23,6 +23,11 @@ import type {
 	GoodsReceipt,
 	PurchaseOrder,
 	PurchaseOrderLine,
+	PurchaseOrderStatus,
+	PurchasingBreakdown,
+	PurchasingBreakdownGroup,
+	PurchasingGranularity,
+	PurchasingTimeSeries,
 	Supplier,
 } from "../domain/purchasing";
 import type { PurchasingStore } from "./purchasing-store";
@@ -446,6 +451,139 @@ export class PurchasingService {
 				404,
 			);
 		return order;
+	}
+
+	/**
+	 * PO committed value vs goods-receipt received value chart series
+	 * by day/week/month/quarter/year. Cancelled POs excluded.
+	 */
+	getPurchasingTimeSeries(
+		tenantId: string,
+		input: {
+			granularity?: string;
+			from?: string;
+			to?: string;
+			supplierId?: string;
+			warehouseId?: string;
+			status?: string;
+		} = {},
+	): PurchasingTimeSeries {
+		const tenant = normalizeTenant(tenantId);
+		const granularity = assertPurchasingGranularity(input.granularity);
+		const range = resolvePurchasingRange(input, granularity);
+		const buckets = buildPurchasingBuckets(range, granularity);
+		const indexByKey = new Map(buckets.map((b, i) => [b.key, i]));
+		const status = assertPurchasingStatus(input.status);
+		const data = {
+			poValue: buckets.map(() => 0),
+			poCount: buckets.map(() => 0),
+			receiptValue: buckets.map(() => 0),
+			receiptCount: buckets.map(() => 0),
+		};
+		const add = (series: number[], index: number, amount: number) => {
+			series[index] = (series[index] ?? 0) + amount;
+		};
+		for (const order of this.store.listOrders(tenant)) {
+			if (order.status === "cancelled") continue;
+			if (order.createdAt < range.from || order.createdAt >= range.to) continue;
+			if (input.supplierId && order.supplierId !== input.supplierId) continue;
+			if (input.warehouseId && order.warehouseId !== input.warehouseId) continue;
+			if (status && order.status !== status) continue;
+			const index = indexByKey.get(purchasingBucketKey(order.createdAt, granularity));
+			if (index === undefined) continue;
+			add(data.poValue, index, order.total);
+			add(data.poCount, index, 1);
+		}
+		for (const receipt of this.store.listReceipts(tenant)) {
+			if (receipt.createdAt < range.from || receipt.createdAt >= range.to) continue;
+			if (input.supplierId && receipt.supplierId !== input.supplierId) continue;
+			if (input.warehouseId && receipt.warehouseId !== input.warehouseId) continue;
+			const index = indexByKey.get(purchasingBucketKey(receipt.createdAt, granularity));
+			if (index === undefined) continue;
+			add(data.receiptValue, index, receipt.total);
+			add(data.receiptCount, index, 1);
+		}
+		const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+		return {
+			granularity,
+			timezone: "UTC",
+			range,
+			categories: buckets,
+			series: [
+				{ key: "poValue", unit: "VND", data: data.poValue },
+				{ key: "poCount", unit: "count", data: data.poCount },
+				{ key: "receiptValue", unit: "VND", data: data.receiptValue },
+				{ key: "receiptCount", unit: "count", data: data.receiptCount },
+			],
+			totals: {
+				poValue: sum(data.poValue),
+				poCount: sum(data.poCount),
+				receiptValue: sum(data.receiptValue),
+				receiptCount: sum(data.receiptCount),
+			},
+		};
+	}
+
+	/** PO value breakdown by supplier/status/warehouse for donut/bar. */
+	getPurchasingBreakdown(
+		tenantId: string,
+		input: { groupBy?: string; from?: string; to?: string; limit?: string } = {},
+	): PurchasingBreakdown {
+		const tenant = normalizeTenant(tenantId);
+		const groupBy = assertPurchasingBreakdownGroup(input.groupBy);
+		const range = resolvePurchasingRange(input, "day");
+		const limit = assertPurchasingLimit(input.limit);
+		const counts = new Map<string, number>();
+		let total = 0;
+		for (const order of this.store.listOrders(tenant)) {
+			if (order.status === "cancelled") continue;
+			if (order.createdAt < range.from || order.createdAt >= range.to) continue;
+			const key =
+				groupBy === "supplier"
+					? order.supplierId
+					: groupBy === "warehouse"
+						? order.warehouseId
+						: order.status;
+			counts.set(key, (counts.get(key) ?? 0) + order.total);
+			total += order.total;
+		}
+		const statusOrder: readonly string[] = [
+			"draft",
+			"approved",
+			"partially-received",
+			"received",
+		];
+		const keys =
+			groupBy === "status"
+				? statusOrder.filter((key) => (counts.get(key) ?? 0) > 0)
+				: [...counts.keys()]
+						.sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+						.slice(0, limit);
+		const shown = keys.reduce((sum, key) => sum + (counts.get(key) ?? 0), 0);
+		const items = keys.map((key) => {
+			const value = counts.get(key) ?? 0;
+			return {
+				key,
+				value,
+				percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+			};
+		});
+		if (groupBy !== "status" && total > shown) {
+			const value = total - shown;
+			items.push({
+				key: "__other",
+				value,
+				percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+			});
+		}
+		return {
+			groupBy,
+			range,
+			labels: items.map((item) => item.key),
+			series: items.map((item) => item.value),
+			items,
+			total,
+		};
 	}
 
 	listPurchaseOrders(
@@ -1082,4 +1220,247 @@ export class PurchasingService {
 			after,
 		});
 	}
+}
+
+// ── Purchasing chart bucketing (UTC calendar buckets) ───────────────
+
+const PURCHASING_GRANULARITIES: readonly PurchasingGranularity[] = [
+	"day",
+	"week",
+	"month",
+	"quarter",
+	"year",
+];
+const PURCHASING_MAX_BUCKETS: Record<PurchasingGranularity, number> = {
+	day: 366,
+	week: 260,
+	month: 120,
+	quarter: 80,
+	year: 50,
+};
+const PURCHASING_DEFAULT_BUCKETS: Record<PurchasingGranularity, number> = {
+	day: 30,
+	week: 12,
+	month: 12,
+	quarter: 8,
+	year: 5,
+};
+const PURCHASING_DAY_MS = 86_400_000;
+
+function assertPurchasingGranularity(
+	value: string | undefined,
+): PurchasingGranularity {
+	if (value === undefined || value === "") return "day";
+	if ((PURCHASING_GRANULARITIES as readonly string[]).includes(value)) {
+		return value as PurchasingGranularity;
+	}
+	throw new ApiError(
+		"INVALID_GRANULARITY",
+		`granularity must be one of ${PURCHASING_GRANULARITIES.join("|")}`,
+		400,
+	);
+}
+
+function assertPurchasingStatus(
+	value: string | undefined,
+): PurchaseOrderStatus | undefined {
+	if (value === undefined || value === "") return undefined;
+	const statuses: readonly PurchaseOrderStatus[] = [
+		"draft",
+		"approved",
+		"partially-received",
+		"received",
+		"cancelled",
+	];
+	if (!statuses.includes(value as PurchaseOrderStatus)) {
+		throw new ApiError(
+			"INVALID_STATUS",
+			`status must be one of ${statuses.join("|")}`,
+			400,
+		);
+	}
+	return value as PurchaseOrderStatus;
+}
+
+function assertPurchasingBreakdownGroup(
+	value: string | undefined,
+): PurchasingBreakdownGroup {
+	if (value === undefined || value === "") return "supplier";
+	const groups: readonly PurchasingBreakdownGroup[] = [
+		"supplier",
+		"status",
+		"warehouse",
+	];
+	if (!groups.includes(value as PurchasingBreakdownGroup)) {
+		throw new ApiError(
+			"INVALID_GROUP_BY",
+			`groupBy must be one of ${groups.join("|")}`,
+			400,
+		);
+	}
+	return value as PurchasingBreakdownGroup;
+}
+
+function assertPurchasingLimit(value: string | undefined): number {
+	if (value === undefined || value === "") return 10;
+	const limit = Number(value);
+	if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+		throw new ApiError("INVALID_LIMIT", "limit must be 1..50", 400);
+	}
+	return limit;
+}
+
+function parsePurchasingBound(
+	value: string | undefined,
+	field: "from" | "to",
+): number | undefined {
+	if (value === undefined || value.trim() === "") return undefined;
+	const text = value.trim();
+	if (/^\d+$/.test(text)) return Number(text);
+	if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+		const ms = Date.parse(`${text}T00:00:00.000Z`);
+		if (
+			!Number.isFinite(ms) ||
+			new Date(ms).toISOString().slice(0, 10) !== text
+		) {
+			throw new ApiError("INVALID_DATE", `${field} is not a real date`, 400);
+		}
+		return field === "to" ? ms + PURCHASING_DAY_MS : ms;
+	}
+	const ms = Date.parse(text);
+	if (!Number.isFinite(ms)) {
+		throw new ApiError(
+			"INVALID_DATE",
+			`${field} must be YYYY-MM-DD, ISO datetime, or epoch ms`,
+			400,
+		);
+	}
+	return ms;
+}
+
+function purchasingBucketStart(ms: number, g: PurchasingGranularity): number {
+	const d = new Date(ms);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return Date.UTC(y, m, d.getUTCDate());
+		case "week": {
+			const day = Date.UTC(y, m, d.getUTCDate());
+			return day - ((new Date(day).getUTCDay() + 6) % 7) * PURCHASING_DAY_MS;
+		}
+		case "month":
+			return Date.UTC(y, m, 1);
+		case "quarter":
+			return Date.UTC(y, Math.floor(m / 3) * 3, 1);
+		case "year":
+			return Date.UTC(y, 0, 1);
+	}
+}
+
+function nextPurchasingBucket(start: number, g: PurchasingGranularity): number {
+	const d = new Date(start);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return start + PURCHASING_DAY_MS;
+		case "week":
+			return start + 7 * PURCHASING_DAY_MS;
+		case "month":
+			return Date.UTC(y, m + 1, 1);
+		case "quarter":
+			return Date.UTC(y, m + 3, 1);
+		case "year":
+			return Date.UTC(y + 1, 0, 1);
+	}
+}
+
+function previousPurchasingBucket(
+	start: number,
+	g: PurchasingGranularity,
+): number {
+	const d = new Date(start);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth();
+	switch (g) {
+		case "day":
+			return start - PURCHASING_DAY_MS;
+		case "week":
+			return start - 7 * PURCHASING_DAY_MS;
+		case "month":
+			return Date.UTC(y, m - 1, 1);
+		case "quarter":
+			return Date.UTC(y, m - 3, 1);
+		case "year":
+			return Date.UTC(y - 1, 0, 1);
+	}
+}
+
+function purchasingBucketKey(ms: number, g: PurchasingGranularity): string {
+	const start = purchasingBucketStart(ms, g);
+	const iso = new Date(start).toISOString();
+	if (g === "day" || g === "week") return iso.slice(0, 10);
+	if (g === "month") return iso.slice(0, 7);
+	if (g === "year") return iso.slice(0, 4);
+	return `${iso.slice(0, 4)}-Q${Math.floor(new Date(start).getUTCMonth() / 3) + 1}`;
+}
+
+function resolvePurchasingRange(
+	input: { from?: string; to?: string },
+	g: PurchasingGranularity,
+): { from: number; to: number } {
+	let to = parsePurchasingBound(input.to, "to");
+	let from = parsePurchasingBound(input.from, "from");
+	if (to === undefined) {
+		to = nextPurchasingBucket(purchasingBucketStart(Date.now(), g), g);
+	}
+	if (from === undefined) {
+		from = to;
+		for (let i = 0; i < PURCHASING_DEFAULT_BUCKETS[g]; i++) {
+			from = previousPurchasingBucket(from, g);
+		}
+	}
+	if (from >= to) {
+		throw new ApiError("INVALID_RANGE", "from must be before to", 400);
+	}
+	return {
+		from: purchasingBucketStart(from, g),
+		to: nextPurchasingBucket(purchasingBucketStart(to - 1, g), g),
+	};
+}
+
+function buildPurchasingBuckets(
+	range: { from: number; to: number },
+	g: PurchasingGranularity,
+): { key: string; label: string; bucketStart: number }[] {
+	const buckets: { key: string; label: string; bucketStart: number }[] = [];
+	let start = purchasingBucketStart(range.from, g);
+	while (start < range.to) {
+		if (buckets.length >= PURCHASING_MAX_BUCKETS[g]) {
+			throw new ApiError(
+				"INVALID_RANGE",
+				`range exceeds ${PURCHASING_MAX_BUCKETS[g]} ${g} buckets`,
+				400,
+			);
+		}
+		const d = new Date(start);
+		const dd = String(d.getUTCDate()).padStart(2, "0");
+		const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+		const label =
+			g === "day" || g === "week"
+				? `${dd}/${mm}`
+				: g === "month"
+					? `${mm}/${d.getUTCFullYear()}`
+					: g === "quarter"
+						? `Q${Math.floor(d.getUTCMonth() / 3) + 1}/${d.getUTCFullYear()}`
+						: `${d.getUTCFullYear()}`;
+		buckets.push({
+			key: purchasingBucketKey(start, g),
+			label,
+			bucketStart: start,
+		});
+		start = nextPurchasingBucket(start, g);
+	}
+	return buckets;
 }

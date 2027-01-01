@@ -185,6 +185,30 @@ export class CatalogInventoryController {
 		};
 	}
 
+	/** Stock in/out/net chart series by day/week/month/quarter/year. */
+	@Get("movements/time-series")
+	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.read")
+	async getMovementTimeSeries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("granularity") granularity?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("sku") sku?: string,
+		@Query("type") type?: string,
+	) {
+		return {
+			data: this.inventory.getMovementTimeSeries(orgId, {
+				granularity,
+				from,
+				to,
+				warehouseId,
+				sku,
+				type,
+			}),
+		};
+	}
+
 	@Post("receipts")
 	@SetMetadata(CATALOG_INVENTORY_PERMISSION, "catalog-inventory.manage")
 	async receive(

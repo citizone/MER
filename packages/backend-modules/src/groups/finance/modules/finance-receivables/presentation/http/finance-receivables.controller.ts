@@ -185,6 +185,42 @@ export class FinanceReceivablesController {
         return { data: this.finance.getPayment(orgId, paymentId) };
     }
 
+    /** Cash in/out/net + issued AR/AP chart series by day/week/month/quarter/year. */
+    @Get("charts/time-series")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getCashflowTimeSeries(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("granularity") granularity?: string,
+        @Query("from") from?: string,
+        @Query("to") to?: string,
+        @Query("counterpartyId") counterpartyId?: string,
+        @Query("method") method?: string,
+    ) {
+        return {
+            data: this.finance.getCashflowTimeSeries(orgId, {
+                granularity,
+                from,
+                to,
+                counterpartyId,
+                method,
+            }),
+        };
+    }
+
+    /** Cashflow breakdown by payment method / document status / direction. */
+    @Get("charts/breakdown")
+    @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
+    async getCashflowBreakdown(
+        @Param("orgId", new ParseUUIDPipe()) orgId: string,
+        @Query("groupBy") groupBy?: string,
+        @Query("from") from?: string,
+        @Query("to") to?: string,
+    ) {
+        return {
+            data: this.finance.getCashflowBreakdown(orgId, { groupBy, from, to }),
+        };
+    }
+
     @Get("aging")
     @SetMetadata(FINANCE_RECEIVABLES_PERMISSION, "finance-receivables.read")
     async getAging(

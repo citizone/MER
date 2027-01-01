@@ -100,6 +100,30 @@ export class ProjectsTasksController {
 		};
 	}
 
+	/** FullCalendar feed: project spans + milestone/task due dates. */
+	@Get("calendar/events")
+	@SetMetadata(PROJECTS_TASKS_PERMISSION, "projects-tasks.read")
+	async getCalendarEvents(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("category") category?: string,
+		@Query("projectId") projectId?: string,
+		@Query("assigneeId") assigneeId?: string,
+		@Query("status") status?: string,
+	) {
+		return {
+			data: this.projects.getCalendarEvents(orgId, {
+				from,
+				to,
+				category,
+				projectId,
+				assigneeId,
+				status,
+			}),
+		};
+	}
+
 	@Get("tasks")
 	@SetMetadata(PROJECTS_TASKS_PERMISSION, "projects-tasks.read")
 	async listTasks(
@@ -419,7 +443,13 @@ export class ProjectsTasksController {
 		@Param("projectId", new ParseUUIDPipe()) projectId: string,
 		@Param("milestoneId", new ParseUUIDPipe()) milestoneId: string,
 	) {
-		return { data: this.projects.completeMilestone(orgId, projectId, milestoneId) };
+		return {
+			data: this.projects.completeMilestone(
+				orgId,
+				projectId,
+				milestoneId,
+			),
+		};
 	}
 
 	@Post(":projectId/tasks")

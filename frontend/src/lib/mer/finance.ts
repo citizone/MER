@@ -670,3 +670,60 @@ export async function listAgencySettlementRuns(
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
+
+// ── Cashflow charts (thu/chi + AR/AP issued by day/week/month/quarter/year) ─
+export interface CashflowTimeSeries {
+  granularity: "day" | "week" | "month" | "quarter" | "year";
+  timezone: "UTC";
+  range: { from: number; to: number };
+  categories: { key: string; label: string; bucketStart: number }[];
+  series: {
+    key: "cashIn" | "cashOut" | "netCash" | "receivableIssued" | "payableIssued";
+    unit: "VND";
+    data: number[];
+  }[];
+  totals: {
+    cashIn: number;
+    cashOut: number;
+    netCash: number;
+    receivableIssued: number;
+    payableIssued: number;
+  };
+}
+
+export interface CashflowBreakdown {
+  groupBy: "paymentMethod" | "documentStatus" | "direction";
+  range: { from: number; to: number };
+  labels: string[];
+  series: number[];
+  items: { key: string; value: number; percent: number }[];
+  total: number;
+}
+
+export async function getCashflowTimeSeries(
+  orgId: string,
+  query: {
+    granularity?: CashflowTimeSeries["granularity"];
+    from?: string;
+    to?: string;
+    counterpartyId?: string;
+    method?: "cash" | "bank-transfer";
+  } = {}
+): Promise<CashflowTimeSeries> {
+  return merGet<CashflowTimeSeries>(`${base(orgId)}/charts/time-series`, {
+    params: { ...query },
+  });
+}
+
+export async function getCashflowBreakdown(
+  orgId: string,
+  query: {
+    groupBy?: CashflowBreakdown["groupBy"];
+    from?: string;
+    to?: string;
+  } = {}
+): Promise<CashflowBreakdown> {
+  return merGet<CashflowBreakdown>(`${base(orgId)}/charts/breakdown`, {
+    params: { ...query },
+  });
+}

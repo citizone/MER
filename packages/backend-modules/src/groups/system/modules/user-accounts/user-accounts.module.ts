@@ -99,15 +99,17 @@ import { Up26AccountsService } from "./application/up26-accounts.service";
 				InMemoryAccountStore,
 				UserAccountsService,
 				MockAccountMailer,
+				AuditStore,
 			],
 			useFactory: (
 				store: InMemoryAccountStore,
 				accounts: UserAccountsService,
 				mailer: AccountMailer,
+				audit: AuditStore,
 			) =>
 				registerPersistentStore(
 					"user-accounts:Up26AccountsService",
-					new Up26AccountsService(store, accounts, mailer),
+					new Up26AccountsService(store, accounts, mailer, audit),
 				),
 		},
 	],

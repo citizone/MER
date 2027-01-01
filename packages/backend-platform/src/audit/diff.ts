@@ -1,8 +1,4 @@
-import {
-	REDACTED,
-	isSensitiveKey,
-	redactText,
-} from "../observability/redaction";
+import { redactValue } from "../observability/redaction";
 import type { FieldChange } from "./audit-event";
 
 function stableStringify(value: unknown): string {
@@ -27,9 +23,10 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
 function presentValue(field: string, value: unknown): unknown {
 	if (value === undefined) return undefined;
-	if (isSensitiveKey(field)) return REDACTED;
-	if (typeof value === "string") return redactText(value);
-	return value;
+	// Deep-redact: a nested object/array under a harmless top-level
+	// field (settings: { apiKey }, items: [{ token }]) must not leak
+	// through `changes` while before/after snapshots are redacted.
+	return redactValue(value, field);
 }
 
 /**

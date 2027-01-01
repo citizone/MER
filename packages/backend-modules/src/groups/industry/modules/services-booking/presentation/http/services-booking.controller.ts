@@ -145,6 +145,30 @@ export class ServicesBookingController {
 		};
 	}
 
+	/** FullCalendar feed: bookings as timed events in the window. */
+	@Get("calendar/events")
+	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.read")
+	async getCalendarEvents(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("employeeId") employeeId?: string,
+		@Query("serviceId") serviceId?: string,
+		@Query("resourceId") resourceId?: string,
+		@Query("status") status?: string,
+	) {
+		return {
+			data: this.services.getCalendarEvents(orgId, {
+				from,
+				to,
+				employeeId,
+				serviceId,
+				resourceId,
+				status,
+			}),
+		};
+	}
+
 	@Get("bookings/:bookingId")
 	@SetMetadata(SERVICES_BOOKING_PERMISSION, "services-booking.read")
 	async getBooking(

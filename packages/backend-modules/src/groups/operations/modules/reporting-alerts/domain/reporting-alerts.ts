@@ -456,6 +456,112 @@ export interface SalesTimeSeries {
 	totalOrders: number;
 }
 
+/**
+ * Chart feed for template_admin report/dashboard components
+ * (ApexCharts line/bar/area/sparkline/heatmap, donut/pie/radial,
+ * KPI widgets). Only flow metrics can be bucketed over time —
+ * sales.total / sales.orders / sales.vat are computed from POS
+ * orders by their real createdAt; snapshot metrics (inventory,
+ * ledger, open purchasing) have no honest history and are rejected
+ * for series instead of being repeated across buckets.
+ */
+export type ChartMetricKey = "sales.total" | "sales.orders" | "sales.vat";
+
+export const CHART_METRIC_KEYS: readonly ChartMetricKey[] = [
+	"sales.total",
+	"sales.orders",
+	"sales.vat",
+];
+
+export function isChartMetricKey(value: unknown): value is ChartMetricKey {
+	return (
+		typeof value === "string" &&
+		(CHART_METRIC_KEYS as readonly string[]).includes(value)
+	);
+}
+
+export interface ChartCategory {
+	/** Bucket key: YYYY-MM-DD (day/week), YYYY-MM, YYYY-Qn, YYYY. */
+	key: string;
+	/** Axis label: dd/MM, MM/yyyy, Qn/yyyy or yyyy. */
+	label: string;
+	/** Bucket start (inclusive), epoch milliseconds (UTC). */
+	bucketStart: number;
+}
+
+export interface ChartSeries {
+	key: ChartMetricKey;
+	/** Locale key for the series name (mer.dashboard.metric.*). */
+	nameKey: string;
+	unit: "VND" | "count";
+	/** One value per category, zero-filled, oldest first. */
+	data: number[];
+	/** Same-length comparison series, or null when compare=none. */
+	compareData: number[] | null;
+}
+
+export interface ChartMetricTotal {
+	value: number;
+	compareValue: number | null;
+	delta: number | null;
+	deltaPercent: number | null;
+}
+
+export interface ChartTimeSeries {
+	granularity: string;
+	timezone: "UTC";
+	range: { from: number; to: number };
+	compareRange: { from: number; to: number } | null;
+	categories: ChartCategory[];
+	series: ChartSeries[];
+	totals: Partial<Record<ChartMetricKey, ChartMetricTotal>>;
+}
+
+export type ChartBreakdownGroupBy = "paymentMethod" | "warehouse" | "status";
+
+export interface ChartBreakdownItem {
+	key: string;
+	value: number;
+	/** Share of the total, 0–100, two decimals. */
+	percent: number;
+	compareValue: number | null;
+	deltaPercent: number | null;
+}
+
+export interface ChartBreakdown {
+	metric: ChartMetricKey;
+	groupBy: ChartBreakdownGroupBy;
+	unit: "VND" | "count";
+	range: { from: number; to: number };
+	compareRange: { from: number; to: number } | null;
+	/** ApexCharts donut/pie shape: labels[i] pairs with series[i]. */
+	labels: string[];
+	series: number[];
+	total: number;
+	items: ChartBreakdownItem[];
+}
+
+export interface ChartKpi {
+	key: ChartMetricKey;
+	nameKey: string;
+	unit: "VND" | "count";
+	value: number;
+	compareValue: number | null;
+	delta: number | null;
+	deltaPercent: number | null;
+	/** Bucket values for the KPI card sparkline, oldest first. */
+	sparkline: number[];
+}
+
+export interface ChartKpis {
+	granularity: string;
+	timezone: "UTC";
+	range: { from: number; to: number };
+	compareRange: { from: number; to: number } | null;
+	categories: ChartCategory[];
+	items: ChartKpi[];
+}
+
 export type PurchaseSuggestionStatus = "open" | "accepted" | "rejected";
 
 /**

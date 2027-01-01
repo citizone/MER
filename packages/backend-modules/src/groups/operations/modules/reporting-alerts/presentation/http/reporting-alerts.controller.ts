@@ -221,6 +221,83 @@ export class ReportingAlertsController {
 		};
 	}
 
+	// ── Chart feed (template_admin report/dashboard components) ─────
+	// categories+series for line/bar/area/sparkline/heatmap,
+	// labels+series for donut/pie/radial, KPI cards with sparkline.
+	// granularity=day|week|month|quarter|year, from/to YYYY-MM-DD
+	// (to inclusive) / ISO / epoch ms, compare=previous|previousYear.
+
+	@Get("charts/time-series")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async getChartTimeSeries(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("metrics") metrics?: string,
+		@Query("granularity") granularity?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("compare") compare?: string,
+		@Query("warehouseId") warehouseId?: string,
+	) {
+		return {
+			data: this.reporting.getChartTimeSeries(orgId, {
+				metrics: metrics?.split(","),
+				granularity,
+				from,
+				to,
+				compare,
+				warehouseId,
+			}),
+		};
+	}
+
+	@Get("charts/breakdown")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async getChartBreakdown(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("metric") metric?: string,
+		@Query("groupBy") groupBy?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("compare") compare?: string,
+		@Query("warehouseId") warehouseId?: string,
+		@Query("limit") limit?: string,
+	) {
+		return {
+			data: this.reporting.getChartBreakdown(orgId, {
+				metric,
+				groupBy,
+				from,
+				to,
+				compare,
+				warehouseId,
+				limit: limit === undefined ? undefined : Number(limit),
+			}),
+		};
+	}
+
+	@Get("charts/kpis")
+	@SetMetadata(REPORTING_ALERTS_PERMISSION, "reporting.read")
+	async getChartKpis(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("metrics") metrics?: string,
+		@Query("granularity") granularity?: string,
+		@Query("from") from?: string,
+		@Query("to") to?: string,
+		@Query("compare") compare?: string,
+		@Query("warehouseId") warehouseId?: string,
+	) {
+		return {
+			data: this.reporting.getChartKpis(orgId, {
+				metrics: metrics?.split(","),
+				granularity,
+				from,
+				to,
+				compare,
+				warehouseId,
+			}),
+		};
+	}
+
 	// ── Scheduled reports ──────────────────────────────────────────────
 
 	@Post("schedules")
