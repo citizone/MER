@@ -97,6 +97,58 @@ test("sidebar: bilingual copy for menu + permission states", () => {
 	assert.ok(FORBIDDEN_MESSAGE.includes("You do not have permission"));
 });
 
+test("sidebar: Dev Console menu is platform-only", () => {
+	const menusSource = read("frontend/src/config/module-menus.ts");
+	const menus = JSON.parse(
+		menusSource.match(
+			/export const MODULE_MENUS[^=]*= (\[[\s\S]*\]);\n\nexport const findModuleMenu/,
+		)?.[1] ?? "[]",
+	) as {
+		slug: string;
+		group: string;
+		icon: string;
+		submenus: {
+			id: string;
+			path: string;
+			inMenu: boolean;
+			endpoints: { method: string; path: string; permission: string }[];
+		}[];
+	}[];
+	const devConsole = menus.find((mod) => mod.slug === "dev-console");
+	assert.ok(devConsole, "dev-console module menu missing");
+	assert.equal(devConsole.group, "system");
+	const item = devConsole.submenus.find((sub) => sub.inMenu);
+	assert.ok(item, "dev-console sidebar item missing");
+	assert.equal(item.path, "/dev-console");
+	assert.ok(item.endpoints.length > 0);
+	assert.ok(
+		item.endpoints.every((e) => e.permission.startsWith("platform.")),
+		"dev-console endpoints must stay platform-scoped",
+	);
+	assert.ok(
+		item.endpoints.some(
+			(e) =>
+				e.method === "POST" &&
+				e.path === "/platform/dev-console/restart" &&
+				e.permission === "platform.tenants.manage",
+		),
+		"restart endpoint must be in the menu permission surface",
+	);
+	// The sidebar filter must not leak platform-only screens to
+	// tenant full-access or unknown-permission sessions.
+	const permissions = read("frontend/src/lib/mer/permissions.ts");
+	assert.ok(permissions.includes("isPlatformOnlySubmenu"));
+	assert.ok(permissions.includes('e.permission.startsWith("platform.")'));
+	const vi = JSON.parse(
+		read("frontend/src/components/Common/locales/vi.json"),
+	) as Record<string, string>;
+	const en = JSON.parse(
+		read("frontend/src/components/Common/locales/en.json"),
+	) as Record<string, string>;
+	assert.equal(vi["mer.menu.module.dev-console"], "Dev Console");
+	assert.equal(en["mer.menu.section.dev-console.console"], "Dev Console");
+});
+
 test("permissions: read-only and super-admin classification", () => {
 	assert.equal(isSuperAdminPermissions(["user-accounts.manage"]), true);
 	assert.equal(isSuperAdminPermissions(["pos-sales.manage"]), false);

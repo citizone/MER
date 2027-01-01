@@ -35,6 +35,35 @@ export interface DevConsoleStatus {
   moduleCount: number;
   requestsSeen: number;
   healthPath: string;
+  restart?: {
+    allowed: boolean;
+    cooldownMs: number;
+    cooldownRemainingMs: number;
+    lastRequestedAt: number | null;
+  };
+  alertSettings?: {
+    source: "database" | "default";
+    settings: DevConsoleAlertSettings;
+  };
+  retention?: {
+    days: number;
+    lastCleanupAt: number | null;
+    lastDeleted: number | null;
+    batchLimit: number;
+  };
+}
+
+export interface DevConsoleRestartResult {
+  restarting: boolean;
+  requestedAt: number;
+  delayMs: number;
+  cooldownMs: number;
+  uptimeSeconds: number;
+}
+
+/** Restart the API service (platform manage; explicit confirm). */
+export async function restartDevConsoleService(): Promise<DevConsoleRestartResult> {
+  return merPost(`/platform/dev-console/restart`, { confirm: true });
 }
 
 export interface DevConsoleRoute {
@@ -384,4 +413,61 @@ export async function listDevConsoleAudit(query: {
   trace: DevConsoleRequest | null;
 }> {
   return merGet(`/platform/dev-console/audit`, { params: { ...query } });
+}
+
+// ── Alert settings + trace retention (own database) ─────────────────
+
+export interface DevConsoleAlertSettings {
+  errorRateWarnPercent: number;
+  errorRateCriticalPercent: number;
+  p95WarnMs: number;
+  p95CriticalMs: number;
+  routeFailRatePercent: number;
+  trafficSpikeMultiplier: number;
+  minRequests: number;
+  retentionDays: number;
+  enabled: {
+    errorRate: boolean;
+    latency: boolean;
+    failingRoute: boolean;
+    trafficSpike: boolean;
+  };
+}
+
+export interface DevConsoleAlertSettingsResult {
+  settings: DevConsoleAlertSettings;
+  source: "database" | "default";
+  defaults?: DevConsoleAlertSettings;
+  reset?: boolean;
+}
+
+export async function getDevConsoleAlertSettings(): Promise<DevConsoleAlertSettingsResult> {
+  return merGet(`/platform/dev-console/alert-settings`);
+}
+
+export async function replaceDevConsoleAlertSettings(
+  settings: DevConsoleAlertSettings
+): Promise<DevConsoleAlertSettingsResult> {
+  return merPut(`/platform/dev-console/alert-settings`, settings);
+}
+
+export async function resetDevConsoleAlertSettings(): Promise<DevConsoleAlertSettingsResult> {
+  return merDelete(`/platform/dev-console/alert-settings`);
+}
+
+export interface DevConsoleCleanupResult {
+  dryRun: boolean;
+  retentionDays: number;
+  cutoffAt: number;
+  wouldDelete: number;
+  deleted: number;
+  remaining: number;
+  batchLimit: number;
+}
+
+export async function cleanupDevConsoleTraces(input: {
+  dryRun: boolean;
+  retentionDays?: number;
+}): Promise<DevConsoleCleanupResult> {
+  return merPost(`/platform/dev-console/traces/cleanup`, input);
 }

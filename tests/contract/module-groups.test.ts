@@ -4698,6 +4698,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("PATCH", "/platform/dev-console/collections/:id", "platform.tenants.manage", "DEV-CONSOLE"),
         route("DELETE", "/platform/dev-console/collections/:id", "platform.tenants.manage", "DEV-CONSOLE"),
         route("GET", "/platform/dev-console/audit", "platform.tenants.read", "DEV-CONSOLE"),
+        route("POST", "/platform/dev-console/restart", "platform.tenants.manage", "DEV-CONSOLE"),
+        route("GET", "/platform/dev-console/alert-settings", "platform.tenants.read", "DEV-CONSOLE"),
+        route("PUT", "/platform/dev-console/alert-settings", "platform.tenants.manage", "DEV-CONSOLE"),
+        route("PATCH", "/platform/dev-console/alert-settings", "platform.tenants.manage", "DEV-CONSOLE"),
+        route("DELETE", "/platform/dev-console/alert-settings", "platform.tenants.manage", "DEV-CONSOLE"),
+        route("POST", "/platform/dev-console/traces/cleanup", "platform.tenants.manage", "DEV-CONSOLE"),
     ],
     "platform-admin": [
         route("POST", "/platform/tenants", "platform.tenants.manage", "phase-2"),

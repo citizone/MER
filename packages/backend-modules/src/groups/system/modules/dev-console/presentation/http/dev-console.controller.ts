@@ -90,6 +90,12 @@ export class DevConsoleController {
 		return { data: this.devConsole.clearRequests() };
 	}
 
+	@Post("restart")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async restart(@Body() body: unknown) {
+		return { data: this.devConsole.requestRestart(body) };
+	}
+
 	@Get("collections")
 	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
 	async listCollections() {
@@ -124,6 +130,36 @@ export class DevConsoleController {
 	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
 	async deleteCollection(@Param("id") id: string) {
 		return { data: await this.devConsole.deleteCollection(id) };
+	}
+
+	@Get("alert-settings")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
+	async getAlertSettings() {
+		return { data: await this.devConsole.getAlertSettings() };
+	}
+
+	@Put("alert-settings")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async replaceAlertSettings(@Body() body: unknown) {
+		return { data: await this.devConsole.replaceAlertSettings(body) };
+	}
+
+	@Patch("alert-settings")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async patchAlertSettings(@Body() body: unknown) {
+		return { data: await this.devConsole.patchAlertSettings(body) };
+	}
+
+	@Delete("alert-settings")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async resetAlertSettings() {
+		return { data: await this.devConsole.resetAlertSettings() };
+	}
+
+	@Post("traces/cleanup")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
+	async cleanupTraces(@Body() body: unknown) {
+		return { data: await this.devConsole.cleanupTraces(body) };
 	}
 
 	@Get("audit")

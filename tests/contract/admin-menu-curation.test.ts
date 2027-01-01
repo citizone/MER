@@ -96,7 +96,14 @@ test("menu: every menu link resolves to a declared section", () => {
 	);
 	const seenPaths = new Set<string>();
 	for (const { mod, sub } of menuItems) {
-		assert.equal(sub.path, `/modules/${mod.slug}/${sub.id}`);
+		// Dev Console is the one platform-operator screen living at
+		// its own top-level route instead of /modules/<slug>/<id>.
+		assert.equal(
+			sub.path,
+			mod.slug === "dev-console" && sub.id === "console"
+				? "/dev-console"
+				: `/modules/${mod.slug}/${sub.id}`,
+		);
 		assert.ok(
 			declared.has(`${mod.slug}/${sub.id}`),
 			`${sub.path} is not a declared section`,
@@ -174,8 +181,9 @@ test("menu: professional ERP groups, every module curated", () => {
 	// the sidebar 2026-12-31; 270: group I delivery modules
 	// (customer-delivery, data-migration, frontend-delivery-kit,
 	// product-insights, 3 curated sections each) joined 2027-01-01;
+	// 271: dev-console platform-operator screen joined 2027-01-01;
 	// cap grows only with a real new module.
-	assert.ok(menuItems.length <= 270, `menu too large (${menuItems.length})`);
+	assert.ok(menuItems.length <= 271, `menu too large (${menuItems.length})`);
 });
 
 test("menu: curation lives in the generator and the sidebar consumes it", () => {

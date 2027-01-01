@@ -196,8 +196,57 @@ function groupStats(rows: RequestTraceEntry[]) {
 	};
 }
 
+/** Configurable smart-alert thresholds (Dev Console alert settings).
+ * Defaults are the original hard-coded values. One process-wide
+ * current value so REST insights and the WebSocket stream alert on
+ * exactly the same thresholds. */
+export interface AlertThresholds {
+	errorRateWarnPercent: number;
+	errorRateCriticalPercent: number;
+	p95WarnMs: number;
+	p95CriticalMs: number;
+	routeFailRatePercent: number;
+	trafficSpikeMultiplier: number;
+	minRequests: number;
+	enabled: {
+		errorRate: boolean;
+		latency: boolean;
+		failingRoute: boolean;
+		trafficSpike: boolean;
+	};
+}
+
+export const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
+	errorRateWarnPercent: 20,
+	errorRateCriticalPercent: 50,
+	p95WarnMs: 1000,
+	p95CriticalMs: 3000,
+	routeFailRatePercent: 50,
+	trafficSpikeMultiplier: 3,
+	minRequests: 10,
+	enabled: {
+		errorRate: true,
+		latency: true,
+		failingRoute: true,
+		trafficSpike: true,
+	},
+};
+
+let currentAlertThresholds: AlertThresholds = DEFAULT_ALERT_THRESHOLDS;
+
+export function setAlertThresholds(thresholds: AlertThresholds): void {
+	currentAlertThresholds = thresholds;
+}
+
+export function getAlertThresholds(): AlertThresholds {
+	return currentAlertThresholds;
+}
+
 /** Smarter rollups over the trace buffer for the Dev Console. */
-export function requestTraceInsights(now = Date.now()): RequestTraceInsights {
+export function requestTraceInsights(
+	now = Date.now(),
+	thresholds: AlertThresholds = currentAlertThresholds,
+): RequestTraceInsights {
 	const minuteMs = 60_000;
 	const windowStart = Math.floor(now / minuteMs) * minuteMs - 29 * minuteMs;
 	const throughput = Array.from({ length: 30 }, (_, index) => {
@@ -261,45 +310,71 @@ export function requestTraceInsights(now = Date.now()): RequestTraceInsights {
 				);
 	const lastMinute = entries.filter((entry) => entry.at >= now - minuteMs).length;
 	const alerts: RequestTraceInsights["alerts"] = [];
-	if (entries.length >= 10 && overall.errorRatePercent >= 20) {
+	// Per-route / per-minute samples need half the global minimum
+	// (default 10 -> 5, the original hard-coded sample floors).
+	const minSample = Math.max(1, Math.ceil(thresholds.minRequests / 2));
+	if (
+		thresholds.enabled.errorRate &&
+		entries.length >= thresholds.minRequests &&
+		overall.errorRatePercent >= thresholds.errorRateWarnPercent
+	) {
 		alerts.push({
 			kind: "error-rate",
-			severity: overall.errorRatePercent >= 50 ? "critical" : "warning",
+			severity:
+				overall.errorRatePercent >= thresholds.errorRateCriticalPercent
+					? "critical"
+					: "warning",
 			message: `Error rate ${overall.errorRatePercent}% over ${entries.length} requests`,
 			value: overall.errorRatePercent,
-			threshold: 20,
+			threshold: thresholds.errorRateWarnPercent,
 		});
 	}
-	if (entries.length >= 10 && overall.p95DurationMs >= 1000) {
+	if (
+		thresholds.enabled.latency &&
+		entries.length >= thresholds.minRequests &&
+		overall.p95DurationMs >= thresholds.p95WarnMs
+	) {
 		alerts.push({
 			kind: "latency",
-			severity: overall.p95DurationMs >= 3000 ? "critical" : "warning",
+			severity:
+				overall.p95DurationMs >= thresholds.p95CriticalMs
+					? "critical"
+					: "warning",
 			message: `p95 latency ${overall.p95DurationMs}ms`,
 			value: overall.p95DurationMs,
-			threshold: 1000,
+			threshold: thresholds.p95WarnMs,
 		});
 	}
-	for (const route of topRoutes) {
-		if (route.count >= 5 && route.errors / route.count >= 0.5) {
-			alerts.push({
-				kind: "failing-route",
-				severity: "critical",
-				message: `${route.method} ${route.path} failing ${route.errors}/${route.count}`,
-				value: Math.round((route.errors / route.count) * 100),
-				threshold: 50,
-			});
+	if (thresholds.enabled.failingRoute) {
+		for (const route of topRoutes) {
+			if (
+				route.count >= minSample &&
+				(route.errors / route.count) * 100 >= thresholds.routeFailRatePercent
+			) {
+				alerts.push({
+					kind: "failing-route",
+					severity: "critical",
+					message: `${route.method} ${route.path} failing ${route.errors}/${route.count}`,
+					value: Math.round((route.errors / route.count) * 100),
+					threshold: thresholds.routeFailRatePercent,
+				});
+			}
 		}
 	}
 	const previousMinute = entries.filter(
 		(entry) => entry.at >= now - 2 * minuteMs && entry.at < now - minuteMs,
 	).length;
-	if (previousMinute >= 5 && lastMinute >= previousMinute * 3) {
+	if (
+		thresholds.enabled.trafficSpike &&
+		previousMinute >= minSample &&
+		lastMinute >= previousMinute * thresholds.trafficSpikeMultiplier
+	) {
 		alerts.push({
 			kind: "traffic-spike",
 			severity: "warning",
 			message: `Traffic ${lastMinute}/min vs ${previousMinute}/min before`,
 			value: lastMinute,
-			threshold: previousMinute * 3,
+			threshold: previousMinute * thresholds.trafficSpikeMultiplier,
 		});
 	}
 	return {

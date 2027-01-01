@@ -41,20 +41,38 @@ export function canAccessAny(
   return required.some(p => permissions.includes(p));
 }
 
+/**
+ * Platform-operator screens (every endpoint guarded by a platform.*
+ * permission, e.g. Dev Console / platform-admin console): only an
+ * explicit platform permission shows them. Tenant full access
+ * (user-accounts.manage) and unknown-permission sessions must not
+ * leak them — the API guard refuses those sessions anyway.
+ */
+export function isPlatformOnlySubmenu(sub: {
+  endpoints: { permission: string }[];
+}): boolean {
+  return (
+    sub.endpoints.length > 0 &&
+    sub.endpoints.every(e => e.permission.startsWith("platform."))
+  );
+}
+
 /** Module menus with submenus the role cannot use removed. */
 export function filterModuleMenus(
   menus: ModuleMenu[],
   permissions: string[] | null
 ): ModuleMenu[] {
-  if (permissions === null || hasFullAccess(permissions)) return menus;
   return menus
     .map(mod => ({
       ...mod,
       submenus: mod.submenus.filter(sub =>
-        canAccessAny(
-          sub.endpoints.map(e => e.permission),
-          permissions
-        )
+        isPlatformOnlySubmenu(sub)
+          ? !!permissions &&
+            sub.endpoints.some(e => permissions.includes(e.permission))
+          : canAccessAny(
+              sub.endpoints.map(e => e.permission),
+              permissions
+            )
       ),
     }))
     .filter(mod => mod.submenus.length > 0);
