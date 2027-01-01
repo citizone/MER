@@ -547,7 +547,10 @@ export class FinanceReceivablesService {
 			{
 				actorId: envelope.actorId,
 				correlationId: envelope.correlationId,
-				emitSideEffects: false,
+				// No emitSideEffects:false here: createDocument's only
+				// side effect is the audit entry, and the finance
+				// document's own history must show its creation even
+				// though another module's event triggered it.
 			},
 		);
 		this.postGoodsReceiptJournal(
@@ -594,7 +597,10 @@ export class FinanceReceivablesService {
 			{
 				actorId: envelope.actorId,
 				correlationId: envelope.correlationId,
-				emitSideEffects: false,
+				// No emitSideEffects:false here: createDocument's only
+				// side effect is the audit entry, and the finance
+				// document's own history must show its creation even
+				// though another module's event triggered it.
 			},
 		);
 	}
@@ -618,7 +624,10 @@ export class FinanceReceivablesService {
 			{
 				actorId: envelope.actorId,
 				correlationId: envelope.correlationId,
-				emitSideEffects: false,
+				// No emitSideEffects:false here: createDocument's only
+				// side effect is the audit entry, and the finance
+				// document's own history must show its creation even
+				// though another module's event triggered it.
 			},
 		);
 	}
@@ -2191,45 +2200,55 @@ export class FinanceReceivablesService {
 	): AgencyPartner {
 		const partner = this.getAgencyPartner(tenantId, partnerId);
 		const before = this.agencyPartnerSnapshot(partner);
-		if (patch.commissionPercent !== undefined) {
-			if (
-				typeof patch.commissionPercent !== "number" ||
+		// Validate every field into a fresh record first: mutating
+		// the stored partner in place meant a later invalid field
+		// left a partial, unaudited change behind.
+		if (
+			patch.commissionPercent !== undefined &&
+			(typeof patch.commissionPercent !== "number" ||
 				!Number.isFinite(patch.commissionPercent) ||
 				patch.commissionPercent < 0 ||
-				patch.commissionPercent > 100
-			) {
-				throw new ApiError(
-					"INVALID_COMMISSION_PERCENT",
-					"commissionPercent must be between 0 and 100",
-					400,
-				);
-			}
-			partner.commissionPercent = patch.commissionPercent;
+				patch.commissionPercent > 100)
+		) {
+			throw new ApiError(
+				"INVALID_COMMISSION_PERCENT",
+				"commissionPercent must be between 0 and 100",
+				400,
+			);
 		}
-		if (patch.name !== undefined)
-			partner.name = assertNonEmptyString(patch.name, "name");
-		if (patch.status !== undefined) {
-			if (patch.status !== "active" && patch.status !== "inactive") {
-				throw new ApiError(
-					"INVALID_PARTNER_STATUS",
-					"status must be 'active' or 'inactive'",
-					400,
-				);
-			}
-			partner.status = patch.status;
+		if (
+			patch.status !== undefined &&
+			patch.status !== "active" &&
+			patch.status !== "inactive"
+		) {
+			throw new ApiError(
+				"INVALID_PARTNER_STATUS",
+				"status must be 'active' or 'inactive'",
+				400,
+			);
 		}
-		partner.updatedAt = Date.now();
-		this.store.updateAgencyPartner(partner);
+		const updated: AgencyPartner = {
+			...partner,
+			commissionPercent:
+				patch.commissionPercent ?? partner.commissionPercent,
+			name:
+				patch.name !== undefined
+					? assertNonEmptyString(patch.name, "name")
+					: partner.name,
+			status: patch.status ?? partner.status,
+			updatedAt: Date.now(),
+		};
+		this.store.updateAgencyPartner(updated);
 		this.audit(
 			options,
-			partner.tenantId,
+			updated.tenantId,
 			"finance.agency-partner-updated",
 			"agency-partner",
-			partner.id,
-			this.agencyPartnerSnapshot(partner),
+			updated.id,
+			this.agencyPartnerSnapshot(updated),
 			before,
 		);
-		return partner;
+		return updated;
 	}
 
 	/**

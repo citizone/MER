@@ -338,6 +338,8 @@ export class PosSalesService {
 				tenantId: shift.tenantId,
 				actorId: options.actorId ?? cashierId,
 				action: "pos.shift-opened",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-shift",
 				objectId: shift.id,
 				correlationId: options.correlationId,
@@ -484,6 +486,8 @@ export class PosSalesService {
 				tenantId: closed.tenantId,
 				actorId: options.actorId ?? closed.cashierId,
 				action: "pos.shift-closed",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-shift",
 				objectId: closed.id,
 				correlationId: options.correlationId,
@@ -1128,6 +1132,8 @@ export class PosSalesService {
 				tenantId: record.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "pos.exchange-created",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-order",
 				objectId: order.id,
 				correlationId,
@@ -1234,6 +1240,8 @@ export class PosSalesService {
 				tenantId: record.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "pos.buyback-recorded",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-buyback",
 				objectId: record.id,
 				correlationId,
@@ -1380,6 +1388,8 @@ export class PosSalesService {
 				tenantId: record.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "pos.build-order-created",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-build-order",
 				objectId: record.id,
 				correlationId,
@@ -1483,6 +1493,11 @@ export class PosSalesService {
 				});
 			}
 		}
+		const before = {
+			status: record.status,
+			warehouseId: record.warehouseId,
+			componentCount: record.components.length,
+		};
 		record.status = "cancelled";
 		record.updatedAt = Date.now();
 		this.store.updateBuildOrder(record);
@@ -1491,9 +1506,13 @@ export class PosSalesService {
 				tenantId: record.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "pos.build-order-cancelled",
+				module: "pos-sales",
+				result: "allowed",
 				objectType: "pos-build-order",
 				objectId: record.id,
 				correlationId: options.correlationId,
+				before,
+				after: { ...before, status: record.status },
 			});
 		}
 		return record;
