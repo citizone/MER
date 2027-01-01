@@ -9,6 +9,7 @@ import {
 	Post,
 	Query,
 	SetMetadata,
+	StreamableFile,
 } from "@nestjs/common";
 import {
 	GetAuditEvent,
@@ -151,8 +152,7 @@ export class AuditLogsController {
 	// Permission stays audit-activity.read (the role catalog also has
 	// .manage, but read-only auditors legitimately export); every
 	// export is itself audit-logged as audit.export by the global
-	// AuditLogInterceptor. No xlsx library exists in deps, so CSV is
-	// the spreadsheet export.
+	// AuditLogInterceptor.
 	@Get("export.csv")
 	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
 	@Header("Content-Type", "text/csv; charset=utf-8")
@@ -162,6 +162,27 @@ export class AuditLogsController {
 		@Query() query: AuditLogQuery,
 	) {
 		return this.queryLogs.exportCsv(orgId, toAuditFilter(query));
+	}
+
+	// Excel twin of export.csv: same filter, permission and
+	// audit.export logging (AuditLogInterceptor classifies
+	// export.xlsx as an export read). OOXML rendered dependency-free
+	// by backend-platform toXlsx; before/after values stay redacted.
+	@Get("export.xlsx")
+	@SetMetadata(AUDIT_READ_PERMISSION, "audit-activity.read")
+	async exportXlsx(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query() query: AuditLogQuery,
+	) {
+		// StreamableFile: a bare Buffer return is JSON-serialised by
+		// Nest instead of being sent as binary.
+		return new StreamableFile(
+			this.queryLogs.exportXlsx(orgId, toAuditFilter(query)),
+			{
+				type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				disposition: 'attachment; filename="mer-audit-logs.xlsx"',
+			},
+		);
 	}
 
 	// Distinct filter values for the admin selects; source/result

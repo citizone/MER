@@ -45,3 +45,4 @@ export * from "./route-registry";
 export * from "./openapi";
 export * from "./entitlements";
 export * from "./csv";
+export * from "./xlsx";

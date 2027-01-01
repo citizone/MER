@@ -120,16 +120,25 @@ test("compose files parse as YAML; manage validates compose before build/up", ()
 	const require = createRequire(import.meta.url);
 	const yaml = require("js-yaml") as {
 		load: (src: string, opts?: unknown) => unknown;
-		Type: new (tag: string, opts: unknown) => unknown;
-		DEFAULT_SCHEMA: { extend: (types: unknown[]) => unknown };
+		Schema: new (tags: unknown[]) => unknown;
+		YAML11_SCHEMA: { tags: unknown[] };
+		defineSequenceTag: (tag: string, opts: unknown) => unknown;
 	};
 	// Compose-spec custom tags used in this repo (!reset/!override).
-	const schema = yaml.DEFAULT_SCHEMA.extend([
-		new yaml.Type("!reset", { kind: "sequence", construct: () => [] }),
-		new yaml.Type("!override", {
-			kind: "sequence",
-			construct: (data: unknown) => data,
-		}),
+	// js-yaml 5: Schema + defineSequenceTag (DEFAULT_SCHEMA/Type gone).
+	const sequenceTag = (tag: string, finalize: (data: unknown[]) => unknown) =>
+		yaml.defineSequenceTag(tag, {
+			create: () => [] as unknown[],
+			addItem: (carrier: unknown[], item: unknown) => {
+				carrier.push(item);
+			},
+			finalize,
+			identify: () => false,
+		});
+	const schema = new yaml.Schema([
+		...yaml.YAML11_SCHEMA.tags,
+		sequenceTag("!reset", () => []),
+		sequenceTag("!override", (data) => data),
 	]);
 	const parse = (src: string) =>
 		yaml.load(src, { schema }) as Record<string, unknown>;
@@ -151,6 +160,19 @@ test("compose files parse as YAML; manage validates compose before build/up", ()
 		"MER_PAYMENTS_SECRET_KEY" in prod["x-prod-env"],
 		"payments secret key must reach api/worker via x-prod-env",
 	);
+	// Every secret key compose forwards must be documented in the
+	// production env example, or a fresh VPS install silently runs
+	// without it (MER_PAYMENTS_SECRET_KEY was missing until 01/01).
+	const envExample = readFileSync(".env.production.example", "utf8");
+	for (const key of Object.keys(prod["x-prod-env"]).filter((name) =>
+		name.endsWith("_SECRET_KEY"),
+	)) {
+		assert.match(
+			envExample,
+			new RegExp(`^${key}=`, "m"),
+			`${key} must be documented in .env.production.example`,
+		);
+	}
 	assert.deepEqual(prod.volumes["mer-db"], {
 		external: true,
 		name: "mer-cms_mer-db",
