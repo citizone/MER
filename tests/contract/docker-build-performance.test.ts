@@ -50,6 +50,42 @@ test("docker: in-image tsc uses the production config, not the test config", () 
 	assert.ok(/^frontend$/m.test(ignore));
 });
 
+test("docker: deps stage copies every lockfile workspace manifest", () => {
+	// Regression (2027-01-01 deploy audit): apps/storefront was added to
+	// the workspace + lockfile but its manifest was never COPYed into the
+	// deps stage, so the image silently shipped without the Nuxt
+	// storefront dependencies (pnpm ignores absent importers instead of
+	// failing the frozen install). Every importer in the lockfile must
+	// have its manifest copied before `pnpm install --frozen-lockfile`.
+	const dockerfile = readFileSync("infra/docker/Dockerfile", "utf8");
+	const lock = readFileSync("pnpm-lock.yaml", "utf8");
+	const importers = lock
+		.slice(lock.indexOf("\nimporters:"), lock.indexOf("\npackages:"))
+		.split("\n")
+		.map((line) => line.match(/^ {2}([^\s].*):$/)?.[1])
+		.filter((name): name is string => Boolean(name) && name !== ".");
+	assert.ok(importers.includes("apps/storefront"));
+	for (const importer of importers) {
+		assert.ok(
+			dockerfile.includes(
+				`COPY ${importer}/package.json ./${importer}/package.json`,
+			),
+			`Dockerfile deps stage must COPY ${importer}/package.json`,
+		);
+	}
+});
+
+test("docker: env preflight only requires keys production actually reads", () => {
+	// SSL_EMAIL is not read by compose/certbot (the aaPanel gateway holds
+	// certificates) and PGADMIN_DEFAULT_PASSWORD only matters with the
+	// opt-in "admin" profile (empty = pgAdmin refuses to start,
+	// fail-closed on 127.0.0.1). Requiring either blocked `update` on
+	// older .env files that run production fine.
+	const manage = readFileSync("scripts/manage.sh", "utf8");
+	assert.ok(manage.includes("for key in DOMAIN POSTGRES_PASSWORD; do"));
+	assert.ok(!manage.includes("DOMAIN POSTGRES_PASSWORD SSL_EMAIL"));
+});
+
 test("docker: compose builds backend and web as separate targets", () => {
 	const compose = readFileSync("compose.yaml", "utf8");
 	assert.ok(compose.includes("target: runtime-api"));
