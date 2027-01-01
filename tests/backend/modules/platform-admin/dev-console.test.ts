@@ -72,3 +72,29 @@ test("dev console validation rejects bogus method/statusClass/pagination", () =>
 	bad(() => service.listRoutes({ page: "0" }));
 	bad(() => service.listRequests({ limit: "9999" }));
 });
+
+test("dev console insights: throughput, top routes, modules, health", () => {
+	clearRequestTraces();
+	const service = new DevConsoleService();
+	for (let i = 0; i < 3; i++) {
+		recordRequestTrace({
+			at: Date.now(),
+			requestId: `ins-${i}`,
+			method: "GET",
+			path: "/api/v1/orgs/x/inventory/movements",
+			module: "catalog-inventory",
+			status: i === 2 ? 500 : 200,
+			durationMs: 10 + i * 100,
+		});
+	}
+	const insights = service.getInsights();
+	assert.equal(insights.throughput.length, 30);
+	assert.equal(insights.requestsPerMinute, 3);
+	assert.equal(insights.topRoutes[0]?.count, 3);
+	assert.equal(insights.topRoutes[0]?.errors, 1);
+	assert.equal(insights.modules[0]?.module, "catalog-inventory");
+	assert.equal(insights.topSlow[0]?.durationMs, 210);
+	assert.ok(insights.healthScore < 100 && insights.healthScore >= 0);
+	clearRequestTraces();
+	assert.equal(service.getInsights().healthScore, 100);
+});

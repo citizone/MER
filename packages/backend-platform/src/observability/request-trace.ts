@@ -113,3 +113,130 @@ function traceStats(rows: RequestTraceEntry[]): RequestTraceStats {
 		byMethod,
 	};
 }
+
+export interface RequestTraceInsights {
+	/** Requests per minute for the last 30 minutes (oldest first). */
+	throughput: { at: number; count: number; errors: number; avgDurationMs: number }[];
+	topSlow: RequestTraceEntry[];
+	topRoutes: {
+		method: string;
+		path: string;
+		count: number;
+		errors: number;
+		avgDurationMs: number;
+		p95DurationMs: number;
+		maxDurationMs: number;
+	}[];
+	modules: {
+		module: string;
+		count: number;
+		errors: number;
+		errorRatePercent: number;
+		avgDurationMs: number;
+		p95DurationMs: number;
+	}[];
+	/** 0..100 — error rate and p95 latency pull it down. */
+	healthScore: number;
+	requestsPerMinute: number;
+}
+
+function percentile(sorted: number[], ratio: number): number {
+	if (sorted.length === 0) return 0;
+	return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * ratio))] ?? 0;
+}
+
+function groupStats(rows: RequestTraceEntry[]) {
+	const durations = rows.map((row) => row.durationMs).sort((a, b) => a - b);
+	const errors = rows.filter((row) => row.status >= 400).length;
+	return {
+		count: rows.length,
+		errors,
+		errorRatePercent:
+			rows.length === 0 ? 0 : Math.round((errors / rows.length) * 1000) / 10,
+		avgDurationMs:
+			rows.length === 0
+				? 0
+				: Math.round(
+						(rows.reduce((sum, row) => sum + row.durationMs, 0) / rows.length) *
+							10,
+					) / 10,
+		p95DurationMs: Math.round(percentile(durations, 0.95) * 10) / 10,
+		maxDurationMs: durations[durations.length - 1] ?? 0,
+	};
+}
+
+/** Smarter rollups over the trace buffer for the Dev Console. */
+export function requestTraceInsights(now = Date.now()): RequestTraceInsights {
+	const minuteMs = 60_000;
+	const windowStart = Math.floor(now / minuteMs) * minuteMs - 29 * minuteMs;
+	const throughput = Array.from({ length: 30 }, (_, index) => {
+		const at = windowStart + index * minuteMs;
+		const rows = entries.filter(
+			(entry) => entry.at >= at && entry.at < at + minuteMs,
+		);
+		const stats = groupStats(rows);
+		return {
+			at,
+			count: stats.count,
+			errors: stats.errors,
+			avgDurationMs: stats.avgDurationMs,
+		};
+	});
+	const byRoute = new Map<string, RequestTraceEntry[]>();
+	const byModule = new Map<string, RequestTraceEntry[]>();
+	for (const entry of entries) {
+		const routeKey = `${entry.method} ${entry.path}`;
+		byRoute.set(routeKey, [...(byRoute.get(routeKey) ?? []), entry]);
+		const moduleKey = entry.module ?? "unknown";
+		byModule.set(moduleKey, [...(byModule.get(moduleKey) ?? []), entry]);
+	}
+	const topRoutes = [...byRoute.entries()]
+		.map(([key, rows]) => {
+			const [method, ...pathParts] = key.split(" ");
+			const stats = groupStats(rows);
+			return {
+				method: method ?? "",
+				path: pathParts.join(" "),
+				count: stats.count,
+				errors: stats.errors,
+				avgDurationMs: stats.avgDurationMs,
+				p95DurationMs: stats.p95DurationMs,
+				maxDurationMs: stats.maxDurationMs,
+			};
+		})
+		.sort((a, b) => b.count - a.count || b.p95DurationMs - a.p95DurationMs)
+		.slice(0, 10);
+	const modules = [...byModule.entries()]
+		.map(([module, rows]) => {
+			const stats = groupStats(rows);
+			return {
+				module,
+				count: stats.count,
+				errors: stats.errors,
+				errorRatePercent: stats.errorRatePercent,
+				avgDurationMs: stats.avgDurationMs,
+				p95DurationMs: stats.p95DurationMs,
+			};
+		})
+		.sort((a, b) => b.count - a.count);
+	const overall = groupStats(entries);
+	const latencyPenalty = Math.min(40, Math.max(0, (overall.p95DurationMs - 200) / 25));
+	const healthScore =
+		entries.length === 0
+			? 100
+			: Math.max(
+					0,
+					Math.round(100 - overall.errorRatePercent * 1.5 - latencyPenalty),
+				);
+	const lastMinute = entries.filter((entry) => entry.at >= now - minuteMs).length;
+	return {
+		throughput,
+		topSlow: [...entries]
+			.sort((a, b) => b.durationMs - a.durationMs)
+			.slice(0, 10),
+		topRoutes,
+		modules,
+		healthScore,
+		requestsPerMinute: lastMinute,
+	};
+}

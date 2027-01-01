@@ -11471,5 +11471,13 @@
   "mer.devConsole.turnOff": "Tắt",
   "mer.devConsole.turnOn": "Bật",
   "mer.devConsole.clearLogs": "Xoá logs",
-  "mer.devConsole.noRequests": "Chưa có request nào — gửi thử bằng Try it."
+  "mer.devConsole.noRequests": "Chưa có request nào — gửi thử bằng Try it.",
+  "mer.devConsole.health": "Điểm sức khoẻ API",
+  "mer.devConsole.requestsPerMinute": "Request trong phút vừa rồi",
+  "mer.devConsole.throughput30m": "Lưu lượng 30 phút gần nhất (đỏ = lỗi)",
+  "mer.devConsole.topRoutes": "Route bận nhất",
+  "mer.devConsole.moduleStats": "Lưu lượng theo module",
+  "mer.devConsole.topSlow": "Request chậm nhất",
+  "mer.devConsole.allStatuses": "Mọi trạng thái",
+  "mer.devConsole.searchLogs": "Tìm path, module, request id…"
 }

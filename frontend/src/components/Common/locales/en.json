@@ -11471,5 +11471,13 @@
   "mer.devConsole.turnOff": "Turn off",
   "mer.devConsole.turnOn": "Turn on",
   "mer.devConsole.clearLogs": "Clear logs",
-  "mer.devConsole.noRequests": "No requests recorded yet — send one with Try it."
+  "mer.devConsole.noRequests": "No requests recorded yet — send one with Try it.",
+  "mer.devConsole.health": "API health score",
+  "mer.devConsole.requestsPerMinute": "Requests in the last minute",
+  "mer.devConsole.throughput30m": "Throughput, last 30 minutes (red = errors)",
+  "mer.devConsole.topRoutes": "Busiest routes",
+  "mer.devConsole.moduleStats": "Traffic by module",
+  "mer.devConsole.topSlow": "Slowest requests",
+  "mer.devConsole.allStatuses": "All statuses",
+  "mer.devConsole.searchLogs": "Search path, module, request id…"
 }
