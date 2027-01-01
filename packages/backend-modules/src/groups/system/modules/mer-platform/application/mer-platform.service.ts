@@ -863,6 +863,10 @@ export class MerPlatformService {
 		this.invalidatePublicContent();
 		this.record(tenant, options, "settings.updated", "settings", tenant, {
 			siteKey: merged.siteKey,
+		}, {
+			before: this.settingsSnapshot(current),
+			after: this.settingsSnapshot(next),
+			objectName: next.draft.siteName,
 		});
 		return next;
 	}
@@ -898,6 +902,10 @@ export class MerPlatformService {
 		this.record(tenant, options, "settings.published", "settings", tenant, {
 			version: next.publishedVersion,
 			siteKey: next.draft.siteKey,
+		}, {
+			before: this.settingsSnapshot(current),
+			after: this.settingsSnapshot(next),
+			objectName: next.draft.siteName,
 		});
 		return next;
 	}
@@ -921,6 +929,10 @@ export class MerPlatformService {
 		this.invalidatePublicContent();
 		this.record(tenant, options, "settings.unpublished", "settings", tenant, {
 			siteKey: next.draft.siteKey,
+		}, {
+			before: this.settingsSnapshot(current),
+			after: this.settingsSnapshot(next),
+			objectName: next.draft.siteName,
 		});
 		return next;
 	}
@@ -957,7 +969,7 @@ export class MerPlatformService {
 			kind: item.kind,
 			slug: item.slug,
 			locale: item.locale,
-		});
+		}, { after: this.itemSnapshot(item), objectName: item.title });
 		return item;
 	}
 
@@ -1036,6 +1048,10 @@ export class MerPlatformService {
 			kind: next.kind,
 			slug: next.slug,
 			locale: next.locale,
+		}, {
+			before: this.itemSnapshot(existing),
+			after: this.itemSnapshot(next),
+			objectName: next.title,
 		});
 		// IndexNow hook: a renamed published slug leaves a dead public
 		// URL behind — surface it so the API layer can submit the old
@@ -1064,7 +1080,7 @@ export class MerPlatformService {
 			kind: existing.kind,
 			slug: existing.slug,
 			locale: existing.locale,
-		});
+		}, { before: this.itemSnapshot(existing), objectName: existing.title });
 		// kind/slug/status ride along so the IndexNow hook can submit
 		// the removed public URL (the record itself is already gone).
 		return {
@@ -1114,6 +1130,10 @@ export class MerPlatformService {
 			kind: next.kind,
 			slug: next.slug,
 			to: target,
+		}, {
+			before: this.itemSnapshot(existing),
+			after: this.itemSnapshot(next),
+			objectName: next.title,
 		});
 		return next;
 	}
@@ -1212,6 +1232,15 @@ export class MerPlatformService {
 				unchanged: count(report.unchanged),
 				conflicts,
 				legacyCount: legacy.length,
+			}, {
+				before: { legacyCount: legacy.length },
+				after: {
+					legacyCount: legacy.length,
+					created,
+					updated,
+					unchanged: count(report.unchanged),
+					conflicts,
+				},
 			});
 		}
 		const { tenantId: _tenantId, ...cleanReport } = report;
@@ -1315,6 +1344,14 @@ export class MerPlatformService {
 				created,
 				repaired,
 				skipped,
+			}, {
+				before: { itemCount: this.store.listItems(tenant).length - created },
+				after: {
+					itemCount: this.store.listItems(tenant).length,
+					created,
+					repaired,
+					skipped,
+				},
 			});
 		}
 		return {
@@ -1437,6 +1474,15 @@ export class MerPlatformService {
 			"settings",
 			to,
 			{ siteKey: key, submissions, items },
+			{
+				before: this.settingsSnapshot(toSettings),
+				after: {
+					...this.settingsSnapshot(this.ensureSettings(to)),
+					submissionsMoved: submissions,
+					itemsMoved: items,
+				},
+				objectName: key,
+			},
 		);
 		return { from, to, submissions, items };
 	}
@@ -1599,6 +1645,10 @@ export class MerPlatformService {
 			"submission",
 			submission.id,
 			{ kind: submission.kind, pillar, name: submission.name },
+			{
+				after: this.submissionSnapshot(submission),
+				objectName: submission.name,
+			},
 		);
 		return {
 			id: submission.id,
@@ -1741,6 +1791,11 @@ export class MerPlatformService {
 			"submission",
 			next.id,
 			{ kind: next.kind, name: next.name, status: next.status },
+			{
+				before: this.submissionSnapshot(existing),
+				after: this.submissionSnapshot(next),
+				objectName: next.name,
+			},
 		);
 		return next;
 	}
@@ -2188,6 +2243,7 @@ export class MerPlatformService {
 			"media",
 			asset.id,
 			{ filename: asset.filename, mime: asset.mime, sizeBytes: asset.size },
+			{ after: this.mediaSnapshot(asset), objectName: asset.filename },
 		);
 		return this.mediaSummary(tenant, asset);
 	}
@@ -2235,6 +2291,7 @@ export class MerPlatformService {
 			"media",
 			asset.id,
 			{ filename: asset.filename },
+			{ before: this.mediaSnapshot(asset), objectName: asset.filename },
 		);
 		return { deleted: true, id: asset.id };
 	}
@@ -3278,6 +3335,7 @@ export class MerPlatformService {
 			"delivery-zone",
 			zone.id,
 			{ zoneCode: zone.code, name: zone.name, feeVnd: zone.feeVnd },
+			{ after: this.deliveryZoneSnapshot(zone), objectName: zone.name },
 		);
 		return zone;
 	}
@@ -3313,6 +3371,11 @@ export class MerPlatformService {
 				feeVnd: updated.feeVnd,
 				active: updated.active,
 			},
+			{
+				before: this.deliveryZoneSnapshot(existing),
+				after: this.deliveryZoneSnapshot(updated),
+				objectName: updated.name,
+			},
 		);
 		return updated;
 	}
@@ -3332,6 +3395,10 @@ export class MerPlatformService {
 			"delivery-zone",
 			existing.id,
 			{ zoneCode: existing.code },
+			{
+				before: this.deliveryZoneSnapshot(existing),
+				objectName: existing.name,
+			},
 		);
 		return { id: existing.id, deleted: true };
 	}
@@ -3740,6 +3807,7 @@ export class MerPlatformService {
 				subtotalVnd: order.subtotalVnd,
 				feeStatus: order.feeStatus,
 			},
+			{ after: this.foodOrderSnapshot(order), objectName: order.code },
 		);
 		return this.foodOrderPublicView(order);
 	}
@@ -3959,6 +4027,11 @@ export class MerPlatformService {
 			"food-order",
 			updated.id,
 			{ orderCode: updated.code, from: order.status, to },
+			{
+				before: this.foodOrderSnapshot(order),
+				after: this.foodOrderSnapshot(updated),
+				objectName: updated.code,
+			},
 		);
 		return updated;
 	}
@@ -4657,6 +4730,115 @@ export class MerPlatformService {
 		return out;
 	}
 
+	/**
+	 * Allowlisted audit snapshots (AUD before/after): identity, status
+	 * and money fields only. Free-text bodies, customer phone/address,
+	 * submission messages/notes and media bytes never enter the trail;
+	 * long content is represented by length + fingerprint so a change
+	 * is still visible in the diff.
+	 */
+	private fingerprint(value: unknown): string {
+		return createHash("sha256")
+			.update(JSON.stringify(value) ?? "null")
+			.digest("hex")
+			.slice(0, 16);
+	}
+
+	private settingsSnapshot(
+		settings: MerPlatformSettings,
+	): Record<string, unknown> {
+		return {
+			siteKey: settings.draft.siteKey,
+			domain: settings.draft.domain,
+			siteName: settings.draft.siteName,
+			publishedSiteKey: settings.published?.siteKey ?? null,
+			publishedVersion: settings.publishedVersion,
+			publishedAt: settings.publishedAt ?? null,
+			hasPublished: settings.published !== undefined,
+			draftFingerprint: this.fingerprint(settings.draft),
+			publishedFingerprint: settings.published
+				? this.fingerprint(settings.published)
+				: null,
+		};
+	}
+
+	private itemSnapshot(item: MerPlatformItem): Record<string, unknown> {
+		return {
+			kind: item.kind,
+			slug: item.slug,
+			locale: item.locale,
+			title: item.title,
+			status: item.status,
+			sortOrder: item.sortOrder,
+			version: item.version,
+			publishedAt: item.publishedAt ?? null,
+			summaryLength: item.summary.length,
+			bodyLength: item.body.length,
+			bodyFingerprint: this.fingerprint(item.body),
+			dataKeys: Object.keys(item.data).sort(),
+			dataFingerprint: this.fingerprint(item.data),
+		};
+	}
+
+	private submissionSnapshot(
+		submission: MerPlatformSubmission,
+	): Record<string, unknown> {
+		return {
+			kind: submission.kind,
+			pillar: submission.pillar ?? null,
+			status: submission.status,
+			channel: submission.channel,
+			locale: submission.locale,
+			sourcePath: submission.sourcePath,
+			hasEmail: submission.email.length > 0,
+			noteLength: submission.note.length,
+			crmLeadId: submission.crmLeadId ?? null,
+			classifiedListingId: submission.classifiedListingId ?? null,
+		};
+	}
+
+	private mediaSnapshot(
+		asset: MerPlatformMediaAsset,
+	): Record<string, unknown> {
+		return {
+			filename: asset.filename,
+			mime: asset.mime,
+			sizeBytes: asset.size,
+			altVi: asset.altVi,
+			altEn: asset.altEn,
+		};
+	}
+
+	private deliveryZoneSnapshot(
+		zone: MerDeliveryZone,
+	): Record<string, unknown> {
+		return {
+			code: zone.code,
+			name: zone.name,
+			areas: [...zone.areas],
+			feeVnd: zone.feeVnd,
+			minOrderVnd: zone.minOrderVnd,
+			freeAboveVnd: zone.freeAboveVnd ?? null,
+			active: zone.active,
+			sortOrder: zone.sortOrder,
+		};
+	}
+
+	private foodOrderSnapshot(
+		order: MerFoodOrder,
+	): Record<string, unknown> {
+		return {
+			code: order.code,
+			status: order.status,
+			lineCount: order.lines.length,
+			subtotalVnd: order.subtotalVnd,
+			deliveryZoneCode: order.deliveryZoneCode ?? null,
+			feeStatus: order.feeStatus,
+			deliveryFeeVnd: order.deliveryFeeVnd,
+			totalVnd: order.totalVnd,
+		};
+	}
+
 	private record(
 		tenant: string,
 		options: MerPlatformCallOptions,
@@ -4664,6 +4846,11 @@ export class MerPlatformService {
 		objectType: "settings" | "item" | "submission" | "media" | "food-order" | "delivery-zone",
 		objectId: string,
 		params: MerPlatformHistoryParams,
+		snapshot?: {
+			before?: Record<string, unknown>;
+			after?: Record<string, unknown>;
+			objectName?: string;
+		},
 	): void {
 		if (options.emitSideEffects === false) return;
 		const clean = sanitizeHistoryParams(params);
@@ -4681,10 +4868,17 @@ export class MerPlatformService {
 			tenantId: tenant,
 			actorId: options.actorId ?? "system",
 			action: `mer-platform.${action}`,
-			objectType: "mer-platform",
+			module: "mer-platform",
+			objectType: `mer-platform/${objectType}`,
 			objectId,
+			objectName: snapshot?.objectName,
+			result: "allowed",
 			correlationId: options.correlationId,
-			after: { code: action, params: clean },
+			before: snapshot?.before,
+			// A delete snapshot carries before only: after stays absent
+			// instead of falling back to the params summary.
+			after: snapshot ? snapshot.after : { code: action, params: clean },
+			metadata: { params: clean },
 		});
 	}
 }

@@ -10,11 +10,12 @@ import { randomUUID } from "node:crypto";
 import {
 	AuditStore,
 	getAuditContext,
-	isAuditSource,
+	isClientAuditSource,
 	runWithAuditContext,
 } from "@mer/backend-platform";
 import type { AuditContext, AuditSource } from "@mer/backend-platform";
 import { Observable, catchError, tap, throwError } from "rxjs";
+import { clientIp, resolveHttpHardeningConfig } from "./http-hardening";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/;
@@ -187,8 +188,11 @@ function inferSource(
 	path: string,
 	permissions: string[],
 ): AuditSource {
+	// Only client-declarable sources are honoured from the header:
+	// system/seed/job are reserved for in-process callers, so a
+	// request claiming them falls through to route inference.
 	const declared = headerValue(request, "x-mer-source")?.toLowerCase();
-	if (isAuditSource(declared)) return declared;
+	if (isClientAuditSource(declared)) return declared;
 	const segments = auditRouteSegments(path);
 	if (
 		segments.some(
@@ -205,6 +209,65 @@ function inferSource(
 	// Authenticated session with stamped permissions = admin surface;
 	// anything else (guest/public/legacy API session) is plain api.
 	return permissions.length > 0 ? "admin" : "api";
+}
+
+/**
+ * Client IP for the audit context, resolved exactly like the rate
+ * limiter: only when API_TRUST_PROXY is on is X-Forwarded-For read
+ * (last entry — the client our nginx appended, never the leftmost
+ * client-claimed one); otherwise req.ip / socket address. Reading
+ * socket.remoteAddress first recorded the nginx proxy IP in
+ * production, and the raw XFF fallback was spoofable.
+ */
+export function auditClientIp(request: AuditRequest): string | undefined {
+	const ip = clientIp(request, resolveHttpHardeningConfig());
+	return ip === "unknown" ? undefined : ip.slice(0, 64);
+}
+
+const BRANCH_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/**
+ * Resolves the branch an audit event is scoped to. The declared
+ * branch (x-branch-id header / body field) is client input, so when
+ * the actor has an assigned branch scope it is honoured only inside
+ * that scope; with no declaration, a single assigned branch is the
+ * actor's branch. Unscoped actors keep the declared branch after a
+ * shape check. Anything else records no branch rather than a forged
+ * or malformed one.
+ */
+export function resolveAuditBranch(
+	declared: string | undefined,
+	assignedBranchIds: readonly string[] | undefined,
+): string | undefined {
+	const candidate = declared?.trim();
+	const assigned = (assignedBranchIds ?? []).filter((branchId) =>
+		BRANCH_ID_PATTERN.test(branchId),
+	);
+	if (assigned.length > 0) {
+		if (candidate && assigned.includes(candidate)) return candidate;
+		return assigned.length === 1 ? assigned[0] : undefined;
+	}
+	return candidate && BRANCH_ID_PATTERN.test(candidate)
+		? candidate
+		: undefined;
+}
+
+function splitHeaderList(value: string | undefined): string[] {
+	return (value ?? "")
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter((entry) => entry.length > 0);
+}
+
+/** Guard stamps the display name URI-encoded (diacritics-safe). */
+function decodeActorName(value: string | undefined): string | undefined {
+	if (!value) return undefined;
+	try {
+		const decoded = decodeURIComponent(value).trim().slice(0, 200);
+		return decoded.length > 0 ? decoded : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 function boundedAfter(
@@ -256,15 +319,17 @@ function errorCode(error: unknown): string | undefined {
  * Global audit interceptor.
  *
  * Every request runs inside an ambient audit context (actor from the
- * session-guard-stamped x-actor-id, permissions, socket IP, truncated
- * user-agent, whitelisted x-mer-source, request id, branch), so service
- * level AuditStore.append calls inherit that context automatically.
+ * session-guard-stamped x-actor-id, permissions, proxy-aware client
+ * IP, truncated user-agent, client-declarable x-mer-source, request
+ * id, branch), so service level AuditStore.append calls inherit that
+ * context automatically.
  *
  * Mutations (POST/PUT/PATCH/DELETE) that the service did not already
  * log get one generic entry derived from the route + response; failed
  * mutations get a denied/error entry without body values. Reads of the
- * audit trail itself (list / detail / record history / export.csv) get
- * one audit.view / audit.export entry per request.
+ * audit trail itself (list / detail / record history / alerts /
+ * anomalies / options / retention / timeline / export) get one
+ * audit.view / audit.export entry per request.
  *
  * Generic-append failures are swallowed: auditing must never fail or
  * materially slow the business request.
@@ -287,10 +352,12 @@ export class AuditLogInterceptor implements NestInterceptor {
 		const method = (request.method ?? "GET").toUpperCase();
 		const path = (request.originalUrl ?? request.url ?? "/").split("?")[0]!;
 		const body = plainObject(request.body);
-		const permissions = (headerValue(request, "x-actor-permissions") ?? "")
-			.split(",")
-			.map((permission) => permission.trim())
-			.filter((permission) => permission.length > 0);
+		const permissions = splitHeaderList(
+			headerValue(request, "x-actor-permissions"),
+		);
+		const actorRoles = splitHeaderList(
+			headerValue(request, "x-actor-roles"),
+		);
 		const declaredRequestId = headerValue(request, "x-request-id");
 		const requestId =
 			declaredRequestId && REQUEST_ID_PATTERN.test(declaredRequestId)
@@ -305,16 +372,18 @@ export class AuditLogInterceptor implements NestInterceptor {
 		const auditContext: AuditContext = {
 			tenantId,
 			actorId: headerValue(request, "x-actor-id") ?? "unknown",
+			// Guard-stamped from the actor identity registry; the
+			// guard strips any client-supplied copies first.
+			actorName: decodeActorName(headerValue(request, "x-actor-name")),
+			actorRoles: actorRoles.length > 0 ? actorRoles : undefined,
 			actorPermissions: permissions.length > 0 ? permissions : undefined,
-			branchId:
+			branchId: resolveAuditBranch(
 				headerValue(request, "x-branch-id") ??
-				stringField(body, ["branchId", "branch_id"]),
+					stringField(body, ["branchId", "branch_id"]),
+				splitHeaderList(headerValue(request, "x-actor-branch-ids")),
+			),
 			source: inferSource(request, path, permissions),
-			ip: (
-				request.socket?.remoteAddress ??
-				request.ip ??
-				headerValue(request, "x-forwarded-for")?.split(",")[0]?.trim()
-			)?.slice(0, 64),
+			ip: auditClientIp(request),
 			userAgent: headerValue(request, "user-agent")?.slice(0, 256),
 			requestId,
 			appendedCount: 0,
@@ -427,6 +496,17 @@ export class AuditLogInterceptor implements NestInterceptor {
 			return "export";
 		if (rest.length === 1 && UUID_PATTERN.test(rest[0]!)) return "view";
 		if (rest[0] === "records" && rest[rest.length - 1] === "history")
+			return "view";
+		// Sensitive aggregate reads of the trail itself: alerts and
+		// their feed, detected anomalies, filter options (actor list),
+		// retention stats and one user's behaviour timeline.
+		if (
+			rest[0] === "alerts" ||
+			rest[0] === "anomalies" ||
+			rest[0] === "options" ||
+			rest[0] === "retention" ||
+			rest[0] === "timeline"
+		)
 			return "view";
 		return undefined;
 	}
@@ -566,12 +646,17 @@ export class AuditLogInterceptor implements NestInterceptor {
 				? (rest[2] ?? "history")
 				: rest.length === 1 && UUID_PATTERN.test(rest[0]!)
 					? rest[0]!
-					: input.kind,
+					: rest[0] === "timeline"
+						? (rest[1] ?? "timeline")
+						: rest.length > 0 && input.kind === "view"
+							? rest.join("-").slice(0, 128)
+							: input.kind,
 			result: "allowed",
 			metadata: {
 				generic: true,
 				method: "GET",
 				path: input.path,
+				view: rest[0] ?? "list",
 				filter: filterSummary,
 			},
 		});

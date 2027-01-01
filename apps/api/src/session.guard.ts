@@ -14,10 +14,11 @@ import {
 	PLATFORM_TENANT_ID,
 	PUBLIC_ROUTE,
 	checkModuleEntitlement,
-	isAuditSource,
+	isClientAuditSource,
 	createDatabase,
 	entitlementEnforcementMode,
 	moduleSlugFromApiPath,
+	sharedActorIdentityRegistry,
 	sharedTenantStatusRegistry,
 } from "@mer/backend-platform";
 import { HealthController } from "./health.controller";
@@ -28,6 +29,7 @@ import {
 } from "@mer/backend-modules";
 import { Reflector } from "@nestjs/core";
 import type { AuditSource } from "@mer/backend-platform";
+import { auditClientIp, resolveAuditBranch } from "./audit-log.interceptor";
 
 /**
  * Deterministic demo-tenant id (same name-based UUID scheme as the
@@ -155,24 +157,42 @@ export class SessionGuard implements CanActivate {
 				"?",
 			)[0]!;
 			const declaredSource = input.req.headers["x-mer-source"];
+			// Client-declarable sources only: system/seed/job in a
+			// request header is a forgery attempt, not provenance.
 			const source: AuditSource =
 				typeof declaredSource === "string" &&
-				isAuditSource(declaredSource.toLowerCase())
+				isClientAuditSource(declaredSource.toLowerCase())
 					? (declaredSource.toLowerCase() as AuditSource)
 					: input.actorId === "unknown"
 						? "api"
 						: "admin";
 			const userAgent = input.req.headers["user-agent"];
 			const requestId = input.req.headers["x-request-id"];
+			// Real actor identity from the registry user-accounts
+			// maintains (name/roles/branch scope frozen at issuance);
+			// unknown actors stay anonymous, never guessed.
+			const identity =
+				input.actorId === "unknown"
+					? undefined
+					: sharedActorIdentityRegistry.get(
+							input.sessionTenantId ?? input.tenantId,
+							input.actorId,
+						);
+			const declaredBranch = input.req.headers["x-branch-id"];
 			this.audit.append({
 				tenantId: input.tenantId,
 				actorId: input.actorId,
+				actorName: identity?.actorName,
+				actorRoles: identity?.actorRoles,
 				actorPermissions: input.actorPermissions,
-				source,
-				ip: (input.req.socket?.remoteAddress ?? input.req.ip)?.slice(
-					0,
-					64,
+				branchId: resolveAuditBranch(
+					typeof declaredBranch === "string"
+						? declaredBranch
+						: undefined,
+					identity?.branchIds,
 				),
+				source,
+				ip: auditClientIp(input.req),
 				userAgent:
 					typeof userAgent === "string"
 						? userAgent.slice(0, 256)
@@ -229,9 +249,17 @@ export class SessionGuard implements CanActivate {
 		// set below, from the authenticated session row. This strip
 		// runs BEFORE every exemption — public/health handlers and
 		// the actor-identity interceptor must never see a spoofed
-		// x-actor-id / x-actor-permissions header.
+		// x-actor-id / x-actor-permissions / x-actor-name /
+		// x-actor-roles / x-actor-branch-ids header.
 		delete req.headers["x-actor-id"];
-		delete (req.headers as Record<string, unknown>)["x-actor-permissions"];
+		for (const header of [
+			"x-actor-permissions",
+			"x-actor-name",
+			"x-actor-roles",
+			"x-actor-branch-ids",
+		]) {
+			delete (req.headers as Record<string, unknown>)[header];
+		}
 		if (
 			ctx.getClass() === HealthController ||
 			ctx.getClass() === PublicSeoController
@@ -296,6 +324,27 @@ export class SessionGuard implements CanActivate {
 		// orgId must not address a shadow tenant namespace).
 		if (typeof req.params.orgId === "string")
 			req.params.orgId = req.params.orgId.toLowerCase();
+		// Stamp the real actor identity (name/roles/branch scope)
+		// from the registry user-accounts maintains at issuance, so
+		// the audit interceptor records who acted, not just the id.
+		// The name is URI-encoded: display names carry Vietnamese
+		// diacritics that raw header values cannot. Missing registry
+		// entry (restart, pre-registry session) stamps nothing.
+		if (session.account_id) {
+			const identity = sharedActorIdentityRegistry.get(
+				session.tenant_id,
+				session.account_id,
+			);
+			const headers = req.headers as Record<string, unknown>;
+			if (identity?.actorName)
+				headers["x-actor-name"] = encodeURIComponent(
+					identity.actorName,
+				);
+			if (identity?.actorRoles && identity.actorRoles.length > 0)
+				headers["x-actor-roles"] = identity.actorRoles.join(",");
+			if (identity?.branchIds && identity.branchIds.length > 0)
+				headers["x-actor-branch-ids"] = identity.branchIds.join(",");
+		}
 		// Public demo read-only enforcement (backend, not UI hiding):
 		// a session carrying the demo marker permission — or any
 		// session inside the reserved demo tenant — may only read.

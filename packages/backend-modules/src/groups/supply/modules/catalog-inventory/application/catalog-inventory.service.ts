@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
     ApiError,
     FieldValidator,
+    getAuditContext,
     assertNonEmptyString,
     assertNumber,
     matchesSearch,
@@ -274,6 +275,7 @@ export class CatalogInventoryService {
             tenantId: warehouse.tenantId,
             actorId: input.actorId ?? "system",
             action: "inventory.warehouse-created",
+            module: "catalog-inventory",
             objectType: "warehouse",
             objectId: warehouse.id,
             correlationId: input.correlationId,
@@ -354,6 +356,7 @@ export class CatalogInventoryService {
             tenantId: updated.tenantId,
             actorId: input.actorId ?? "system",
             action: "inventory.warehouse-updated",
+            module: "catalog-inventory",
             objectType: "warehouse",
             objectId: updated.id,
             before: { name: warehouse.name, active: warehouse.active },
@@ -1137,13 +1140,36 @@ export class CatalogInventoryService {
             );
         }
         this.getWarehouse(tenantId, input.warehouseId);
+        const sku = normalizeSku(input.sku);
+        const before = this.getBalance(tenantId, input.warehouseId, sku);
         this.store.setThreshold(
             tenantId,
             input.warehouseId,
-            normalizeSku(input.sku),
+            sku,
             input.threshold,
         );
-        return this.getBalance(tenantId, input.warehouseId, input.sku);
+        const balance = this.getBalance(tenantId, input.warehouseId, sku);
+        this.deps.audit?.append({
+            tenantId: balance.tenantId,
+            actorId: getAuditContext()?.actorId ?? "system",
+            action: "inventory.low-stock-threshold-updated",
+            module: "catalog-inventory",
+            objectType: "stock-balance",
+            objectId: `${input.warehouseId}:${sku}`,
+            objectName: sku,
+            result: "allowed",
+            before: {
+                warehouseId: input.warehouseId,
+                sku,
+                lowStockThreshold: before.lowStockThreshold,
+            },
+            after: {
+                warehouseId: input.warehouseId,
+                sku,
+                lowStockThreshold: balance.lowStockThreshold,
+            },
+        });
+        return balance;
     }
 
     // ── INV-EXPIRY-01: lots, thresholds, FEFO (Phase-2 Batch 10) ────
@@ -1199,6 +1225,26 @@ export class CatalogInventoryService {
             createdAt: Date.now(),
         };
         this.store.insertLot(lot);
+        if (input.emitSideEffects !== false) {
+            this.deps.audit?.append({
+                tenantId: lot.tenantId,
+                actorId: input.actorId ?? getAuditContext()?.actorId ?? "system",
+                action: "inventory.lot-created",
+                module: "catalog-inventory",
+                objectType: "stock-lot",
+                objectId: lot.id,
+                objectName: lot.lotCode,
+                result: "allowed",
+                correlationId: input.correlationId,
+                after: {
+                    warehouseId: lot.warehouseId,
+                    sku: lot.sku,
+                    lotCode: lot.lotCode,
+                    expiryDate: lot.expiryDate,
+                    receivedQuantity: lot.receivedQuantity,
+                },
+            });
+        }
         return { ...result, lot };
     }
 
@@ -1262,6 +1308,7 @@ export class CatalogInventoryService {
             tenantId: rule.tenantId,
             actorId: "system",
             action: "inventory.expiry-threshold-updated",
+            module: "catalog-inventory",
             objectType: "expiry-threshold",
             objectId: rule.id,
             before: existing
@@ -1277,17 +1324,32 @@ export class CatalogInventoryService {
     }
 
     deleteExpiryThreshold(tenantId: string, categoryId: string): void {
-        const removed = this.store.deleteExpiryThresholdRule(
-            tenantId,
-            assertNonEmptyString(categoryId, "categoryId"),
-        );
-        if (!removed) {
+        const key = assertNonEmptyString(categoryId, "categoryId");
+        const existing = this.store
+            .listExpiryThresholdRules(tenantId)
+            .find((rule) => rule.categoryId === key);
+        const removed = this.store.deleteExpiryThresholdRule(tenantId, key);
+        if (!removed || !existing) {
             throw new ApiError(
                 "EXPIRY_THRESHOLD_NOT_FOUND",
                 "Expiry threshold rule not found",
                 404,
             );
         }
+        this.deps.audit?.append({
+            tenantId: existing.tenantId,
+            actorId: getAuditContext()?.actorId ?? "system",
+            action: "inventory.expiry-threshold-deleted",
+            module: "catalog-inventory",
+            objectType: "expiry-threshold",
+            objectId: existing.id,
+            objectName: existing.categoryId,
+            result: "allowed",
+            before: {
+                categoryId: existing.categoryId,
+                warningDays: existing.warningDays,
+            },
+        });
     }
 
     /**
@@ -1416,6 +1478,7 @@ export class CatalogInventoryService {
                 tenantId: tenantId.trim().toLowerCase(),
                 actorId: input.actorId ?? "system",
                 action: "inventory.expiry-warning",
+                module: "catalog-inventory",
                 objectType: "stock-lot",
                 objectId: row.lotId,
                 correlationId: input.correlationId,
@@ -1631,6 +1694,7 @@ export class CatalogInventoryService {
             tenantId: movement.tenantId,
             actorId: input.actorId ?? "system",
             action: "inventory.stock-adjusted",
+            module: "catalog-inventory",
             objectType: "stock-movement",
             objectId: movement.id,
             correlationId: input.correlationId,
