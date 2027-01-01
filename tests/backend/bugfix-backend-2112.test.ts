@@ -40,9 +40,9 @@ import { seedSales } from "../support/sales-test-seed";
 
 const registry = routeRegistry(REPO_ROOT);
 
-test("registry: 1611 routes, declared params match path (orgId may be unused)", () => {
-	assert.equal(registry.length, 1611);
-	assert.equal(new Set(registry.map((r) => r.module)).size, 68); // 67 + api-core
+test("registry: 1742 routes, declared params match path (orgId may be unused)", () => {
+	assert.equal(registry.length, 1742);
+	assert.equal(new Set(registry.map((r) => r.module)).size, 73); // 72 + api-core
 	const mismatches: string[] = [];
 	for (const route of registry) {
 		const pathParams = route.path

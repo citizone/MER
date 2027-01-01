@@ -69,7 +69,7 @@ test("entitlements: tier resolves modules/quotas, core always on, dependency blo
 	const effective = service.effective(TENANT);
 	assert.equal(effective.packageTier, "starter");
 	assert.equal(effective.packageTierSource, "platform-registry");
-	assert.equal(effective.totalModules, 67);
+	assert.equal(effective.totalModules, 72);
 	assert.equal(
 		effective.entitledCount,
 		effective.modules.filter((m) => m.entitled).length,
@@ -196,7 +196,7 @@ test("solution composer: industry + scale + extras -> config, tier, estimate; sa
 	assert.ok(
 		options.industryPacks.some((p) => p.code === "retail-electronics"),
 	);
-	assert.equal(options.modules.length, 67);
+	assert.equal(options.modules.length, 72);
 
 	const composed = service.compose({
 		industryPackCode: "retail-electronics",
