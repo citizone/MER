@@ -1335,10 +1335,18 @@ export class HrmPayrollService {
 			group.ids.push(entry.accrualId);
 			byEmployee.set(entry.employeeId, group);
 		}
+		// Work on a copy: mutating the stored run in place meant a
+		// markIncluded failure left totals changed but unaudited,
+		// and a retry would double-count the same commissions.
+		const updated: PayrollRun = {
+			...run,
+			payslips: run.payslips.map((payslip) => ({ ...payslip })),
+			totals: { ...run.totals },
+		};
 		const includedAccrualIds: string[] = [];
 		let totalCommission = 0;
 		for (const [employeeId, group] of byEmployee) {
-			const payslip = run.payslips.find(
+			const payslip = updated.payslips.find(
 				(entry) => entry.employeeId === employeeId,
 			);
 			if (!payslip) continue;
@@ -1354,35 +1362,37 @@ export class HrmPayrollService {
 			payslip.incomeTax = computePersonalIncomeTax(payslip.taxableIncome);
 			const taxDelta = payslip.incomeTax - taxBefore;
 			payslip.netPay += group.amount - taxDelta;
-			run.totals.grossTotal += group.amount;
-			run.totals.incomeTaxTotal += taxDelta;
-			run.totals.netTotal += group.amount - taxDelta;
+			updated.totals.grossTotal += group.amount;
+			updated.totals.incomeTaxTotal += taxDelta;
+			updated.totals.netTotal += group.amount - taxDelta;
 			includedAccrualIds.push(...group.ids);
 			totalCommission += group.amount;
 		}
-		if (includedAccrualIds.length > 0) {
-			run.updatedAt = Date.now();
-			this.store.updatePayrollRun(run);
-			this.commissionHooks.markIncluded(
-				tenantId,
-				includedAccrualIds,
-				run.id,
-			);
-			this.audit(
-				options,
-				run.tenantId,
-				"hrm.commissions-included",
-				"payroll-run",
-				run.id,
-				{
-					...this.payrollRunSnapshot(run),
-					accrualCount: includedAccrualIds.length,
-					totalCommission,
-				},
-				beforeRun,
-			);
-		}
-		return { run, includedAccrualIds, totalCommission };
+		if (includedAccrualIds.length === 0)
+			return { run, includedAccrualIds, totalCommission };
+		// Mark first: if the commission source refuses, the stored
+		// run is untouched and the call can be retried as-is.
+		this.commissionHooks.markIncluded(
+			tenantId,
+			includedAccrualIds,
+			run.id,
+		);
+		updated.updatedAt = Date.now();
+		this.store.updatePayrollRun(updated);
+		this.audit(
+			options,
+			updated.tenantId,
+			"hrm.commissions-included",
+			"payroll-run",
+			updated.id,
+			{
+				...this.payrollRunSnapshot(updated),
+				accrualCount: includedAccrualIds.length,
+				totalCommission,
+			},
+			beforeRun,
+		);
+		return { run: updated, includedAccrualIds, totalCommission };
 	}
 
 	/**

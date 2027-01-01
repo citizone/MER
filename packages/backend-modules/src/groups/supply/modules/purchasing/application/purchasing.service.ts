@@ -943,6 +943,12 @@ export class PurchasingService {
 			vatAmount += priced.vatAmount;
 		}
 
+		// Pre-flight everything that can refuse before the first
+		// stock move: a warehouse/supplier failure mid-loop would
+		// leave earlier lines received with no receipt or audit.
+		this.deps.inventory.getWarehouse(tenantId, order.warehouseId);
+		const supplier = this.getSupplier(tenantId, order.supplierId);
+
 		for (const line of receiptLines) {
 			this.deps.inventory.receiveStock(tenantId, {
 				warehouseId: order.warehouseId,
@@ -971,7 +977,6 @@ export class PurchasingService {
 		};
 		this.store.updateOrder(updated);
 
-		const supplier = this.getSupplier(tenantId, order.supplierId);
 		const receipt: GoodsReceipt = {
 			id: receiptId,
 			tenantId: order.tenantId,

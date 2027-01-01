@@ -258,6 +258,8 @@ export class SupplierPortalService {
 				tenantId: account.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "supplier-portal.account-created",
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "supplier-account",
 				objectId: account.id,
 				correlationId: options.correlationId,
@@ -324,10 +326,13 @@ export class SupplierPortalService {
 				tenantId: updated.tenantId,
 				actorId: options.actorId ?? "system",
 				action: "supplier-portal.account-deactivated",
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "supplier-account",
 				objectId: updated.id,
 				correlationId: options.correlationId,
-				after: { supplierId: updated.supplierId },
+				before: { supplierId: account.supplierId, active: account.active },
+				after: { supplierId: updated.supplierId, active: updated.active },
 			});
 		}
 		return updated;
@@ -533,13 +538,20 @@ export class SupplierPortalService {
 				tenantId: confirmation.tenantId,
 				actorId: options.actorId ?? userId,
 				action: "supplier-portal.po-confirmed",
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "purchase-order",
 				objectId: order.id,
 				correlationId,
+				before: {
+					expectedDate: order.expectedDate,
+					lineCount: order.lines.length,
+				},
 				after: {
 					mode,
 					lineCount: lines.length,
 					newExpectedDate: input.newExpectedDate,
+					confirmationId: confirmation.id,
 				},
 			});
 			this.deps.outbox?.append({
@@ -707,6 +719,8 @@ export class SupplierPortalService {
 				tenantId: asn.tenantId,
 				actorId: options.actorId ?? userId,
 				action: "supplier-portal.asn-created",
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "asn",
 				objectId: asn.id,
 				correlationId,
@@ -823,6 +837,8 @@ export class SupplierPortalService {
 				tenantId: document.tenantId,
 				actorId: options.actorId ?? userId,
 				action: "supplier-portal.document-uploaded",
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "supplier-document",
 				objectId: document.id,
 				correlationId,
@@ -915,10 +931,21 @@ export class SupplierPortalService {
 				tenantId: updated.tenantId,
 				actorId: options.actorId ?? "system",
 				action: `supplier-portal.document-${input.status}`,
+				module: "supplier-portal",
+				result: "allowed",
 				objectType: "supplier-document",
 				objectId: updated.id,
 				correlationId: options.correlationId,
-				after: { status: input.status },
+				before: {
+					status: document.status,
+					supplierId: document.supplierId,
+					noteLength: document.statusNote?.length ?? 0,
+				},
+				after: {
+					status: input.status,
+					supplierId: updated.supplierId,
+					noteLength: input.note?.length ?? 0,
+				},
 			});
 		}
 		this.notifySupplier(
