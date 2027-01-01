@@ -474,7 +474,12 @@ env_sanity() {
         return 0
     fi
     local key
-    for key in DOMAIN POSTGRES_PASSWORD SSL_EMAIL PGADMIN_DEFAULT_PASSWORD; do
+    # Chỉ khoá thật sự chặn stack production mới là bắt buộc: SSL_EMAIL
+    # không còn được compose/certbot đọc (chứng chỉ do gateway aaPanel
+    # giữ), PGADMIN_DEFAULT_PASSWORD chỉ dùng khi bật profile "admin"
+    # (rỗng = pgAdmin tự từ chối khởi động, fail-closed, bind 127.0.0.1).
+    # Bắt buộc hai khoá này từng chặn oan cả update khi .env cũ thiếu.
+    for key in DOMAIN POSTGRES_PASSWORD; do
         if ! env_present "$key"; then
             err ".env: thiếu khoá bắt buộc $key (hoặc đang để trống)"
             ENV_PROBLEMS=$((ENV_PROBLEMS + 1))
@@ -484,9 +489,16 @@ env_sanity() {
     case "$(env_get POSTGRES_PASSWORD)" in
         CHANGE_ME*) err ".env: POSTGRES_PASSWORD vẫn là giá trị mẫu CHANGE_ME"; ENV_PROBLEMS=$((ENV_PROBLEMS + 1)) ;;
     esac
-    case "$(env_get PGADMIN_DEFAULT_PASSWORD)" in
-        CHANGE_ME*) err ".env: PGADMIN_DEFAULT_PASSWORD vẫn là giá trị mẫu CHANGE_ME"; ENV_PROBLEMS=$((ENV_PROBLEMS + 1)) ;;
-    esac
+    if ! env_present PGADMIN_DEFAULT_PASSWORD; then
+        warn ".env: PGADMIN_DEFAULT_PASSWORD trống — chỉ ảnh hưởng khi bật profile admin (pgAdmin sẽ không khởi động), không chặn deploy."
+    else
+        case "$(env_get PGADMIN_DEFAULT_PASSWORD)" in
+            CHANGE_ME*) warn ".env: PGADMIN_DEFAULT_PASSWORD vẫn là giá trị mẫu CHANGE_ME — đổi trước khi bật profile admin." ;;
+        esac
+    fi
+    if ! env_present SSL_EMAIL; then
+        warn ".env: SSL_EMAIL trống — không chặn deploy (gateway giữ chứng chỉ); điền khi cần certbot riêng."
+    fi
     [[ "$quiet" == "1" ]] && return 0
     # Các cảnh báo không chặn deploy nhưng ảnh hưởng vận hành:
     if grep -Eq '^[[:space:]]*NEXT_PUBLIC_BASE_PATH=.+' "$ENV_FILE"; then

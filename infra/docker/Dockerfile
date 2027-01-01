@@ -41,6 +41,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 # install layer valid across source-only changes — previously ANY file
 # change in the context re-ran the install.
 COPY apps/api/package.json ./apps/api/package.json
+COPY apps/storefront/package.json ./apps/storefront/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY apps/worker/package.json ./apps/worker/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
