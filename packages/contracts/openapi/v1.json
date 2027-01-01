@@ -157881,6 +157881,85 @@
         ]
       }
     },
+    "/api/v1/platform/dev-console/requests/export": {
+      "get": {
+        "operationId": "getPlatformDevConsoleRequestsExport",
+        "tags": [
+          "dev-console"
+        ],
+        "summary": "GET /platform/dev-console/requests/export (permission: platform.tenants.read)",
+        "x-mer-module": "dev-console",
+        "x-mer-permission": "platform.tenants.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/dev-console/routes": {
       "get": {
         "operationId": "getPlatformDevConsoleRoutes",
@@ -165052,6 +165131,6 @@
       }
     }
   },
-  "x-mer-route-count": 1776,
+  "x-mer-route-count": 1777,
   "x-mer-module-count": 74
 }
