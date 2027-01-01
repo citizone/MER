@@ -5,7 +5,7 @@
  * category/example/article cards, product list rows (Figma room-list
  * layout) and the CTA band. Visuals come from ./images: one photo per
  * industry category, example and article, and a rotating set across
- * the 67 modules, so no single fixed image repeats across the site.
+ * the 73 modules, so no single fixed image repeats across the site.
  */
 import React from "react";
 import Image from "next/image";
