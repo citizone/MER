@@ -5418,6 +5418,353 @@
         ]
       }
     },
+    "/api/v1/orgs/{orgId}/audit-logs/options": {
+      "get": {
+        "operationId": "getOrgsByOrgIdAuditLogsOptions",
+        "tags": [
+          "audit-activity"
+        ],
+        "summary": "GET /orgs/:orgId/audit-logs/options (permission: audit-activity.read)",
+        "x-mer-module": "audit-activity",
+        "x-mer-permission": "audit-activity.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/audit-logs/records/{objectType}/{objectId}/history": {
+      "get": {
+        "operationId": "getOrgsByOrgIdAuditLogsRecordsByObjectTypeByObjectIdHistory",
+        "tags": [
+          "audit-activity"
+        ],
+        "summary": "GET /orgs/:orgId/audit-logs/records/:objectType/:objectId/history (permission: audit-activity.read)",
+        "x-mer-module": "audit-activity",
+        "x-mer-permission": "audit-activity.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "objectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/audit-logs/retention": {
+      "get": {
+        "operationId": "getOrgsByOrgIdAuditLogsRetention",
+        "tags": [
+          "audit-activity"
+        ],
+        "summary": "GET /orgs/:orgId/audit-logs/retention (permission: audit-activity.read)",
+        "x-mer-module": "audit-activity",
+        "x-mer-permission": "audit-activity.read",
+        "x-mer-public": false,
+        "responses": {
+          "200": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orgs/{orgId}/audit-logs/retention/apply": {
+      "post": {
+        "operationId": "postOrgsByOrgIdAuditLogsRetentionApply",
+        "tags": [
+          "audit-activity"
+        ],
+        "summary": "POST /orgs/:orgId/audit-logs/retention/apply (permission: audit-activity.manage)",
+        "x-mer-module": "audit-activity",
+        "x-mer-permission": "audit-activity.manage",
+        "x-mer-public": false,
+        "responses": {
+          "201": {
+            "description": "Success (MER envelope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (all field errors together)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied / tenant scope denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orgs/{orgId}/audit-logs/timeline/{userId}": {
       "get": {
         "operationId": "getOrgsByOrgIdAuditLogsTimelineByUserId",
@@ -162554,6 +162901,6 @@
       }
     }
   },
-  "x-mer-route-count": 1753,
+  "x-mer-route-count": 1757,
   "x-mer-module-count": 73
 }
