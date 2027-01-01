@@ -518,11 +518,27 @@ export class PlatformSeoService {
     if (handle !== undefined) settings.twitterHandle = handle;
     else if (base.twitterHandle) settings.twitterHandle = base.twitterHandle;
     this.store.saveSettings(settings);
-    this.recordAudit(actorId, tenantId, "platform-seo.settings-updated", {
-      domains: domains.map((d) => d.domain),
-      defaultLocale,
-      version: settings.version,
-    });
+    this.recordAudit(
+      actorId,
+      tenantId,
+      "platform-seo.settings-updated",
+      {
+        domains: domains.map((d) => d.domain),
+        defaultLocale,
+        locales,
+        siteName: settings.siteName,
+        version: settings.version,
+      },
+      existing
+        ? {
+            domains: base.domains.map((d) => d.domain),
+            defaultLocale: base.defaultLocale,
+            locales: base.locales,
+            siteName: base.siteName,
+            version: base.version,
+          }
+        : undefined,
+    );
     return settings;
   }
 
@@ -954,10 +970,31 @@ export class PlatformSeoService {
         return robots;
       })(),
     };
+    const previous = this.store
+      .listTemplates(tenantId)
+      .find((entry) => entry.pageType === pageType);
     this.store.saveTemplate(tenantId, template);
-    this.recordAudit(actorId, tenantId, "platform-seo.template-updated", {
-      pageType,
-    });
+    this.recordAudit(
+      actorId,
+      tenantId,
+      "platform-seo.template-updated",
+      {
+        pageType,
+        titleTemplateLength: template.titleTemplate.length,
+        descriptionTemplateLength: template.descriptionTemplate.length,
+        ogType: template.ogType,
+        robots: template.robots,
+      },
+      previous
+        ? {
+            pageType,
+            titleTemplateLength: previous.titleTemplate.length,
+            descriptionTemplateLength: previous.descriptionTemplate.length,
+            ogType: previous.ogType,
+            robots: previous.robots,
+          }
+        : undefined,
+    );
     return template;
   }
 
@@ -1268,7 +1305,13 @@ export class PlatformSeoService {
       updatedAt: Date.now(),
     };
     this.store.updateSlug(updated);
-    this.recordAudit(actorId, tenantId, "platform-seo.slug-gone", { path });
+    this.recordAudit(
+      actorId,
+      tenantId,
+      "platform-seo.slug-gone",
+      { path, status: updated.status, entityType: record.entityType, entityId: record.entityId },
+      { path, status: record.status, entityType: record.entityType, entityId: record.entityId },
+    );
     return updated;
   }
 
@@ -1365,11 +1408,23 @@ export class PlatformSeoService {
     tenantId: string,
     redirectId: string,
   ): { deleted: true } {
-    if (!this.store.deleteRedirect(tenantId, redirectId))
+    const rule = this.store
+      .listRedirects(tenantId)
+      .find((entry) => entry.id === redirectId);
+    if (!rule || !this.store.deleteRedirect(tenantId, redirectId))
       throw notFound(`Redirect ${redirectId} does not exist`);
-    this.recordAudit(actorId, tenantId, "platform-seo.redirect-deleted", {
-      redirectId,
-    });
+    this.recordAudit(
+      actorId,
+      tenantId,
+      "platform-seo.redirect-deleted",
+      { redirectId, deleted: true },
+      {
+        redirectId,
+        fromPath: rule.fromPath,
+        toPath: rule.toPath,
+        statusCode: rule.statusCode,
+      },
+    );
     return { deleted: true };
   }
 
@@ -2342,14 +2397,19 @@ export class PlatformSeoService {
     tenantId: string,
     action: string,
     metadata: Record<string, unknown>,
+    before?: Record<string, unknown>,
   ): void {
     this.audit.append({
       tenantId,
       actorId: actorId ?? "system",
       action,
+      module: "platform-seo",
+      result: "allowed",
       objectType: "platform-seo",
       objectId: tenantId,
       correlationId: createCorrelationId(),
+      before,
+      after: metadata,
       metadata,
       timestamp: Date.now(),
     });

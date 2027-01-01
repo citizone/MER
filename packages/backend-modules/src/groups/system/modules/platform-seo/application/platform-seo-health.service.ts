@@ -808,14 +808,19 @@ export class PlatformSeoHealthService {
     tenantId: string,
     action: string,
     metadata: Record<string, unknown>,
+    before?: Record<string, unknown>,
   ): void {
     this.deps.audit?.append({
       tenantId,
       actorId: actorId ?? "system",
       action,
+      module: "platform-seo",
+      result: "allowed",
       objectType: "platform-seo",
       objectId: tenantId,
       correlationId: createCorrelationId(),
+      before,
+      after: metadata,
       metadata,
       timestamp: Date.now(),
     });

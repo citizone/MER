@@ -170,14 +170,19 @@ export class PlatformSeoVisibilityService {
 		tenantId: string,
 		action: string,
 		metadata: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		this.audit.append({
 			tenantId,
 			actorId: actorId ?? "system",
 			action,
+			module: "platform-seo",
+			result: "allowed",
 			objectType: "platform-seo",
 			objectId: tenantId,
 			correlationId: createCorrelationId(),
+			before,
+			after: metadata,
 			metadata,
 			timestamp: Date.now(),
 		});
