@@ -20,6 +20,7 @@ import { getDefaultOrgId } from "@/lib/mer/auth";
 import {
   clearDevConsoleRequests,
   connectDevConsoleStream,
+  exportDevConsoleRequests,
   getDevConsoleInsights,
   getDevConsoleStatus,
   listDevConsoleModules,
@@ -247,6 +248,21 @@ export default function DevConsolePage() {
       </Row>
 
 
+      {insights && insights.alerts.length > 0 && (
+        <Row>
+          <Col>
+            {insights.alerts.map((alert, index) => (
+              <div
+                key={`${alert.kind}-${index}`}
+                className={`alert alert-${alert.severity === "critical" ? "danger" : "warning"} py-2`}
+                role="alert"
+              >
+                <strong>{t("mer.devConsole.alert")}:</strong> {alert.message}
+              </div>
+            ))}
+          </Col>
+        </Row>
+      )}
       {insights && (
         <Row>
           <Col xl={4}>

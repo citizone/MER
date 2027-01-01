@@ -156,6 +156,14 @@ export interface RequestTraceInsights {
 	/** 0..100 — error rate and p95 latency pull it down. */
 	healthScore: number;
 	requestsPerMinute: number;
+	/** Smart anomaly alerts (error burst, latency, failing route). */
+	alerts: {
+		kind: "error-rate" | "latency" | "failing-route" | "traffic-spike";
+		severity: "warning" | "critical";
+		message: string;
+		value: number;
+		threshold: number;
+	}[];
 }
 
 function percentile(sorted: number[], ratio: number): number {
@@ -247,7 +255,50 @@ export function requestTraceInsights(now = Date.now()): RequestTraceInsights {
 					Math.round(100 - overall.errorRatePercent * 1.5 - latencyPenalty),
 				);
 	const lastMinute = entries.filter((entry) => entry.at >= now - minuteMs).length;
+	const alerts: RequestTraceInsights["alerts"] = [];
+	if (entries.length >= 10 && overall.errorRatePercent >= 20) {
+		alerts.push({
+			kind: "error-rate",
+			severity: overall.errorRatePercent >= 50 ? "critical" : "warning",
+			message: `Error rate ${overall.errorRatePercent}% over ${entries.length} requests`,
+			value: overall.errorRatePercent,
+			threshold: 20,
+		});
+	}
+	if (entries.length >= 10 && overall.p95DurationMs >= 1000) {
+		alerts.push({
+			kind: "latency",
+			severity: overall.p95DurationMs >= 3000 ? "critical" : "warning",
+			message: `p95 latency ${overall.p95DurationMs}ms`,
+			value: overall.p95DurationMs,
+			threshold: 1000,
+		});
+	}
+	for (const route of topRoutes) {
+		if (route.count >= 5 && route.errors / route.count >= 0.5) {
+			alerts.push({
+				kind: "failing-route",
+				severity: "critical",
+				message: `${route.method} ${route.path} failing ${route.errors}/${route.count}`,
+				value: Math.round((route.errors / route.count) * 100),
+				threshold: 50,
+			});
+		}
+	}
+	const previousMinute = entries.filter(
+		(entry) => entry.at >= now - 2 * minuteMs && entry.at < now - minuteMs,
+	).length;
+	if (previousMinute >= 5 && lastMinute >= previousMinute * 3) {
+		alerts.push({
+			kind: "traffic-spike",
+			severity: "warning",
+			message: `Traffic ${lastMinute}/min vs ${previousMinute}/min before`,
+			value: lastMinute,
+			threshold: previousMinute * 3,
+		});
+	}
 	return {
+		alerts,
 		throughput,
 		topSlow: [...entries]
 			.sort((a, b) => b.durationMs - a.durationMs)

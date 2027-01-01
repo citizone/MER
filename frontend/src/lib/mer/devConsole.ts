@@ -153,6 +153,13 @@ export interface DevConsoleInsights {
   }[];
   healthScore: number;
   requestsPerMinute: number;
+  alerts: {
+    kind: string;
+    severity: "warning" | "critical";
+    message: string;
+    value: number;
+    threshold: number;
+  }[];
 }
 
 export async function getDevConsoleInsights(): Promise<DevConsoleInsights> {
@@ -191,4 +198,10 @@ export function connectDevConsoleStream(handlers: {
     }
   };
   return () => socket.close();
+}
+
+export async function exportDevConsoleRequests(
+  format: "csv" | "json"
+): Promise<{ format: string; content: string }> {
+  return merGet(`/platform/dev-console/requests/export?format=${format}`);
 }

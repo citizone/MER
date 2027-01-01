@@ -68,6 +68,12 @@ export class DevConsoleController {
 		return { data: this.devConsole.getInsights() };
 	}
 
+	@Get("requests/export")
+	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.read)
+	async exportRequests(@Query("format") format?: string) {
+		return { data: this.devConsole.exportRequests(format ?? "csv") };
+	}
+
 	@Post("requests/clear")
 	@SetMetadata(DEV_CONSOLE_PERMISSION, DEV_CONSOLE_PERMISSIONS.manage)
 	async clearRequests() {
