@@ -35,6 +35,7 @@ export * from "./observability/redaction";
 export * from "./observability/logger";
 export * from "./observability/tracing";
 export * from "./observability/metrics";
+export * from "./observability/request-trace";
 export * from "./audit/audit-event";
 export * from "./audit/audit-context";
 export * from "./audit/diff";
