@@ -43,9 +43,9 @@ import {
 	providers: [
 		{
 			provide: CafeOperationsRepository,
-			inject: [DATABASE],
-			useFactory: (db: CafeDatabase) =>
-				new CafeOperationsRepository(db),
+			inject: [DATABASE, AuditStore],
+			useFactory: (db: CafeDatabase, audit: AuditStore) =>
+				new CafeOperationsRepository(db, audit),
 		},
 		{
 			provide: InMemoryFnbKitchenStore,

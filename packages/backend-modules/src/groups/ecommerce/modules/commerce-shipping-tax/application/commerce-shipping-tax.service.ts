@@ -224,10 +224,7 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.zone-created",
 			"shipping-zone",
 			zone.id,
-			{
-				name: zone.name,
-				provinces: zone.provinces,
-			},
+			this.zoneSnapshot(zone),
 		);
 		return zone;
 	}
@@ -283,9 +280,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.zone-updated",
 			"shipping-zone",
 			zone.id,
-			{
-				name: zone.name,
-			},
+			this.zoneSnapshot(zone),
+			this.zoneSnapshot(existing),
 		);
 		return zone;
 	}
@@ -296,7 +292,7 @@ export class CommerceShippingTaxService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getZone(tenant, zoneId);
+		const existing = this.getZone(tenant, zoneId);
 		const inUse = this.store
 			.listMethods(tenant)
 			.some((method) => method.zoneId === zoneId);
@@ -313,6 +309,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.zone-deleted",
 			"shipping-zone",
 			zoneId,
+			{ name: existing.name, deleted: true },
+			this.zoneSnapshot(existing),
 		);
 		return { id: zoneId, deleted: true };
 	}
@@ -359,11 +357,7 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.method-created",
 			"shipping-method",
 			method.id,
-			{
-				name: method.name,
-				kind: method.kind,
-				zoneId: method.zoneId,
-			},
+			this.methodSnapshot(method),
 		);
 		return method;
 	}
@@ -417,10 +411,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.method-updated",
 			"shipping-method",
 			method.id,
-			{
-				name: method.name,
-				kind: method.kind,
-			},
+			this.methodSnapshot(method),
+			this.methodSnapshot(existing),
 		);
 		return method;
 	}
@@ -431,7 +423,7 @@ export class CommerceShippingTaxService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getMethod(tenant, methodId);
+		const existing = this.getMethod(tenant, methodId);
 		this.store.removeMethod(tenant, methodId);
 		this.audit(
 			options,
@@ -439,6 +431,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.method-deleted",
 			"shipping-method",
 			methodId,
+			{ name: existing.name, deleted: true },
+			this.methodSnapshot(existing),
 		);
 		return { id: methodId, deleted: true };
 	}
@@ -724,10 +718,7 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.tax-class-created",
 			"tax-class",
 			taxClass.id,
-			{
-				name: taxClass.name,
-				ratePercent: taxClass.ratePercent,
-			},
+			this.taxClassSnapshot(taxClass),
 		);
 		return taxClass;
 	}
@@ -783,10 +774,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.tax-class-updated",
 			"tax-class",
 			taxClass.id,
-			{
-				name: taxClass.name,
-				ratePercent: taxClass.ratePercent,
-			},
+			this.taxClassSnapshot(taxClass),
+			this.taxClassSnapshot(existing),
 		);
 		return taxClass;
 	}
@@ -797,7 +786,7 @@ export class CommerceShippingTaxService {
 		options: CallOptions = {},
 	): { id: string; deleted: true } {
 		const tenant = tenantKey(tenantId);
-		this.getTaxClass(tenant, taxClassId);
+		const existing = this.getTaxClass(tenant, taxClassId);
 		this.store.removeTaxClass(tenant, taxClassId);
 		this.audit(
 			options,
@@ -805,6 +794,8 @@ export class CommerceShippingTaxService {
 			"commerce-shipping-tax.tax-class-deleted",
 			"tax-class",
 			taxClassId,
+			{ name: existing.name, deleted: true },
+			this.taxClassSnapshot(existing),
 		);
 		return { id: taxClassId, deleted: true };
 	}
@@ -962,6 +953,50 @@ export class CommerceShippingTaxService {
 		};
 	}
 
+	/** Allowlist snapshots for the audit trail (no tenant/timestamps). */
+	private zoneSnapshot(zone: ShippingZone): Record<string, unknown> {
+		return {
+			name: zone.name,
+			provinces: [...zone.provinces],
+			active: zone.active,
+			sortOrder: zone.sortOrder,
+		};
+	}
+
+	private methodSnapshot(
+		method: ShippingMethod,
+	): Record<string, unknown> {
+		return {
+			name: method.name,
+			kind: method.kind,
+			zoneId: method.zoneId,
+			baseFeeVnd: method.baseFeeVnd,
+			freeAboveVnd: method.freeAboveVnd,
+			perKgFeeVnd: method.perKgFeeVnd,
+			minSubtotalVnd: method.minSubtotalVnd,
+			maxSubtotalVnd: method.maxSubtotalVnd,
+			estimatedDaysMin: method.estimatedDaysMin,
+			estimatedDaysMax: method.estimatedDaysMax,
+			active: method.active,
+			sortOrder: method.sortOrder,
+		};
+	}
+
+	private taxClassSnapshot(
+		taxClass: TaxClass,
+	): Record<string, unknown> {
+		return {
+			name: taxClass.name,
+			ratePercent: taxClass.ratePercent,
+			provinceRates: taxClass.provinceRates.map((rate) => ({
+				province: rate.province,
+				ratePercent: rate.ratePercent,
+			})),
+			active: taxClass.active,
+			sortOrder: taxClass.sortOrder,
+		};
+	}
+
 	private audit(
 		options: CallOptions,
 		tenantId: string,
@@ -969,6 +1004,7 @@ export class CommerceShippingTaxService {
 		objectType: string,
 		objectId: string,
 		after?: Record<string, unknown>,
+		before?: Record<string, unknown>,
 	): void {
 		if (options.emitSideEffects === false) return;
 		this.deps.audit?.append({
@@ -977,7 +1013,9 @@ export class CommerceShippingTaxService {
 			action,
 			objectType,
 			objectId,
+			module: "commerce-shipping-tax",
 			correlationId: options.correlationId,
+			before,
 			after,
 		});
 	}

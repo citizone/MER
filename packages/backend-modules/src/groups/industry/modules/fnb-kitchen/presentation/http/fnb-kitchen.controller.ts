@@ -350,18 +350,26 @@ export class FnbKitchenController {
 	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
 	async upsertCafeIngredient(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: CafeIngredientInput,
+		@Body() body: CafeIngredientInput & { actorId?: string },
 	) {
-		return { data: await this.cafe.upsertIngredient(orgId, body) };
+		return {
+			data: await this.cafe.upsertIngredient(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Post("cafe/recipes")
 	@SetMetadata(FNB_KITCHEN_PERMISSION, "fnb-kitchen.manage")
 	async upsertCafeRecipe(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
-		@Body() body: CafeRecipeLine,
+		@Body() body: CafeRecipeLine & { actorId?: string },
 	) {
-		return { data: await this.cafe.upsertRecipeLine(orgId, body) };
+		return {
+			data: await this.cafe.upsertRecipeLine(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Post("cafe/shifts")
@@ -369,9 +377,18 @@ export class FnbKitchenController {
 	async openCafeShift(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
-		body: { code: string; openedBy?: string; openingCashVnd?: number },
+		body: {
+			code: string;
+			openedBy?: string;
+			openingCashVnd?: number;
+			actorId?: string;
+		},
 	) {
-		return { data: await this.cafe.openShift(orgId, body) };
+		return {
+			data: await this.cafe.openShift(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Post("cafe/shifts/:code/close")
@@ -379,14 +396,12 @@ export class FnbKitchenController {
 	async closeCafeShift(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Param("code") code: string,
-		@Body() body: { actualCashVnd: number },
+		@Body() body: { actualCashVnd: number; actorId?: string },
 	) {
 		return {
-			data: await this.cafe.closeShift(
-				orgId,
-				code,
-				body.actualCashVnd,
-			),
+			data: await this.cafe.closeShift(orgId, code, body.actualCashVnd, {
+				actorId: body.actorId,
+			}),
 		};
 	}
 
@@ -411,9 +426,18 @@ export class FnbKitchenController {
 	async saveCafeBankSettings(
 		@Param("orgId", new ParseUUIDPipe()) orgId: string,
 		@Body()
-		body: { bankBin: string; accountNumber: string; accountName: string },
+		body: {
+			bankBin: string;
+			accountNumber: string;
+			accountName: string;
+			actorId?: string;
+		},
 	) {
-		return { data: await this.cafe.saveBankSettings(orgId, body) };
+		return {
+			data: await this.cafe.saveBankSettings(orgId, body, {
+				actorId: body.actorId,
+			}),
+		};
 	}
 
 	@Get("cafe/vietqr")
