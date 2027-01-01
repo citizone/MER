@@ -4683,6 +4683,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("POST", "/orgs/:orgId/release/releases/:releaseId/canary/:canaryId/promote", "release.act", "UP26"),
     ],
     "platform-admin": [
+        route("GET", "/platform/dev-console/status", "platform.tenants.read", "DEV-CONSOLE"),
+        route("GET", "/platform/dev-console/modules", "platform.tenants.read", "DEV-CONSOLE"),
+        route("GET", "/platform/dev-console/routes", "platform.tenants.read", "DEV-CONSOLE"),
+        route("GET", "/platform/dev-console/requests", "platform.tenants.read", "DEV-CONSOLE"),
+        route("POST", "/platform/dev-console/requests/clear", "platform.tenants.manage", "DEV-CONSOLE"),
         route("POST", "/platform/tenants", "platform.tenants.manage", "phase-2"),
         route("GET", "/platform/tenants", "platform.tenants.read", "phase-2"),
         route("GET", "/platform/tenants/:tenantId", "platform.tenants.read", "phase-2"),

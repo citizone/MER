@@ -8,6 +8,8 @@ import { UserAccountsService } from "../user-accounts/application/user-accounts.
 import { InMemoryPlatformTenantStore } from "./application/platform-tenant-store";
 import { PlatformAdminService } from "./application/platform-admin.service";
 import { PlatformAdminController } from "./presentation/http/platform-admin.controller";
+import { DevConsoleService } from "./application/dev-console.service";
+import { DevConsoleController } from "./presentation/http/dev-console.controller";
 import { TenantBrandingController } from "./presentation/http/tenant-branding.controller";
 import { TenantSupportController } from "./presentation/http/tenant-support.controller";
 
@@ -28,8 +30,10 @@ import { TenantSupportController } from "./presentation/http/tenant-support.cont
 		PlatformAdminController,
 		TenantBrandingController,
 		TenantSupportController,
+		DevConsoleController,
 	],
 	providers: [
+		DevConsoleService,
 		{
 			provide: InMemoryPlatformTenantStore,
 			useFactory: () =>

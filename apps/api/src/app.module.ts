@@ -78,6 +78,7 @@ import {
 import { AuditStore, DATABASE, createDatabase } from "@mer/backend-platform";
 import { ApiErrorFilter } from "./api-error.filter";
 import { ActorIdentityInterceptor } from "./actor-identity.interceptor";
+import { RequestTraceInterceptor } from "./request-trace.interceptor";
 import { AuditLogInterceptor } from "./audit-log.interceptor";
 import { IndexNowInterceptor } from "./indexnow.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
@@ -183,6 +184,8 @@ class DatabaseModule {}
 			useFactory: (store: AuditStore) => new AuditLogInterceptor(store),
 		},
 		{ provide: APP_INTERCEPTOR, useClass: ActorIdentityInterceptor },
+		// Dev Console live tail: metadata-only request trace ring buffer.
+		{ provide: APP_INTERCEPTOR, useClass: RequestTraceInterceptor },
 		// IndexNow auto-submission on public-content mutations
 		// (fire-and-forget; MER_INDEXNOW_ENABLED=0 disables). Factory
 		// so Nest never tries to inject the submitter/config params.
