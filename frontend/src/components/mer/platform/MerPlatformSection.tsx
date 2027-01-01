@@ -143,7 +143,8 @@ function DashboardSettingsSection({ section }: { section: string }) {
     if (!orgId || (!isDashboard && !isSettings)) return;
     const itemTotal = async (kind: string, status: string) => {
       const data = await merGet<{ total?: number }>(
-        `/orgs/${encodeURIComponent(orgId)}/mer-platform/items?kind=${kind}&status=${status}&page=1&pageSize=1`
+        `/orgs/${encodeURIComponent(orgId)}/mer-platform/items`,
+        { params: { kind, status, page: 1, pageSize: 1 } }
       );
       return typeof data.total === "number" ? data.total : null;
     };
