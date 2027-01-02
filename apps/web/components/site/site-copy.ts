@@ -47,6 +47,26 @@ import {
 	STOCK_LABELS,
 	TECH_CATEGORIES,
 } from "./pillars-data";
+import { GUIDE_CATEGORIES, GUIDES } from "./guides";
+import { INDUSTRY_HUBS_A } from "./industry-content-a";
+import { INDUSTRY_HUBS_B } from "./industry-content-b";
+import { INDUSTRY_HUBS_C } from "./industry-content-c";
+import { MODULE_ARTICLE_GROUP_CONTEXT } from "./module-articles";
+import { POLICIES } from "./policies";
+import {
+	CHEAP_TRAP_COSTS,
+	PRICE_FACTORS_DOWN,
+	PRICE_FACTORS_UP,
+	PRICING_COMPARISON,
+	PRICING_COPY,
+	PRICING_FAQ,
+	PRICING_PACKAGES,
+	PRICING_SEGMENTS,
+	PRICING_SEGMENTS_COPY,
+	QUOTE_PROCESS,
+	VALUE_POINTS,
+} from "./pricing";
+import { PROJECTS } from "./projects";
 import {
 	CHECKLIST,
 	COMPARE_HEADS,
@@ -79,6 +99,28 @@ const TARGETS: Record<string, Record<string, unknown>> = {
 		checklist: CHECKLIST,
 		moneyFaq: MONEY_FAQ,
 		valueSections: VALUE_SECTIONS,
+	},
+	industry: {
+		hubs: { ...INDUSTRY_HUBS_A, ...INDUSTRY_HUBS_B, ...INDUSTRY_HUBS_C },
+	},
+	guides: { categories: GUIDE_CATEGORIES, guides: GUIDES },
+	policies: { policies: POLICIES },
+	pricing: {
+		packages: PRICING_PACKAGES,
+		comparison: PRICING_COMPARISON,
+		factorsUp: PRICE_FACTORS_UP,
+		factorsDown: PRICE_FACTORS_DOWN,
+		cheapTrapCosts: CHEAP_TRAP_COSTS,
+		valuePoints: VALUE_POINTS,
+		quoteProcess: QUOTE_PROCESS,
+		faq: PRICING_FAQ,
+		copy: PRICING_COPY,
+		segments: PRICING_SEGMENTS,
+		segmentsCopy: PRICING_SEGMENTS_COPY,
+	},
+	projects: { projects: PROJECTS },
+	"module-articles": {
+		groupContext: Object.values(MODULE_ARTICLE_GROUP_CONTEXT),
 	},
 	pillars: {
 		techCategories: TECH_CATEGORIES,
@@ -177,8 +219,9 @@ function mergeTree(
 }
 
 /**
- * Apply every published site-copy slug (content/articles/value/
- * pillars, vi + en) onto the built-in structures. Returns the
+ * Apply every published site-copy slug present in the payload
+ * (one locale when the fetch is locale-filtered) onto the
+ * built-in structures. Returns the
  * number of text leaves replaced; 0 when content is missing or
  * nothing valid is published (built-in copy renders unchanged).
  */

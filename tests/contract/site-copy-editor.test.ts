@@ -70,9 +70,9 @@ test("editing one string through the items API preserves the rest of the tree", 
 	const svc = new MerPlatformService(new InMemoryMerPlatformStore());
 	const org = randomUUID();
 	svc.seedDefaults(org, { actorId: "owner-1" });
-	const page = svc.listItems(org, { kind: "site-copy", locale: "vi", page: "1", pageSize: "10" });
-	assert.equal(page.total, 1);
-	const item = page.items[0]!;
+	const page = svc.listItems(org, { kind: "site-copy", locale: "vi", page: "1", pageSize: "50" });
+	assert.ok(page.total >= 11, `all site-copy slugs listed (${page.total})`);
+	const item = page.items.find((entry) => entry.slug === "landing")!;
 	assert.equal(item.slug, "landing");
 	assert.equal(item.status, "published");
 
