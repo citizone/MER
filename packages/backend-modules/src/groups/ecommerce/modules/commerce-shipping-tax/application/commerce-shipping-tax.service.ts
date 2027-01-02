@@ -7,7 +7,9 @@ import {
 	assertNonEmptyString,
 	assertNumber,
 	assertString,
+	divideTo,
 	normalizeSearchText,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import {
@@ -935,11 +937,11 @@ export class CommerceShippingTaxService {
 		let grossVnd: number;
 		if (priceIncludesTax) {
 			grossVnd = amountVnd;
-			netVnd = Math.round(amountVnd / (1 + ratePercent / 100));
+			netVnd = divideTo(amountVnd * 100, 100 + ratePercent);
 			taxVnd = grossVnd - netVnd;
 		} else {
 			netVnd = amountVnd;
-			taxVnd = Math.round((amountVnd * ratePercent) / 100);
+			taxVnd = percentOf(amountVnd, ratePercent);
 			grossVnd = netVnd + taxVnd;
 		}
 		return {

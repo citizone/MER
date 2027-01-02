@@ -25,6 +25,7 @@ import {
 	resolveLandingCopy,
 } from "./mer-platform";
 import { applySiteCopyOverrides } from "./site-copy";
+import { normalizeSearchText as normalizeCoreSearchText } from "@mer/i18n";
 
 export type { LandingKey, LandingLanguage };
 export type Localized = { vi: string; en: string };
@@ -119,14 +120,7 @@ export function useLanguage(): LanguageState {
  * d with stroke) so spacing/diacritics never skew results.
  */
 export function normalizeSearchText(value: string): string {
-	return value
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/\u0111/g, "d")
-		.replace(/\u0110/g, "D")
-		.trim()
-		.replace(/\s+/g, " ")
-		.toLowerCase();
+	return normalizeCoreSearchText(value);
 }
 
 export function matchesSearch(haystack: string, query: string): boolean {

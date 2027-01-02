@@ -9,6 +9,8 @@
  * subledger tracks *who* owes *what* until *when*.
  */
 
+import { percentOf } from "@mer/backend-platform/src/core";
+
 export type FinanceDirection = "receivable" | "payable";
 
 export type FinanceDocumentStatus = "open" | "partially-paid" | "paid" | "void";
@@ -331,7 +333,7 @@ export interface AgencySettlementRun {
 
 /** Commission for a collection: round(amount * percent / 100), integer VND. */
 export function agencyCommission(amount: number, percent: number): number {
-    return Math.round((amount * percent) / 100);
+    return percentOf(amount, percent);
 }
 
 // ── FIN-UP26: cashflow forecast ──────────────────────────────────────

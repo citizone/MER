@@ -1,3 +1,5 @@
+import { slugify } from "@mer/backend-platform/src/core";
+
 export interface Product {
 	id: string
 	sku: string
@@ -551,15 +553,7 @@ export const PRODUCT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
  * remains (the caller then falls back to the SKU).
  */
 export function slugifyProductName(name: string): string {
-	return name
-		.replace(/[đĐ]/g, "d")
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 200)
-		.replace(/-+$/g, "")
+	return slugify(name, 200);
 }
 
 // ── STOREFRONT-01: global product options ───────────────────────────

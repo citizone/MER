@@ -6,17 +6,10 @@
  * decompose — then lowercases, maps every run of non [a-z0-9] characters
  * to a single dash and trims edge dashes.
  */
+import { slugify } from "@mer/backend-platform/src/core";
+
 export function slugifyVietnamese(input: string): string {
-	const slug = input
-		.replace(/đ/g, "d")
-		.replace(/Đ/g, "D")
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.replace(/-{2,}/g, "-");
-	return slug;
+	return slugify(input, Number.MAX_SAFE_INTEGER);
 }
 
 /**

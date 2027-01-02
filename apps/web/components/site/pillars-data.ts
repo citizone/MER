@@ -19,6 +19,7 @@ import type {
 	MerPlatformLocale,
 	MerPlatformPublicContent,
 } from "./mer-platform";
+import { formatMoney, normalizeSearchText } from "@mer/i18n";
 
 export type Localized = { vi: string; en: string };
 
@@ -518,7 +519,7 @@ export function itemCover(
 
 /** "1.290.000 ₫" — only ever called with a real published price. */
 export function formatVnd(amount: number): string {
-	return `${amount.toLocaleString("vi-VN")} ₫`;
+	return formatMoney(amount, { locale: "vi" });
 }
 
 /**
@@ -527,14 +528,7 @@ export function formatVnd(amount: number): string {
  * đ) so spacing/diacritics never skew results.
  */
 export function normalizePillarSearch(value: string): string {
-	return value
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/đ/g, "d")
-		.replace(/Đ/g, "D")
-		.trim()
-		.replace(/\s+/g, " ")
-		.toLowerCase();
+	return normalizeSearchText(value);
 }
 
 export function matchesPillarSearch(haystack: string, query: string): boolean {

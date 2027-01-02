@@ -7,6 +7,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1743,7 +1744,7 @@ export class FinanceReceivablesService {
 			);
 		}
 		const financedAmount = goodsAmount - downPayment;
-		const feeAmount = Math.round((financedAmount * flatFeePercent) / 100);
+		const feeAmount = percentOf(financedAmount, flatFeePercent);
 		const totalPayable = financedAmount + feeAmount;
 		const now = Date.now();
 		const firstDueDate = input.firstDueDate ?? now + 30 * DAY_MS;

@@ -29,3 +29,5 @@ export type MessageKey = keyof (typeof messages)["en"];
 export function translate(locale: Locale, key: MessageKey): string {
     return messages[locale][key];
 }
+
+export * from "./core";
