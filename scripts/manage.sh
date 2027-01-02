@@ -430,7 +430,7 @@ dump_diagnostics() {
     stack_state_summary
     dc ps -a || true
     local svc
-    for svc in api migrate worker web frontend nginx; do
+    for svc in api realtime migrate worker web frontend nginx; do
         info "── logs $svc (tail 80) ──"
         dc logs --no-color --timestamps --tail=80 "$svc" 2>&1 || true
     done
@@ -866,6 +866,34 @@ recreate_nginx() {
     wait_nginx
 }
 
+# Sự cố 2027-01-02 việc 009: service lõi MỚI (realtime) không có
+# container sau update — đường diff thường chỉ apply_services phần bị
+# ảnh hưởng, wait_healthy bỏ qua container chưa tạo, health lớp 1 đỏ
+# 000. Mọi đường deploy/update phải hội tụ: dịch vụ lõi nào chưa có
+# container (hoặc exited/dead/created) thì up -d đúng phần thiếu
+# trước health; đang chạy thì không đụng (không recreate db/api/web).
+# migrate là one-shot (chạy riêng) và nginx do recreate_nginx lo đúng
+# một lần nên loại khỏi đây. Idempotent: đủ container thì no-op.
+ensure_core_services() {
+    local missing=() build_missing=() svc state
+    for svc in "${CORE_SERVICES[@]}"; do
+        [[ "$svc" == "migrate" || "$svc" == "nginx" ]] && continue
+        state="$(container_state "$svc")"
+        case "$state" in
+            ""|exited*|dead*|created*)
+                missing+=("$svc")
+                is_buildable "$svc" && build_missing+=("$svc")
+                ;;
+        esac
+    done
+    (( ${#missing[@]} == 0 )) && return 0
+    warn "Thiếu container dịch vụ lõi: ${missing[*]} — tạo bổ sung bằng up -d (không recreate dịch vụ đang chạy)..."
+    if (( ${#build_missing[@]} > 0 )); then
+        dc build "${build_missing[@]}" || die "Build dịch vụ lõi còn thiếu thất bại: ${build_missing[*]}"
+    fi
+    up_or_die "tạo dịch vụ lõi còn thiếu: ${missing[*]}" dc up -d "${missing[@]}"
+}
+
 cmd_health() {
     local fail=0 code
     wait_nginx
@@ -887,7 +915,13 @@ cmd_health() {
     code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "200" ]] && ok "  admin /login -> 200" || { err "  admin /login -> $code"; fail=1; }
     code="$(http_code "http://127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz")"
-    [[ "$code" == "200" ]] && ok "  realtime 127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz -> 200" || { err "  realtime /healthz -> $code (service realtime chưa khoẻ)"; fail=1; }
+    if [[ "$code" == "200" ]]; then
+        ok "  realtime 127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz -> 200"
+    elif [[ -z "$(container_state realtime)" ]]; then
+        err "  realtime /healthz -> $code (container realtime chưa được tạo — chạy ./menu.sh vps auto để tự tạo, hoặc: docker compose -f compose.yaml -f compose.prod.yaml up -d realtime)"; fail=1
+    else
+        err "  realtime /healthz -> $code (service realtime chưa khoẻ — xem: $0 logs realtime)"; fail=1
+    fi
     local layer1=$fail
 
     sect "Lớp 2 — Public qua panel nginx (80/443), đủ 14 host hai domain"
@@ -1058,6 +1092,7 @@ cmd_deploy() {
     dc run --rm migrate || die "Migrate thất bại — dừng deploy."
     info ">> Up toàn bộ stack..."
     UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+    ensure_core_services
     recreate_nginx
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
@@ -1076,6 +1111,7 @@ cmd_update() {
         validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
         info ">> Cập nhật riêng dịch vụ: $target"
         apply_services "$target"
+        ensure_core_services
         # nginx render template lúc start: mọi đường update đều tạo lại
         # nginx đúng một lần trước health (target=nginx đã force-recreate
         # trong apply_services rồi, không làm lần hai).
@@ -1102,6 +1138,7 @@ cmd_update() {
         # DEPLOY-FIX-2212: marker khớp mà container down/unhealthy thì
         # update phải tự chữa (up hội tụ), không chỉ curl rồi die.
         UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
+        ensure_core_services
         recreate_nginx
         wait_healthy 240 || true
         health_or_die "Kiểm tra sức khoẻ thất bại."
@@ -1152,8 +1189,11 @@ cmd_update() {
         info ">> Up toàn bộ stack..."
         UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
     fi
-    # Đúng một lần cho mọi đường update còn lại (__ALL__/diff rỗng/diff
-    # thường/marker thiếu) trước health; marker chỉ ghi sau health đạt.
+    # Hội tụ service lõi còn thiếu (vd service mới realtime ở đường
+    # diff thường) rồi recreate nginx đúng một lần cho mọi đường
+    # update còn lại (__ALL__/diff rỗng/diff thường/marker thiếu)
+    # trước health; marker chỉ ghi sau health đạt.
+    ensure_core_services
     recreate_nginx
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
