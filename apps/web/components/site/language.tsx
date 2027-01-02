@@ -23,6 +23,7 @@ import {
 	fetchMerPlatformContent,
 	resolveLandingCopy,
 } from "./mer-platform";
+import { applySiteCopyOverrides } from "./site-copy";
 
 export type { LandingKey, LandingLanguage };
 export type Localized = { vi: string; en: string };
@@ -50,6 +51,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 		let live = true;
 		void fetchMerPlatformContent().then((content) => {
 			if (!live || !content) return;
+			// Content/articles/value/pillars copy from the database,
+			// merged fail-closed onto the built-in structures; the
+			// setCopy below re-renders the tree with it applied.
+			applySiteCopyOverrides(content);
 			setCopy({
 				vi: resolveLandingCopy(content, "vi"),
 				en: resolveLandingCopy(content, "en"),

@@ -39,6 +39,7 @@ import {
   normalizeLegacySystemText,
 } from "@/lib/mer/systemLabels";
 import PlatformCrudView from "./PlatformCrudView";
+import SiteCopySection from "./SiteCopySection";
 import { merPlatformSections } from "./configs";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1808,6 +1809,9 @@ export default function MerPlatformSection({ section }: { section: string }) {
   }
   if (section === "articles") {
     return <PlatformCrudView config={merPlatformSections().articles} />;
+  }
+  if (section === "site-copy") {
+    return <SiteCopySection />;
   }
   if (section === "tech-products") {
     return <TechProductsMovedSection />;
