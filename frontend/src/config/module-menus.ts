@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (73 modules,
-// 1756 routes, 546 declared sections). Each
+// 1756 routes, 547 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (272 curated business functions) appear in the sidebar;
+// (273 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -388,7 +388,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "charts",
-        "label": "charts",
+        "label": "Charts",
         "labelKey": "mer.menu.section.reporting-alerts.charts",
         "kind": "functions",
         "path": "/modules/reporting-alerts/charts",
@@ -4910,7 +4910,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "charts",
-        "label": "charts",
+        "label": "Charts",
         "labelKey": "mer.menu.section.purchasing.charts",
         "kind": "functions",
         "path": "/modules/purchasing/charts",
@@ -6874,7 +6874,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "calendar",
-        "label": "calendar",
+        "label": "Calendar",
         "labelKey": "mer.menu.section.services-booking.calendar",
         "kind": "functions",
         "path": "/modules/services-booking/calendar",
@@ -7582,7 +7582,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "charts",
-        "label": "charts",
+        "label": "Charts",
         "labelKey": "mer.menu.section.finance-receivables.charts",
         "kind": "functions",
         "path": "/modules/finance-receivables/charts",
@@ -9566,7 +9566,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "calendar",
-        "label": "calendar",
+        "label": "Calendar",
         "labelKey": "mer.menu.section.projects-tasks.calendar",
         "kind": "functions",
         "path": "/modules/projects-tasks/calendar",
@@ -9691,6 +9691,46 @@ export const MODULE_MENUS: ModuleMenu[] = [
         "labelKey": "mer.menu.section.mer-platform.articles",
         "kind": "functions",
         "path": "/modules/mer-platform/articles",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.read"
+          },
+          {
+            "method": "PATCH",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId",
+            "permission": "mer-platform.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/orgs/:orgId/mer-platform/items/:itemId/transition",
+            "permission": "mer-platform.manage"
+          }
+        ]
+      },
+      {
+        "id": "site-copy",
+        "label": "Site copy editor",
+        "labelKey": "mer.menu.section.mer-platform.site-copy",
+        "kind": "functions",
+        "path": "/modules/mer-platform/site-copy",
         "inMenu": true,
         "endpoints": [
           {
@@ -12771,7 +12811,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
       },
       {
         "id": "settings-history",
-        "label": "settings-history",
+        "label": "Settings history",
         "labelKey": "mer.menu.section.platform-core.settings-history",
         "kind": "functions",
         "path": "/modules/platform-core/settings-history",
