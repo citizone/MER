@@ -156,6 +156,7 @@ services:
         NEXT_PUBLIC_MER_DEMO_ORG_ID: ${NEXT_PUBLIC_MER_DEMO_ORG_ID:-}
         NEXT_PUBLIC_MER_DEMO_EMAIL: ${NEXT_PUBLIC_MER_DEMO_EMAIL:-}
         NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
     restart: unless-stopped
     environment:
       NODE_ENV: production

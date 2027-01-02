@@ -2,8 +2,9 @@
 
 /**
  * Shared language state for the whole public MER Platform site.
- * Vietnamese by default; English only when the visitor previously
- * chose it (same I18N_LANGUAGE storage key as the admin switcher).
+ * Vietnamese by default; English when ?lang=en is present (the
+ * hreflang alternate) or the visitor previously chose it (same
+ * I18N_LANGUAGE storage key as the admin switcher).
  * UI strings come from the landing dictionary (mer.landing.*);
  * bilingual content data carries { vi, en } pairs.
  */
@@ -54,7 +55,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 	// blank); a locale already loaded stays cached in state.
 	const [hydrated, setHydrated] = useState(false);
 	useEffect(() => {
-		if (window.localStorage.getItem("I18N_LANGUAGE") === "en") {
+		const langParam = new URLSearchParams(window.location.search).get(
+			"lang",
+		);
+		if (
+			langParam === "en" ||
+			(langParam !== "vi" &&
+				window.localStorage.getItem("I18N_LANGUAGE") === "en")
+		) {
 			setLanguage("en");
 		}
 		setHydrated(true);

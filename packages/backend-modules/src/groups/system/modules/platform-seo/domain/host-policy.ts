@@ -3,31 +3,28 @@ import { normalizeDomain, type RobotsValue } from "./platform-seo";
 /**
  * Domain-architecture host policy (PSEO-23, on top of ARCH-18..23).
  *
- * MER runs on ONE platform domain, mercms.shop, split by role into
- * subdomains (William's decision, 2026-12-08). This module is the
- * single source of truth the SEO foundation enforces from:
+ * MER runs on TWO platform domains split by role into subdomains:
+ * mercms.com is the primary international face (Peter, 2027-01-02)
+ * and mercms.shop is kept alive, never abandoned. This module is
+ * the single source of truth the SEO foundation enforces from:
  *
- *   mercms.shop        storefront / main site   indexable, in sitemaps
- *   www.mercms.shop    301 redirect to apex     never indexed itself
- *   docs.mercms.shop   public documentation     indexable, in sitemaps
- *   admin.mercms.shop  admin console            forced noindex, robots
+ *   mercms.com         storefront / main site   indexable, canonical
+ *   www.mercms.com     301 redirect to apex     never indexed itself
+ *   docs.mercms.com    public documentation     indexable, in sitemaps
+ *   admin/api/dev.*    internal, BOTH domains   forced noindex, robots
  *                                               disallow-all, never in
  *                                               any sitemap
- *   api.mercms.shop    REST API                 forced noindex, robots
- *                                               disallow-all, never in
- *                                               any sitemap
+ *   mercms.shop        301 redirect to .com     never canonical
+ *   www.mercms.shop    301 redirect to .com     never indexed itself
+ *   docs.mercms.shop   documentation, canonical docs.mercms.com
  *
- * Any OTHER subdomain of mercms.shop fails closed (noindex, disallow,
- * no sitemap) until it is given an explicit role here — a new public
- * surface must opt IN to indexing, never inherit it by accident.
- * Hosts outside mercms.shop are tenant custom domains: this policy
- * does not apply and their indexation follows the tenant's own SEO
- * settings (the "tenant" role).
+ * Any OTHER subdomain of either domain fails closed (noindex,
+ * disallow, no sitemap) until it is given an explicit role here.
+ * Hosts outside both domains are tenant custom domains.
  *
- * Search Console coverage for the whole architecture is ONE Domain
- * Property for mercms.shop (created operator-side in the pilot —
- * PSEO-NC05); the per-host rules below are what the code enforces
- * regardless of the property's state.
+ * Search Console: one Domain Property per domain (mercms.com +
+ * mercms.shop) so neither is abandoned; per-host rules below are
+ * what the code enforces regardless of the properties' state.
  */
 
 export type HostRole =
@@ -54,55 +51,52 @@ export interface HostIndexationPolicy {
 
 export const PLATFORM_DOMAIN = "mercms.shop";
 
-/** The one canonical host of the platform (www redirects here). */
-export const CANONICAL_HOST = PLATFORM_DOMAIN;
+/** Primary public/international domain (Peter, 2027-01-02): canonical
+ * URLs, sitemaps and IndexNow live here; mercms.shop is kept alive
+ * (301 apex, working subdomains), never abandoned. */
+export const PRIMARY_DOMAIN = "mercms.com";
+
+/** The one canonical host of the platform (www + .shop apex redirect here). */
+export const CANONICAL_HOST = PRIMARY_DOMAIN;
 
 const NOINDEX_NOFOLLOW: RobotsValue = "noindex,nofollow";
 
+function policy(
+	host: string,
+	role: HostRole,
+	canonicalHost: string,
+): HostIndexationPolicy {
+	const indexable = role === "storefront" || role === "docs";
+	const internal = role === "admin" || role === "api";
+	return {
+		host,
+		role,
+		indexable,
+		...(indexable ? {} : { forcedRobots: NOINDEX_NOFOLLOW }),
+		sitemapEligible: indexable,
+		robotsDisallowAll: internal,
+		canonicalHost,
+	};
+}
+
 export const PLATFORM_HOST_POLICIES: readonly HostIndexationPolicy[] = [
-	{
-		host: "mercms.shop",
-		role: "storefront",
-		indexable: true,
-		sitemapEligible: true,
-		robotsDisallowAll: false,
-		canonicalHost: CANONICAL_HOST,
-	},
-	{
-		host: "www.mercms.shop",
-		role: "redirect",
-		indexable: false,
-		forcedRobots: NOINDEX_NOFOLLOW,
-		sitemapEligible: false,
-		robotsDisallowAll: false,
-		canonicalHost: CANONICAL_HOST,
-	},
-	{
-		host: "docs.mercms.shop",
-		role: "docs",
-		indexable: true,
-		sitemapEligible: true,
-		robotsDisallowAll: false,
-		canonicalHost: "docs.mercms.shop",
-	},
-	{
-		host: "admin.mercms.shop",
-		role: "admin",
-		indexable: false,
-		forcedRobots: NOINDEX_NOFOLLOW,
-		sitemapEligible: false,
-		robotsDisallowAll: true,
-		canonicalHost: "admin.mercms.shop",
-	},
-	{
-		host: "api.mercms.shop",
-		role: "api",
-		indexable: false,
-		forcedRobots: NOINDEX_NOFOLLOW,
-		sitemapEligible: false,
-		robotsDisallowAll: true,
-		canonicalHost: "api.mercms.shop",
-	},
+	// Primary domain — the canonical public face.
+	policy(PRIMARY_DOMAIN, "storefront", CANONICAL_HOST),
+	policy(`www.${PRIMARY_DOMAIN}`, "redirect", CANONICAL_HOST),
+	policy(`docs.${PRIMARY_DOMAIN}`, "docs", `docs.${PRIMARY_DOMAIN}`),
+	policy(`admin.${PRIMARY_DOMAIN}`, "admin", `admin.${PRIMARY_DOMAIN}`),
+	policy(`api.${PRIMARY_DOMAIN}`, "api", `api.${PRIMARY_DOMAIN}`),
+	policy(`dev.${PRIMARY_DOMAIN}`, "admin", `dev.${PRIMARY_DOMAIN}`),
+	// Legacy domain — kept alive, never canonical for public pages:
+	// apex/www 301 to mercms.com, docs canonicalizes to docs.mercms.com,
+	// admin/api/dev keep working identically (no redirect breaking
+	// sessions or integrations), all internal hosts forced noindex.
+	policy(PLATFORM_DOMAIN, "redirect", CANONICAL_HOST),
+	policy(`www.${PLATFORM_DOMAIN}`, "redirect", CANONICAL_HOST),
+	policy(`docs.${PLATFORM_DOMAIN}`, "docs", `docs.${PRIMARY_DOMAIN}`),
+	policy(`admin.${PLATFORM_DOMAIN}`, "admin", `admin.${PLATFORM_DOMAIN}`),
+	policy(`api.${PLATFORM_DOMAIN}`, "api", `api.${PLATFORM_DOMAIN}`),
+	policy(`dev.${PLATFORM_DOMAIN}`, "admin", `dev.${PLATFORM_DOMAIN}`),
 ];
 
 const POLICY_BY_HOST = new Map(
@@ -121,7 +115,10 @@ export function platformHostPolicy(
 	const normalized = normalizeDomain(host);
 	const exact = POLICY_BY_HOST.get(normalized);
 	if (exact) return exact;
-	if (normalized.endsWith(`.${PLATFORM_DOMAIN}`)) {
+	if (
+		normalized.endsWith(`.${PLATFORM_DOMAIN}`) ||
+		normalized.endsWith(`.${PRIMARY_DOMAIN}`)
+	) {
 		return {
 			host: normalized,
 			role: "redirect",
@@ -140,7 +137,9 @@ export function isPlatformHost(host: string): boolean {
 	const normalized = normalizeDomain(host);
 	return (
 		normalized === PLATFORM_DOMAIN ||
-		normalized.endsWith(`.${PLATFORM_DOMAIN}`)
+		normalized.endsWith(`.${PLATFORM_DOMAIN}`) ||
+		normalized === PRIMARY_DOMAIN ||
+		normalized.endsWith(`.${PRIMARY_DOMAIN}`)
 	);
 }
 

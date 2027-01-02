@@ -57,6 +57,13 @@ COPY . .
 
 FROM deps AS build
 ENV NEXT_TELEMETRY_DISABLED=1
+# Canonical public URL for SEO metadata (primary domain mercms.com).
+ARG NEXT_PUBLIC_SITE_URL=https://mercms.com
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# GA4 measurement ID inlined into @mer/web at build time; empty keeps
+# the default property in apps/web/components/site/analytics.ts.
+ARG NEXT_PUBLIC_GA_MEASUREMENT_ID=
+ENV NEXT_PUBLIC_GA_MEASUREMENT_ID=${NEXT_PUBLIC_GA_MEASUREMENT_ID}
 # Incremental tsc: the .tsbuildinfo lives in a BuildKit cache mount, so a
 # repeat typecheck re-checks only what changed (~4 s vs ~30 s cold here).
 # Production config only: the root tsconfig.json also typechecks tests/,

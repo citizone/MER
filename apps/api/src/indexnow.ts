@@ -75,7 +75,7 @@ export function normalizeIndexNowHost(raw: string | undefined): string {
 		host,
 	)
 		? host
-		: "mercms.shop";
+		: "mercms.com";
 }
 
 export function resolveIndexNowConfig(
@@ -83,7 +83,9 @@ export function resolveIndexNowConfig(
 ): IndexNowConfig {
 	return {
 		enabled: env.MER_INDEXNOW_ENABLED !== "0",
-		host: normalizeIndexNowHost(env.MER_INDEXNOW_HOST || env.DOMAIN),
+		host: normalizeIndexNowHost(
+			env.MER_INDEXNOW_HOST || env.DOMAIN_ALIAS || "mercms.com",
+		),
 		key: (env.MER_INDEXNOW_KEY || DEFAULT_KEY).trim(),
 		endpoint:
 			env.MER_INDEXNOW_ENDPOINT || "https://api.indexnow.org/indexnow",
