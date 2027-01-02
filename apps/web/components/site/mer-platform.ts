@@ -420,6 +420,40 @@ async function fetchMerPlatformContentOnce(
 	}
 }
 
+/**
+ * Fetch only the published article items (both locales, so a
+ * vi-only article still shows for en visitors). Article lists must
+ * not pull the full /content payload: site-copy alone is hundreds
+ * of KB per locale. Returns null on any failure.
+ */
+export async function fetchMerPlatformArticles(
+	fetchImpl: typeof fetch = fetch,
+): Promise<MerPlatformItem[] | null> {
+	try {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 5000);
+		try {
+			const response = await fetchImpl(
+				`${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/items/article`,
+				{
+					signal: controller.signal,
+					headers: { accept: "application/json" },
+					next: { revalidate: 60 },
+				} as RequestInit,
+			);
+			if (!response.ok) return null;
+			const payload = (await response.json()) as {
+				data?: MerPlatformItem[];
+			};
+			return Array.isArray(payload?.data) ? payload.data : null;
+		} finally {
+			clearTimeout(timer);
+		}
+	} catch {
+		return null;
+	}
+}
+
 /* ------------------------------------------------------------------ */
 /* Published articles (kind=article) merged over the static fallback  */
 /* ------------------------------------------------------------------ */
@@ -500,10 +534,14 @@ function toArticle(item: MerPlatformItem): MerPlatformArticle | null {
  * returns [] so callers keep the static fallback untouched.
  */
 export function publishedArticles(
-	content: MerPlatformPublicContent | null | undefined,
+	content:
+		| MerPlatformPublicContent
+		| MerPlatformItem[]
+		| null
+		| undefined,
 	locale: MerPlatformLocale,
 ): MerPlatformArticle[] {
-	const raw = content?.items?.article;
+	const raw = Array.isArray(content) ? content : content?.items?.article;
 	if (!Array.isArray(raw)) return [];
 	const bySlug = new Map<string, MerPlatformArticle>();
 	const rank = (article: MerPlatformArticle): number =>

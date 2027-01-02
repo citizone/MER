@@ -31,7 +31,7 @@ import managed from "./managed-articles.module.css";
 import { useLanguage } from "./language";
 import { ARTICLE_CATEGORIES, ARTICLES } from "./content";
 import {
-	fetchMerPlatformContent,
+	fetchMerPlatformArticles,
 	publishedArticles,
 	managedArticlesForStaticPage,
 	relatedManagedArticles,
@@ -64,10 +64,10 @@ function usePublishedArticles(
 	);
 	useEffect(() => {
 		let cancelled = false;
-		// No locale filter on the request: merge by slug+locale
-		// client-side so a vi-only article still shows for en
-		// visitors instead of vanishing.
-		void fetchMerPlatformContent().then((content) => {
+		// Article items only (both locales, no site-copy payload):
+		// merge by slug+locale client-side so a vi-only article
+		// still shows for en visitors instead of vanishing.
+		void fetchMerPlatformArticles().then((content) => {
 			if (cancelled) return;
 			// API unreachable from the browser: keep the server copy
 			// instead of wiping links the SSR HTML already shipped.
