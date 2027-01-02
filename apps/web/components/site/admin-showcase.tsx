@@ -114,7 +114,7 @@ export function AdminShowcase() {
 							<i />
 							<i />
 							<i />
-							<em>admin.mercms.shop</em>
+							<em>admin.mercms.com</em>
 						</span>
 						<Image
 							key={screen.id}

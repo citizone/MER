@@ -2791,8 +2791,8 @@ const INDUSTRY_ARTICLES: SiteArticle[] = Object.entries({
 			{
 				type: "paragraph" as const,
 				text: {
-					vi: `Trang giải pháp ngành tại mercms.shop/giai-phap/${industrySlug} trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định.`,
-					en: `The industry solution page at mercms.shop/giai-phap/${industrySlug} lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding.`,
+					vi: `Trang giải pháp ngành tại mercms.com/giai-phap/${industrySlug} trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định.`,
+					en: `The industry solution page at mercms.com/giai-phap/${industrySlug} lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding.`,
 				},
 			},
 		],

@@ -10,7 +10,11 @@ import {
 	websiteJsonLd,
 } from "../components/site/jsonld";
 import { ogImageUrl, SITE_URL } from "../components/site/seo";
-import { googleTagSnippet, gtmContainerId } from "../components/site/analytics";
+import {
+	googleTagSnippet,
+	gtmContainerId,
+	gtmHeadSnippet,
+} from "../components/site/analytics";
 import "./globals.css";
 
 /**
@@ -132,6 +136,15 @@ export default function Layout({ children }: { children: ReactNode }) {
 	return (
 		<html lang="vi" className={`${beVietnamPro.variable} ${playfairDisplay.variable}`}>
 			<head>
+				{GTM_ID ? (
+					<>
+						<script dangerouslySetInnerHTML={{ __html: gtmHeadSnippet(GTM_ID) }} />
+						<script
+							async
+							src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
+						/>
+					</>
+				) : null}
 				<Script id="google-tag" strategy="afterInteractive">
 					{GOOGLE_TAG}
 				</Script>

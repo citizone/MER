@@ -66,6 +66,12 @@ ARG NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ENV NEXT_PUBLIC_GA_MEASUREMENT_ID=${NEXT_PUBLIC_GA_MEASUREMENT_ID}
 ARG NEXT_PUBLIC_GTM_ID=
 ENV NEXT_PUBLIC_GTM_ID=${NEXT_PUBLIC_GTM_ID}
+# Search Console / Bing ownership verification meta (build-time, static
+# metadata in apps/web/app/layout.tsx); empty = no verification meta.
+ARG GOOGLE_SITE_VERIFICATION=
+ENV GOOGLE_SITE_VERIFICATION=${GOOGLE_SITE_VERIFICATION}
+ARG BING_SITE_VERIFICATION=
+ENV BING_SITE_VERIFICATION=${BING_SITE_VERIFICATION}
 # Incremental tsc: the .tsbuildinfo lives in a BuildKit cache mount, so a
 # repeat typecheck re-checks only what changed (~4 s vs ~30 s cold here).
 # Production config only: the root tsconfig.json also typechecks tests/,

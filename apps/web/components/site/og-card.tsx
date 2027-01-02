@@ -100,7 +100,7 @@ export function OgCard({ title, kicker }: { title: string; kicker?: string }) {
 					color: "#e8d9bd",
 				}}
 			>
-				<span>mercms.shop</span>
+				<span>mercms.com</span>
 				<span>
 					CORE bắt buộc + pack ngành + frontend riêng theo Figma
 				</span>

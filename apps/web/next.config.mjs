@@ -5,7 +5,7 @@
  * compose.prod.yaml: http://api:3001, scripts/dev-local.mjs:
  * http://127.0.0.1:13001) but no code ever read it: the storefront
  * clients read MER_API_URL / NEXT_PUBLIC_MER_API_URL and fell back
- * to https://api.mercms.shop/api/v1, so a local/staging web app
+ * to https://api.mercms.com/api/v1, so a local/staging web app
  * silently submitted forms, checkout, orders and listings to the
  * PRODUCTION api (and SSR sitemap/content/catalog hair-pinned the
  * public host instead of the internal api service). Bridge the
@@ -32,7 +32,7 @@ const apiOrigin =
     normalizeApiOrigin(process.env.API_ORIGIN) ||
     normalizeApiOrigin(process.env.MER_API_URL) ||
     normalizeApiOrigin(process.env.NEXT_PUBLIC_MER_API_URL) ||
-    "https://api.mercms.shop";
+    "https://api.mercms.com";
 if (!process.env.MER_API_URL) {
     process.env.MER_API_URL = `${apiOrigin}/api/v1`;
 }
