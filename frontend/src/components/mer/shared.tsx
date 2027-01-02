@@ -6,6 +6,7 @@ import { userFacingErrorText, type PageResult } from "@/lib/mer/api";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import { canWrite, isReadOnlySession } from "@/lib/mer/permissions";
+import { formatDecimalTrim, formatVndAmount } from "@/lib/mer/money";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared building blocks for the module screen waves (Phase 2+), in the
@@ -23,12 +24,12 @@ export const fmtTime = (ms?: number | null): string =>
 export const fmtVnd = (value?: number | null): string =>
   value === undefined || value === null
     ? "—"
-    : `${value.toLocaleString(numberLocale())} ₫`;
+    : formatVndAmount(value, numberLocale());
 
 export const fmtNum = (value?: number | null): string =>
   value === undefined || value === null
     ? "—"
-    : value.toLocaleString(numberLocale());
+    : formatDecimalTrim(value, numberLocale());
 
 export function useOrgId(getter: () => string): string {
   const [orgId] = useState<string>(() => getter());

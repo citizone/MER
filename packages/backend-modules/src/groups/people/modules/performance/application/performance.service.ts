@@ -10,6 +10,7 @@ import {
 	getAuditContext,
 	paginate,
 	parsePageQuery,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -983,7 +984,7 @@ export class PerformanceService {
 					input.total >= candidate.minOrderTotal),
 		);
 		if (!rule) return undefined;
-		const amount = Math.round((input.total * rule.ratePercent) / 100);
+		const amount = percentOf(input.total, rule.ratePercent);
 		if (amount <= 0) return undefined;
 		const now = Date.now();
 		const accrual: CommissionAccrual = {

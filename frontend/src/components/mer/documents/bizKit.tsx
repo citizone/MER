@@ -39,6 +39,7 @@ import {
   type EntityPageMode,
 } from "@/components/mer/shared/EntityPage";
 import { matchesSearch } from "@/lib/mer/text";
+import { formatGroupedNumber } from "@/lib/mer/money";
 
 export type Lang = "vi" | "en";
 
@@ -128,12 +129,12 @@ export function KpiDashboard({
         axisTicks: { show: false },
         axisBorder: { show: false },
       },
-      yaxis: { labels: { formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()) } },
+      yaxis: { labels: { formatter: (v: number) => formatGroupedNumber(v, numberLocale()) } },
       grid: { strokeDashArray: 3, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
       tooltip: {
         y: {
           formatter: (y: number) =>
-            `${Math.round(y).toLocaleString(numberLocale())}${chartUnit ? ` ${chartUnit}` : ""}`,
+            `${formatGroupedNumber(y, numberLocale())}${chartUnit ? ` ${chartUnit}` : ""}`,
         },
       },
     };

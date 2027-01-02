@@ -10,6 +10,7 @@ import {
 	matchesSearch,
 	paginate,
 	parsePageQuery,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -1031,12 +1032,10 @@ export class CommerceCartService {
 			averageCartValueVnd:
 				withItems.length === 0
 					? 0
-					: Math.round(
-							withItems.reduce(
+					: divideTo(withItems.reduce(
 								(sum, cart) => sum + cart.totals.totalVnd,
 								0,
-							) / withItems.length,
-						),
+							), withItems.length),
 			openCartValueVnd: open.reduce(
 				(sum, cart) => sum + cart.totals.totalVnd,
 				0,

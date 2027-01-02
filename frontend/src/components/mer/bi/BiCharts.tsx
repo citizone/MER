@@ -5,6 +5,7 @@ import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import type { BudgetVariance, ThreeScenarioForecast } from "@/lib/mer/bi";
+import { formatDecimalTrim, formatVndAmount } from "@/lib/mer/money";
 
 // Velzon ApexCharts patterns (template_admin charts): grouped bars for
 // budget vs actual, smooth lines for the three-scenario forecast.
@@ -15,11 +16,11 @@ import type { BudgetVariance, ThreeScenarioForecast } from "@/lib/mer/bi";
 const fmtLocale = (): string =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 const fmtVnd = (v: number) =>
-  `${Math.round(v).toLocaleString(fmtLocale())} ₫`;
+  formatVndAmount(v, fmtLocale());
 const fmtAxis = (v: number) =>
   Math.abs(v) >= 1_000_000
-    ? `${(v / 1_000_000).toLocaleString(fmtLocale())} ${i18n.t("mer.bi.millionSuffix")}`
-    : v.toLocaleString(fmtLocale());
+    ? `${formatDecimalTrim((v / 1_000_000), fmtLocale())} ${i18n.t("mer.bi.millionSuffix")}`
+    : formatDecimalTrim(v, fmtLocale());
 
 export function BudgetVarianceChart({
   variance,

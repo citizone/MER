@@ -25,6 +25,7 @@ import {
   useOrgId,
 } from "@/components/mer/shared";
 import type { PageResult } from "@/lib/mer/api";
+import { formatRatioPercent } from "@/lib/mer/money";
 import {
   addSeoDomain,
   createBranch,
@@ -1607,7 +1608,7 @@ const SearchConsoleView = () => {
                   <td>{m.domain}</td>
                   <td className="text-end">{fmtNum(m.clicks)}</td>
                   <td className="text-end">{fmtNum(m.impressions)}</td>
-                  <td className="text-end">{(m.ctr * 100).toFixed(2)}%</td>
+                  <td className="text-end">{formatRatioPercent(m.ctr, i18n.language, 2)}</td>
                   <td className="text-end">{m.position}</td>
                   <td className="text-end">{fmtNum(m.sessions)}</td>
                 </tr>

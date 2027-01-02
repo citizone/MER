@@ -65,6 +65,7 @@ import { useTranslation } from "react-i18next";
 import { enumLabel } from "@/lib/mer/systemLabels";
 import { listWarehouses, type Warehouse } from "@/lib/mer/inventory";
 import PurchasingDashboard from "./PurchasingDashboard";
+import { formatRatioPercent } from "@/lib/mer/money";
 
 function useWarehouseOptions(orgId: string): Warehouse[] {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -845,7 +846,7 @@ const OrdersView = () => {
                       <td className="text-end">{line.receivedQuantity}</td>
                       <td className="text-end">{fmtVnd(line.unitCost)}</td>
                       <td className="text-end">
-                        {(line.vatRate * 100).toFixed(0)}%
+                        {formatRatioPercent(line.vatRate, numberLocale(), 0)}
                       </td>
                       <td>
                         <Input

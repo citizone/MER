@@ -4,6 +4,7 @@ import {
 	assertNonEmptyString,
 	createCorrelationId,
 	matchesSearch,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -194,7 +195,7 @@ function periodRange(period: string): { from: number; to: number } {
 }
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return roundTo(value, 2);
 }
 
 /**
@@ -759,9 +760,7 @@ export class BiBudgetingService {
 							? SEEDED_BUDGET_CATEGORY_KEYS[line.category]
 							: undefined),
 					baseAmount: line.amount,
-					projectedAmount: Math.round(
-						line.amount * (1 + appliedPct / 100),
-					),
+					projectedAmount: roundTo(line.amount * (1 + appliedPct / 100)),
 					appliedPct,
 					basis,
 				};

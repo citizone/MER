@@ -5,6 +5,9 @@ import {
 	assertNonEmptyString,
 	createCorrelationId,
 	traceStep,
+	applyRate,
+	divideTo,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore, TraceStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -406,7 +409,7 @@ export class PosCheckoutService {
 				benefits.discountPercentByCategory["default"] ??
 				0;
 			if (percent > 0) {
-				tierDiscount = Math.round((totals.subtotal * percent) / 100);
+				tierDiscount = percentOf(totals.subtotal, percent);
 				tierApplied = benefits.effectiveTier;
 			}
 		}
@@ -418,7 +421,7 @@ export class PosCheckoutService {
 			const expectedSubtotal = totals.subtotal - tierDiscount;
 			validatePaymentTenders(
 				input.payments,
-				expectedSubtotal + Math.round(expectedSubtotal * vatRate),
+				expectedSubtotal + applyRate(expectedSubtotal, vatRate),
 			);
 		}
 
@@ -1058,7 +1061,7 @@ export class PosCheckoutService {
 					},
 				);
 			}
-			refundSubtotal += Math.round((soldTotal * line.quantity) / sold);
+			refundSubtotal += divideTo(soldTotal * line.quantity, sold);
 		}
 		if (accounting.isPeriodLocked(tenantId, periodOf(Date.now()))) {
 			throw new ApiError(
@@ -1067,7 +1070,7 @@ export class PosCheckoutService {
 				409,
 			);
 		}
-		const vatRefund = Math.round(refundSubtotal * order.vatRate);
+		const vatRefund = applyRate(refundSubtotal, order.vatRate);
 		const returnId = randomUUID();
 
 		for (const line of returnLines) {

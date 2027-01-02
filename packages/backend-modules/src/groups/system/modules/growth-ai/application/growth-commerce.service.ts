@@ -7,6 +7,9 @@ import {
 	FieldValidator,
 	paginate,
 	parsePageQuery,
+	applyRate,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform";
 import type { PaginatedResult } from "@mer/backend-platform";
 import type { AccountingService } from "../../../../finance/modules/accounting/application/accounting.service";
@@ -99,7 +102,7 @@ function median(values: number[]): number {
 	const mid = Math.floor(sorted.length / 2);
 	return sorted.length % 2 === 1
 		? sorted[mid]!
-		: Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
+		: divideTo(sorted[mid - 1]! + sorted[mid]!, 2);
 }
 
 /**
@@ -321,9 +324,7 @@ export class GrowthCommerceService {
 					400,
 				);
 			}
-			candidatePrice = Math.round(
-				currentPrice * (1 - input.discountPercent / 100),
-			);
+			candidatePrice = roundTo(currentPrice * (1 - input.discountPercent / 100));
 		} else {
 			throw new ApiError(
 				"INVALID_PRICE",
@@ -367,10 +368,10 @@ export class GrowthCommerceService {
 			candidatePrice,
 			elasticity,
 			monthlyVolume,
-			marginNowPct: Number(marginNowPct.toFixed(4)),
-			marginCandidatePct: Number(marginCandidatePct.toFixed(4)),
-			priceChangePct: Number(priceChangePct.toFixed(4)),
-			demandChangePct: Number(demandChangePct.toFixed(4)),
+			marginNowPct: roundTo(marginNowPct, 4),
+			marginCandidatePct: roundTo(marginCandidatePct, 4),
+			priceChangePct: roundTo(priceChangePct, 4),
+			demandChangePct: roundTo(demandChangePct, 4),
 			projectedMonthlyVolume,
 			projectedProfitNow,
 			projectedProfitCandidate,
@@ -424,9 +425,7 @@ export class GrowthCommerceService {
 			);
 		}
 		const costPrice = assertMoney(input.costPrice, "costPrice");
-		const recommendedPrice = Math.round(
-			costPrice / (1 - input.targetMarginPct),
-		);
+		const recommendedPrice = divideTo(costPrice, 1 - input.targetMarginPct);
 		const simulation = this.simulatePricing(
 			tenantId,
 			{
@@ -567,7 +566,7 @@ export class GrowthCommerceService {
 		const floorPrice = Math.ceil(costPrice * 1.05);
 		const candidatePrice = Math.max(
 			floorPrice,
-			Math.round(currentPrice * (1 - discountPercent / 100)),
+			roundTo(currentPrice * (1 - discountPercent / 100)),
 		);
 		if (discountPercent === 0 || candidatePrice >= currentPrice) {
 			return {
@@ -619,8 +618,10 @@ export class GrowthCommerceService {
 				422,
 			);
 		}
-		const effectiveDiscountPercent = Number(
-			(((currentPrice - candidatePrice) / currentPrice) * 100).toFixed(2),
+		const effectiveDiscountPercent = divideTo(
+			(currentPrice - candidatePrice) * 100,
+			currentPrice,
+			2,
 		);
 		const action = this.core.createAction(
 			tenantId,
@@ -1113,11 +1114,9 @@ export class GrowthCommerceService {
 			legs: optimised.legs,
 			totalKm: optimised.km,
 			totalMinutes: optimised.minutes,
-			totalCost: Math.round(optimised.km * costPerKm),
-			baselineCost: Math.round(baseline.km * costPerKm),
-			estimatedSaving: Math.round(
-				(baseline.km - optimised.km) * costPerKm,
-			),
+			totalCost: applyRate(optimised.km, costPerKm),
+			baselineCost: applyRate(baseline.km, costPerKm),
+			estimatedSaving: applyRate(baseline.km - optimised.km, costPerKm),
 			totalWeight,
 			vehicleCapacity: input.vehicleCapacity,
 			overCapacity:
@@ -1295,9 +1294,7 @@ export class GrowthCommerceService {
 			input.statementLines.length === 0
 				? 0
 				: Number(
-						(
-							run.matches.length / input.statementLines.length
-						).toFixed(4),
+						divideTo(run.matches.length, input.statementLines.length, 4),
 					);
 		this.store.insertReconciliationRun(run);
 		this.core.audit(
@@ -1384,9 +1381,9 @@ export class GrowthCommerceService {
 			});
 		}
 		const net = input.totalAmount - input.vatAmount;
-		const expectedVat = Math.round(net * input.vatRate);
+		const expectedVat = applyRate(net, input.vatRate);
 		const discrepancy = Math.abs(expectedVat - input.vatAmount);
-		const tolerance = Math.max(1000, Math.round(expectedVat * 0.01));
+		const tolerance = Math.max(1000, applyRate(expectedVat, 0.01));
 		if (discrepancy > tolerance) {
 			alerts.push({
 				id: randomUUID(),
@@ -1895,7 +1892,7 @@ export class GrowthCommerceService {
 			(s) => tenantKey(s.tenantId) === tenantKey(tenantId),
 		);
 		const average = (values: number[]) =>
-			Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+			divideTo(values.reduce((a, b) => a + b, 0), values.length);
 		return {
 			industry: own.industry,
 			sizeBand: own.sizeBand,
@@ -1903,29 +1900,26 @@ export class GrowthCommerceService {
 			cohortSize: snapshots.length,
 			averageRevenue: average(revenues),
 			medianRevenue: median(revenues),
-			averageGrossMarginPct: Number(
-				(
-					snapshots.reduce((a, s) => a + s.grossMarginPct, 0) /
-					snapshots.length
-				).toFixed(4),
+			averageGrossMarginPct: divideTo(
+				snapshots.reduce((a, s) => a + s.grossMarginPct, 0),
+				snapshots.length,
+				4,
 			),
-			averageInventoryTurnover: Number(
-				(
-					snapshots.reduce((a, s) => a + s.inventoryTurnover, 0) /
-					snapshots.length
-				).toFixed(4),
+			averageInventoryTurnover: divideTo(
+				snapshots.reduce((a, s) => a + s.inventoryTurnover, 0),
+				snapshots.length,
+				4,
 			),
 			own: ownSnapshot
 				? {
 						revenue: ownSnapshot.revenue,
 						grossMarginPct: ownSnapshot.grossMarginPct,
 						inventoryTurnover: ownSnapshot.inventoryTurnover,
-						revenuePercentile: Number(
-							(
-								revenues.filter((r) => r <= ownSnapshot.revenue)
-									.length / revenues.length
-							).toFixed(4),
-						),
+						revenuePercentile: divideTo(
+					revenues.filter((r) => r <= ownSnapshot.revenue).length,
+					revenues.length,
+					4,
+				),
 					}
 				: undefined,
 		};
@@ -2404,9 +2398,7 @@ export class GrowthCommerceService {
 				400,
 			);
 		}
-		const totalPayable = Math.round(
-			amount * (1 + this.payments.monthlyRate * input.months),
-		);
+		const totalPayable = applyRate(amount, 1 + this.payments.monthlyRate * input.months);
 		return {
 			amount,
 			months: input.months,

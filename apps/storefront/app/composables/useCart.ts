@@ -1,4 +1,5 @@
 // Giỏ hàng phia trinh duyet; gia/ton luon doi chieu lai o API khi dat hang.
+import { formatMoney } from "../lib/mer/core";
 export interface CartItem {
   ma: string;
   ten: string;
@@ -39,5 +40,7 @@ export function useCart() {
 }
 
 export function formatVnd(value: number): string {
-  return `${Math.round(value).toLocaleString("vi-VN")} VND`;
+  // MER core (app/lib/mer/core, byte-identical mirror of
+  // packages/i18n/src/core.ts): exact decimal rounding, vi grouping.
+  return formatMoney(value, { locale: "vi", currency: "VND" });
 }

@@ -17,6 +17,7 @@ import { ErrorNotice, errText, fmtVnd } from "@/components/mer/shared";
 import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 // Module dashboard (Velzon card-animate KPI widgets + ApexCharts)
 // from real finance APIs: aging report for outstanding/overdue
@@ -123,8 +124,8 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
     labels: {
       formatter: (v: number) =>
         Math.abs(v) >= 1_000_000
-          ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.finance.millionSuffix")}`
-          : v.toLocaleString(locale),
+          ? `${formatDecimalTrim((v / 1_000_000), locale)} ${t("mer.finance.millionSuffix")}`
+          : formatDecimalTrim(v, locale),
     },
   };
 

@@ -36,6 +36,7 @@ import {
   CrudToastContainer,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
+import { formatDecimalTrim } from "@/lib/mer/money";
 import {
   ErrorNotice,
   PanelErrorNotice,
@@ -952,8 +953,8 @@ const LedgerView_ = () => {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.accounting.millionSuffix")}`
-                : v.toLocaleString(locale),
+                ? `${formatDecimalTrim((v / 1_000_000), locale)} ${t("mer.accounting.millionSuffix")}`
+                : formatDecimalTrim(v, locale),
           },
         },
         grid: { strokeDashArray: 3 },
@@ -1159,8 +1160,8 @@ const TrialBalanceView = () => {
             formatter: (v: string) => {
               const n = Number(v);
               return Math.abs(n) >= 1_000_000
-                ? `${(n / 1_000_000).toLocaleString(locale)} ${t("mer.accounting.millionSuffix")}`
-                : n.toLocaleString(locale);
+                ? `${formatDecimalTrim((n / 1_000_000), locale)} ${t("mer.accounting.millionSuffix")}`
+                : formatDecimalTrim(n, locale);
             },
           },
         },

@@ -25,6 +25,7 @@ import {
 	type TechProduct,
 	type TechVariant,
 } from "./pillars-data";
+import { roundTo } from "@mer/i18n";
 
 export { isSeedSlug, isSeedTitle };
 
@@ -34,7 +35,7 @@ function text(value: unknown): string {
 
 function price(value: unknown): number | null {
 	const amount = typeof value === "number" ? value : Number(value);
-	return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null;
+	return Number.isFinite(amount) && amount > 0 ? roundTo(amount) : null;
 }
 
 function coverUrl(value: unknown): string {
@@ -671,7 +672,7 @@ export async function postClassifiedListing(
 				input.priceVnd !== null &&
 				Number.isFinite(input.priceVnd) &&
 				input.priceVnd > 0
-					? Math.round(input.priceVnd)
+					? roundTo(input.priceVnd)
 					: undefined,
 			province: input.area.trim(),
 			description: input.description.trim(),

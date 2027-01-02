@@ -37,6 +37,7 @@ import {
   CrudToastContainer,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
+import { formatDecimalTrim } from "@/lib/mer/money";
 import {
   ErrorNotice,
   PanelErrorNotice,
@@ -1041,8 +1042,8 @@ const AgingView = () => {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.finance.millionSuffix")}`
-                : v.toLocaleString(locale),
+                ? `${formatDecimalTrim((v / 1_000_000), locale)} ${t("mer.finance.millionSuffix")}`
+                : formatDecimalTrim(v, locale),
           },
         },
         legend: { position: "bottom" as const },
@@ -2541,7 +2542,7 @@ const AgencyPartnersView = () => {
             header: t("mer.finance.commission"),
             className: "text-end",
             headerClassName: "text-end",
-            render: p => `${p.commissionPercent.toLocaleString(locale)}%`,
+            render: p => `${formatDecimalTrim(p.commissionPercent, locale)}%`,
           },
           {
             key: "status",

@@ -32,6 +32,7 @@ import {
 	trackMerOrder,
 	type TrackedOrder,
 } from "./storefront-api";
+import { MoneyInput } from "./money-ui";
 
 const HONEYPOT_STYLE: React.CSSProperties = {
 	position: "absolute",
@@ -551,10 +552,6 @@ export function ListingForm() {
 		) => {
 			let value = event.target.value;
 			if (field === "phone") value = value.replace(/[^\d+\s.()-]/g, "");
-			if (field === "price") {
-				const digits = value.replace(/[^\d]/g, "").slice(0, 12);
-				value = digits ? Number(digits).toLocaleString("vi-VN") : "";
-			}
 			setForm((current) => ({ ...current, [field]: value }));
 			setTouched((current) => ({ ...current, [field]: true }));
 			setStatus((current) => (current === "saving" ? current : "idle"));
@@ -668,15 +665,25 @@ export function ListingForm() {
 							en: "Asking price (VND)",
 						})}
 					</span>
-					<input
-						type="text"
-						inputMode="numeric"
+					<MoneyInput
+						locale={language}
 						placeholder={pick({
 							vi: "Để trống nếu thương lượng",
 							en: "Leave empty if negotiable",
 						})}
+						invalidMessage={pick({
+							vi: "Giá chưa đúng định dạng số.",
+							en: "That price is not a valid amount.",
+						})}
 						value={form.price}
-						onChange={update("price")}
+						onChange={(raw) => {
+							setForm((current) => ({ ...current, price: raw.slice(0, 12) }));
+							setTouched((current) => ({ ...current, price: true }));
+							setStatus((current) =>
+								current === "saving" ? current : "idle",
+							);
+							setFailure(null);
+						}}
 					/>
 				</label>
 				<label>

@@ -56,6 +56,7 @@ import {
 } from "./shared";
 import { listCustomers, type Customer } from "@/lib/mer/crm";
 import { listProducts, type ProductRecord } from "@/lib/mer/catalog";
+import { formatRatioPercent } from "@/lib/mer/money";
 
 const CART_STATUSES: CartStatus[] = [
   "active",
@@ -697,6 +698,7 @@ export const CartListScreenExport = () => (
 export const AbandonedCartScreen = () => <CartListScreen abandonedOnly />;
 
 export function CheckoutDashboardScreen() {
+  const { i18n } = useTranslation();
   const { data, error, loading } = useDashboard(checkoutDashboard);
   return (
     <CommercePage
@@ -726,7 +728,7 @@ export function CheckoutDashboardScreen() {
                   icon: "ri-percent-line",
                   color: "info",
                   labelKey: "mer.commerce.checkout.conversionRate",
-                  value: `${(data.conversionRate * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`,
+                  value: formatRatioPercent(data.conversionRate, i18n.language, 1),
                 },
                 {
                   icon: "ri-money-dollar-circle-line",

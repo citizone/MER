@@ -15,6 +15,7 @@ import {
 } from "@/lib/mer/purchasing";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
+import { formatDecimalTrim, formatVndAmount } from "@/lib/mer/money";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): live aggregates
 // from suppliers, purchase orders and goods receipts. Order sums
@@ -174,7 +175,7 @@ export default function PurchasingDashboard() {
           categories: data?.topSuppliers.map(s => s.label) ?? [],
           labels: {
             formatter: (v: string) =>
-              t("mer.purchasing.millionsShort", { v0: (Number(v) / 1_000_000).toLocaleString(en ? "en-US" : "vi-VN") }),
+              t("mer.purchasing.millionsShort", { v0: formatDecimalTrim((Number(v) / 1_000_000), en ? "en-US" : "vi-VN") }),
           },
         },
         colors: ["#5a3418"],
@@ -182,7 +183,7 @@ export default function PurchasingDashboard() {
         tooltip: {
           y: {
             formatter: (v: number) =>
-              `${v.toLocaleString(en ? "en-US" : "vi-VN")} ₫`,
+              formatVndAmount(v, en ? "en-US" : "vi-VN"),
           },
         },
       },
@@ -236,7 +237,7 @@ export default function PurchasingDashboard() {
           label={t("mer.purchasing.purchaseValue")}
           value={
             data
-              ? `${data.orderValue.toLocaleString(en ? "en-US" : "vi-VN")} ₫`
+              ? formatVndAmount(data.orderValue, en ? "en-US" : "vi-VN")
               : "…"
           }
           hint={

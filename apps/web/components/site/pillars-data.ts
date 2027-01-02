@@ -19,7 +19,7 @@ import type {
 	MerPlatformLocale,
 	MerPlatformPublicContent,
 } from "./mer-platform";
-import { formatMoney, normalizeSearchText } from "@mer/i18n";
+import { formatMoney, normalizeSearchText, roundTo } from "@mer/i18n";
 
 export type Localized = { vi: string; en: string };
 
@@ -352,7 +352,7 @@ function text(value: unknown): string {
 
 function price(value: unknown): number | null {
 	const amount = typeof value === "number" ? value : Number(value);
-	return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null;
+	return Number.isFinite(amount) && amount > 0 ? roundTo(amount) : null;
 }
 
 /** Only http(s) or site-relative covers render; anything else falls back. */

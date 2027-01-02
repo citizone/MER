@@ -31,13 +31,14 @@ import { useTranslation } from "react-i18next";
 import { enumLabel, localizeRecordText, metricLabelText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
+import { roundTo } from "@/lib/mer/core";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
 const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+const pct = (v: number) => `${roundTo(v * 100)}%`;
 
 function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   const { t } = useTranslation();
@@ -337,7 +338,7 @@ function AskView() {
     {figureRows.length > 0 && (
       <BarChartCard title={t("mer.ai.relatedFigures")}
         labels={figureRows.map(([k]) => k)} values={figureRows.map(([, v]) => v)}
-        seriesName={t("mer.ai.value")} format={v => fmtVnd(Math.round(v))} />
+        seriesName={t("mer.ai.value")} format={v => fmtVnd(roundTo(v))} />
     )}
   </React.Fragment>;
 }
@@ -413,7 +414,7 @@ function ForecastsView() {
   return <React.Fragment>
     <KpiRow kpis={[
       { label: t("mer.ai.forecastRevenue"), value: run ? fmtVnd(run.totalForecast) : "—", icon: "ri-line-chart-line", color: "primary" },
-      { label: t("mer.ai.baselineDailyRevenue"), value: run ? fmtVnd(Math.round(run.baselineDailyAverage)) : "—", icon: "ri-money-dollar-circle-line", color: "success" },
+      { label: t("mer.ai.baselineDailyRevenue"), value: run ? fmtVnd(roundTo(run.baselineDailyAverage)) : "—", icon: "ri-money-dollar-circle-line", color: "success" },
       { label: t("mer.ai.stockOutRisks"), value: fmtNum(run?.stockRisks.length ?? 0), icon: "ri-archive-line", color: "danger" },
       { label: t("mer.ai.forecastDays"), value: fmtNum(run?.forecast.length ?? 0), icon: "ri-calendar-line", color: "info" },
     ]} />
@@ -435,7 +436,7 @@ function ForecastsView() {
     {run && <React.Fragment>
       <BarChartCard title={t("mer.ai.forecastRevenueByDay")}
         labels={run.forecast.map(d => d.date.slice(5))} values={run.forecast.map(d => d.amount)}
-        seriesName={t("mer.ai.forecastRevenue")} format={v => fmtVnd(Math.round(v))} />
+        seriesName={t("mer.ai.forecastRevenue")} format={v => fmtVnd(roundTo(v))} />
       {run.stockRisks.length > 0 && (
         <Card><CardBody>
           <h5 className="card-title">{t("mer.ai.stockOutRisks")}</h5>

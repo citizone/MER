@@ -9,6 +9,7 @@ import {
     matchesSearch,
     paginate,
     parsePageQuery,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -674,9 +675,9 @@ export class CatalogInventoryService {
                 reserved: balance.reserved,
                 available: balance.available,
                 issuedLast28Days,
-                dailyUsage: Math.round(dailyUsage * 10_000) / 10_000,
+                dailyUsage: roundTo(dailyUsage, 4),
                 daysUntilStockout:
-                    Math.round(daysUntilStockout * 100) / 100,
+                    roundTo(daysUntilStockout, 2),
                 estimatedStockoutAt: Math.round(
                     now + daysUntilStockout * 86_400_000,
                 ),

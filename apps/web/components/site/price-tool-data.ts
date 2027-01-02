@@ -24,6 +24,7 @@
  * these defaults, so the public tool never breaks on bad config.
  */
 import type { Localized } from "./language";
+import { roundTo } from "@mer/i18n";
 
 export type { Localized };
 
@@ -435,7 +436,7 @@ export interface FlexPlan {
 }
 
 const roundM = (value: number) =>
-	value < 20 ? Math.max(3, Math.round(value)) : value < 100 ? Math.round(value / 5) * 5 : Math.round(value / 10) * 10;
+	value < 20 ? Math.max(3, roundTo(value)) : value < 100 ? roundTo(value / 5) * 5 : roundTo(value / 10) * 10;
 
 /**
  * Build lean / balanced / expanded plans for a chosen type,

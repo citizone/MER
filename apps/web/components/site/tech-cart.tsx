@@ -66,6 +66,8 @@ import {
 	type TechCartView,
 	type TechQuote,
 } from "./tech-commerce-api";
+import { roundTo } from "@mer/i18n";
+import { MoneyText } from "./money-ui";
 
 export const TECH_CART_STORAGE_KEY = "mer-tech-cart-v1";
 export const TECH_CART_EVENT = "mer-tech-cart-changed";
@@ -110,7 +112,7 @@ function clampQty(value: number): number {
 
 function positivePrice(value: unknown): number | null {
 	const amount = typeof value === "number" ? value : Number(value);
-	return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null;
+	return Number.isFinite(amount) && amount > 0 ? roundTo(amount) : null;
 }
 
 /** Total parser for whatever sits in localStorage: bad rows drop out. */
@@ -722,7 +724,7 @@ function SummaryRows({
 	totals: TechCartTotals;
 	quote?: TechQuote | null;
 }) {
-	const { pick } = useLanguage();
+	const { pick, language } = useLanguage();
 	return (
 		<dl className={cart.sumRows}>
 			<div className={cart.sumRow}>
@@ -730,7 +732,9 @@ function SummaryRows({
 					{pick({ vi: "Tạm tính", en: "Subtotal" })} ({totals.count}{" "}
 					{pick({ vi: "sản phẩm", en: "items" })})
 				</dt>
-				<dd>{formatVnd(totals.subtotalVnd)}</dd>
+				<dd>
+					<MoneyText value={totals.subtotalVnd} locale={language} />
+				</dd>
 			</div>
 			{totals.savingsVnd > 0 ? (
 				<div className={`${cart.sumRow} ${cart.sumSavings}`}>
@@ -740,7 +744,9 @@ function SummaryRows({
 							en: "Saved versus struck-through prices",
 						})}
 					</dt>
-					<dd>{formatVnd(totals.savingsVnd)}</dd>
+					<dd>
+						<MoneyText value={totals.savingsVnd} locale={language} />
+					</dd>
 				</div>
 			) : null}
 			{totals.discountVnd > 0 ? (
@@ -749,7 +755,9 @@ function SummaryRows({
 						{pick({ vi: "Giảm giá (mã", en: "Discount (code" })}{" "}
 						{totals.couponCode ?? ""})
 					</dt>
-					<dd>−{formatVnd(totals.discountVnd)}</dd>
+					<dd>
+						−<MoneyText value={totals.discountVnd} locale={language} />
+					</dd>
 				</div>
 			) : null}
 			<div className={cart.sumRow}>
@@ -771,7 +779,9 @@ function SummaryRows({
 						{pick({ vi: "Thuế", en: "Tax" })}
 						{quote.taxClassName ? ` (${quote.taxClassName})` : ""}
 					</dt>
-					<dd>{formatVnd(quote.taxVnd)}</dd>
+					<dd>
+							<MoneyText value={quote.taxVnd} locale={language} />
+						</dd>
 				</div>
 			) : null}
 			<div className={`${cart.sumRow} ${cart.sumTotal}`}>
@@ -781,11 +791,14 @@ function SummaryRows({
 						: pick({ vi: "Tổng tạm tính", en: "Estimated total" })}
 				</dt>
 				<dd>
-					{formatVnd(
-						quote
-							? quote.grandTotalVnd
-							: totals.subtotalVnd - totals.discountVnd,
-					)}
+					<MoneyText
+						value={
+							quote
+								? quote.grandTotalVnd
+								: totals.subtotalVnd - totals.discountVnd
+						}
+						locale={language}
+					/>
 				</dd>
 			</div>
 		</dl>

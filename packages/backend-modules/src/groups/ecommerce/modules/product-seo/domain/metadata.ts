@@ -1,3 +1,4 @@
+import { roundTo } from "@mer/backend-platform/src/core";
 import { joinUrl } from "./xml";
 import type { PublishStatus } from "./published-product";
 import { isTagIndexable } from "./tag";
@@ -145,5 +146,5 @@ export function buildPageMetadata(input: BuildPageMetadataInput): PageMetadata {
 
 /** Formats a price for template vars and feeds: "123000.00 VND". */
 export function formatPrice(amount: number, currency: string): string {
-	return `${amount.toFixed(2)} ${currency}`;
+	return `${roundTo(amount, 2).toFixed(2)} ${currency}`;
 }

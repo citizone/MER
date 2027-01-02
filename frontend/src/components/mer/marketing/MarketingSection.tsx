@@ -64,6 +64,7 @@ import {
   newestFirst,
   pageSlice,
 } from "./ModuleKit";
+import { roundTo } from "@/lib/mer/core";
 import {
   activateCampaign,
   confirmReservation,
@@ -1550,7 +1551,7 @@ function RedemptionsView() {
             label: t("mer.marketing.averageDiscount"),
             value: fmtVnd(
               rowsAll.length
-                ? Math.round(
+                ? roundTo(
                     rowsAll.reduce((s, r) => s + r.discount, 0) / rowsAll.length
                   )
                 : 0

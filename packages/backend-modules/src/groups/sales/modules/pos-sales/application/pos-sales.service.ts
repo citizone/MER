@@ -7,6 +7,8 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch as matchesNormalizedSearch,
+	applyRate,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -219,7 +221,7 @@ export function computeOrderTotals(
 		discountTotal += discountAmount;
 		return { ...line, discountAmount, lineTotal };
 	});
-	const vatAmount = Math.round(subtotal * vatRate);
+	const vatAmount = applyRate(subtotal, vatRate);
 	return {
 		lines: computed,
 		subtotal,
@@ -445,10 +447,7 @@ export class PosSalesService {
 				const share =
 					index === tenders.length - 1
 						? remaining
-						: Math.round(
-								(record.refundTotal * tender.amount) /
-									order.total,
-							);
+						: divideTo(record.refundTotal * tender.amount, order.total);
 				const attributed = Math.max(0, Math.min(share, remaining));
 				rows.get(tender.method)!.refunds += attributed;
 				remaining -= attributed;
@@ -583,7 +582,7 @@ export class PosSalesService {
 			);
 		}
 		const subtotal = totals.subtotal - orderDiscount;
-		const vatAmount = Math.round(subtotal * input.vatRate);
+		const vatAmount = applyRate(subtotal, input.vatRate);
 		const payments = validatePaymentTenders(
 			input.payments,
 			subtotal + vatAmount,
@@ -1094,10 +1093,10 @@ export class PosSalesService {
 					},
 				);
 			}
-			returnedSubtotal += Math.round((soldTotal * line.quantity) / sold);
+			returnedSubtotal += divideTo(soldTotal * line.quantity, sold);
 		}
 		const newTotals = computeOrderTotals(input.newLines, order.vatRate);
-		const returnedVat = Math.round(returnedSubtotal * order.vatRate);
+		const returnedVat = applyRate(returnedSubtotal, order.vatRate);
 		const returnedTotal = returnedSubtotal + returnedVat;
 		const priceDifference = newTotals.total - returnedTotal;
 		const correlationId = options.correlationId ?? createCorrelationId();

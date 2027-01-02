@@ -6,6 +6,7 @@ import {
 	assertNumber,
 	assertString,
 	getNumberSetting,
+	divideTo,
 } from "@mer/backend-platform";
 import type { Asset } from "../domain/assets-maintenance";
 import type { AssetsMaintenanceStore } from "./assets-maintenance-store";
@@ -453,12 +454,10 @@ export class Up26AssetsService {
 			accumulatedDepreciation: depreciation.accumulated,
 			bookValue: depreciation.bookValue,
 			totalCostOfOwnership,
-			costPerMonth: Math.round(totalCostOfOwnership / ageMonths),
+			costPerMonth: divideTo(totalCostOfOwnership, ageMonths),
 			maintenanceCostRatioPct:
 				asset.purchasePrice > 0
-					? Math.round(
-							(maintenanceCost / asset.purchasePrice) * 10000,
-						) / 100
+					? divideTo(maintenanceCost * 100, asset.purchasePrice, 2)
 					: 0,
 		};
 	}

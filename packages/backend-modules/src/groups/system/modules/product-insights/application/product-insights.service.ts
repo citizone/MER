@@ -1,4 +1,4 @@
-import { ApiError, type AuditStore } from "@mer/backend-platform";
+import { ApiError, type AuditStore, roundTo } from "@mer/backend-platform";
 import {
 	DeliveryCrudService,
 	type DeliveryRecord,
@@ -108,14 +108,14 @@ export class ProductInsightsService extends DeliveryCrudService {
 			const gap = Math.abs(targetGapPercent ?? 0);
 			severity = gap >= 30 ? "critical" : "warning";
 			title = `${String(metric.name)} misses target`;
-			description = `Latest ${latestValue} vs target ${target} (${(targetGapPercent ?? 0).toFixed(1)}%).`;
+			description = `Latest ${latestValue} vs target ${target} (${roundTo(targetGapPercent ?? 0, 1).toFixed(1)}%).`;
 			recommendation = higherBetter
 				? "Investigate the drop and assign an owner to recover toward target."
 				: "Investigate the increase and assign an owner to bring it back under target.";
 		} else if (sharpMove) {
 			severity = "warning";
 			title = `${String(metric.name)} moved sharply`;
-			description = `Changed ${(deltaPercent ?? 0).toFixed(1)}% vs previous snapshot (${previousValue} -> ${latestValue}).`;
+			description = `Changed ${roundTo(deltaPercent ?? 0, 1).toFixed(1)}% vs previous snapshot (${previousValue} -> ${latestValue}).`;
 			recommendation =
 				"Check recent releases, campaigns or data issues behind the move.";
 		}

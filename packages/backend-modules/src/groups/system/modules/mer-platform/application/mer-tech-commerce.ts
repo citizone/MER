@@ -3,6 +3,7 @@ import {
 	ApiError,
 	FieldValidator,
 	parseIdempotencyKey,
+	roundTo,
 } from "@mer/backend-platform"
 
 /**
@@ -484,7 +485,7 @@ export class MerTechCommerceFacade {
 			sku: text(variant.sku),
 			slug: text(product.slug) || slug,
 			name: text(product.name),
-			unitPriceVnd: Math.round(num(variant.priceVnd)),
+			unitPriceVnd: roundTo(num(variant.priceVnd)),
 			quantity,
 			imageUrl: /^https?:\/\//i.test(image) ? image : undefined,
 			availableQuantity: available,
@@ -1666,7 +1667,7 @@ export class MerTechCommerceFacade {
 			productName: text(product!.name),
 			priceVnd:
 				typeof product!.priceVnd === "number" && product!.priceVnd > 0
-					? Math.round(product!.priceVnd)
+					? roundTo(product!.priceVnd)
 					: null,
 		}
 		const lists = this.require(this.deps.lists, "wishlist")

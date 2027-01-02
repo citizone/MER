@@ -11,6 +11,7 @@ import {
   perfOrgId,
 } from "@/lib/mer/performance";
 import { fmtVnd } from "@/components/mer/shared";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): every number is
 // aggregated live from the performance API — open review cycles,
@@ -224,9 +225,7 @@ export default function PerformanceDashboard() {
           value={
             data.avgFinalScore === null
               ? "—"
-              : data.avgFinalScore.toLocaleString(locale, {
-                  maximumFractionDigits: 1,
-                })
+              : formatDecimalTrim(data.avgFinalScore, locale, 1)
           }
         />
         <Kpi

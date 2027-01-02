@@ -14,6 +14,7 @@
  * in force when it was recorded (STR-03), so a mid-cycle target
  * change never rewrites history.
  */
+import { roundTo } from "@mer/backend-platform/src/core";
 
 export type OkrDirection = "increase" | "decrease";
 
@@ -143,7 +144,7 @@ function clamp01(value: number): number {
 }
 
 function round4(value: number): number {
-	return Math.round(value * 10000) / 10000;
+	return roundTo(value, 4);
 }
 
 /**

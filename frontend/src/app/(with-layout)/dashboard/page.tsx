@@ -27,6 +27,7 @@ import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist
 import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 import { listAlertInstances, type AlertInstance } from "@/lib/mer/reporting";
 import { enumLabel } from "@/lib/mer/systemLabels";
+import { formatDecimalTrim, formatVndAmount } from "@/lib/mer/money";
 
 // MER admin home — CEO dashboard first (KPI cards, revenue
 // composition, revenue/orders time series, channel/store mix, cost
@@ -39,8 +40,8 @@ import { enumLabel } from "@/lib/mer/systemLabels";
 const numberLocale = () =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 const fmtVnd = (v: number) =>
-  `${Math.round(v).toLocaleString(numberLocale())} ₫`;
-const fmtNum = (v: number) => v.toLocaleString(numberLocale());
+  formatVndAmount(v, numberLocale());
+const fmtNum = (v: number) => formatDecimalTrim(v, numberLocale());
 const fmtMetric = (metric: string, value: number): string =>
   isMoneyMetric(metric) ? fmtVnd(value) : fmtNum(value);
 const fmtTime = (ms: number): string =>

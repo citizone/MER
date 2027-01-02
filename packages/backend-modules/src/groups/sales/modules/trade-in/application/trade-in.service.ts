@@ -8,6 +8,8 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	applyRate,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -318,7 +320,7 @@ export class TradeInService {
 		const config = this.getConfig(tenantId);
 		const basePrice = assertPositiveMoney(input.basePrice, "basePrice");
 		const conditionFactor = config.conditionFactors[input.conditionGrade];
-		const tradeInValue = Math.round(basePrice * conditionFactor);
+		const tradeInValue = applyRate(basePrice, conditionFactor);
 
 		let tier: string | undefined;
 		let tierBonusPercent = 0;
@@ -334,7 +336,7 @@ export class TradeInService {
 					...DEFAULT_TIER_BONUS_PERCENT,
 				})[tier] ?? 0;
 			tierBonusAmount = Math.min(
-				Math.round((tradeInValue * tierBonusPercent) / 100),
+				percentOf(tradeInValue, tierBonusPercent),
 				config.tierBonusCap,
 			);
 		}
