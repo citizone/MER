@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   Col,
   FormGroup,
   Input,
@@ -43,8 +42,7 @@ import {
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
-import RevenueOrdersChart from "@/components/mer/dashboard/RevenueOrdersChart";
-import type { DailySalesPoint } from "@/lib/mer/dashboardSeries";
+import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 import type { PageResult } from "@/lib/mer/api";
 import {
   METRIC_KEYS,
@@ -60,7 +58,7 @@ import {
   escalateAlert,
   evaluateAlerts,
   getRevenueRootCause,
-  getSalesTimeSeries,
+  getChartTimeSeries,
   getSuggestionQuality,
   listAlertInstances,
   listAlertRules,
@@ -256,64 +254,18 @@ function MetricCards({ metrics }: { metrics: MetricSnapshot[] }) {
 function SalesChartCard() {
   const orgId = useOrgId(reportingOrgId);
   const { t } = useLabels();
-  const [points, setPoints] = useState<DailySalesPoint[]>([]);
-  const [total, setTotal] = useState<{ revenue: number; orders: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!orgId) return;
-    getSalesTimeSeries(orgId, 14)
-      .then(series => {
-        setPoints(
-          series.points.map(p => ({
-            dateKey: p.date,
-            label: `${p.date.slice(8, 10)}/${p.date.slice(5, 7)}`,
-            revenue: p.revenue,
-            orders: p.orders,
-          }))
-        );
-        setTotal({ revenue: series.totalRevenue, orders: series.totalOrders });
-      })
-      .catch(e =>
-        setError(errText(e, t("mer.reporting.couldNotLoadTheRevenueChart")))
-      )
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId]);
-
+  if (!orgId) return null;
   return (
-    <Card className="mb-3">
-      <CardHeader className="align-items-center d-flex">
-        <h4 className="card-title mb-0 flex-grow-1">
-          {t("mer.reporting.revenueOrdersLast14Days")}
-        </h4>
-      </CardHeader>
-      <CardBody>
-        {loading ? (
-          <div className="d-flex align-items-center gap-2 text-muted py-4">
-            <Spinner size="sm" /> {t("mer.reporting.loading")}
-          </div>
-        ) : error ? (
-          <Alert color="danger" className="py-2 mb-0">{error}</Alert>
-        ) : !total || total.orders === 0 ? (
-          <div className="text-center text-muted py-4">
-            <i className="ri-inbox-line fs-24 d-block mb-2"></i>
-            <p className="mb-0">
-              {t("mer.reporting.noOrdersInTheLast14Days")}
-            </p>
-          </div>
-        ) : (
-          <React.Fragment>
-            <RevenueOrdersChart points={points} />
-            <p className="text-muted fs-12 mb-0">
-              {t("mer.reporting.revenue")} {fmtVnd(total.revenue)} ·{" "}
-              {fmtNum(total.orders)} {t("mer.reporting.ordersFullyReturnedOrdersExcluded")}
-            </p>
-          </React.Fragment>
-        )}
-      </CardBody>
-    </Card>
+    <TimeSeriesChartCard
+      title={t("mer.chart.salesTotal")}
+      reloadKey={orgId}
+      load={granularity => getChartTimeSeries(orgId, { granularity })}
+      labelKeys={{
+        "sales.total": "mer.chart.salesTotal",
+        "sales.orders": "mer.chart.salesOrders",
+        "sales.vat": "mer.chart.salesVat",
+      }}
+    />
   );
 }
 

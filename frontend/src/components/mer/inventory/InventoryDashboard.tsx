@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { Card, CardBody, Col, Row, Spinner } from "reactstrap";
-import ReactApexChart from "react-apexcharts";
+import React, { useEffect, useState } from "react";
+import { Card, CardBody, Col, Row } from "reactstrap";
 import { useTranslation } from "react-i18next";
 import {
   inventoryOrgId,
   listBalancesPage,
-  listMovementsPage,
+  getMovementTimeSeries,
   listWarehouses,
 } from "@/lib/mer/inventory";
+import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): live aggregates
 // from warehouses, stock balances and the movement ledger. Balance
@@ -25,7 +25,6 @@ interface DashData {
   reserved: number;
   lowStock: number;
   capped: boolean;
-  days: { label: string; inbound: number; outbound: number }[];
 }
 
 function Kpi({
@@ -87,7 +86,6 @@ export default function InventoryDashboard() {
     Promise.allSettled([
       listWarehouses(orgId),
       listBalancesPage(orgId, {}, 1, 200),
-      listMovementsPage(orgId, {}, 1, 100),
     ]).then(results => {
       if (cancelled) return;
       if (results.every(r => r.status === "rejected")) {
@@ -100,30 +98,6 @@ export default function InventoryDashboard() {
         results[1].status === "fulfilled"
           ? results[1].value
           : { items: [], total: 0 };
-      const movements =
-        results[2].status === "fulfilled" ? results[2].value.items : [];
-      const days: DashData["days"] = [];
-      for (let i = 6; i >= 0; i--) {
-        const day = new Date();
-        day.setHours(0, 0, 0, 0);
-        day.setDate(day.getDate() - i);
-        const next = day.getTime() + 86_400_000;
-        let inbound = 0;
-        let outbound = 0;
-        for (const m of movements) {
-          if (m.createdAt < day.getTime() || m.createdAt >= next) continue;
-          if (m.quantityDelta > 0) inbound += m.quantityDelta;
-          else outbound += -m.quantityDelta;
-        }
-        days.push({
-          label: day.toLocaleDateString(en ? "en-GB" : "vi-VN", {
-            day: "2-digit",
-            month: "2-digit",
-          }),
-          inbound,
-          outbound,
-        });
-      }
       setData({
         activeWarehouses: warehouses.filter(w => w.active).length,
         totalWarehouses: warehouses.length,
@@ -136,7 +110,6 @@ export default function InventoryDashboard() {
             b.available <= b.lowStockThreshold
         ).length,
         capped: balances.total > balances.items.length,
-        days,
       });
     });
     return () => {
@@ -144,32 +117,6 @@ export default function InventoryDashboard() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [en]);
-
-  const chart = useMemo(
-    () => ({
-      options: {
-        chart: { type: "bar" as const, toolbar: { show: false } },
-        plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
-        dataLabels: { enabled: false },
-        xaxis: { categories: data?.days.map(d => d.label) ?? [] },
-        colors: ["#2e7d4f", "#c2410c"],
-        grid: { strokeDashArray: 3 },
-        legend: { position: "bottom" as const },
-      },
-      series: [
-        {
-          name: t("mer.inventory.inbound"),
-          data: data?.days.map(d => d.inbound) ?? [],
-        },
-        {
-          name: t("mer.inventory.outbound"),
-          data: data?.days.map(d => d.outbound) ?? [],
-        },
-      ],
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, en]
-  );
 
   if (failed) return null;
   const num = (v?: number) =>
@@ -210,27 +157,18 @@ export default function InventoryDashboard() {
           hint={t("mer.inventory.availableAlertThreshold")}
         />
       </Row>
-      <Card className="mb-3">
-        <CardBody>
-          <h5 className="card-title mb-3">
-            {t("mer.inventory.stockMovementsLast7DaysLatest100")}
-          </h5>
-          {!data ? (
-            <Spinner size="sm" />
-          ) : data.days.every(d => d.inbound === 0 && d.outbound === 0) ? (
-            <p className="text-muted mb-0">
-              {t("mer.inventory.noStockMovementsInTheLast7")}
-            </p>
-          ) : (
-            <ReactApexChart
-              options={chart.options}
-              series={chart.series}
-              type="bar"
-              height={260}
-            />
-          )}
-        </CardBody>
-      </Card>
+      <TimeSeriesChartCard
+        title={t("mer.inventory.stockMovements")}
+        load={granularity =>
+          getMovementTimeSeries(inventoryOrgId(), { granularity })
+        }
+        labelKeys={{
+          in: "mer.chart.stockIn",
+          out: "mer.chart.stockOut",
+          net: "mer.chart.stockNet",
+          movements: "mer.chart.movements",
+        }}
+      />
     </React.Fragment>
   );
 }
