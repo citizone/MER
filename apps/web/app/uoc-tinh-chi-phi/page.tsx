@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { EstimatorView } from "../../components/site/premium-views";
+import {
+	fetchMerPlatformContent,
+	resolveFlexPricingConfig,
+} from "../../components/site/mer-platform";
 import { pageMetadata } from "../../components/site/seo";
 import { landingText } from "../../components/landing/locales";
 import { JsonLd, webPageJsonLd } from "../../components/site/jsonld";
@@ -10,7 +14,10 @@ export const metadata: Metadata = pageMetadata({
 	path: "/uoc-tinh-chi-phi",
 });
 
-export default function EstimatorPage() {
+export default async function EstimatorPage() {
+	const flexConfig = resolveFlexPricingConfig(
+		await fetchMerPlatformContent(),
+	);
 	return (
 		<>
 			<JsonLd
@@ -21,7 +28,7 @@ export default function EstimatorPage() {
 					path: "/uoc-tinh-chi-phi",
 				})}
 			/>
-			<EstimatorView />
+			<EstimatorView flexConfig={flexConfig} />
 		</>
 	);
 }

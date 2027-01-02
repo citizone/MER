@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	assertNumber as assertValidNumber,
@@ -45,7 +46,6 @@ export interface CallOptions {
 	emitSideEffects?: boolean;
 }
 
-const DEFAULT_VAT_RATE = 0.1;
 const DEFAULT_REMINDER_OFFSET_MINUTES = 60;
 const ACTIVE_BOOKING_STATUSES: readonly BookingStatus[] = [
 	"booked",
@@ -130,7 +130,7 @@ export class ServicesBookingService {
 			"durationMinutes",
 		);
 		const price = assertMoney(input.price, "price");
-		const vatRate = assertVatRate(input.vatRate ?? DEFAULT_VAT_RATE);
+		const vatRate = assertVatRate(input.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1));
 		const now = Date.now();
 		const offering: ServiceOffering = {
 			id: randomUUID(),

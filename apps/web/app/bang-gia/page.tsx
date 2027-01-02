@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { PricingView } from "../../components/site/pricing-view";
 import {
+	fetchMerPlatformContent,
+	resolveFlexPricingConfig,
+} from "../../components/site/mer-platform";
+import {
 	PRICING_COPY,
 	PRICING_FAQ,
 	PRICING_PACKAGES,
@@ -28,7 +32,10 @@ export const metadata: Metadata = pageMetadata({
 	imageAlt: PRICING_COPY.heroImageAlt.vi,
 });
 
-export default function PricingPage() {
+export default async function PricingPage() {
+	const flexConfig = resolveFlexPricingConfig(
+		await fetchMerPlatformContent(),
+	);
 	return (
 		<>
 			<JsonLd
@@ -53,7 +60,7 @@ export default function PricingPage() {
 					{ href: "/bang-gia", label: PRICING_COPY.pricingCrumb.vi },
 				])}
 			/>
-			<PricingView />
+			<PricingView flexConfig={flexConfig} />
 		</>
 	);
 }

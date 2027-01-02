@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertEnum,
@@ -866,14 +867,14 @@ export class CommerceCartService {
 	 */
 	sweepAbandoned(
 		tenantId: string,
-		abandonAfterHours: number = DEFAULT_ABANDON_AFTER_HOURS,
+		abandonAfterHours?: number,
 		options: CallOptions = {},
 	): Cart[] {
 		const tenant = tenantKey(tenantId);
 		const v = new FieldValidator();
 		let hours: number | undefined;
 		v.check(() => {
-			hours = assertNumber(abandonAfterHours, "abandonAfterHours", {
+			hours = assertNumber(abandonAfterHours ?? getNumberSetting(tenantId, "cart.abandonedAfterHours", DEFAULT_ABANDON_AFTER_HOURS), "abandonAfterHours", {
 				min: 0,
 				max: 24 * 365,
 			});

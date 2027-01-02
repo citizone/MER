@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -49,7 +50,6 @@ export interface CallOptions {
 	emitSideEffects?: boolean;
 }
 
-const DEFAULT_VAT_RATE = 0.1;
 
 function normalizeSku(value: unknown, field = "sku"): string {
 	return assertNonEmptyString(value, field).toUpperCase();
@@ -378,7 +378,7 @@ export class FnbKitchenService {
 			? this.deps.crm.resolveCustomer(tenantId, input.customerId)
 			: this.deps.crm.getOrCreateWalkIn(tenantId);
 		const correlationId = options.correlationId ?? createCorrelationId();
-		const vatRate = input.vatRate ?? DEFAULT_VAT_RATE;
+		const vatRate = input.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 		const posOrder = this.deps.pos.recordCompletedOrder(tenantId, {
 			shiftId: shift.id,
 			customerId: customer.id,

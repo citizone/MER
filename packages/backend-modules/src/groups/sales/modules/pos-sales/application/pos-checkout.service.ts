@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -232,7 +233,7 @@ export class PosCheckoutService {
 		}
 		validatePaymentTenders(input.payments);
 		const correlationId = input.correlationId ?? createCorrelationId();
-		const vatRate = input.vatRate ?? 0.1;
+		const vatRate = input.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 
 		// 1) Validate everything before any write: shift, customer, totals,
 		//    stock for the whole basket, and an open accounting period.
@@ -753,7 +754,7 @@ export class PosCheckoutService {
 	}> {
 		const { pos, inventory, crm, accounting, outbox, audit } = this.deps;
 		const correlationId = input.correlationId ?? createCorrelationId();
-		const vatRate = input.vatRate ?? 0.1;
+		const vatRate = input.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 		const buildOrder = pos.getBuildOrder(tenantId, input.buildOrderId);
 		if (buildOrder.status !== "reserved") {
 			throw new ApiError(

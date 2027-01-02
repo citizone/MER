@@ -4912,6 +4912,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry[]> = {
         route("GET", "/orgs/:orgId/platform-core/solution-composer/solutions", "platform-core.read", "PLAT-P0"),
         route("GET", "/orgs/:orgId/platform-core/solution-composer/solutions/:solutionId", "platform-core.read", "PLAT-P0"),
         route("DELETE", "/orgs/:orgId/platform-core/solution-composer/solutions/:solutionId", "platform-core.manage", "PLAT-P0"),
+        route("GET", "/orgs/:orgId/platform-core/settings", "platform-core.read", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/settings-history", "platform-core.read", "PLAT"),
+        route("GET", "/orgs/:orgId/platform-core/settings/:key", "platform-core.read", "PLAT"),
+        route("PUT", "/orgs/:orgId/platform-core/settings/:key", "platform-core.manage", "PLAT"),
+        route("DELETE", "/orgs/:orgId/platform-core/settings/:key", "platform-core.manage", "PLAT"),
         route("GET", "/orgs/:orgId/platform-core/openapi", "platform-core.read", "PLAT-P0"),
     ],
     "site-builder": [

@@ -61,7 +61,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "platform-admin": ["root", "branding"],
   "platform-seo": ["rendering", "slugs", "redirects", "sitemaps", "local", "links", "sitelinks", "branches", "regions", "clusters", "gate", "settings", "metadata", "entities", "schema", "searchbox", "cwv", "indexation", "search-console", "audits", "gbp"],
   "growth-ai": ["actions"],
-  "platform-core": ["modules", "site-modules", "flags", "history", "lifecycle", "entitlements", "solution-composer"],
+  "platform-core": ["modules", "site-modules", "flags", "history", "lifecycle", "entitlements", "solution-composer", "settings"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
   "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "tech-products", "food-items", "food-orders", "delivery-zones", "classified-listings", "settings", "history"],

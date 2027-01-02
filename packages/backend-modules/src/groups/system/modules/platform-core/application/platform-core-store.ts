@@ -21,6 +21,41 @@ import type {
 	ComposedSolution,
 	TenantEntitlementRecord,
 } from "../domain/package-entitlements";
+import type {
+	SettingScope,
+	SettingValue,
+} from "@mer/backend-platform";
+
+/** One stored setting override (migration 020 mer_settings row). */
+export interface SettingRecord {
+	scopeType: SettingScope;
+	/** '' for global, org id for org, branch id for branch. */
+	scopeId: string;
+	/** Org the branch belongs to (branch scope only). */
+	orgId?: string;
+	module: string;
+	key: string;
+	value: SettingValue;
+	version: number;
+	updatedBy?: string;
+	updatedAt: number;
+}
+
+/** Append-only setting change (migration 020 mer_settings_history). */
+export interface SettingHistoryEntry {
+	id: string;
+	scopeType: SettingScope;
+	scopeId: string;
+	orgId?: string;
+	module: string;
+	key: string;
+	action: "set" | "reset";
+	before: SettingValue;
+	after: SettingValue;
+	actorId?: string;
+	version: number;
+	createdAt: number;
+}
 
 /** A solution-composer configuration saved by an admin (Platform P0). */
 export interface SavedSolution {
@@ -93,6 +128,17 @@ export interface PlatformCoreStore {
 	getSolution(tenantId: string, id: string): SavedSolution | undefined;
 	putSolution(solution: SavedSolution): void;
 	deleteSolution(tenantId: string, id: string): boolean;
+	// Settings registry overrides + history (migration 020)
+	getSetting(
+		scopeType: SettingScope,
+		scopeId: string,
+		key: string,
+	): SettingRecord | undefined;
+	listSettings(): SettingRecord[];
+	putSetting(record: SettingRecord): void;
+	deleteSetting(scopeType: SettingScope, scopeId: string, key: string): boolean;
+	appendSettingHistory(entry: SettingHistoryEntry): void;
+	listSettingHistory(key?: string): SettingHistoryEntry[];
 }
 
 function tenantKey(tenantId: string): string {
@@ -118,6 +164,8 @@ export class InMemoryPlatformCoreStore implements PlatformCoreStore {
 	private readonly flags = new Map<string, FeatureFlag>();
 	private readonly entitlements = new Map<string, TenantEntitlementRecord>();
 	private readonly solutions = new Map<string, Map<string, SavedSolution>>();
+	private readonly settings = new Map<string, SettingRecord>();
+	private readonly settingHistory: SettingHistoryEntry[] = [];
 
 	getRecord(
 		tenantId: string,
@@ -240,5 +288,51 @@ export class InMemoryPlatformCoreStore implements PlatformCoreStore {
 
 	deleteSolution(tenantId: string, id: string): boolean {
 		return this.solutions.get(tenantKey(tenantId))?.delete(id) ?? false;
+	}
+
+	private settingKey(
+		scopeType: SettingScope,
+		scopeId: string,
+		key: string,
+	): string {
+		return `${scopeType}\0${scopeId.trim().toLowerCase()}\0${key}`;
+	}
+
+	getSetting(
+		scopeType: SettingScope,
+		scopeId: string,
+		key: string,
+	): SettingRecord | undefined {
+		const record = this.settings.get(this.settingKey(scopeType, scopeId, key));
+		return record ? structuredClone(record) : undefined;
+	}
+
+	listSettings(): SettingRecord[] {
+		return [...this.settings.values()].map((r) => structuredClone(r));
+	}
+
+	putSetting(record: SettingRecord): void {
+		this.settings.set(
+			this.settingKey(record.scopeType, record.scopeId, record.key),
+			structuredClone(record),
+		);
+	}
+
+	deleteSetting(
+		scopeType: SettingScope,
+		scopeId: string,
+		key: string,
+	): boolean {
+		return this.settings.delete(this.settingKey(scopeType, scopeId, key));
+	}
+
+	appendSettingHistory(entry: SettingHistoryEntry): void {
+		this.settingHistory.push(structuredClone(entry));
+	}
+
+	listSettingHistory(key?: string): SettingHistoryEntry[] {
+		return this.settingHistory
+			.filter((e) => !key || e.key === key)
+			.map((e) => structuredClone(e));
 	}
 }

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
+	mockProvidersAllowed,
+	getStringSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -125,10 +127,35 @@ export class IntegrationsInvoicingService {
 		private readonly store: IntegrationsInvoicingStore,
 		private readonly deps: IntegrationsInvoicingServiceDeps = {},
 	) {
+		// Muse 009: mock adapters are dev/demo seams. In production
+		// they fail closed instead of issuing fake e-invoices or
+		// reporting fake tax transmissions.
 		this.einvoiceAdapter =
-			deps.einvoiceAdapter ?? new MockEInvoiceProviderAdapter();
+			deps.einvoiceAdapter ??
+			(mockProvidersAllowed()
+				? new MockEInvoiceProviderAdapter()
+				: {
+						issue: () => {
+							throw new ApiError(
+								"EINVOICE_PROVIDER_NOT_CONFIGURED",
+								"No real e-invoice provider is configured; refusing to issue through the mock adapter in production",
+								503,
+							);
+						},
+					});
 		this.cashRegisterAdapter =
-			deps.cashRegisterAdapter ?? new MockCashRegisterTaxAdapter();
+			deps.cashRegisterAdapter ??
+			(mockProvidersAllowed()
+				? new MockCashRegisterTaxAdapter()
+				: {
+						transmit: () => {
+							throw new ApiError(
+								"CASH_REGISTER_PROVIDER_NOT_CONFIGURED",
+								"No real cash-register tax provider is configured; refusing to transmit through the mock adapter in production",
+								503,
+							);
+						},
+					});
 		this.cashRegisterSales = deps.cashRegisterSales;
 	}
 
@@ -623,7 +650,9 @@ export class IntegrationsInvoicingService {
 		const invoice: EInvoice = {
 			id: randomUUID(),
 			tenantId: tenantId.trim().toLowerCase(),
-			series: input.series ?? DEFAULT_SERIES,
+			series:
+				input.series ??
+				getStringSetting(tenantId, "einvoice.defaultSeries", DEFAULT_SERIES),
 			sourceType: input.sourceType,
 			sourceId,
 			buyerName: input.buyerName,
@@ -632,7 +661,13 @@ export class IntegrationsInvoicingService {
 			vatAmount,
 			total: subtotal + vatAmount,
 			status: "draft",
-			provider: input.provider ?? DEFAULT_EINVOICE_PROVIDER,
+			provider:
+				input.provider ??
+				getStringSetting(
+					tenantId,
+					"einvoice.defaultProvider",
+					DEFAULT_EINVOICE_PROVIDER,
+				),
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -883,8 +918,16 @@ export class IntegrationsInvoicingService {
 			code,
 			name: assertNonEmptyString(input.name, "name"),
 			warehouseId: assertNonEmptyString(input.warehouseId, "warehouseId"),
-			provider: input.provider ?? DEFAULT_EINVOICE_PROVIDER,
-			series: input.series ?? DEFAULT_SERIES,
+			provider:
+				input.provider ??
+				getStringSetting(
+					tenantId,
+					"einvoice.defaultProvider",
+					DEFAULT_EINVOICE_PROVIDER,
+				),
+			series:
+				input.series ??
+				getStringSetting(tenantId, "einvoice.defaultSeries", DEFAULT_SERIES),
 			status: "active",
 			createdAt: now,
 			updatedAt: now,

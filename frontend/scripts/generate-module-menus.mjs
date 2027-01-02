@@ -788,7 +788,7 @@ const MENU_ALLOWLIST = {
   "headless-api": ["keys"],
   "extension-sdk": ["plugins"],
   "site-operations": ["operations", "upgrade-waves"],
-  "platform-core": ["modules", "site-modules", "entitlements", "flags"], // solution-composer lives as a tab inside entitlements (menu stays compact)
+  "platform-core": ["modules", "site-modules", "entitlements", "flags", "settings"], // solution-composer lives as a tab inside entitlements (menu stays compact)
   "customer-delivery": ["projects", "milestones", "handovers"],
   "data-migration": ["jobs", "mappings", "runs"],
   "frontend-delivery-kit": ["kits", "pages", "components"],
@@ -1016,6 +1016,7 @@ const MENU_LABEL_OVERRIDES = {
   "customization-engine:rules": "Quy tắc tuỳ biến",
   "headless-api:keys": "Khoá API website",
   "platform-core:modules": "Module nền tảng",
+  "platform-core:settings": "Cài đặt hệ thống",
   "platform-core:entitlements": "Gói & quyền module",
   "platform-core:solution-composer": "Thiết kế giải pháp",
   "industry-packs:industry-packs": "Danh mục gói ngành",
@@ -1201,6 +1202,7 @@ const LABEL_EN = {
   "Chứng từ": "Documents",
   "Core Web Vitals": "Core Web Vitals",
   "Cài đặt": "Settings",
+  "Cài đặt hệ thống": "System settings",
   "MER Platform": "MER Platform",
   "Nội dung website": "Website content",
   "Lịch sử thay đổi": "Change history",

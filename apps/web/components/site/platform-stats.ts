@@ -1,20 +1,23 @@
 /**
  * Single source for the public module/route counts (P0-3MANG).
  *
- * Values are computed from the live backend route inventory
- * (tests/support/inventory.ts, rendered in docs/api-test-coverage.md):
- * 73 backend modules exposing 1,789 module routes, plus the api-core
- * health route = 1,790 API routes in total. PRODUCTS in products.ts
- * carries the per-module route counts and must sum to
- * MODULE_ROUTE_COUNT; tests/contract/p0-3mang.test.ts fails when the
- * live inventory, PRODUCTS and these constants diverge, so public
- * copy can never silently drift from the real API surface again.
- * Update here (and products.ts per-module counts) whenever routes
- * change — never hardcode the numbers in copy.
+ * Muse 009 wave 3: the numbers are DERIVED from PRODUCTS (the
+ * per-module catalogue in products.ts) instead of hand-typed
+ * constants, so adding routes only means updating the module's
+ * route count in PRODUCTS once — the public totals follow.
+ * tests/contract/p0-3mang.test.ts still fails when PRODUCTS
+ * diverges from the live backend route inventory, so public copy
+ * can never silently drift from the real API surface.
  */
-export const MODULE_COUNT = 73;
-export const MODULE_ROUTE_COUNT = 1789;
-export const API_ROUTE_COUNT = 1790;
+import { PRODUCTS } from "./products";
+
+export const MODULE_COUNT = PRODUCTS.length;
+export const MODULE_ROUTE_COUNT = PRODUCTS.reduce(
+	(sum, product) => sum + product.routes,
+	0,
+);
+/** Module routes plus the api-core health route. */
+export const API_ROUTE_COUNT = MODULE_ROUTE_COUNT + 1;
 
 /** "1.790" (vi) / "1,790" (en) formatting for copy. */
 export function formatRouteCount(locale: "vi" | "en"): string {
