@@ -2,6 +2,8 @@
 
 import React, { useMemo } from "react";
 import dynamic from "next/dynamic";
+// Chart styles travel with the (lazy) chart chunk, not the root layout.
+import "apexcharts/dist/apexcharts.css";
 // Import the original react-apexcharts using the alias to avoid circular dependency
 // @ts-ignore - Using alias to get original module
 const ReactApexChartOriginal = dynamic(() => import("react-apexcharts-original"), { ssr: false });

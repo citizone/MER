@@ -1,72 +1,91 @@
 import React from "react";
+import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
-import InventorySection from "@/components/mer/inventory/InventorySection";
-import PosSection from "@/components/mer/pos/PosSection";
-import CrmSection from "@/components/mer/crm/CrmSection";
-import OmnichannelSection from "@/components/mer/omnichannel/OmnichannelSection";
-import MultivendorSection from "@/components/mer/multivendor/MultivendorSection";
-import SocialSection from "@/components/mer/social/SocialSection";
-import AccountingSection from "@/components/mer/accounting/AccountingSection";
-import FinanceSection from "@/components/mer/finance/FinanceSection";
-import CompaniesSection from "@/components/mer/companies/CompaniesSection";
-import PurchasingSection from "@/components/mer/purchasing/PurchasingSection";
-import WarehouseSection from "@/components/mer/warehouse/WarehouseSection";
-import DeliverySection from "@/components/mer/delivery/DeliverySection";
-import LogisticsSection from "@/components/mer/logistics/LogisticsSection";
-import SupplierPortalSection from "@/components/mer/supplierPortal/SupplierPortalSection";
-import PimSection from "@/components/mer/pim/PimSection";
-import HrmSection from "@/components/mer/hrm/HrmSection";
-import PerformanceSection from "@/components/mer/performance/PerformanceSection";
-import ProjectsSection from "@/components/mer/projects/ProjectsSection";
-import DocumentsSection from "@/components/mer/documents/DocumentsSection";
-import B2bSection from "@/components/mer/b2b/B2bSection";
-import ServicesSection from "@/components/mer/services/ServicesSection";
-import FnbSection from "@/components/mer/fnb/FnbSection";
-import ManufacturingSection from "@/components/mer/manufacturing/ManufacturingSection";
-import AssetsSection from "@/components/mer/assets/AssetsSection";
-import IndustryPacksSection from "@/components/mer/industryPacks/IndustryPacksSection";
-import MarketingSection from "@/components/mer/marketing/MarketingSection";
-import SupportSection from "@/components/mer/support/SupportSection";
-import IntegrationsSection from "@/components/mer/integrations/IntegrationsSection";
-import CatalogSection from "@/components/mer/catalog/CatalogSection";
-import ProductSeoSection from "@/components/mer/productSeo/ProductSeoSection";
-import UsersSection from "@/components/mer/users/UsersSection";
-import AuditSection from "@/components/mer/audit/AuditSection";
-import AutomationSection from "@/components/mer/automation/AutomationSection";
-import ReportingSection from "@/components/mer/reporting/ReportingSection";
-import BiSection from "@/components/mer/bi/BiSection";
-import OkrSection from "@/components/mer/okr/OkrSection";
-import ExecutiveSection from "@/components/mer/executive/ExecutiveSection";
-import ReleaseSection from "@/components/mer/release/ReleaseSection";
-import AiSection from "@/components/mer/ai/AiSection";
-import SelfServiceSection from "@/components/mer/selfService/SelfServiceSection";
-import TradeInSection from "@/components/mer/tradeIn/TradeInSection";
-import PlatformAdminSection from "@/components/mer/platformAdmin/PlatformAdminSection";
-import PlatformSeoSection from "@/components/mer/platformSeo/PlatformSeoSection";
-import OperationsSection from "@/components/mer/operations/OperationsSection";
-import GrowthAiSection from "@/components/mer/growthAi/GrowthAiSection";
-import PlatformCoreSection from "@/components/mer/platform/PlatformCoreSection";
-import SiteBuilderSection from "@/components/mer/platform/SiteBuilderSection";
-import ContentCmsSection from "@/components/mer/platform/ContentCmsSection";
-import MerPlatformSection from "@/components/mer/platform/MerPlatformSection";
-import WebsitePacksSection from "@/components/mer/platform/WebsitePacksSection";
-import CustomizationEngineSection from "@/components/mer/platform/CustomizationEngineSection";
-import HeadlessApiSection from "@/components/mer/platform/HeadlessApiSection";
-import ExtensionSdkSection from "@/components/mer/platform/ExtensionSdkSection";
-import CustomerDeliverySection from "@/components/mer/platform/CustomerDeliverySection";
-import DataMigrationSection from "@/components/mer/platform/DataMigrationSection";
-import FrontendDeliveryKitSection from "@/components/mer/platform/FrontendDeliveryKitSection";
-import ProductInsightsSection from "@/components/mer/platform/ProductInsightsSection";
-import SiteOperationsSection from "@/components/mer/platform/SiteOperationsSection";
-import MediaPublishingSection from "@/components/mer/platform/MediaPublishingSection";
-import RealEstateSection from "@/components/mer/platform/RealEstateSection";
-import ClassifiedsSection from "@/components/mer/platform/ClassifiedsSection";
-import PaymentsSection from "@/components/mer/payments/PaymentsSection";
-import NotificationsSection from "@/components/mer/notifications/NotificationsSection";
-import CommerceSection from "@/components/mer/commerce/CommerceSection";
-import GenericSectionView from "@/components/mer/GenericSectionView";
 import { isSectionHandled } from "@/config/section-coverage";
 import { findSubmenu } from "@/config/module-menus";
+// Admin performance (MER-017): every dedicated module screen is a
+// lazy chunk. Statically importing all ~65 sections here put every
+// module (5.0 MB of source) into the single /modules/[module]/[section]
+// route bundle, so opening one list downloaded the whole ERP. With
+// next/dynamic each slug loads only its own section chunk (still
+// server-rendered on first paint; the spinner only shows on client
+// navigation while the chunk streams in). Guarded by
+// tests/contract/admin-bundle-budget.test.ts.
+const SectionLoading = () => (
+  <div className="text-center py-5" role="status" aria-busy="true">
+    <div className="spinner-border text-primary" />
+  </div>
+);
+const lazySection = <P extends object>(
+  load: () => Promise<{ default: React.ComponentType<P> }>
+) => dynamic(load, { loading: SectionLoading });
+
+const InventorySection = lazySection(() => import("@/components/mer/inventory/InventorySection"));
+const PosSection = lazySection(() => import("@/components/mer/pos/PosSection"));
+const CrmSection = lazySection(() => import("@/components/mer/crm/CrmSection"));
+const OmnichannelSection = lazySection(() => import("@/components/mer/omnichannel/OmnichannelSection"));
+const MultivendorSection = lazySection(() => import("@/components/mer/multivendor/MultivendorSection"));
+const SocialSection = lazySection(() => import("@/components/mer/social/SocialSection"));
+const AccountingSection = lazySection(() => import("@/components/mer/accounting/AccountingSection"));
+const FinanceSection = lazySection(() => import("@/components/mer/finance/FinanceSection"));
+const CompaniesSection = lazySection(() => import("@/components/mer/companies/CompaniesSection"));
+const PurchasingSection = lazySection(() => import("@/components/mer/purchasing/PurchasingSection"));
+const WarehouseSection = lazySection(() => import("@/components/mer/warehouse/WarehouseSection"));
+const DeliverySection = lazySection(() => import("@/components/mer/delivery/DeliverySection"));
+const LogisticsSection = lazySection(() => import("@/components/mer/logistics/LogisticsSection"));
+const SupplierPortalSection = lazySection(() => import("@/components/mer/supplierPortal/SupplierPortalSection"));
+const PimSection = lazySection(() => import("@/components/mer/pim/PimSection"));
+const HrmSection = lazySection(() => import("@/components/mer/hrm/HrmSection"));
+const PerformanceSection = lazySection(() => import("@/components/mer/performance/PerformanceSection"));
+const ProjectsSection = lazySection(() => import("@/components/mer/projects/ProjectsSection"));
+const DocumentsSection = lazySection(() => import("@/components/mer/documents/DocumentsSection"));
+const B2bSection = lazySection(() => import("@/components/mer/b2b/B2bSection"));
+const ServicesSection = lazySection(() => import("@/components/mer/services/ServicesSection"));
+const FnbSection = lazySection(() => import("@/components/mer/fnb/FnbSection"));
+const ManufacturingSection = lazySection(() => import("@/components/mer/manufacturing/ManufacturingSection"));
+const AssetsSection = lazySection(() => import("@/components/mer/assets/AssetsSection"));
+const IndustryPacksSection = lazySection(() => import("@/components/mer/industryPacks/IndustryPacksSection"));
+const MarketingSection = lazySection(() => import("@/components/mer/marketing/MarketingSection"));
+const SupportSection = lazySection(() => import("@/components/mer/support/SupportSection"));
+const IntegrationsSection = lazySection(() => import("@/components/mer/integrations/IntegrationsSection"));
+const CatalogSection = lazySection(() => import("@/components/mer/catalog/CatalogSection"));
+const ProductSeoSection = lazySection(() => import("@/components/mer/productSeo/ProductSeoSection"));
+const UsersSection = lazySection(() => import("@/components/mer/users/UsersSection"));
+const AuditSection = lazySection(() => import("@/components/mer/audit/AuditSection"));
+const AutomationSection = lazySection(() => import("@/components/mer/automation/AutomationSection"));
+const ReportingSection = lazySection(() => import("@/components/mer/reporting/ReportingSection"));
+const BiSection = lazySection(() => import("@/components/mer/bi/BiSection"));
+const OkrSection = lazySection(() => import("@/components/mer/okr/OkrSection"));
+const ExecutiveSection = lazySection(() => import("@/components/mer/executive/ExecutiveSection"));
+const ReleaseSection = lazySection(() => import("@/components/mer/release/ReleaseSection"));
+const AiSection = lazySection(() => import("@/components/mer/ai/AiSection"));
+const SelfServiceSection = lazySection(() => import("@/components/mer/selfService/SelfServiceSection"));
+const TradeInSection = lazySection(() => import("@/components/mer/tradeIn/TradeInSection"));
+const PlatformAdminSection = lazySection(() => import("@/components/mer/platformAdmin/PlatformAdminSection"));
+const PlatformSeoSection = lazySection(() => import("@/components/mer/platformSeo/PlatformSeoSection"));
+const OperationsSection = lazySection(() => import("@/components/mer/operations/OperationsSection"));
+const GrowthAiSection = lazySection(() => import("@/components/mer/growthAi/GrowthAiSection"));
+const PlatformCoreSection = lazySection(() => import("@/components/mer/platform/PlatformCoreSection"));
+const SiteBuilderSection = lazySection(() => import("@/components/mer/platform/SiteBuilderSection"));
+const ContentCmsSection = lazySection(() => import("@/components/mer/platform/ContentCmsSection"));
+const MerPlatformSection = lazySection(() => import("@/components/mer/platform/MerPlatformSection"));
+const WebsitePacksSection = lazySection(() => import("@/components/mer/platform/WebsitePacksSection"));
+const CustomizationEngineSection = lazySection(() => import("@/components/mer/platform/CustomizationEngineSection"));
+const HeadlessApiSection = lazySection(() => import("@/components/mer/platform/HeadlessApiSection"));
+const ExtensionSdkSection = lazySection(() => import("@/components/mer/platform/ExtensionSdkSection"));
+const CustomerDeliverySection = lazySection(() => import("@/components/mer/platform/CustomerDeliverySection"));
+const DataMigrationSection = lazySection(() => import("@/components/mer/platform/DataMigrationSection"));
+const FrontendDeliveryKitSection = lazySection(() => import("@/components/mer/platform/FrontendDeliveryKitSection"));
+const ProductInsightsSection = lazySection(() => import("@/components/mer/platform/ProductInsightsSection"));
+const SiteOperationsSection = lazySection(() => import("@/components/mer/platform/SiteOperationsSection"));
+const MediaPublishingSection = lazySection(() => import("@/components/mer/platform/MediaPublishingSection"));
+const RealEstateSection = lazySection(() => import("@/components/mer/platform/RealEstateSection"));
+const ClassifiedsSection = lazySection(() => import("@/components/mer/platform/ClassifiedsSection"));
+const PaymentsSection = lazySection(() => import("@/components/mer/payments/PaymentsSection"));
+const NotificationsSection = lazySection(() => import("@/components/mer/notifications/NotificationsSection"));
+const CommerceSection = lazySection(() => import("@/components/mer/commerce/CommerceSection"));
+const GenericSectionView = lazySection(() => import("@/components/mer/GenericSectionView"));
+
 
 // Dispatch for one module submenu screen, shared by the list route
 // (/modules/<module>/<section>) and the entity route

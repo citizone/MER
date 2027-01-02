@@ -6,7 +6,6 @@ import {
   DropdownMenu,
   DropdownToggle,
 } from "reactstrap";
-import { get } from "lodash";
 
 //i18n
 import i18n, { changeLanguage } from "@common/data/i18n";
@@ -48,6 +47,9 @@ const LanguageDropdown = () => {
     setSelectedLang(lang);
   };
 
+  const selected =
+    languages[selectedLang as keyof typeof languages] ?? languages.vi;
+
   return (
     <React.Fragment>
       <UncontrolledDropdown
@@ -61,10 +63,10 @@ const LanguageDropdown = () => {
           aria-label={t("mer.shell.language")}
           title={t("mer.shell.language")}
         >
-          {get(languages, `${selectedLang}.flag`) && (
+          {selected.flag && (
             <Image
-              src={get(languages, `${selectedLang}.flag`)}
-              alt={get(languages, `${selectedLang}.label`)}
+              src={selected.flag}
+              alt={selected.label}
               height={20}
               width={20}
               className="rounded"
@@ -72,7 +74,7 @@ const LanguageDropdown = () => {
           )}
         </DropdownToggle>
         <DropdownMenu className="notify-item language py-2">
-          {Object.keys(languages).map(key => (
+          {(Object.keys(languages) as (keyof typeof languages)[]).map(key => (
             <DropdownItem
               key={key}
               onClick={() => changeLanguageAction(key)}
@@ -80,17 +82,17 @@ const LanguageDropdown = () => {
                 selectedLang === key ? "active" : "none"
               }`}
             >
-              {get(languages, `${key}.flag`) && (
+              {languages[key].flag && (
                 <Image
-                  src={get(languages, `${key}.flag`)}
-                  alt={get(languages, `${key}.label`)}
+                  src={languages[key].flag}
+                  alt={languages[key].label}
                   className="me-2 rounded"
                   height={20}
                   width={20}
                 />
               )}
               <span className="align-middle">
-                {get(languages, `${key}.label`)}
+                {languages[key].label}
               </span>
             </DropdownItem>
           ))}

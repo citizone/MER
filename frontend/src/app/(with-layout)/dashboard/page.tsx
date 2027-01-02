@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Alert,
   Badge,
@@ -14,7 +15,6 @@ import {
 } from "reactstrap";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
-import CeoDashboard from "@/components/mer/ceo/CeoDashboard";
 import { ceoOrgId } from "@/components/mer/ceo/api";
 import { getStoredSession, userFacingErrorText } from "@/lib/mer/api";
 import {
@@ -23,11 +23,30 @@ import {
   metricLabelKey,
 } from "@/lib/mer/dashboardSeries";
 import { loadOnboardingChecklist, onboardingOrgId } from "@/lib/mer/onboarding";
-import OnboardingChecklist from "@/components/mer/onboarding/OnboardingChecklist";
-import WorkQueueWidget from "@/components/mer/executive/WorkQueueWidget";
 import { listAlertInstances, type AlertInstance } from "@/lib/mer/reporting";
 import { enumLabel } from "@/lib/mer/systemLabels";
 import { formatDecimalTrim, formatVndAmount } from "@/lib/mer/money";
+
+// MER-017: the CEO dashboard (charts), work queue and onboarding
+// checklist are lazy chunks — the dashboard shell paints first and
+// each widget streams in, instead of one monolithic route bundle.
+const WidgetLoading = () => (
+  <div className="text-center py-4" role="status" aria-busy="true">
+    <Spinner size="sm" className="me-2" />
+  </div>
+);
+const CeoDashboard = dynamic(
+  () => import("@/components/mer/ceo/CeoDashboard"),
+  { loading: WidgetLoading }
+);
+const WorkQueueWidget = dynamic(
+  () => import("@/components/mer/executive/WorkQueueWidget"),
+  { loading: WidgetLoading }
+);
+const OnboardingChecklist = dynamic(
+  () => import("@/components/mer/onboarding/OnboardingChecklist"),
+  { loading: WidgetLoading }
+);
 
 // MER admin home — CEO dashboard first (KPI cards, revenue
 // composition, revenue/orders time series, channel/store mix, cost

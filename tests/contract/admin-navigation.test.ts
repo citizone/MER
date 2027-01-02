@@ -159,10 +159,16 @@ test("navigation: no declared module section renders blank", () => {
 		),
 	);
 
+	// MER-017: dedicated sections are lazy chunks
+	// (const X = lazySection(() => import("@/components/mer/..."))), so
+	// accept both the static and the dynamic declaration form.
 	const imports = new Map(
-		[...renderer.matchAll(/import (\w+) from "@\/components\/mer\/([^"]+)";/g)].map(
-			(m) => [m[1] ?? "", m[2] ?? ""],
-		),
+		[
+			...renderer.matchAll(/import (\w+) from "@\/components\/mer\/([^"]+)";/g),
+			...renderer.matchAll(
+				/const (\w+) = lazySection\(\(\) => import\("@\/components\/mer\/([^"]+)"\)\);/g,
+			),
+		].map((m) => [m[1] ?? "", m[2] ?? ""]),
 	);
 	const slugToComponent = new Map(
 		[...renderer.matchAll(/slug === "([^"]+)"\) \{\s*return <(\w+)/g)].map((m) => [

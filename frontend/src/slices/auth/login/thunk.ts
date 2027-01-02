@@ -1,6 +1,14 @@
 import i18n from "../../../components/Common/data/i18n";
-//Include Both Helper File with needed methods
-import { getFirebaseBackend } from "../../../helpers/firebase_helper";
+// MER-017: the Firebase helper (firebase/compat) is only used when
+// NEXT_PUBLIC_DEFAULTAUTH=firebase, which MER never sets — load it
+// lazily inside those branches instead of shipping it in the login
+// chunk. Behaviour in firebase mode is unchanged.
+const loadFirebaseBackend = async (): Promise<any> => {
+  const { getFirebaseBackend } = await import(
+    "../../../helpers/firebase_helper"
+  );
+  return getFirebaseBackend();
+};
 import {
   login as merLogin,
   safeNextPath,
@@ -32,7 +40,7 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
       process.env.NEXT_PUBLIC_DEFAULT_AUTH ||
       process.env.NEXT_PUBLIC_DEFAULTAUTH;
     if (defaultAuth === "firebase") {
-      const fireBaseBackend: any = getFirebaseBackend();
+      const fireBaseBackend: any = await loadFirebaseBackend();
       const response = await fireBaseBackend.loginUser(
         user.email,
         user.password
@@ -115,8 +123,8 @@ export const logoutUser = () => async (dispatch: any, getState: any) => {
     const loginState = getState().Login ?? getState().login ?? {};
     const session = loginState.user ?? {};
     await merLogout(session);
-    let fireBaseBackend: any = getFirebaseBackend();
     if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
+      const fireBaseBackend: any = await loadFirebaseBackend();
       const response = fireBaseBackend.logout;
       dispatch(logoutUserSuccess(response));
     } else {
@@ -133,7 +141,7 @@ export const socialLogin =
       let response;
 
       if (process.env.NEXT_PUBLIC_DEFAULTAUTH === "firebase") {
-        const fireBaseBackend: any = getFirebaseBackend();
+        const fireBaseBackend: any = await loadFirebaseBackend();
         response = fireBaseBackend.socialLoginUser(type);
       }
 

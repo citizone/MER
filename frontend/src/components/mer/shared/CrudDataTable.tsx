@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   Button,
   Card,
@@ -69,6 +69,18 @@ export interface CrudDataTableProps<T> {
   bulkBar?: React.ReactNode;
 }
 
+// Stable identities so memoised children / Popper do not re-initialise
+// on every render (MER-017 list re-render trim).
+const EMPTY_KEYS: string[] = [];
+const POINTER_STYLE: React.CSSProperties = { cursor: "pointer" };
+const ROW_ACTIONS_MODIFIERS = [
+  { name: "offset", options: { offset: [0, 6] } },
+  {
+    name: "preventOverflow",
+    options: { boundary: "viewport", padding: 8 },
+  },
+] as never;
+
 function pageWindow(page: number, totalPages: number): number[] {
   const pages: number[] = [];
   const start = Math.max(1, Math.min(page - 2, totalPages - 4));
@@ -98,30 +110,38 @@ export function CrudDataTable<T>({
   onRowClick,
   selectedKey,
   selectable = false,
-  selectedKeys = [],
+  selectedKeys = EMPTY_KEYS,
   onSelectionChange,
   bulkBar,
 }: CrudDataTableProps<T>) {
-  const pageKeys = rows.map(row => rowKey(row));
+  const pageKeys = useMemo(() => rows.map(row => rowKey(row)), [rows, rowKey]);
+  const selectedSet = useMemo(() => new Set(selectedKeys), [selectedKeys]);
+  const pageKeySet = useMemo(() => new Set(pageKeys), [pageKeys]);
   const allPageSelected =
-    pageKeys.length > 0 && pageKeys.every(key => selectedKeys.includes(key));
-  const somePageSelected = pageKeys.some(key => selectedKeys.includes(key));
-  const togglePage = (checked: boolean) => {
-    if (!onSelectionChange) return;
-    onSelectionChange(
-      checked
-        ? [...new Set([...selectedKeys, ...pageKeys])]
-        : selectedKeys.filter(key => !pageKeys.includes(key))
-    );
-  };
-  const toggleRow = (key: string, checked: boolean) => {
-    if (!onSelectionChange) return;
-    onSelectionChange(
-      checked
-        ? [...new Set([...selectedKeys, key])]
-        : selectedKeys.filter(entry => entry !== key)
-    );
-  };
+    pageKeys.length > 0 && pageKeys.every(key => selectedSet.has(key));
+  const somePageSelected = pageKeys.some(key => selectedSet.has(key));
+  const togglePage = useCallback(
+    (checked: boolean) => {
+      if (!onSelectionChange) return;
+      onSelectionChange(
+        checked
+          ? [...new Set([...selectedKeys, ...pageKeys])]
+          : selectedKeys.filter(key => !pageKeySet.has(key))
+      );
+    },
+    [onSelectionChange, pageKeySet, pageKeys, selectedKeys]
+  );
+  const toggleRow = useCallback(
+    (key: string, checked: boolean) => {
+      if (!onSelectionChange) return;
+      onSelectionChange(
+        checked
+          ? [...new Set([...selectedKeys, key])]
+          : selectedKeys.filter(entry => entry !== key)
+      );
+    },
+    [onSelectionChange, selectedKeys]
+  );
   const columnCount = columns.length + (selectable ? 1 : 0);
   const { t } = useTranslation();
   const totalRecords = total ?? rows.length;
@@ -258,7 +278,7 @@ export function CrudDataTable<T>({
                   <tr
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    style={onRowClick ? { cursor: "pointer" } : undefined}
+                    style={onRowClick ? POINTER_STYLE : undefined}
                     className={selectedKey === key ? "table-active" : ""}
                   >
                     {selectable && (
@@ -268,7 +288,7 @@ export function CrudDataTable<T>({
                             type="checkbox"
                             className="form-check-input"
                             aria-label={t("mer.adminOps.selectRow")}
-                            checked={selectedKeys.includes(key)}
+                            checked={selectedSet.has(key)}
                             onChange={e => toggleRow(key, e.target.checked)}
                           />
                         </div>
@@ -366,7 +386,11 @@ export interface CrudRowAction {
   onClick?: () => void;
 }
 
-export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
+export const CrudRowActions = React.memo(function CrudRowActions({
+  actions,
+}: {
+  actions: CrudRowAction[];
+}) {
   const { t } = useTranslation();
   const visible = actions.filter(a => !a.hidden);
   if (visible.length === 0) return null;
@@ -385,15 +409,7 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
         container="body"
         strategy="fixed"
         flip
-        modifiers={
-          [
-            { name: "offset", options: { offset: [0, 6] } },
-            {
-              name: "preventOverflow",
-              options: { boundary: "viewport", padding: 8 },
-            },
-          ] as never
-        }
+        modifiers={ROW_ACTIONS_MODIFIERS}
       >
         {visible.map((action, index) => {
           const showDivider =
@@ -429,7 +445,7 @@ export function CrudRowActions({ actions }: { actions: CrudRowAction[] }) {
       </DropdownMenu>
     </UncontrolledDropdown>
   );
-}
+});
 
 // ── Soft status badge (Velzon bg-*-subtle pattern) ─────────────────────────
 
@@ -442,7 +458,7 @@ export type CrudBadgeColor =
   | "secondary"
   | "dark";
 
-export function StatusBadge({
+export const StatusBadge = React.memo(function StatusBadge({
   color,
   children,
 }: {
@@ -456,4 +472,4 @@ export function StatusBadge({
       {children}
     </span>
   );
-}
+});

@@ -8,12 +8,11 @@ import { googleTagSnippet } from "@/lib/mer/analytics";
 import React from "react";
 // import { hkGrotesk } from '@/config/fonts';
 import "../assets/scss/themes.scss";
-// ApexCharts default styles
-import "apexcharts/dist/apexcharts.css";
-// Swiper styles
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
+// MER-017: no Swiper component ships in the admin and ApexCharts
+// styles are only needed where a chart renders, so neither CSS bundle
+// belongs in the root layout (it was downloaded on every route,
+// including login). ApexCharts CSS now loads with the chart wrapper
+// (src/lib/react-apexcharts-safe.tsx).
 
 /**
  * Google Analytics 4 on every MER domain/subdomain (.com + .shop,
