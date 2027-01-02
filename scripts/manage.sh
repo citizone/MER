@@ -875,7 +875,11 @@ cmd_health() {
         warn "  apex $DOMAIN_ALIAS / -> $code (cert $DOMAIN_ALIAS chưa cấp, alias vhost đang tắt; $DOMAIN vẫn phục vụ)"
     fi
     code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
-    [[ "$code" == "301" ]] && ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS" || { err "  apex $DOMAIN / -> $code (kỳ vọng 301)"; fail=1; }
+    if docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null; then
+        [[ "$code" == "301" ]] && ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS" || { err "  apex $DOMAIN / -> $code (kỳ vọng 301)"; fail=1; }
+    else
+        [[ "$code" == "200" ]] && ok "  apex $DOMAIN / -> 200 (chưa cert $DOMAIN_ALIAS, chưa 301 — chạy ./menu.sh vps ssl-auto)" || { err "  apex $DOMAIN / -> $code (kỳ vọng 200 khi chưa cert $DOMAIN_ALIAS)"; fail=1; }
+    fi
     code="$(http_code "https://api.$DOMAIN:$HTTPS_PORT/api/v1/health" --resolve "api.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "200" ]] && ok "  api /api/v1/health -> 200" || { err "  api /api/v1/health -> $code"; fail=1; }
     code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
@@ -886,8 +890,10 @@ cmd_health() {
     # host|path|kỳ vọng|mức: fail = chặn deploy, warn = cảnh báo (thiếu
     # DNS/panel/cert phía .com/docs/dev không chặn .shop đang phục vụ).
     local spec host path expect level
+    local legacy_expect=301
+    docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null || legacy_expect=200
     for spec in \
-        "$DOMAIN|/|301|fail" "www.$DOMAIN|/|301|fail" \
+        "$DOMAIN|/|$legacy_expect|fail" "www.$DOMAIN|/|301|fail" \
         "admin.$DOMAIN|/login|200|fail" "api.$DOMAIN|/api/v1/health|200|fail" \
         "docs.$DOMAIN|/|200|warn" "dev.$DOMAIN|/dev-console|200,302|warn" \
         "$DOMAIN_ALIAS|/|200|warn" "www.$DOMAIN_ALIAS|/|301|warn" \

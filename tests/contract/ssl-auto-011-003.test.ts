@@ -26,7 +26,7 @@ test("12 hosts: apex/www/admin/api/docs/dev x both domains", () => {
 	assert.match(manage, /SSL_HOSTS_PREFIXES=\("" "www\." "admin\." "api\." "docs\." "dev\."\)/);
 	assert.match(manage, /ssl_all_hosts\(\)/);
 	for (const spec of [
-		'"$DOMAIN|/|301|fail"',
+		'"$DOMAIN|/|$legacy_expect|fail"',
 		'"www.$DOMAIN|/|301|fail"',
 		'"admin.$DOMAIN|/login|200|fail"',
 		'"api.$DOMAIN|/api/v1/health|200|fail"',
