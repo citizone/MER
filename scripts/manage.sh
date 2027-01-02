@@ -85,6 +85,7 @@ BACKUP_FULL_KEEP_WEEKS="${MER_BACKUP_FULL_KEEP_WEEKS:-4}"
 MIN_FREE_GB="${MER_MIN_FREE_GB:-5}"
 PANEL_NGINX_BIN="/www/server/nginx/sbin/nginx"
 PANEL_NGINX_CONF="/www/server/nginx/conf/nginx.conf"
+PANEL_VHOST_DIR="${MER_PANEL_VHOST_DIR:-/www/server/panel/vhost/nginx}"
 LE_VOLUME="mer-cms_mer-letsencrypt"
 
 # Marker ghi SHA git đã deploy THÀNH CÔNG (build + up + health đạt) lên
@@ -1292,9 +1293,119 @@ issue_lineage() {
         --email "$email" --agree-tos --non-interactive --keep-until-expiring \
         --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'
 }
+# panel_install_hosts: 7 host panel còn thiếu = 6 host DOMAIN_ALIAS +
+# dev.$DOMAIN (dev .shop chưa forward như .com).
+panel_install_hosts() {
+    local pre
+    for pre in "${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$DOMAIN_ALIAS"; done
+    printf 'dev.%s\n' "$DOMAIN"
+}
+panel_install_manual() {
+    warn "  Không tự sửa panel (không chắc chắn). Làm tay trên aaPanel:"
+    info "  Website -> site $DOMAIN -> Domain management -> thêm: $(panel_install_hosts | tr '\n' ' ')"
+    info "  Xong chạy lại: ./menu.sh vps ssl-auto"
+}
+# panel_install (011-008): tự thêm 7 host thiếu vào vhost panel aaPanel.
+# Chỉ sửa khi CHẮC CHẮN: đúng một file trong $PANEL_VHOST_DIR có
+# server_name chứa apex $DOMAIN và proxy_pass về MER nginx
+# (127.0.0.1:$HTTPS_PORT|$HTTP_PORT), không host đích nào đã thuộc
+# file vhost khác. Backup kèm timestamp trước khi sửa; panel nginx -t
+# fail (hoặc reload fail) thì khôi phục backup. Idempotent: host đã có
+# trong dòng server_name thì bỏ qua, đủ hết thì không đụng file.
+panel_install() {
+    sect "Panel-install: thêm host thiếu vào vhost panel (backup + nginx -t gate)"
+    if [[ ! -d "$PANEL_VHOST_DIR" || ! -x "$PANEL_NGINX_BIN" ]]; then
+        warn "  Không thấy thư mục vhost panel ($PANEL_VHOST_DIR) hoặc panel nginx ($PANEL_NGINX_BIN)."
+        panel_install_manual; return 1
+    fi
+    command -v python3 >/dev/null 2>&1 || { warn "  Thiếu python3 để sửa vhost an toàn."; panel_install_manual; return 1; }
+    local domain_re="${DOMAIN//./\\.}" candidates=() f host other
+    for f in "$PANEL_VHOST_DIR"/*.conf; do
+        [[ -f "$f" ]] || continue
+        if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${domain_re}([[:space:];]|$)" "$f" \
+           && grep -Eq "proxy_pass[[:space:]]+https?://127\\.0\\.0\\.1:(${HTTPS_PORT}|${HTTP_PORT})([/;[:space:]]|$)" "$f"; then
+            candidates+=("$f")
+        fi
+    done
+    if (( ${#candidates[@]} != 1 )); then
+        warn "  Tìm thấy ${#candidates[@]} vhost panel khớp $DOMAIN + proxy MER (cần đúng 1)."
+        panel_install_manual; return 1
+    fi
+    local vhost="${candidates[0]}"
+    # Host đích đã nằm ở vhost khác = thuộc site khác, không cướp.
+    while IFS= read -r host; do
+        local host_re="${host//./\\.}"
+        for other in "$PANEL_VHOST_DIR"/*.conf; do
+            [[ "$other" == "$vhost" ]] && continue
+            if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re}([[:space:];]|$)" "$other" 2>/dev/null; then
+                warn "  Host $host đã có trong vhost khác: $other"
+                panel_install_manual; return 1
+            fi
+        done
+    done < <(panel_install_hosts)
+    local hosts_csv; hosts_csv="$(panel_install_hosts | paste -sd, -)"
+    # Tính nội dung mới vào file tạm trước; chưa đụng vhost gốc.
+    local tmp; tmp="$(mktemp)"
+    MER_PANEL_VHOST="$vhost" MER_PANEL_HOSTS="$hosts_csv" MER_PANEL_DOMAIN="$DOMAIN" python3 - > "$tmp" <<'PYEOF'
+import os, re, sys
+path = os.environ["MER_PANEL_VHOST"]
+hosts = os.environ["MER_PANEL_HOSTS"].split(",")
+domain = os.environ["MER_PANEL_DOMAIN"]
+out, changed = [], False
+for line in open(path, encoding="utf-8", errors="surrogateescape"):
+    m = re.match(r"^(\s*server_name\s+)([^;]*)(;.*)$", line.rstrip("\n"))
+    if m and domain in m.group(2).split():
+        names = m.group(2).split()
+        missing = [h for h in hosts if h not in names]
+        if missing:
+            changed = True
+            line = m.group(1) + " ".join(names + missing) + m.group(3) + "\n"
+    out.append(line)
+sys.stdout.write("".join(out))
+sys.exit(0 if changed else 3)
+PYEOF
+    local rc=$?
+    if (( rc != 0 )); then
+        rm -f "$tmp"
+        if (( rc == 3 )); then
+            ok "  Vhost panel $vhost đã đủ 7 host — idempotent, không sửa."
+            return 0
+        fi
+        warn "  Không tính được nội dung vhost mới (python3 lỗi)."
+        panel_install_manual; return 1
+    fi
+    local backup="${vhost}.mer-backup-$(date +%Y%m%d%H%M%S)"
+    cp -a "$vhost" "$backup" || { rm -f "$tmp"; warn "  Không backup được $vhost."; panel_install_manual; return 1; }
+    info "  Backup vhost gốc: $backup"
+    cat "$tmp" > "$vhost"; rm -f "$tmp"
+    if ! "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
+        cat "$backup" > "$vhost"
+        warn "  Panel nginx -t KHÔNG đạt — đã khôi phục backup $backup, không reload."
+        panel_install_manual; return 1
+    fi
+    ok "  Panel nginx -t đạt: đã thêm host thiếu vào $vhost"
+    if ! "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
+        cat "$backup" > "$vhost"
+        "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1 || true
+        warn "  Reload panel nginx thất bại — đã khôi phục backup $backup."
+        panel_install_manual; return 1
+    fi
+    ok "  Đã reload panel nginx. Tiếp tục probe ACME/cấp cert."
+}
 cmd_ssl_auto() {
+    local panel_install_flag=0 arg
+    for arg in "$@"; do
+        case "$arg" in
+            --panel-install) panel_install_flag=1 ;;
+            "") ;;
+            *) die "ssl-auto: dùng [--panel-install]" ;;
+        esac
+    done
     require_docker
     sect "SSL tự động hai domain: $DOMAIN + $DOMAIN_ALIAS (12 host)"
+    if (( panel_install_flag == 1 )); then
+        panel_install || warn "Panel-install chưa xong — tiếp tục ssl-auto thường (probe sẽ chỉ rõ host chưa forward)."
+    fi
     local host ip dns_fail=0 probe_fail=()
     sect "1) DNS 12 host"
     while IFS= read -r host; do
@@ -1311,7 +1422,7 @@ cmd_ssl_auto() {
         local vf; vf="$(write_panel_vhost)"
         warn "Panel chưa forward: ${probe_fail[*]}. Đã sinh sẵn vhost panel: $vf"
         info "  Bước panel tối thiểu (aaPanel): Website -> Add site $DOMAIN_ALIAS (+ www/admin/api/docs/dev.$DOMAIN_ALIAS) -> Config: dán toàn bộ $vf -> Save."
-        info "  Xong chạy lại đúng một lệnh: ./menu.sh vps ssl-auto"
+        info "  Xong chạy lại đúng một lệnh: ./menu.sh vps ssl-auto (hoặc tự động: ./menu.sh vps ssl-auto --panel-install)"
         # Vẫn cấp lineage nào probe đạt; lineage chưa forward để lần sau.
     fi
     sect "3) Cert từng lineage (idempotent, còn >30 ngày bỏ qua)"
@@ -1358,8 +1469,8 @@ cmd_ssl() {
                 openssl x509 -noout -ext subjectAltName -in "$cf" 2>/dev/null | sed 's/^/  /' || true
             fi
             ;;
-        auto) cmd_ssl_auto ;;
-        *) die "ssl: dùng init | renew | check | auto" ;;
+        auto) cmd_ssl_auto "$@" ;;
+        *) die "ssl: dùng init | renew | check | auto [--panel-install]" ;;
     esac
 }
 
@@ -2072,7 +2183,8 @@ HẰNG NGÀY
                           Build --no-cache; BẢO TOÀN 100% volume mer-cms_* + uploads (gõ xác nhận)
 
 SSL
-  ssl-auto                SSL hai domain một lệnh: DNS 12 host -> probe panel -> cấp cert HTTP-01 -> health
+  ssl-auto [--panel-install] SSL hai domain một lệnh: DNS 12 host -> probe panel -> cấp cert HTTP-01 -> health
+                          --panel-install: tự thêm 7 host thiếu vào vhost panel (backup + nginx -t gate)
   ssl check               Kiểm tra cert mọi host (hạn dùng + SAN) + thông tin cert trong volume
   ssl renew               Gia hạn wildcard, reload MER nginx VÀ panel nginx
   ssl init [--staging|--force]
@@ -2188,7 +2300,7 @@ main() {
         rebuild) cmd_rebuild "${1:-}" ;;
         rebuild-clean) cmd_rebuild_clean "${1:-all}" ;;
         ssl) cmd_ssl "$@" ;;
-        ssl-auto) cmd_ssl_auto ;;
+        ssl-auto) cmd_ssl_auto "$@" ;;
         check-ssl) cmd_ssl check ;;
         renew-ssl) cmd_ssl renew ;;
         bootstrap) cmd_bootstrap ;;
