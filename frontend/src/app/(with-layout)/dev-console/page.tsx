@@ -723,6 +723,15 @@ export default function DevConsolePage() {
               </span>
             </CardHeader>
             <CardBody>
+              {getSessionPermissions() !== null &&
+              !getSessionPermissions()?.includes("platform.tenants.read") ? (
+                <Alert color="warning">
+                  {t("mer.devConsole.platformRequired")}{" "}
+                  <a href="/login?org=platform" className="alert-link">
+                    {t("mer.devConsole.platformLoginLink")}
+                  </a>
+                </Alert>
+              ) : null}
               {error && <Alert color="danger">{error}</Alert>}
               {status ? (
                 <Row className="text-center">

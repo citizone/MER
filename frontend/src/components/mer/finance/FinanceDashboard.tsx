@@ -8,6 +8,7 @@ import {
   AGING_BUCKETS,
   getAging,
   getCashflowForecast,
+  getCashflowBreakdown,
   getCashflowTimeSeries,
   type AgingReport,
   type CashflowForecast,
@@ -15,6 +16,7 @@ import {
 import { ErrorNotice, errText, fmtVnd } from "@/components/mer/shared";
 import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
+import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
 
 // Module dashboard (Velzon card-animate KPI widgets + ApexCharts)
 // from real finance APIs: aging report for outstanding/overdue
@@ -340,6 +342,20 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
           receivableIssued: "mer.chart.receivableIssued",
           payableIssued: "mer.chart.payableIssued",
         }}
+      />
+      <BreakdownChartCard
+        title={t("mer.chart.cashflowBreakdown")}
+        unit="VND"
+        load={groupBy =>
+          getCashflowBreakdown(orgId, {
+            groupBy: groupBy as "paymentMethod" | "documentStatus" | "direction",
+          })
+        }
+        groupOptions={[
+          { value: "paymentMethod", labelKey: "mer.chart.groupBy.paymentMethod" },
+          { value: "documentStatus", labelKey: "mer.chart.groupBy.documentStatus" },
+          { value: "direction", labelKey: "mer.chart.groupBy.direction" },
+        ]}
       />
     </React.Fragment>
   );

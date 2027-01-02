@@ -9,7 +9,28 @@ export type AccountKind = "staff" | "customer";
 
 export type AccountStatus = "invited" | "active" | "suspended" | "closed";
 
-export type RoleName = "owner" | "admin" | "staff" | "customer" | "demo";
+export type RoleName =
+	| "owner"
+	| "admin"
+	| "staff"
+	| "customer"
+	| "demo"
+	| "platform-operator";
+
+/**
+ * The platform operator's exact permission set: the two
+ * platform-scope strings the platform-admin / dev-console surfaces
+ * declare. This role is only meaningful on an account in the
+ * reserved `platform` tenant scope — the API session guard refuses
+ * every `platform.*` route for any other tenant, whatever the
+ * session carries — and it is never assignable through the tenant
+ * user-accounts API (see UserAccountsService.ensurePlatformOperatorAccount,
+ * the env-driven bootstrap path that is its only issuer).
+ */
+export const PLATFORM_OPERATOR_PERMISSIONS: readonly string[] = [
+	"platform.tenants.manage",
+	"platform.tenants.read",
+];
 
 /**
  * Every tenant-scoped module permission declared by the module
@@ -252,6 +273,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
 		"user-accounts.self.write",
 	],
 	customer: [],
+	"platform-operator": PLATFORM_OPERATOR_PERMISSIONS,
 };
 
 /**
@@ -414,6 +436,12 @@ export function permissionsForAccount(
 	// or job roles the account also holds. A mis-assigned second role
 	// can therefore never turn the public demo account into a writer.
 	if (roles.includes("demo")) return [...DEMO_ROLE_PERMISSIONS].sort();
+	// Platform operator is likewise fail-safe capped: holding the
+	// role resolves to exactly the two platform permissions, so a
+	// mis-assigned second role or job role can never widen the
+	// operator account into tenant data (or vice versa).
+	if (roles.includes("platform-operator"))
+		return [...PLATFORM_OPERATOR_PERMISSIONS].sort();
 	const contributing = activeJobRoles ?? jobRoles;
 	const permissions = new Set<string>([
 		...permissionsForRoles(roles),

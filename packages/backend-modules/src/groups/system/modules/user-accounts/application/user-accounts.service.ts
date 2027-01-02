@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
 	ApiError,
 	FieldValidator,
+	PLATFORM_TENANT_ID,
 	assertEmail,
 	assertString,
 	getAuditContext,
@@ -145,6 +146,13 @@ function normalizeEmail(email: string): string {
 	return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
+/**
+ * Roles assignable through the tenant user-accounts API.
+ * `platform-operator` is deliberately absent: it is issued only by
+ * ensurePlatformOperatorAccount (env-driven bootstrap) on an account
+ * in the reserved platform tenant scope, so no tenant admin can
+ * grant platform scope from inside a tenant.
+ */
 const ROLE_NAMES: readonly RoleName[] = [
 	"owner",
 	"admin",
@@ -708,6 +716,129 @@ export class UserAccountsService {
 	}
 
 	/**
+	 * Platform operator account (Dev Console / platform-admin entry):
+	 * create it in the reserved `platform` tenant scope when missing,
+	 * otherwise re-assert the exact operator state — sole
+	 * `platform-operator` role (exactly platform.tenants.read +
+	 * platform.tenants.manage), no job roles, active, no lockout, and
+	 * the operator-supplied password — so every API restart repairs
+	 * drift and rotating the env password rotates the credential.
+	 * Called by the platform-operator bootstrap (API start) from
+	 * PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD; never reachable
+	 * through the REST API, and the role itself is not assignable
+	 * through it either (see ROLE_NAMES). MFA enrolment is left
+	 * untouched: an operator who enrolled keeps the TOTP challenge.
+	 * Every create/repair is audit-logged as a permission change
+	 * granted by the bootstrap; an unchanged re-assert logs nothing,
+	 * so restarts do not spam the trail. The password is only ever
+	 * stored scrypt-hashed and never appears in audit metadata.
+	 */
+	ensurePlatformOperatorAccount(input: {
+		email: string;
+		displayName: string;
+		password: string;
+	}): { account: AccountView; created: boolean; changed: boolean } {
+		const email = normalizeEmail(input?.email ?? "");
+		assertEmail(email);
+		const policy = validatePassword(input?.password, { email });
+		if (!policy.valid)
+			throw new ApiError(
+				"PASSWORD_POLICY_VIOLATION",
+				policy.errors.join("; "),
+				400,
+				policy.errors,
+			);
+		const actorId = "platform-operator-bootstrap";
+		const existing = this.store.findAccountByEmail(
+			PLATFORM_TENANT_ID,
+			email,
+		);
+		if (!existing) {
+			const account = this.createAccount({
+				tenantId: PLATFORM_TENANT_ID,
+				kind: "staff",
+				email,
+				displayName: input.displayName,
+				roles: ["platform-operator"],
+			});
+			this.setPassword(account, input.password);
+			account.status = "active";
+			account.emailVerifiedAt = this.now();
+			account.updatedAt = this.now();
+			this.store.saveAccount(account);
+			this.emit(
+				actorId,
+				"permission.change",
+				account,
+				{
+					role: "platform-operator",
+					roles: [...account.roles],
+					change: "role-granted",
+					permissions: [...account.permissions],
+					via: "platform-operator-bootstrap",
+				},
+				{ before: {} },
+			);
+			return { account: toAccountView(account), created: true, changed: true };
+		}
+		const account = existing;
+		const before = this.accountSnapshot(account);
+		const passwordMatches =
+			account.password !== undefined &&
+			verifyPassword(input.password, account.password);
+		const changed =
+			account.kind !== "staff" ||
+			account.status !== "active" ||
+			account.roles.length !== 1 ||
+			account.roles[0] !== "platform-operator" ||
+			(account.jobRoles ?? []).length > 0 ||
+			account.activeJobRoles !== undefined ||
+			account.publicDemo === true ||
+			!passwordMatches ||
+			account.lockedUntil !== undefined ||
+			account.inviteTokenHash !== undefined ||
+			account.passwordResetTokenHash !== undefined;
+		if (!changed)
+			return { account: toAccountView(account), created: false, changed: false };
+		account.kind = "staff";
+		account.status = "active";
+		account.roles = ["platform-operator"];
+		account.jobRoles = [];
+		account.activeJobRoles = undefined;
+		account.publicDemo = undefined;
+		account.failedLoginCount = 0;
+		account.lockedUntil = undefined;
+		account.inviteTokenHash = undefined;
+		account.inviteExpiresAt = undefined;
+		account.passwordResetTokenHash = undefined;
+		account.passwordResetExpiresAt = undefined;
+		if (!passwordMatches) {
+			// Env is the credential source of truth: rotating it must
+			// work even back to a previously used value, so history is
+			// cleared like the demo reset above.
+			account.password = hashPassword(input.password);
+			account.passwordHistory = [];
+		}
+		this.refreshRoleDerivedFields(account);
+		account.updatedAt = this.now();
+		this.store.saveAccount(account);
+		this.emit(
+			actorId,
+			"permission.change",
+			account,
+			{
+				role: "platform-operator",
+				roles: [...account.roles],
+				change: "role-granted",
+				permissions: [...account.permissions],
+				via: "platform-operator-bootstrap",
+			},
+			{ before },
+		);
+		return { account: toAccountView(account), created: false, changed: true };
+	}
+
+	/**
 	 * The tenant's public demo account, but only while it is exactly
 	 * the read-only identity the bootstrap asserts: flagged publicDemo,
 	 * active, sole `demo` role, no job roles, MFA off. Anything else
@@ -829,6 +960,21 @@ export class UserAccountsService {
 				account.activeJobRoles,
 			),
 		};
+	}
+
+	/**
+	 * Guard: the platform operator account is bootstrap-managed.
+	 * Tenant-API role/job-role changes must never widen or strip it;
+	 * the session guard already keeps tenant sessions out of the
+	 * platform tenant scope, this is the service-layer half.
+	 */
+	private assertNotPlatformOperator(account: UserAccount): void {
+		if (account.roles.includes("platform-operator"))
+			throw new ApiError(
+				"PLATFORM_OPERATOR_READ_ONLY",
+				"The platform operator account is managed by the platform bootstrap and cannot be modified through the tenant API",
+				403,
+			);
 	}
 
 	/** Guard: the public demo account's identity is operator-managed. */
@@ -1108,11 +1254,15 @@ export class UserAccountsService {
 	 * permissions before granting them". No role forces MFA.
 	 */
 	listRolePermissions(): RolePermissionPreview[] {
-		return (Object.keys(ROLE_PERMISSIONS) as RoleName[]).map((role) => ({
-			role,
-			permissions: [...ROLE_PERMISSIONS[role]],
-			mfaRequired: false,
-		}));
+		// Tenant-facing preview: platform-operator is not assignable
+		// from a tenant, so it is not offered here either.
+		return (Object.keys(ROLE_PERMISSIONS) as RoleName[])
+			.filter((role) => role !== "platform-operator")
+			.map((role) => ({
+				role,
+				permissions: [...ROLE_PERMISSIONS[role]],
+				mfaRequired: false,
+			}));
 	}
 
 	/** GAP-20: preview the module permissions each job role carries. */
@@ -1137,6 +1287,7 @@ export class UserAccountsService {
 	): AccountView {
 		const account = this.requireAccount(tenantId, accountId);
 		this.assertNotPublicDemo(account);
+		this.assertNotPlatformOperator(account);
 		if (!isJobRoleName(jobRole)) {
 			throw new ApiError(
 				"INVALID_JOB_ROLE",
@@ -1472,6 +1623,7 @@ export class UserAccountsService {
 		assertRoleName(role);
 		const account = this.requireAccount(tenantId, accountId);
 		this.assertNotPublicDemo(account);
+		this.assertNotPlatformOperator(account);
 		const before = this.accountSnapshot(account);
 		if (!account.roles.includes(role))
 			account.roles = [...account.roles, role];

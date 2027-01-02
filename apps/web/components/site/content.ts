@@ -1621,8 +1621,8 @@ const BASE_ARTICLES: SiteArticle[] = [
 			{
 				type: "paragraph",
 				text: {
-					vi: "Code tay không có nghĩa là làm lại từ đầu cho mỗi khách. Nền tảng MER đã có sẵn lõi CORE, các pack ngành và 73 module được kiểm chứng; phần viết riêng chỉ là frontend theo Figma và lớp tùy biến nghiệp vụ của từng doanh nghiệp. Nhờ vậy dự án vẫn nhanh, mà chất lượng và bảo mật nằm trong tay một đội duy nhất.",
-					en: "Hand-coding does not mean starting from scratch for each client. The MER platform already provides the CORE, industry packs and 67 proven modules; what is written bespoke is the Figma frontend and each business's custom workflow layer. Projects stay fast, while quality and security remain in one team's hands.",
+					vi: `Code tay không có nghĩa là làm lại từ đầu cho mỗi khách. Nền tảng MER đã có sẵn lõi CORE, các pack ngành và ${MODULE_COUNT} module được kiểm chứng; phần viết riêng chỉ là frontend theo Figma và lớp tùy biến nghiệp vụ của từng doanh nghiệp. Nhờ vậy dự án vẫn nhanh, mà chất lượng và bảo mật nằm trong tay một đội duy nhất.`,
+					en: `Hand-coding does not mean starting from scratch for each client. The MER platform already provides the CORE, industry packs and ${MODULE_COUNT} proven modules; what is written bespoke is the Figma frontend and each business's custom workflow layer. Projects stay fast, while quality and security remain in one team's hands.`,
 				},
 			},
 			{
