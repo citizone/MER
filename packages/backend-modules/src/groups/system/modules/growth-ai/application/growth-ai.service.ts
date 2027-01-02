@@ -1174,8 +1174,8 @@ export class GrowthAiService {
 		input: { windowDays?: number; horizonDays?: number } = {},
 		options: GrowthCallOptions = {},
 	): DemandForecastRun {
-		const windowDays = input.windowDays ?? 28;
-		const horizonDays = input.horizonDays ?? 14;
+		const windowDays = input.windowDays ?? getNumberSetting(tenantId, "growth.forecastWindowDays", 28);
+		const horizonDays = input.horizonDays ?? getNumberSetting(tenantId, "growth.forecastHorizonDays", 14);
 		if (
 			windowDays < 7 ||
 			windowDays > 180 ||
@@ -1636,7 +1636,7 @@ export class GrowthAiService {
 		input: { windowDays?: number } = {},
 		options: GrowthCallOptions = {},
 	): CustomerInsight[] {
-		const windowDays = input.windowDays ?? 180;
+		const windowDays = input.windowDays ?? getNumberSetting(tenantId, "growth.insightWindowDays", 180);
 		const churnFlagThreshold = getNumberSetting(tenantId, "growth.churnFlagThreshold", CHURN_FLAG_THRESHOLD);
 		const now = Date.now();
 		const since = now - windowDays * DAY_MS;

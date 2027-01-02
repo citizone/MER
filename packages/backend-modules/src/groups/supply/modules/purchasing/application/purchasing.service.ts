@@ -178,7 +178,9 @@ export class PurchasingService {
 				409,
 			);
 		}
-		const paymentTermDays = input.paymentTermDays ?? 30;
+		const paymentTermDays =
+			input.paymentTermDays ??
+			getNumberSetting(tenantId, "purchasing.defaultPaymentTermDays", 30);
 		if (!Number.isInteger(paymentTermDays) || paymentTermDays < 0) {
 			throw new ApiError(
 				"INVALID_PAYMENT_TERM",

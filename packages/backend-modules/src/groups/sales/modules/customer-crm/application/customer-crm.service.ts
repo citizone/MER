@@ -1047,7 +1047,9 @@ export class CustomerCrmService {
 				400,
 			)
 		}
-		const minRiskScore = options.minRiskScore ?? 50
+		const minRiskScore =
+			options.minRiskScore ??
+			getNumberSetting(tenantId, "crm.atRiskMinScore", 50)
 		const purchases = this.store.listPurchases(tenantId)
 		const rows: CustomerAtRisk[] = []
 		for (const customer of this.store.listCustomers(tenantId)) {

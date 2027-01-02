@@ -874,8 +874,8 @@ export class GrowthCommerceService {
 		} = {},
 		options: GrowthCallOptions = {},
 	): TransferRecommendation[] {
-		const windowDays = input.windowDays ?? 28;
-		const surplusCoverDays = input.surplusCoverDays ?? 45;
+		const windowDays = input.windowDays ?? getNumberSetting(tenantId, "growth.transferWindowDays", 28);
+		const surplusCoverDays = input.surplusCoverDays ?? getNumberSetting(tenantId, "growth.surplusCoverDays", 45);
 		const transferCostPerUnit =
 			input.transferCostPerUnit ??
 			getNumberSetting(tenantId, "growth.transferCostPerUnitVnd", DEFAULT_TRANSFER_COST_PER_UNIT);
@@ -1947,14 +1947,14 @@ export class GrowthCommerceService {
 			.filter((a) => a.status === "pending").length;
 		const highRisk = this.store
 			.listInsights(tenantId)
-			.filter((i) => i.churnRisk >= 0.7).length;
+			.filter((i) => i.churnRisk >= getNumberSetting(tenantId, "growth.churnFlagThreshold", 0.7)).length;
 		return {
 			tenantId: tenantKey(tenantId),
 			revenueToday: orders.reduce((sum, o) => sum + o.total, 0),
 			ordersToday: orders.length,
 			pendingActions: pending,
 			lowStockSkus: balances.filter(
-				(b) => b.available <= (b.lowStockThreshold ?? 5),
+				(b) => b.available <= (b.lowStockThreshold ?? getNumberSetting(tenantId, "growth.lowStockFallbackThreshold", 5)),
 			).length,
 			churnHighRisk: highRisk,
 			computedAt: now,
@@ -2134,7 +2134,7 @@ export class GrowthCommerceService {
 				sku: listing.sku,
 				channel: listing.channel,
 			},
-			input.count ?? 3,
+			input.count ?? getNumberSetting(tenantId, "growth.socialVariantCount", 3),
 		);
 		this.core.recordUsage(
 			tenantId,
