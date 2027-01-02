@@ -303,7 +303,12 @@ vps_auto() {
     fi
     sect "2/3 Update (kéo code + build + up + health)"
     if ! run env MER_ENV=vps $force_env bash manage.sh update; then
-        warn "Update/health THẤT BẠI. Log đuôi api/nginx:"
+        warn "=============================================================="
+        warn "UPDATE THẤT BẠI — container VẪN ĐANG CHẠY BẢN CŨ."
+        warn "Health xanh sau đây (nếu chạy riêng) là của stack cũ,"
+        warn "KHÔNG phải bản code mới đã deploy. Xem lỗi build/up ở trên."
+        warn "=============================================================="
+        warn "Log đuôi api/nginx:"
         run docker compose -f compose.yaml -f compose.prod.yaml logs --no-color --tail=50 api nginx || true
         sect "Rollback"
         info "  Code: git log --oneline -5  rồi  git checkout <commit-cũ>  (không reset --hard)"

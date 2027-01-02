@@ -278,3 +278,58 @@ test("smart reuse: fingerprint plan builds only changed services, force builds a
 	assert.match(shared, /api\nrealtime\nworker/);
 	assert.match(shared, /\nweb\n?$/);
 });
+
+test("marker==HEAD still image-proof checks; stale web rebuilds (011-020)", () => {
+	// Sự cố 20:07: marker khớp nhưng web container 7 giờ tuổi thiếu GTM.
+	// Đường marker-khớp phải smart_plan + apply trước health/ghi
+	// fingerprint, không short-circuit bỏ qua kiểm chứng image.
+	const upd = manage.slice(manage.indexOf("cmd_update() {"));
+	const fn = upd.slice(0, upd.indexOf("\n}\n"));
+	const markerPath = fn.slice(fn.indexOf('"$deployed" == "$head"'));
+	assert.ok(markerPath.indexOf('smart_plan ""') >= 0, "marker path runs smart_plan");
+	assert.ok(markerPath.indexOf('smart_plan ""') < markerPath.indexOf("apply_plan"));
+	assert.ok(markerPath.indexOf("apply_plan") < markerPath.indexOf("health_or_die"));
+	assert.ok(markerPath.indexOf("health_or_die") < markerPath.indexOf("write_service_fingerprints"));
+	assert.match(manage, /PLAN_PROVEN/);
+	assert.match(menu, /UPDATE THẤT BẠI — container VẪN ĐANG CHẠY BẢN CŨ/);
+
+	const dir = mkdtempSync(join(tmpdir(), "mer-marker-"));
+	const fpFile = join(dir, "fingerprints");
+	const start = manage.indexOf("services_for_changes() {");
+	const end = manage.indexOf("# Chờ các dịch vụ lõi khoẻ");
+	const harness = [
+		"set -uo pipefail",
+		"CORE_SERVICES=(db migrate api realtime web worker frontend nginx certbot)",
+		"BUILDABLE_SERVICES=(api realtime worker web frontend)",
+		`SERVICE_FINGERPRINT_FILE=${JSON.stringify(fpFile)}`,
+		"FORCE_REBUILD=0",
+		'info() { printf "%s\\n" "$*"; }',
+		'ok() { printf "OK %s\\n" "$*"; }',
+		'warn() { printf "WARN %s\\n" "$*" >&2; }',
+		'sect() { printf "== %s\\n" "$*"; }',
+		'die() { printf "DIE %s\\n" "$*" >&2; exit 1; }',
+		'env_get() { printf ""; }',
+		'container_state() { printf "running/healthy"; }',
+		'docker() { local n="${@: -1}"; printf "sha256:img-%s" "${n#mer-cms-}"; }',
+		'recreate_nginx() { printf "RECREATE_NGINX\\n"; }',
+		'up_or_die() { shift; printf "UP %s\\n" "$*"; }',
+		'dc() { printf "DC %s\\n" "$*"; }',
+		manage.slice(start, end),
+		"write_service_fingerprints",
+		'echo "--- marker proven"',
+		// marker==HEAD + mọi service có proof: không build gì.
+		'smart_plan ""; apply_plan',
+		'echo "--- marker stale web"',
+		'sed -i "s|^web=\\([^:]*\\):.*|web=\\1:sha256:img-cu|" "$SERVICE_FINGERPRINT_FILE"',
+		// marker==HEAD nhưng web thiếu proof: chỉ rebuild web.
+		'smart_plan ""; apply_plan',
+	].join("\n");
+	const out = execFileSync("bash", ["-c", harness], { encoding: "utf8" });
+	const proven = out.split("--- marker proven")[1].split("--- marker stale web")[0];
+	assert.doesNotMatch(proven, /DC build|UP dc up/, "all proven: no build");
+	assert.match(proven, /web\s+reuse/);
+	const stale = out.split("--- marker stale web")[1];
+	assert.match(stale, /web\s+rebuild/);
+	assert.match(stale, /DC build web/);
+	assert.doesNotMatch(stale, /DC build .*api/, "only stale web rebuilds");
+});
