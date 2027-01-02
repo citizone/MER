@@ -168,9 +168,11 @@ test("menu: professional ERP groups, every module curated", () => {
 	for (const mod of menus) {
 		const count = mod.submenus.filter((sub) => sub.inMenu).length;
 		assert.ok(count >= 1, `${mod.slug} has no sidebar items`);
-		// Cap 10: mer-platform operates the website plus the three MER
-		// pillars (Tech / Food / Classifieds managers).
-		assert.ok(count <= 10, `${mod.slug} submenu too large (${count})`);
+		// Cap 10; mer-platform 11: it operates the website plus the
+		// three MER pillars (Tech / Food / Classifieds managers) and
+		// the site-copy editor (daily landing-copy editing, 2027-01-02).
+		const cap = mod.slug === "mer-platform" ? 11 : 10;
+		assert.ok(count <= cap, `${mod.slug} submenu too large (${count})`);
 	}
 	const declared = menus.reduce((n, mod) => n + mod.submenus.length, 0);
 	assert.ok(
@@ -182,8 +184,10 @@ test("menu: professional ERP groups, every module curated", () => {
 	// (customer-delivery, data-migration, frontend-delivery-kit,
 	// product-insights, 3 curated sections each) joined 2027-01-01;
 	// 271: dev-console platform-operator screen joined 2027-01-01;
-	// cap grows only with a real new module.
-	assert.ok(menuItems.length <= 271, `menu too large (${menuItems.length})`);
+	// 272: platform-core settings editor joined 2027-01-02;
+	// 273: mer-platform site-copy editor joined 2027-01-02.
+	// Cap grows only with a real new curated function.
+	assert.ok(menuItems.length <= 273, `menu too large (${menuItems.length})`);
 });
 
 test("menu: curation lives in the generator and the sidebar consumes it", () => {
