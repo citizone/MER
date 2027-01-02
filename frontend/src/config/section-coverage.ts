@@ -64,7 +64,7 @@ export const HANDLED_SECTIONS: Record<string, readonly string[]> = {
   "platform-core": ["modules", "site-modules", "flags", "history", "lifecycle", "entitlements", "solution-composer", "settings"],
   "site-builder": ["sites"],
   "content-cms": ["types", "entries"],
-  "mer-platform": ["dashboard", "inbox", "articles", "media", "items", "tech-products", "food-items", "food-orders", "delivery-zones", "classified-listings", "settings", "history"],
+  "mer-platform": ["dashboard", "inbox", "articles", "site-copy", "media", "items", "tech-products", "food-items", "food-orders", "delivery-zones", "classified-listings", "settings", "history"],
   "website-packs": ["blueprints", "provision"],
   "customization-engine": ["objects", "fields", "rules", "versions"],
   "headless-api": ["keys"],

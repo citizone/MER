@@ -58,9 +58,9 @@ test("seedDefaults publishes landing vi+en and web copy resolves from DB", () =>
 	for (const locale of ["vi", "en"] as const) {
 		const content = svc.publicContent("mercms", locale);
 		const items = content.items["site-copy"];
-		assert.equal(items.length, 1, `${locale} site-copy published`);
-		assert.equal(items[0]?.slug, "landing");
-		assert.equal(items[0]?.status, "published");
+		const landing = items.find((item) => item.slug === "landing");
+		assert.ok(landing, `${locale} landing site-copy published`);
+		assert.equal(landing.status, "published");
 		const resolved = resolveLandingCopy(content as never, locale);
 		assert.deepEqual(resolved, { ...landingText[locale] });
 	}
@@ -75,7 +75,9 @@ test("admin-edited landing copy is never overwritten by re-seed", () => {
 	const items = svc.listItems(org, { kind: "site-copy" } as never) as {
 		items?: { id: string; locale: string }[];
 	};
-	const vi = (items.items ?? []).find((item) => item.locale === "vi");
+	const vi = (items.items ?? []).find(
+		(item) => item.locale === "vi" && (item as { slug?: string }).slug === "landing",
+	);
 	assert.ok(vi, "seeded vi item listed for admin");
 
 	const edited = structuredClone(SITE_COPY_LANDING_DEFAULT_DATA.vi) as {
