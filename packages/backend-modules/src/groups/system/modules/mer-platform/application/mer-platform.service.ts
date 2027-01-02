@@ -54,6 +54,12 @@ import {
 } from "../domain/mer-platform";
 import { PRICE_TOOL_DEFAULT_DATA } from "../domain/price-tool-default";
 import { SITE_COPY_LANDING_DEFAULT_DATA } from "../domain/site-copy-default";
+import {
+	SITE_COPY_ARTICLES_DEFAULT_DATA,
+	SITE_COPY_CONTENT_DEFAULT_DATA,
+} from "../domain/site-copy-content-default";
+import { SITE_COPY_PILLARS_DEFAULT_DATA } from "../domain/site-copy-pillars-default";
+import { SITE_COPY_VALUE_DEFAULT_DATA } from "../domain/site-copy-value-default";
 import type { MerPlatformStore } from "./mer-platform-store";
 import { PublicContentCache } from "./public-content-cache";
 import {
@@ -4603,7 +4609,7 @@ export class MerPlatformService {
 		let nodes = 0;
 		const walk = (value: unknown, depth: number): unknown => {
 			nodes += 1;
-			if (nodes > 3_000 || depth > 6) return undefined;
+			if (nodes > 6_000 || depth > 6) return undefined;
 			if (typeof value === "string") {
 				return value.length <= 4_000 && !SCRIPT_PATTERN.test(value)
 					? value
@@ -5103,6 +5109,22 @@ function seedItems(): SeedItem[] {
 	items.push(
 		{ kind: "site-copy", slug: "landing", locale: "vi", title: "Nội dung trang chủ (landing)", summary: "Toàn bộ chữ trang chủ tiếng Việt, sửa trong admin; số module/route tự suy khi hiển thị.", sortOrder: 1, data: SITE_COPY_LANDING_DEFAULT_DATA.vi },
 		{ kind: "site-copy", slug: "landing", locale: "en", title: "Landing page copy", summary: "All English landing strings, editable in admin; module/route counts resolve at render time.", sortOrder: 1, data: SITE_COPY_LANDING_DEFAULT_DATA.en },
+	);
+	// Remaining shipped site copy (Muse 010 wave 2): content.ts
+	// categories/examples/article categories, the full article
+	// library, value-content.ts and pillars-data.ts taxonomy text —
+	// one site-copy slug per area, vi + en, text leaves only
+	// (slug/icon/href/image/date stay in code). Same rules: counts
+	// are tokens, existing items are never overwritten.
+	items.push(
+		{ kind: "site-copy", slug: "content", locale: "vi", title: "Nội dung giải pháp & ví dụ", summary: "Chữ danh mục giải pháp, ví dụ blueprint và danh mục bài viết tiếng Việt, sửa trong admin.", sortOrder: 2, data: SITE_COPY_CONTENT_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "content", locale: "en", title: "Solutions & examples copy", summary: "English solution categories, blueprint examples and article categories, editable in admin.", sortOrder: 2, data: SITE_COPY_CONTENT_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "articles", locale: "vi", title: "Thư viện bài viết", summary: "Toàn bộ chữ thư viện bài viết tiếng Việt (tiêu đề, tóm tắt, nội dung, FAQ), sửa trong admin; slug/ngày/ảnh giữ trong code.", sortOrder: 3, data: SITE_COPY_ARTICLES_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "articles", locale: "en", title: "Article library copy", summary: "All English article library text (titles, excerpts, blocks, FAQ), editable in admin; slugs/dates/images stay in code.", sortOrder: 3, data: SITE_COPY_ARTICLES_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "value", locale: "vi", title: "Nội dung trang giá trị", summary: "Toàn bộ chữ trang Vì sao đáng tiền tiếng Việt, sửa trong admin; số module/route tự suy khi hiển thị.", sortOrder: 4, data: SITE_COPY_VALUE_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "value", locale: "en", title: "Value page copy", summary: "All English value-page strings, editable in admin; module/route counts resolve at render time.", sortOrder: 4, data: SITE_COPY_VALUE_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "pillars", locale: "vi", title: "Nội dung MER Tech & MER Market", summary: "Chữ danh mục, nhãn trạng thái và điều hướng MER Tech/MER Market tiếng Việt, sửa trong admin.", sortOrder: 5, data: SITE_COPY_PILLARS_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "pillars", locale: "en", title: "MER Tech & MER Market copy", summary: "English MER Tech/MER Market category, label and navigation text, editable in admin.", sortOrder: 5, data: SITE_COPY_PILLARS_DEFAULT_DATA.en },
 	);
 	// Articles (vi + en): real, benefit-first explainers an admin can
 	// edit; each carries a category, tags and a shipped cover image.
