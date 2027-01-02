@@ -10,7 +10,7 @@ import {
 	websiteJsonLd,
 } from "../components/site/jsonld";
 import { ogImageUrl, SITE_URL } from "../components/site/seo";
-import { googleTagSnippet } from "../components/site/analytics";
+import { googleTagSnippet, gtmContainerId } from "../components/site/analytics";
 import "./globals.css";
 
 /**
@@ -44,6 +44,7 @@ const playfairDisplay = Playfair_Display({
  * allowlist, cross-domain linker and consent defaults.
  */
 const GOOGLE_TAG = googleTagSnippet();
+const GTM_ID = gtmContainerId();
 
 /**
  * Root layout for the public apex app (mercms.com). The apex is the
@@ -136,6 +137,17 @@ export default function Layout({ children }: { children: ReactNode }) {
 				</Script>
 			</head>
 			<body>
+				{GTM_ID ? (
+					<noscript>
+						<iframe
+							src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+							height="0"
+							width="0"
+							style={{ display: "none", visibility: "hidden" }}
+							title="gtm"
+						/>
+					</noscript>
+				) : null}
 				<JsonLd data={organizationJsonLd} />
 				<JsonLd data={websiteJsonLd} />
 				<SiteShell>{children}</SiteShell>

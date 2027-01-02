@@ -3,8 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	GA_DEFAULT_MEASUREMENT_ID,
+	GTM_DEFAULT_CONTAINER_ID,
 	gaMeasurementId,
 	googleTagSnippet,
+	gtmContainerId,
+	moduleFromPath,
+	sanitizeTrackText,
 } from "../../apps/web/components/site/analytics";
 import { googleTagSnippet as frontendSnippet } from "../../frontend/src/lib/mer/analytics";
 
@@ -59,7 +63,7 @@ test("snippet: linker, consent, SPA page_view, default ID", () => {
 	assert.match(snippet, /gtag\("consent", "default"/);
 	assert.match(snippet, /analytics_storage: "granted"/);
 	assert.match(snippet, /ad_storage: "denied"/);
-	assert.match(snippet, /gtag\("event", "page_view"/);
+	assert.match(snippet, /push\("page_view"/);
 	assert.match(snippet, /pushState/);
 	assert.ok(snippet.includes(`gtag("config", "${GA_DEFAULT_MEASUREMENT_ID}"`));
 	assert.ok(
@@ -139,4 +143,40 @@ test("lead + purchase events wired without PII", () => {
 	);
 	assert.match(techCart, /trackGaEvent\("purchase"/);
 	assert.match(techCart, /currency: "VND"/);
+});
+
+test("GTM container on public web, usage-area capture, no PII", () => {
+	const snippet = googleTagSnippet();
+	assert.equal(GTM_DEFAULT_CONTAINER_ID, "GTM-TCJNDT48");
+	assert.equal(gtmContainerId(""), GTM_DEFAULT_CONTAINER_ID);
+	assert.equal(gtmContainerId("off"), "");
+	assert.equal(gtmContainerId("GTM-ABC123"), "GTM-ABC123");
+	assert.ok(snippet.includes("googletagmanager.com/gtm.js?id=GTM-TCJNDT48"));
+	assert.ok(snippet.includes('"gtm.start"'));
+	// Consent gate precedes GTM load; host allowlist covers .com subdomains.
+	assert.ok(snippet.indexOf('gtag("consent", "default"') < snippet.indexOf("gtm.js"));
+	for (const host of ["mercms.com","www.mercms.com","admin.mercms.com","api.mercms.com","docs.mercms.com","dev.mercms.com","ws.mercms.com","mercms.shop","ws.mercms.shop"]) {
+		assert.ok(hostPattern(snippet).test(host), host);
+	}
+	// Usage areas: module/region/locale context + interaction events.
+	for (const needle of ["mer_page_context","mer_module","mer_region","mer_locale","data-mer-module","data-mer-region","mer_click","mer_outbound_click","mer_form_submit","mer_scroll_depth","[25, 50, 75, 100]"]) {
+		assert.ok(snippet.includes(needle), needle);
+	}
+	// Form capture is identity-only: no field values are read.
+	assert.doesNotMatch(snippet, /\.value\b|FormData|querySelectorAll\("input/);
+	// Admin console stays GA4-only: no GTM, no usage capture.
+	const admin = frontendSnippet();
+	assert.doesNotMatch(admin, /gtm\.js|GTM-|mer_click|mer_scroll_depth/);
+	// Noscript fallback in public layout + env plumbing.
+	assert.match(readFileSync("apps/web/app/layout.tsx","utf8"), /googletagmanager\.com\/ns\.html\?id=/);
+	for (const file of [".env.production.example","compose.yaml","compose.prod.yaml","infra/docker/Dockerfile"]) {
+		assert.ok(readFileSync(file,"utf8").includes("NEXT_PUBLIC_GTM_ID"), file);
+	}
+});
+
+test("track text sanitization + module extraction", () => {
+	assert.equal(sanitizeTrackText("  Liên hệ  a@b.com  0901 234 567 "), "Liên hệ [email] [phone]");
+	assert.equal(moduleFromPath("/"), "home");
+	assert.equal(moduleFromPath("/san-pham/abc"), "san-pham");
+	assert.ok(sanitizeTrackText("x".repeat(200)).length <= 80);
 });
