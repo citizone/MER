@@ -9,6 +9,8 @@ import {
 	findPillarItem,
 	itemCover,
 	selectPillarItems,
+	slicePillarItemsForDetail,
+	slicePillarItemsForList,
 } from "../../../../components/site/pillars-data";
 import {
 	SITE_URL,
@@ -125,8 +127,8 @@ export default async function MerRaoVatListingPage({
 			) : null}
 			<ListingDetailView
 				listing={listing}
-				related={related}
-				items={listings}
+				related={slicePillarItemsForList(related)}
+				items={slicePillarItemsForDetail(listings, listing.slug)}
 			/>
 		</>
 	);

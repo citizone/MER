@@ -21,8 +21,9 @@ import {
 	type LandingLanguage,
 } from "../landing/locales";
 import {
-	fetchMerPlatformContent,
+	fetchMerPlatformItems,
 	resolveLandingCopy,
+	type MerPlatformPublicContent,
 } from "./mer-platform";
 import { applySiteCopyOverrides } from "./site-copy";
 import { normalizeSearchText as normalizeCoreSearchText } from "@mer/i18n";
@@ -71,7 +72,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		if (!hydrated) return;
 		let live = true;
-		void fetchMerPlatformContent(language).then((content) => {
+		// Only the site-copy kind is consumed here (landing
+		// dictionary + structure overrides); fetching the full
+		// /content corpus per locale shipped every article and
+		// listing body to every visitor on every page.
+		void fetchMerPlatformItems("site-copy", language).then((items) => {
+			const content = items
+				? ({ items: { "site-copy": items } } as unknown as MerPlatformPublicContent)
+				: null;
 			if (!live || !content) return;
 			// Site-copy from the database, merged fail-closed onto
 			// the built-in structures; setCopy re-renders the tree.

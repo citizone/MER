@@ -9,6 +9,8 @@ import {
 	foodItems,
 	itemCover,
 	selectPillarItems,
+	slicePillarItemsForDetail,
+	slicePillarItemsForList,
 } from "../../../../components/site/pillars-data";
 import {
 	SITE_URL,
@@ -108,7 +110,11 @@ export default async function MerAnVatItemPage({
 					}}
 				/>
 			) : null}
-			<FoodDetailView item={item} related={related} items={items} />
+			<FoodDetailView
+				item={item}
+				related={slicePillarItemsForList(related)}
+				items={slicePillarItemsForDetail(items, item.slug)}
+			/>
 		</>
 	);
 }
