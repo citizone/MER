@@ -9,6 +9,7 @@ import {
 	parsePageQuery,
 	percentOf,
 	divideTo,
+	allocateAmount,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -16,6 +17,7 @@ import type {
 	B2bInvoiceIssuedPayload,
 	DomainEventEnvelope,
 	LogisticsCodReconciledPayload,
+	PurGoodsReturnedPayload,
 } from "@mer/backend-platform/src/events/event-registry";
 import { AccountingService, periodOf } from "../../accounting/public";
 import {
@@ -173,6 +175,11 @@ export class FinanceReceivablesService {
 		outbox.subscribe("pur.goods-received", (envelope) => {
 			this.handleGoodsReceived(
 				envelope as DomainEventEnvelope<"pur.goods-received">,
+			);
+		});
+		outbox.subscribe("pur.goods-returned", (envelope) => {
+			this.handleGoodsReturned(
+				envelope as DomainEventEnvelope<"pur.goods-returned">,
 			);
 		});
 		outbox.subscribe("b2b.invoice-issued", (envelope) => {
@@ -569,6 +576,161 @@ export class FinanceReceivablesService {
 			},
 		);
 		return document;
+	}
+
+
+	/**
+	 * pur.goods-returned → payable offset + reverse journal (MER-025).
+	 * The return value first settles the supplier's open payables
+	 * oldest-due first (paidAmount is the settled amount, cash or
+	 * offset); any excess — the payable was already paid — becomes a
+	 * receivable the supplier owes back. The journal reverses the
+	 * purchase: Dr 331 / Cr 156 / Cr 133 (VAT capitalised into 156
+	 * when 133 is unavailable, mirroring the receipt journal).
+	 * Idempotent by return id through the journal reference: a
+	 * re-delivery changes nothing.
+	 */
+	handleGoodsReturned(
+		envelope: DomainEventEnvelope<"pur.goods-returned">,
+	): {
+		offsetAmount: number;
+		receivable?: FinanceDocument;
+		alreadyApplied: boolean;
+	} {
+		const payload: PurGoodsReturnedPayload = envelope.payload;
+		const tenantId = envelope.tenantId;
+		const subtotal = assertMoney(payload.subtotal, "subtotal");
+		const vatAmount = assertMoney(payload.vatAmount, "vatAmount");
+		const total = assertPositiveMoney(payload.total, "total");
+		if (subtotal + vatAmount !== total) {
+			throw new ApiError(
+				"RETURN_TOTAL_MISMATCH",
+				"Return total must equal subtotal + vatAmount",
+				400,
+				{ subtotal, vatAmount, total },
+			);
+		}
+		const existingJournal = this.deps.accounting.listEntries(tenantId, {
+			referenceType: "goods-returned",
+			referenceId: payload.returnId,
+		});
+		if (existingJournal.total > 0) {
+			return {
+				offsetAmount: 0,
+				receivable: this.getDocumentBySource(
+					tenantId,
+					"supplier-return",
+					payload.returnId,
+				),
+				alreadyApplied: true,
+			};
+		}
+		// Pre-flight the journal before touching the subledger: a
+		// locked period must refuse the whole offset, not half of it.
+		if (
+			this.deps.accounting.isPeriodLocked(tenantId, periodOf(Date.now()))
+		) {
+			throw new ApiError(
+				"PERIOD_LOCKED",
+				"The current accounting period is locked",
+				409,
+			);
+		}
+		const options: CallOptions = {
+			actorId: envelope.actorId,
+			correlationId: envelope.correlationId,
+		};
+		let remaining = total;
+		const openPayables = this.store
+			.listDocuments(tenantId)
+			.filter(
+				(document) =>
+					document.direction === "payable" &&
+					document.counterpartyId === payload.supplierId &&
+					document.status !== "void" &&
+					outstandingOf(document) > 0,
+			)
+			.sort(
+				(a, b) => a.dueDate - b.dueDate || a.createdAt - b.createdAt,
+			);
+		for (const document of openPayables) {
+			if (remaining === 0) break;
+			const offset = Math.min(remaining, outstandingOf(document));
+			const updated: FinanceDocument = {
+				...document,
+				paidAmount: document.paidAmount + offset,
+			};
+			updated.status = statusFor(updated);
+			this.store.updateDocument(updated);
+			this.audit(
+				options,
+				tenantId,
+				"finance.payable-offset-by-return",
+				"finance-document",
+				document.id,
+				{
+					...this.documentSnapshot(updated),
+					returnId: payload.returnId,
+					offsetAmount: offset,
+				},
+				this.documentSnapshot(document),
+			);
+			remaining -= offset;
+		}
+		let receivable: FinanceDocument | undefined;
+		if (remaining > 0) {
+			const split = allocateAmount(remaining, [subtotal, vatAmount]);
+			const [excessSubtotal, excessVat] = split.ok
+				? split.value
+				: [remaining, 0];
+			const issuedAt = Number.isFinite(envelope.occurredAt)
+				? envelope.occurredAt
+				: Date.now();
+			receivable = this.createReceivable(
+				tenantId,
+				{
+					sourceType: "supplier-return",
+					sourceId: payload.returnId,
+					counterpartyId: payload.supplierId,
+					issueDate: issuedAt,
+					dueDate: issuedAt,
+					subtotal: excessSubtotal ?? remaining,
+					vatAmount: excessVat ?? 0,
+				},
+				options,
+			);
+		}
+		const vatSeparated =
+			vatAmount > 0 && this.ensureInputVatAccount(tenantId, options);
+		const lines = vatSeparated
+			? [
+					{ accountCode: "331", debit: total, credit: 0 },
+					{ accountCode: "156", debit: 0, credit: subtotal },
+					{
+						accountCode: INPUT_VAT_ACCOUNT,
+						debit: 0,
+						credit: vatAmount,
+					},
+				]
+			: [
+					{ accountCode: "331", debit: total, credit: 0 },
+					{ accountCode: "156", debit: 0, credit: total },
+				];
+		this.deps.accounting.postEntry(
+			tenantId,
+			{
+				memo: `Purchase return ${payload.returnId}`,
+				lines,
+				referenceType: "goods-returned",
+				referenceId: payload.returnId,
+			},
+			options,
+		);
+		return {
+			offsetAmount: total - remaining,
+			receivable,
+			alreadyApplied: false,
+		};
 	}
 
 	/**

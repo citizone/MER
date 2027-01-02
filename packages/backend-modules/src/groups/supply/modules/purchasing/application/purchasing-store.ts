@@ -1,6 +1,7 @@
 import type {
 	DraftGoodsReceipt,
 	GoodsReceipt,
+	PurchaseReturn,
 	PurchaseOrder,
 	Supplier,
 	SupplierInvoice,
@@ -39,6 +40,15 @@ export interface PurchasingStore {
 	): DraftGoodsReceipt | undefined;
 	/** Next per-tenant purchase order sequence (1-based). */
 	nextOrderSequence(tenantId: string): number;
+	// MER-025: purchase returns (goods sent back to the supplier).
+	insertReturn(purchaseReturn: PurchaseReturn): void;
+	listReturns(tenantId: string): PurchaseReturn[];
+	findReturn(
+		tenantId: string,
+		returnId: string,
+	): PurchaseReturn | undefined;
+	/** Next per-tenant purchase return sequence (1-based). */
+	nextReturnSequence(tenantId: string): number;
 	// PUR-UP26: supplier quotes + supplier invoices.
 	insertQuote(quote: SupplierQuote): void;
 	listQuotes(tenantId: string): SupplierQuote[];
@@ -62,6 +72,8 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 	private readonly receipts = new Map<string, GoodsReceipt[]>();
 	private readonly draftReceipts = new Map<string, DraftGoodsReceipt[]>();
 	private readonly sequences = new Map<string, number>();
+	private readonly returns = new Map<string, PurchaseReturn[]>();
+	private readonly returnSequences = new Map<string, number>();
 	private readonly quotes = new Map<string, SupplierQuote[]>();
 	private readonly invoices = new Map<string, SupplierInvoice[]>();
 
@@ -212,6 +224,33 @@ export class InMemoryPurchasingStore implements PurchasingStore {
 		return this.listInvoices(tenantId).find(
 			(invoice) => invoice.id === invoiceId,
 		);
+	}
+
+	insertReturn(purchaseReturn: PurchaseReturn): void {
+		const key = tenantKey(purchaseReturn.tenantId);
+		const list = this.returns.get(key) ?? [];
+		list.push(purchaseReturn);
+		this.returns.set(key, list);
+	}
+
+	listReturns(tenantId: string): PurchaseReturn[] {
+		return [...(this.returns.get(tenantKey(tenantId)) ?? [])];
+	}
+
+	findReturn(
+		tenantId: string,
+		returnId: string,
+	): PurchaseReturn | undefined {
+		return this.listReturns(tenantId).find(
+			(entry) => entry.id === returnId,
+		);
+	}
+
+	nextReturnSequence(tenantId: string): number {
+		const key = tenantKey(tenantId);
+		const next = (this.returnSequences.get(key) ?? 0) + 1;
+		this.returnSequences.set(key, next);
+		return next;
 	}
 
 	nextOrderSequence(tenantId: string): number {

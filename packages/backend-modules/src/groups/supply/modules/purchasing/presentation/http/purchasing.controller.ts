@@ -346,4 +346,54 @@ export class PurchasingController {
 	) {
 		return { data: this.purchasing.getReceipt(orgId, receiptId) };
 	}
+
+	@Post("orders/:orderId/returns")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.manage")
+	async returnGoods(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("orderId", new ParseUUIDPipe()) orderId: string,
+		@Body()
+		body: {
+			lines: { sku: string; quantity: number }[];
+			reason: string;
+			actorId?: string;
+			correlationId?: string;
+		},
+	) {
+		return {
+			data: this.purchasing.returnGoods(
+				orgId,
+				orderId,
+				{ lines: body?.lines, reason: body?.reason },
+				{ actorId: body?.actorId, correlationId: body?.correlationId },
+			),
+		};
+	}
+
+	@Get("returns")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
+	async listReturns(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Query("purchaseOrderId") purchaseOrderId?: string,
+		@Query("supplierId") supplierId?: string,
+		@Query("page") page?: string,
+		@Query("pageSize") pageSize?: string,
+	) {
+		return {
+			data: this.purchasing.listReturns(
+				orgId,
+				{ purchaseOrderId, supplierId },
+				{ page, pageSize },
+			),
+		};
+	}
+
+	@Get("returns/:returnId")
+	@SetMetadata(PURCHASING_PERMISSION, "purchasing.read")
+	async getReturn(
+		@Param("orgId", new ParseUUIDPipe()) orgId: string,
+		@Param("returnId", new ParseUUIDPipe()) returnId: string,
+	) {
+		return { data: this.purchasing.getReturn(orgId, returnId) };
+	}
 }

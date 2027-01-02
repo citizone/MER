@@ -14,6 +14,7 @@ import type {
 	DomainEventEnvelope,
 	FinPaymentMadePayload,
 	PurGoodsReceivedPayload,
+	PurGoodsReturnedPayload,
 	PurOrderApprovedPayload,
 } from "@mer/backend-platform/src/events/event-registry";
 import { FinanceReceivablesService } from "../../../../finance/modules/finance-receivables/public";
@@ -156,6 +157,18 @@ export class SupplierPortalService {
 				"order-issued",
 				payload.purchaseOrderId,
 				`Purchase order ${payload.purchaseOrderId} was issued to your company`,
+			);
+		});
+		outbox.subscribe("pur.goods-returned", (envelope) => {
+			const payload = (
+				envelope as DomainEventEnvelope<"pur.goods-returned">
+			).payload as PurGoodsReturnedPayload;
+			this.notifySupplier(
+				envelope.tenantId,
+				payload.supplierId,
+				"goods-returned",
+				payload.returnId,
+				`Goods return ${payload.returnId} was recorded for purchase order ${payload.purchaseOrderId}: ${payload.reason}`,
 			);
 		});
 		outbox.subscribe("pur.goods-received", (envelope) => {

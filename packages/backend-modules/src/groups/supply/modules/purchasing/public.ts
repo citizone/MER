@@ -30,6 +30,8 @@ export type {
 	ThreeWayMatchLine,
 	ThreeWayMatchResult,
 	PurchaseOrderLine,
+	PurchaseReturn,
+	PurchaseReturnLine,
 	PurchaseOrderStatus,
 	Supplier,
 } from "./domain/purchasing";

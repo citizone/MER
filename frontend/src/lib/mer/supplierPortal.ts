@@ -115,6 +115,7 @@ export interface SupplierDocument {
 export type SupplierNotificationKind =
   | "order-issued"
   | "goods-received"
+  | "goods-returned"
   | "document-status"
   | "payment-made";
 

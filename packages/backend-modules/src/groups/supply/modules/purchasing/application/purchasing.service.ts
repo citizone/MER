@@ -26,6 +26,7 @@ import type {
 	PurchaseOrder,
 	PurchaseOrderLine,
 	PurchaseOrderStatus,
+	PurchaseReturn,
 	PurchasingBreakdown,
 	PurchasingBreakdownGroup,
 	PurchasingGranularity,
@@ -342,14 +343,28 @@ export class PurchasingService {
 		options: CallOptions = {},
 	): Supplier {
 		const supplier = this.getSupplier(tenantId, supplierId);
-		if (
+		// Every purchasing record that references the supplier blocks
+		// deletion — orders alone left quotes/invoices/returns orphaned.
+		const inUse =
 			this.store
 				.listOrders(tenantId)
-				.some((order) => order.supplierId === supplier.id)
-		) {
+				.some((order) => order.supplierId === supplier.id) ||
+			this.store
+				.listReceipts(tenantId)
+				.some((receipt) => receipt.supplierId === supplier.id) ||
+			this.store
+				.listReturns(tenantId)
+				.some((entry) => entry.supplierId === supplier.id) ||
+			this.store
+				.listQuotes(tenantId)
+				.some((quote) => quote.supplierId === supplier.id) ||
+			this.store
+				.listInvoices(tenantId)
+				.some((invoice) => invoice.supplierId === supplier.id);
+		if (inUse) {
 			throw new ApiError(
 				"SUPPLIER_IN_USE",
-				"Supplier has purchase orders and cannot be deleted; deactivate it instead",
+				"Supplier has purchasing records and cannot be deleted; deactivate it instead",
 				409,
 			);
 		}
@@ -403,6 +418,7 @@ export class PurchasingService {
 			unitCost: assertMoney(line.unitCost, "unitCost"),
 			vatRate: assertVatRate(line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1)),
 			receivedQuantity: 0,
+			returnedQuantity: 0,
 		}));
 		let subtotal = 0;
 		let vatAmount = 0;
@@ -673,6 +689,7 @@ export class PurchasingService {
 				unitCost: assertMoney(line.unitCost, "unitCost"),
 				vatRate: assertVatRate(line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1)),
 				receivedQuantity: 0,
+			returnedQuantity: 0,
 			}));
 		}
 		let subtotal = 0;
@@ -1034,6 +1051,252 @@ export class PurchasingService {
 			void this.deps.outbox?.dispatchPending();
 		}
 		return { receipt, order: updated };
+	}
+
+
+	// ── Purchase returns (goods back to the supplier) ─────────────────
+
+	/**
+	 * Sends received goods back to the supplier against a PO
+	 * (MER-025). Quantity per SKU may never exceed
+	 * received − already returned; prices come from the PO lines
+	 * (allocated in line order, like receipts). Every line is
+	 * validated and stock availability pre-flighted before the
+	 * first stock move, so a refusal leaves stock, PO and books
+	 * untouched. Stock leaves through the inventory ledger as an
+	 * adjustment (not an issue: a return is not demand, and expired
+	 * lots — a prime return reason — must be returnable even though
+	 * they may never be sold). `pur.goods-returned` then lets
+	 * finance offset the payable / book the reverse journal.
+	 */
+	returnGoods(
+		tenantId: string,
+		orderId: string,
+		input: { lines: { sku: string; quantity: number }[]; reason: string },
+		options: CallOptions = {},
+	): { purchaseReturn: PurchaseReturn; order: PurchaseOrder } {
+		const order = this.getPurchaseOrder(tenantId, orderId);
+		if (
+			order.status !== "partially-received" &&
+			order.status !== "received"
+		) {
+			throw new ApiError(
+				"INVALID_ORDER_STATUS",
+				`Cannot return goods for an order in status ${order.status}`,
+				409,
+			);
+		}
+		const reason = assertNonEmptyString(input.reason, "reason");
+		if (!Array.isArray(input.lines) || input.lines.length === 0) {
+			throw new ApiError(
+				"EMPTY_RETURN",
+				"A purchase return needs at least one line",
+				400,
+			);
+		}
+		const requested = new Map<string, number>();
+		for (const line of input.lines) {
+			const sku = normalizeSku(line.sku);
+			requested.set(
+				sku,
+				(requested.get(sku) ?? 0) +
+					assertPositiveQuantity(line.quantity),
+			);
+		}
+		const allocations = new Map<number, number>();
+		const returnLines: PurchaseReturn["lines"] = [];
+		for (const [sku, quantity] of requested) {
+			const lineIndexes = order.lines
+				.map((line, index) => ({ line, index }))
+				.filter(({ line }) => line.sku === sku);
+			if (lineIndexes.length === 0) {
+				throw new ApiError(
+					"RETURN_LINE_NOT_IN_ORDER",
+					`SKU was not part of the purchase order: ${sku}`,
+					400,
+				);
+			}
+			const received = lineIndexes.reduce(
+				(sum, { line }) => sum + line.receivedQuantity,
+				0,
+			);
+			const alreadyReturned = lineIndexes.reduce(
+				(sum, { line }) => sum + (line.returnedQuantity ?? 0),
+				0,
+			);
+			if (alreadyReturned + quantity > received) {
+				throw new ApiError(
+					"RETURN_EXCEEDS_RECEIVED",
+					"Returned quantity exceeds the received quantity",
+					409,
+					{ sku, received, alreadyReturned, requested: quantity },
+				);
+			}
+			let remaining = quantity;
+			for (const { line, index } of lineIndexes) {
+				if (remaining === 0) break;
+				const take = Math.min(
+					remaining,
+					line.receivedQuantity - (line.returnedQuantity ?? 0),
+				);
+				if (take <= 0) continue;
+				allocations.set(index, take);
+				returnLines.push({
+					sku,
+					quantity: take,
+					unitCost: line.unitCost,
+					vatRate: line.vatRate,
+				});
+				remaining -= take;
+			}
+		}
+		// Pre-flight warehouse, supplier and available stock for
+		// every SKU before the first stock move (reserved stock is
+		// promised to customers and cannot go back).
+		this.deps.inventory.getWarehouse(tenantId, order.warehouseId);
+		this.getSupplier(tenantId, order.supplierId);
+		for (const [sku, quantity] of requested) {
+			const balance = this.deps.inventory.getBalance(
+				tenantId,
+				order.warehouseId,
+				sku,
+			);
+			if (balance.available < quantity) {
+				throw new ApiError(
+					"INSUFFICIENT_STOCK",
+					`Not enough available stock to return SKU ${sku}`,
+					409,
+					{
+						sku,
+						warehouseId: order.warehouseId,
+						available: balance.available,
+						requested: quantity,
+					},
+				);
+			}
+		}
+		const correlationId = options.correlationId ?? createCorrelationId();
+		const returnId = randomUUID();
+		let subtotal = 0;
+		let vatAmount = 0;
+		for (const line of returnLines) {
+			const priced = priceLine(line.quantity, line.unitCost, line.vatRate);
+			subtotal += priced.subtotal;
+			vatAmount += priced.vatAmount;
+		}
+		for (const line of returnLines) {
+			this.deps.inventory.adjustStock(tenantId, {
+				warehouseId: order.warehouseId,
+				sku: line.sku,
+				delta: -line.quantity,
+				reason: `supplier-return:${reason}`,
+				referenceType: "purchase-return",
+				referenceId: returnId,
+				actorId: options.actorId,
+				correlationId,
+			});
+		}
+		const updated: PurchaseOrder = {
+			...order,
+			lines: order.lines.map((line, index) => ({
+				...line,
+				returnedQuantity:
+					(line.returnedQuantity ?? 0) + (allocations.get(index) ?? 0),
+			})),
+			updatedAt: Date.now(),
+		};
+		this.store.updateOrder(updated);
+		const purchaseReturn: PurchaseReturn = {
+			id: returnId,
+			tenantId: order.tenantId,
+			number: `PRT-${String(this.store.nextReturnSequence(tenantId)).padStart(4, "0")}`,
+			purchaseOrderId: order.id,
+			supplierId: order.supplierId,
+			warehouseId: order.warehouseId,
+			lines: returnLines,
+			subtotal,
+			vatAmount,
+			total: subtotal + vatAmount,
+			reason,
+			returnedBy: options.actorId,
+			createdAt: Date.now(),
+		};
+		this.store.insertReturn(purchaseReturn);
+		if (options.emitSideEffects !== false) {
+			this.audit(
+				{ ...options, correlationId },
+				order.tenantId,
+				"purchasing.goods-returned",
+				"purchase-return",
+				purchaseReturn.id,
+				{
+					...this.orderSnapshot(updated),
+					purchaseOrderId: order.id,
+					returnNumber: purchaseReturn.number,
+					reason,
+					returnLines: returnLines.map((line) => ({ ...line })),
+					returnSubtotal: subtotal,
+					returnVatAmount: vatAmount,
+					returnTotal: purchaseReturn.total,
+				},
+				this.orderSnapshot(order),
+			);
+			this.deps.outbox?.append({
+				eventId: `pur.goods-returned:${purchaseReturn.id}`,
+				type: "pur.goods-returned",
+				tenantId: order.tenantId,
+				correlationId,
+				actorId: options.actorId,
+				payload: {
+					purchaseOrderId: order.id,
+					returnId: purchaseReturn.id,
+					supplierId: order.supplierId,
+					warehouseId: order.warehouseId,
+					subtotal,
+					vatAmount,
+					total: purchaseReturn.total,
+					reason,
+					lines: returnLines,
+				},
+			});
+			void this.deps.outbox?.dispatchPending();
+		}
+		return { purchaseReturn, order: updated };
+	}
+
+	listReturns(
+		tenantId: string,
+		filter: { purchaseOrderId?: string; supplierId?: string } = {},
+		pageInput?: { page?: unknown; pageSize?: unknown },
+	): PaginatedResult<PurchaseReturn> {
+		const query = parsePageQuery(pageInput ?? {});
+		const matched = this.store
+			.listReturns(tenantId)
+			.filter(
+				(entry) =>
+					(filter.purchaseOrderId === undefined ||
+						entry.purchaseOrderId === filter.purchaseOrderId) &&
+					(filter.supplierId === undefined ||
+						entry.supplierId === filter.supplierId),
+			)
+			.sort((a, b) => b.createdAt - a.createdAt);
+		const start = (query.page - 1) * query.pageSize;
+		return paginate(
+			matched.slice(start, start + query.pageSize),
+			matched.length,
+			query,
+		);
+	}
+
+	getReturn(tenantId: string, returnId: string): PurchaseReturn {
+		const purchaseReturn = this.store.findReturn(tenantId, returnId);
+		if (!purchaseReturn)
+			throw new ApiError(
+				"PURCHASE_RETURN_NOT_FOUND",
+				"Purchase return not found",
+				404,
+			);
+		return purchaseReturn;
 	}
 
 	// ── Draft goods receipts (from supplier ASNs) ───────────────────────

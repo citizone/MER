@@ -164,6 +164,20 @@ export interface PurGoodsReceivedPayload {
 	lines: PurGoodsReceivedLine[];
 }
 
+/** Goods sent back to the supplier (MER-025); reverse of goods-received. */
+export interface PurGoodsReturnedPayload {
+	purchaseOrderId: string;
+	/** The purchase return document id; consumers key idempotency on it. */
+	returnId: string;
+	supplierId: string;
+	warehouseId: string;
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	reason: string;
+	lines: PurGoodsReceivedLine[];
+}
+
 // ── Phase-2 Batch 5 events: supplier portal, debt reminders ─────────
 
 export interface SupplierPoConfirmedLine {
@@ -967,6 +981,7 @@ export interface DomainEventPayloadMap {
 	"accounting.journal-posted": AccountingJournalPostedPayload;
 	"pur.order-approved": PurOrderApprovedPayload;
 	"pur.goods-received": PurGoodsReceivedPayload;
+	"pur.goods-returned": PurGoodsReturnedPayload;
 	"supplier.po-confirmed": SupplierPoConfirmedPayload;
 	"supplier.asn-created": SupplierAsnCreatedPayload;
 	"finance.debt-reminder-sent": FinanceDebtReminderSentPayload;
@@ -1056,6 +1071,7 @@ export const DOMAIN_EVENT_TYPES: readonly DomainEventType[] = [
 	"accounting.journal-posted",
 	"pur.order-approved",
 	"pur.goods-received",
+	"pur.goods-returned",
 	"supplier.po-confirmed",
 	"supplier.asn-created",
 	"finance.debt-reminder-sent",

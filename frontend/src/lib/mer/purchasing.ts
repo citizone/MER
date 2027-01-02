@@ -47,6 +47,7 @@ export interface PurchaseOrderLine {
   unitCost: number;
   vatRate: number;
   receivedQuantity: number;
+  returnedQuantity?: number;
 }
 
 export interface PurchaseOrder {
@@ -381,4 +382,64 @@ export async function getPurchasingBreakdown(
   return merGet<PurchasingBreakdown>(`${base(orgId)}/charts/breakdown`, {
     params: { ...query },
   });
+}
+
+// ── Purchase returns (goods back to the supplier, MER-025) ────────────────
+export interface PurchaseReturnLine {
+  sku: string;
+  quantity: number;
+  unitCost: number;
+  vatRate: number;
+}
+
+export interface PurchaseReturn {
+  id: string;
+  tenantId: string;
+  number: string;
+  purchaseOrderId: string;
+  supplierId: string;
+  warehouseId: string;
+  lines: PurchaseReturnLine[];
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  reason: string;
+  returnedBy?: string;
+  createdAt: number;
+}
+
+export async function returnGoods(
+  orgId: string,
+  orderId: string,
+  lines: { sku: string; quantity: number }[],
+  reason: string
+): Promise<PurchaseReturn> {
+  const data: any = await merPost<any>(
+    `${base(orgId)}/orders/${encodeURIComponent(orderId)}/returns`,
+    { lines, reason }
+  );
+  return (data?.purchaseReturn ?? data) as PurchaseReturn;
+}
+
+export async function listReturns(
+  orgId: string,
+  filter: { purchaseOrderId?: string; supplierId?: string } = {},
+  page = 1,
+  pageSize = 20
+): Promise<PageResult<PurchaseReturn>> {
+  return pageOf<PurchaseReturn>(
+    merGet<any>(`${base(orgId)}/returns`, {
+      params: { ...filter, page, pageSize },
+    }),
+    { ...filter, page, pageSize }
+  );
+}
+
+export async function getReturn(
+  orgId: string,
+  returnId: string
+): Promise<PurchaseReturn> {
+  return merGet<PurchaseReturn>(
+    `${base(orgId)}/returns/${encodeURIComponent(returnId)}`
+  );
 }

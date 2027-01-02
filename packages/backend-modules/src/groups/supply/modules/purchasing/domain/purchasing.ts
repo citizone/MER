@@ -40,6 +40,8 @@ export interface PurchaseOrderLine {
 	unitCost: number;
 	vatRate: number;
 	receivedQuantity: number;
+	/** Quantity sent back to the supplier (MER-025); absent on legacy rows = 0. */
+	returnedQuantity?: number;
 }
 
 export interface PurchaseOrder {
@@ -82,6 +84,41 @@ export interface GoodsReceipt {
 	vatAmount: number;
 	total: number;
 	receivedBy?: string;
+	/** Epoch milliseconds. */
+	createdAt: number;
+}
+
+export interface PurchaseReturnLine {
+	sku: string;
+	quantity: number;
+	unitCost: number;
+	vatRate: number;
+}
+
+/**
+ * Goods sent back to the supplier against a purchase order
+ * (MER-025). The return is the reverse fact of a goods receipt:
+ * stock leaves through the inventory ledger and
+ * `pur.goods-returned` lets finance offset the payable (any excess
+ * over open payables becomes a supplier receivable) and post the
+ * reverse journal Dr 331 / Cr 156 / Cr 133. Priced from the PO
+ * lines, never from caller-supplied prices.
+ */
+export interface PurchaseReturn {
+	id: string;
+	tenantId: string;
+	/** Human-readable per-tenant sequence, e.g. PRT-0001. */
+	number: string;
+	purchaseOrderId: string;
+	supplierId: string;
+	warehouseId: string;
+	lines: PurchaseReturnLine[];
+	subtotal: number;
+	vatAmount: number;
+	total: number;
+	/** Why the goods go back (damaged, wrong item, expired, ...). */
+	reason: string;
+	returnedBy?: string;
 	/** Epoch milliseconds. */
 	createdAt: number;
 }
