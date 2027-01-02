@@ -7,6 +7,8 @@ import {
 	findPillarItem,
 	itemCover,
 	selectPillarItems,
+	slicePillarItemsForDetail,
+	slicePillarItemsForList,
 } from "../../../components/site/pillars-data";
 import {
 	SITE_URL,
@@ -213,8 +215,8 @@ export default async function MerTechProductPage({
 			/>
 			<TechDetailView
 				product={product}
-				related={related}
-				items={products}
+				related={slicePillarItemsForList(related)}
+				items={slicePillarItemsForDetail(products, product.slug)}
 			/>
 		</>
 	);

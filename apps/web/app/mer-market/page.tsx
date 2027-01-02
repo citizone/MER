@@ -4,6 +4,7 @@ import { MarketView } from "../../components/site/pillars";
 import {
 	classifiedListings,
 	foodItems,
+	slicePillarItemsForList,
 } from "../../components/site/pillars-data";
 import {
 	fetchClassifiedListings,
@@ -54,7 +55,10 @@ export default async function MerMarketPage() {
 					],
 				})}
 			/>
-			<MarketView food={foodItems(content)} listings={listings} />
+			<MarketView
+				food={slicePillarItemsForList(foodItems(content))}
+				listings={slicePillarItemsForList(listings)}
+			/>
 		</>
 	);
 }

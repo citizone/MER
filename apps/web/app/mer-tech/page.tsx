@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { TechView } from "../../components/site/pillars";
-import { TECH_CATEGORIES } from "../../components/site/pillars-data";
+import {
+	TECH_CATEGORIES,
+	slicePillarItemsForList,
+} from "../../components/site/pillars-data";
 import { pageMetadata } from "../../components/site/seo";
 import { fetchCatalogProducts } from "../../components/site/storefront-api";
 import { JsonLd, collectionJsonLd } from "../../components/site/jsonld";
@@ -41,7 +44,7 @@ export default async function MerTechPage() {
 				})}
 			/>
 			<TechView
-				products={products}
+				products={slicePillarItemsForList(products)}
 			/>
 		</>
 	);
