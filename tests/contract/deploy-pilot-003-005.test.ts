@@ -139,3 +139,58 @@ test("nginx template/compose changes force-recreate nginx on update paths", () =
 	const helper = manage.slice(manage.indexOf("recreate_nginx() {"));
 	assert.doesNotMatch(helper.slice(0, helper.indexOf("\n}\n")), /force-recreate (db|api|web)/);
 });
+
+test("update/deploy paths create missing core services (realtime incident 011-009)", () => {
+	// Sự cố: service lõi mới realtime không có container sau update,
+	// health lớp 1 đỏ 000. ensure_core_services phải up -d đúng phần
+	// thiếu (kể cả realtime), không đụng dịch vụ đang chạy, loại
+	// migrate (one-shot) + nginx (recreate_nginx lo đúng một lần).
+	const start = manage.indexOf("ensure_core_services() {");
+	assert.ok(start >= 0, "ensure_core_services exists");
+	const fn = manage.slice(start, manage.indexOf("\n}\n", start));
+	assert.match(fn, /for svc in "\$\{CORE_SERVICES\[@\]\}"/);
+	assert.match(fn, /"migrate" \|\| "\$svc" == "nginx"/);
+	assert.match(fn, /dc up -d "\$\{missing\[@\]\}"/);
+	assert.doesNotMatch(fn, /--force-recreate/);
+	// Wiring: cmd_deploy + cmd_update (target/marker-khớp/đuôi chung)
+	// đều ensure trước recreate_nginx/health.
+	const calls = manage.match(/^\s+ensure_core_services$/gm) ?? [];
+	assert.equal(calls.length, 4, "ensure wired on deploy + 3 update paths");
+	const upd = manage.slice(manage.indexOf("cmd_update() {"));
+	const updFn = upd.slice(0, upd.indexOf("\n}\n"));
+	assert.equal((updFn.match(/^\s+ensure_core_services$/gm) ?? []).length, 3);
+	const tail = updFn.slice(updFn.lastIndexOf("\n    fi\n"));
+	assert.match(
+		tail,
+		/ensure_core_services\n    recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/,
+	);
+	// Health gợi ý đúng lệnh khi container realtime chưa được tạo.
+	assert.match(manage, /container realtime chưa được tạo/);
+	assert.match(manage, /up -d realtime/);
+
+	// Chạy thật helper với stub: realtime thiếu container, nginx +
+	// migrate cũng thiếu (phải bị loại), còn lại healthy -> chỉ
+	// build + up -d realtime. Chạy lại khi đủ -> không gọi dc nữa.
+	const harness = [
+		"set -uo pipefail",
+		"CORE_SERVICES=(db migrate api realtime web worker frontend nginx certbot)",
+		"BUILDABLE_SERVICES=(api realtime worker web frontend)",
+		'is_buildable() { local s; for s in "${BUILDABLE_SERVICES[@]}"; do [[ "$s" == "$1" ]] && return 0; done; return 1; }',
+		'warn() { printf "WARN %s\\n" "$*"; }',
+		'die() { printf "DIE %s\\n" "$*" >&2; exit 1; }',
+		'up_or_die() { local label="$1"; shift; printf "UP_OR_DIE %s :: %s\\n" "$label" "$*"; "$@"; }',
+		'dc() { printf "DC %s\\n" "$*"; }',
+		'container_state() { case "$1" in realtime|nginx|migrate) printf "" ;; *) printf "running/healthy" ;; esac; }',
+		manage.slice(start, manage.indexOf("\n}\n", start) + 3),
+		"ensure_core_services",
+		'container_state() { printf "running/healthy"; }',
+		"ensure_core_services",
+		'printf "DONE\\n"',
+	].join("\n");
+	const out = execFileSync("bash", ["-c", harness], { encoding: "utf8" });
+	assert.match(out, /DC build realtime/);
+	assert.match(out, /DC up -d realtime/);
+	assert.doesNotMatch(out, /DC (build|up -d) (db|api|web|worker|frontend|nginx|certbot|migrate)\b/);
+	assert.equal((out.match(/^DC /gm) ?? []).length, 2, "second run is a no-op");
+	assert.match(out, /DONE/);
+});
