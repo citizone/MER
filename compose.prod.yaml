@@ -296,12 +296,13 @@ services:
         set -e
         rm -f /etc/nginx/conf.d/default.conf
         envsubst '$${DOMAIN} $${DOMAIN_ALIAS}' < /etc/nginx/templates/mer.conf.template > /etc/nginx/conf.d/mer.conf
-        # Alias Dev Console vhost needs its own cert; until it is
-        # issued, strip that block so a missing alias cert can never
-        # block nginx (and the whole stack) from starting.
-        if [ ! -f "/etc/letsencrypt/live/dev.$${DOMAIN_ALIAS}/fullchain.pem" ]; then
-          sed -i '/MER-DEV-ALIAS-BEGIN/,/MER-DEV-ALIAS-END/d' /etc/nginx/conf.d/mer.conf
-          echo "nginx: dev.$${DOMAIN_ALIAS} cert not found - alias Dev Console vhost disabled until issued"
+        # Alias (.com) vhosts use STATIC cert paths (master loads
+        # them at start); until the $${DOMAIN_ALIAS} lineage is
+        # issued, strip every alias block so a missing .com cert
+        # can never block nginx -- .shop serves immediately.
+        if [ ! -f "/etc/letsencrypt/live/$${DOMAIN_ALIAS}/fullchain.pem" ] || [ ! -f "/etc/letsencrypt/live/$${DOMAIN_ALIAS}/privkey.pem" ]; then
+          sed -i '/MER-ALIAS-BEGIN/,/MER-ALIAS-END/d' /etc/nginx/conf.d/mer.conf
+          echo "nginx: $${DOMAIN_ALIAS} cert not found - alias vhosts disabled until issued, $${DOMAIN} serving"
         fi
         nginx -t
         ( while true; do
