@@ -83,8 +83,11 @@ BACKUP_KEEP="${MER_BACKUP_KEEP:-7}"
 BACKUP_FULL_KEEP_DAYS="${MER_BACKUP_FULL_KEEP_DAYS:-7}"
 BACKUP_FULL_KEEP_WEEKS="${MER_BACKUP_FULL_KEEP_WEEKS:-4}"
 MIN_FREE_GB="${MER_MIN_FREE_GB:-5}"
-PANEL_NGINX_BIN="/www/server/nginx/sbin/nginx"
-PANEL_NGINX_CONF="/www/server/nginx/conf/nginx.conf"
+PANEL_NGINX_BIN="${MER_PANEL_NGINX_BIN:-/www/server/nginx/sbin/nginx}"
+PANEL_NGINX_CONF="${MER_PANEL_NGINX_CONF:-/www/server/nginx/conf/nginx.conf}"
+PANEL_NGINX_PREFIX="${MER_PANEL_NGINX_PREFIX:-/www/server/nginx/}"
+PANEL_NGINX_PID_FILES="${MER_PANEL_NGINX_PID_FILES:-/www/server/nginx/logs/nginx.pid /var/run/nginx.pid}"
+PANEL_NGINX_INITD="${MER_PANEL_NGINX_INITD:-/etc/init.d/nginx}"
 PANEL_VHOST_DIR="${MER_PANEL_VHOST_DIR:-/www/server/panel/vhost/nginx}"
 LE_VOLUME="mer-cms_mer-letsencrypt"
 
@@ -1208,14 +1211,62 @@ cmd_update() {
 reload_mer_nginx() {
     dc exec -T nginx nginx -s reload >/dev/null 2>&1 && ok "Đã reload MER nginx." || warn "Không reload được MER nginx qua exec (container chưa chạy?) — nginx watcher cũng tự reload trong ~1 phút nhờ volume signal."
 }
+# panel_nginx_run <label> <cmd...>: chạy lệnh panel nginx, GIỮ stderr
+# thật (cắt 8 dòng cuối) để lỗi reload/-t không còn bị nuốt (011-011:
+# VPS báo "reload thất bại" mà không biết vì sao). Trả mã thoát lệnh.
+panel_nginx_run() {
+    local label="$1"; shift
+    local out rc
+    out="$("$@" 2>&1)"; rc=$?
+    if [[ -n "$out" ]]; then
+        printf '%s\n' "$out" | tail -n 8 | sed "s/^/    [$label] /" >&2
+    fi
+    return $rc
+}
+# panel_nginx_test: nginx -t kèm stderr thật.
+panel_nginx_test() {
+    panel_nginx_run "nginx -t" "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF"
+}
+# panel_nginx_reload_try: thử reload theo thứ tự, dừng ở cách đầu tiên
+# thành công, in stderr từng cách fail:
+#   1) -s reload -c conf
+#   2) -s reload -p prefix -c conf (aaPanel prefix khác mặc định)
+#   3) HUP master pid (pid file panel/var-run/pid khai trong conf),
+#      chỉ khi pid đúng là tiến trình nginx
+#   4) /etc/init.d/nginx reload
+panel_nginx_reload_try() {
+    panel_nginx_run "reload" "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" && return 0
+    warn "  Reload panel nginx cách 1 (-s reload) fail — thử prefix $PANEL_NGINX_PREFIX"
+    panel_nginx_run "reload -p" "$PANEL_NGINX_BIN" -s reload -p "$PANEL_NGINX_PREFIX" -c "$PANEL_NGINX_CONF" && return 0
+    local pid_file pid declared
+    declared="$(sed -n 's/^[[:space:]]*pid[[:space:]]\+\([^;]*\);.*/\1/p' "$PANEL_NGINX_CONF" 2>/dev/null | head -n1)"
+    for pid_file in $PANEL_NGINX_PID_FILES ${declared:+"$declared"}; do
+        [[ -r "$pid_file" ]] || continue
+        pid="$(tr -dc '0-9' < "$pid_file" | head -c 10)"
+        [[ -n "$pid" && -d "/proc/$pid" ]] || continue
+        if grep -qa nginx "/proc/$pid/cmdline" 2>/dev/null || [[ "$(cat "/proc/$pid/comm" 2>/dev/null)" == nginx* ]]; then
+            if kill -HUP "$pid" 2>/dev/null; then
+                info "  Đã HUP panel nginx master pid $pid ($pid_file)."
+                return 0
+            fi
+            warn "  HUP panel nginx pid $pid ($pid_file) fail."
+        else
+            warn "  Bỏ qua pid $pid ($pid_file): không phải tiến trình nginx."
+        fi
+    done
+    if [[ -x "$PANEL_NGINX_INITD" ]]; then
+        panel_nginx_run "init.d reload" "$PANEL_NGINX_INITD" reload && return 0
+    fi
+    return 1
+}
 reload_panel_nginx() {
     if [[ -x "$PANEL_NGINX_BIN" ]]; then
-        if "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
-            "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1 \
+        if panel_nginx_test; then
+            panel_nginx_reload_try \
                 && ok "Đã reload panel nginx (nó đọc cert trực tiếp từ volume $LE_VOLUME nên bước này bắt buộc sau gia hạn)." \
-                || warn "Reload panel nginx thất bại — chạy tay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF"
+                || warn "Reload panel nginx thất bại mọi cách (stderr ở trên) — chạy tay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF"
         else
-            warn "Panel nginx config test KHÔNG đạt — bỏ qua reload. Kiểm tra: $PANEL_NGINX_BIN -t -c $PANEL_NGINX_CONF"
+            warn "Panel nginx config test KHÔNG đạt (stderr ở trên) — bỏ qua reload. Kiểm tra: $PANEL_NGINX_BIN -t -c $PANEL_NGINX_CONF"
         fi
     else
         info "Không thấy panel nginx ($PANEL_NGINX_BIN) trên máy này — bỏ qua lớp panel."
@@ -1356,7 +1407,8 @@ panel_install_manual() {
 # server_name chứa apex $DOMAIN và proxy_pass về MER nginx
 # (127.0.0.1:$HTTPS_PORT|$HTTP_PORT), không host đích nào đã thuộc
 # file vhost khác. Backup kèm timestamp trước khi sửa; panel nginx -t
-# fail (hoặc reload fail) thì khôi phục backup. Idempotent: host đã có
+# fail thì khôi phục backup; -t đạt mà reload fail mọi cách thì GIỮ
+# vhost mới (config hợp lệ, panel restart/reload sau sẽ nạp). Idempotent: host đã có
 # trong dòng server_name thì bỏ qua, đủ hết thì không đụng file.
 panel_install() {
     sect "Panel-install: thêm host thiếu vào vhost panel (backup + nginx -t gate)"
@@ -1424,17 +1476,20 @@ PYEOF
     cp -a "$vhost" "$backup" || { rm -f "$tmp"; warn "  Không backup được $vhost."; panel_install_manual; return 1; }
     info "  Backup vhost gốc: $backup"
     cat "$tmp" > "$vhost"; rm -f "$tmp"
-    if ! "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
+    if ! panel_nginx_test; then
         cat "$backup" > "$vhost"
-        warn "  Panel nginx -t KHÔNG đạt — đã khôi phục backup $backup, không reload."
+        warn "  Panel nginx -t KHÔNG đạt (stderr ở trên) — đã khôi phục backup $backup, không reload."
         panel_install_manual; return 1
     fi
     ok "  Panel nginx -t đạt: đã thêm host thiếu vào $vhost"
-    if ! "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1; then
-        cat "$backup" > "$vhost"
-        "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" >/dev/null 2>&1 || true
-        warn "  Reload panel nginx thất bại — đã khôi phục backup $backup."
-        panel_install_manual; return 1
+    if ! panel_nginx_reload_try; then
+        # Config hợp lệ (-t đạt) nhưng chưa reload được: GIỮ vhost mới,
+        # KHÔNG khôi phục backup (011-011 — khôi phục làm mất host vừa
+        # thêm, .com/dev/ws mãi 000). Panel restart/reload lần sau nạp
+        # config này; ssl-auto vẫn probe tiếp để báo trung thực.
+        warn "  Reload panel nginx thất bại mọi cách (stderr ở trên) — GIỮ vhost mới $vhost (config hợp lệ), backup gốc: $backup"
+        warn "  Chạy tay để nạp ngay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF (hoặc restart nginx trong aaPanel), rồi ./menu.sh vps ssl-auto"
+        return 1
     fi
     ok "  Đã reload panel nginx. Tiếp tục probe ACME/cấp cert."
 }
