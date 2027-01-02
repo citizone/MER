@@ -109,6 +109,7 @@ print_vps_links() {
     info "  Docs       : https://docs.$DOMAIN"
     info "  Dev Console: https://dev.$DOMAIN/dev-console"
     info "  Dev Console: https://dev.$DOMAIN_ALIAS/dev-console (alias, cần DNS + cert riêng)"
+    info "  Realtime   : wss://ws.$DOMAIN/ws + wss://ws.$DOMAIN_ALIAS/ws (health /healthz)"
 }
 
 wait_local_health() {
@@ -356,7 +357,7 @@ MER menu.sh — Local hay VPS, một cửa vào.
   ./menu.sh local start|stop|restart|status|logs|links
   ./menu.sh vps              Menu VPS (không terminal: chạy auto luôn)
   ./menu.sh vps auto         Backup-full -> update -> health -> link public
-  ./menu.sh vps ssl-auto [--panel-install]  SSL hai domain: DNS 12 host -> panel -> cert -> health
+  ./menu.sh vps ssl-auto [--panel-install]  SSL hai domain: DNS 14 host -> panel -> cert -> health
   ./menu.sh backup           Backup toàn diện: DB + uploads + .env(600)
                              + manifest commit + SHA256SUMS (xoay 7 ngày/4 tuần,
                              tự đẩy offsite nếu có MER_BACKUP_OFFSITE_CMD)

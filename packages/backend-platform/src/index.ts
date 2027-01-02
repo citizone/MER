@@ -43,6 +43,7 @@ export * from "./audit/actor-identity";
 export * from "./audit/diff";
 export * from "./audit/audit-store";
 export * from "./events/index";
+export * from "./realtime";
 export * from "./persistence/store-snapshots";
 export * from "./route-registry";
 export * from "./openapi";

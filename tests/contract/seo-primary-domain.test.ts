@@ -81,7 +81,7 @@ test("nginx: static certs per domain, .shop 301 to .com, alias strippable", () =
 			host,
 		);
 	}
-	for (const role of ["admin", "api", "docs", "dev"]) {
+	for (const role of ["admin", "api", "docs", "dev", "ws"]) {
 		assert.match(
 			rendered,
 			new RegExp(
@@ -92,8 +92,8 @@ test("nginx: static certs per domain, .shop 301 to .com, alias strippable", () =
 	}
 	// Every alias block is wrapped for stripping until the .com
 	// lineage exists, and the wrapper strips exactly those markers.
-	assert.equal(template.match(/MER-ALIAS-BEGIN/g)?.length, 4);
-	assert.equal(template.match(/MER-ALIAS-END/g)?.length, 4);
+	assert.equal(template.match(/MER-ALIAS-BEGIN/g)?.length, 5); // admin/api/docs/dev/ws (011-009)
+	assert.equal(template.match(/MER-ALIAS-END/g)?.length, 5);
 	// 011-005: legacy 301 blocks + alias apex/www are separately
 	// marked so a missing alias cert serves .shop instead of
 	// redirecting to a dead .com.
