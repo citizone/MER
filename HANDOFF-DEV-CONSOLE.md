@@ -139,6 +139,23 @@ IndexNow đều trỏ `.com` (`NEXT_PUBLIC_SITE_URL`, mặc định
 chạy giống hệt nhau trên CẢ hai domain (không redirect phá
 session/API), GA tracking cả hai domain.
 
+### SSL hai domain một lệnh (011-003)
+
+```bash
+cd /www/wwwroot/MER; ./menu.sh vps ssl-auto
+```
+
+Lệnh này tự: kiểm tra DNS đủ 12 host (apex/www/admin/api/docs/dev ×
+`mercms.shop` + `mercms.com`) → probe ACME qua HTTP public để biết
+panel đã forward host nào → cấp/gia hạn cert HTTP-01 webroot cho từng
+lineage (6 host/lineage, còn hạn >30 ngày thì bỏ qua, idempotent,
+không xoá volume; cần `SSL_EMAIL` trong `.env`) → force-recreate MER
+nginx + reload panel nginx → health đủ 12 host + hạn cert từng lineage.
+Panel chưa forward `.com` thì lệnh sinh sẵn `panel-vhost-mercms.com.conf`
+ở gốc repo: aaPanel → Website → Add site `mercms.com` (+ www/admin/
+api/docs/dev) → Config dán toàn bộ file → Save → chạy lại đúng
+`./menu.sh vps ssl-auto`. Không cần DNS-01/token nhà cung cấp nữa.
+
 Việc Peter cần làm trên DNS/panel/VPS trước/sau deploy:
 
 1. DNS A record trỏ về VPS cho: `mercms.com`, `www.mercms.com`,

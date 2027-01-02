@@ -882,24 +882,35 @@ cmd_health() {
     [[ "$code" == "200" ]] && ok "  admin /login -> 200" || { err "  admin /login -> $code"; fail=1; }
     local layer1=$fail
 
-    sect "Lớp 2 — Public qua panel nginx (80/443)"
-    code="$(http_code "https://$DOMAIN_ALIAS/")"
-    if [[ "$code" == "200" ]]; then ok "  https://$DOMAIN_ALIAS/ -> 200"; else warn "  https://$DOMAIN_ALIAS/ -> $code (kiểm tra DNS + panel forward + cert wildcard $DOMAIN_ALIAS)"; fi
-    code="$(http_code "https://$DOMAIN/")"
-    [[ "$code" == "301" ]] && ok "  https://$DOMAIN/ -> 301 sang $DOMAIN_ALIAS" || { err "  https://$DOMAIN/ -> $code (kỳ vọng 301)"; fail=1; }
-    code="$(http_code "https://api.$DOMAIN/api/v1/health")"
-    [[ "$code" == "200" ]] && ok "  https://api.$DOMAIN/api/v1/health -> 200" || { err "  https://api.$DOMAIN/api/v1/health -> $code"; fail=1; }
-    code="$(http_code "https://admin.$DOMAIN/login")"
-    [[ "$code" == "200" ]] && ok "  https://admin.$DOMAIN/login -> 200" || { err "  https://admin.$DOMAIN/login -> $code"; fail=1; }
-
-    sect "Dev Console (chỉ cảnh báo, không chặn deploy chính)"
-    for dev_host in "dev.$DOMAIN" "dev.$DOMAIN_ALIAS"; do
-        code="$(http_code "https://$dev_host/dev-console")"
-        if [[ "$code" == "200" || "$code" == "302" ]]; then
-            ok "  https://$dev_host/dev-console -> $code"
+    sect "Lớp 2 — Public qua panel nginx (80/443), đủ 12 host hai domain"
+    # host|path|kỳ vọng|mức: fail = chặn deploy, warn = cảnh báo (thiếu
+    # DNS/panel/cert phía .com/docs/dev không chặn .shop đang phục vụ).
+    local spec host path expect level
+    for spec in \
+        "$DOMAIN|/|301|fail" "www.$DOMAIN|/|301|fail" \
+        "admin.$DOMAIN|/login|200|fail" "api.$DOMAIN|/api/v1/health|200|fail" \
+        "docs.$DOMAIN|/|200|warn" "dev.$DOMAIN|/dev-console|200,302|warn" \
+        "$DOMAIN_ALIAS|/|200|warn" "www.$DOMAIN_ALIAS|/|301|warn" \
+        "admin.$DOMAIN_ALIAS|/login|200|warn" "api.$DOMAIN_ALIAS|/api/v1/health|200|warn" \
+        "docs.$DOMAIN_ALIAS|/|200|warn" "dev.$DOMAIN_ALIAS|/dev-console|200,302|warn"; do
+        IFS='|' read -r host path expect level <<< "$spec"
+        code="$(http_code "https://$host$path")"
+        if [[ ",$expect," == *",$code,"* ]]; then
+            ok "  https://$host$path -> $code"
+        elif [[ "$level" == "fail" ]]; then
+            err "  https://$host$path -> $code (kỳ vọng $expect)"; fail=1
         else
-            warn "  https://$dev_host/dev-console -> $code (kiểm tra DNS A record + cert cho $dev_host; xem HANDOFF-DEV-CONSOLE.md)"
+            warn "  https://$host$path -> $code (kỳ vọng $expect; kiểm tra DNS + panel forward + cert — chạy ./menu.sh vps ssl-auto)"
         fi
+    done
+    sect "Hạn cert từng lineage"
+    local lineage days
+    for lineage in "$DOMAIN" "$DOMAIN_ALIAS"; do
+        days="$(cert_days_left "$lineage")"
+        if [[ -z "$days" ]]; then warn "  Cert $lineage: chưa có/không đọc được — chạy ./menu.sh vps ssl-auto"
+        elif (( days < 0 )); then err "  Cert $lineage ĐÃ HẾT HẠN — chạy ./menu.sh vps ssl-auto"; fail=1
+        elif (( days <= 30 )); then warn "  Cert $lineage còn $days ngày — ssl-auto sẽ gia hạn"
+        else ok "  Cert $lineage còn $days ngày"; fi
     done
 
     sect "Kết luận"
@@ -1148,6 +1159,163 @@ reload_panel_nginx() {
     fi
 }
 
+
+# --------------------------------------------------------------------------
+# SSL hai domain (011-003): 12 host = apex/www/admin/api/docs/dev x
+# DOMAIN (.shop, legacy) + DOMAIN_ALIAS (.com, chính). Một lệnh
+# `./menu.sh vps ssl-auto`: DNS -> probe ACME qua panel -> cấp/gia hạn
+# cert HTTP-01 webroot (idempotent) -> recreate nginx + reload panel
+# -> health 12 host. Panel chưa forward thì sinh sẵn file vhost panel
+# để dán, in đúng bước tối thiểu, KHÔNG tự ghi vào thư mục panel.
+# --------------------------------------------------------------------------
+SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev.")
+ssl_all_hosts() { # in 12 host, mỗi dòng một host
+    local d pre
+    for d in "$DOMAIN" "$DOMAIN_ALIAS"; do
+        for pre in "${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$d"; done
+    done
+}
+# cert_days_left <lineage> -> số ngày còn lại, rỗng nếu chưa có cert
+cert_days_left() {
+    local mp cf end epoch
+    mp="$(docker volume inspect --format '{{.Mountpoint}}' "$LE_VOLUME" 2>/dev/null || true)"
+    [[ -z "$mp" ]] && mp="/var/lib/docker/volumes/${LE_VOLUME}/_data"
+    cf="$mp/live/$1/fullchain.pem"
+    [[ -r "$cf" ]] || { printf ''; return 0; }
+    end="$(openssl x509 -noout -enddate -in "$cf" 2>/dev/null | cut -d= -f2 || true)"
+    [[ -n "$end" ]] || { printf ''; return 0; }
+    epoch="$(date -d "$end" +%s 2>/dev/null || echo 0)"
+    printf '%s' "$(( (epoch - $(date +%s)) / 86400 ))"
+}
+# acme_probe <host>: ghi token vào webroot dùng chung rồi curl public
+# http://host/.well-known/acme-challenge/<token>; khớp nội dung = panel
+# đã forward HTTP host này về MER nginx (điều kiện HTTP-01).
+acme_probe() {
+    local host="$1" token body
+    token="mer-probe-$(date +%s)-$$"
+    docker run --rm -v mer-cms_mer-certbot-www:/var/www/certbot alpine \
+        sh -c "mkdir -p /var/www/certbot/.well-known/acme-challenge && printf '%s' '$token' > /var/www/certbot/.well-known/acme-challenge/$token" >/dev/null 2>&1 || return 1
+    body="$(curl -s --max-time 15 "http://$host/.well-known/acme-challenge/$token" 2>/dev/null || true)"
+    docker run --rm -v mer-cms_mer-certbot-www:/var/www/certbot alpine \
+        rm -f "/var/www/certbot/.well-known/acme-challenge/$token" >/dev/null 2>&1 || true
+    [[ "$body" == "$token" ]]
+}
+# Sinh file vhost panel (aaPanel/nginx gateway 80/443 -> MER nginx
+# 127.0.0.1:$HTTPS_PORT, giữ Host/SNI; HTTP chỉ acme-challenge + 301).
+# Chỉ ghi vào thư mục dự án để Peter dán/chỉ định — không tự ghi panel.
+write_panel_vhost() {
+    local out="$PROJECT_DIR/panel-vhost-${DOMAIN_ALIAS}.conf" hosts="" pre https_block=""
+    # Cert alias chưa cấp thì vhost panel CHỈ có HTTP (acme + 301): block
+    # 443 trỏ cert chưa tồn tại làm panel nginx -t fail, không reload
+    # được. Cấp cert xong ssl-auto sinh lại bản đủ 443 để dán lần hai.
+    if [[ -n "$(cert_days_left "$DOMAIN_ALIAS")" ]]; then https_block=1; fi
+    for pre in "${SSL_HOSTS_PREFIXES[@]}"; do hosts="$hosts ${pre}${DOMAIN_ALIAS}"; done
+    cat > "$out" <<EOF
+# Panel gateway vhost cho ${DOMAIN_ALIAS} — sinh bởi ./menu.sh vps ssl-auto.
+# Cách dùng aaPanel: Website -> Add site (domain: ${DOMAIN_ALIAS}, thêm
+# www/admin/api/docs/dev.${DOMAIN_ALIAS}) -> Config: thay toàn bộ bằng
+# nội dung file này -> Save -> chạy lại ./menu.sh vps ssl-auto.
+# Cert panel đọc thẳng volume letsencrypt của MER (cùng file MER nginx).
+server {
+    listen 80;
+    server_name${hosts};
+    location /.well-known/acme-challenge/ {
+        proxy_pass http://127.0.0.1:${HTTP_PORT};
+        proxy_set_header Host \$host;
+    }
+    location / { return 301 https://\$host\$request_uri; }
+}
+EOF
+    [[ -n "$https_block" ]] && cat >> "$out" <<EOF
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name${hosts};
+    ssl_certificate     /var/lib/docker/volumes/${LE_VOLUME}/_data/live/${DOMAIN_ALIAS}/fullchain.pem;
+    ssl_certificate_key /var/lib/docker/volumes/${LE_VOLUME}/_data/live/${DOMAIN_ALIAS}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 25m;
+    location / {
+        proxy_pass https://127.0.0.1:${HTTPS_PORT};
+        proxy_ssl_server_name on;
+        proxy_ssl_name \$host;
+        proxy_ssl_verify off;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+    }
+}
+EOF
+    printf '%s' "$out"
+}
+# issue_lineage <domain>: certbot HTTP-01 webroot cho 6 host của domain,
+# --keep-until-expiring + kiểm tra hạn trước: còn >30 ngày thì bỏ qua
+# (idempotent, không ghi đè cert còn hạn, không xoá volume).
+issue_lineage() {
+    local domain="$1" days email pre args=()
+    days="$(cert_days_left "$domain")"
+    if [[ -n "$days" ]] && (( days > 30 )); then
+        ok "  Cert $domain còn $days ngày (>30) — bỏ qua, không cấp lại."
+        return 0
+    fi
+    email="$(env_get SSL_EMAIL)"
+    if [[ -z "$email" ]]; then
+        warn "  .env thiếu SSL_EMAIL — certbot cần email để cấp $domain. Điền SSL_EMAIL vào .env rồi chạy lại ssl-auto."
+        return 1
+    fi
+    for pre in "${SSL_HOSTS_PREFIXES[@]}"; do args+=(-d "${pre}${domain}"); done
+    info ">> Cấp/gia hạn cert $domain (HTTP-01 webroot, 6 host)..."
+    dc run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
+        --cert-name "$domain" "${args[@]}" \
+        --email "$email" --agree-tos --non-interactive --keep-until-expiring \
+        --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'
+}
+cmd_ssl_auto() {
+    require_docker
+    sect "SSL tự động hai domain: $DOMAIN + $DOMAIN_ALIAS (12 host)"
+    local host ip dns_fail=0 probe_fail=()
+    sect "1) DNS 12 host"
+    while IFS= read -r host; do
+        ip="$(getent hosts "$host" 2>/dev/null | awk '{print $1}' | head -n1 || true)"
+        if [[ -n "$ip" ]]; then ok "  $host -> $ip"; else err "  $host chưa phân giải DNS"; dns_fail=1; fi
+    done < <(ssl_all_hosts)
+    (( dns_fail == 0 )) || warn "Host thiếu DNS sẽ fail HTTP-01 — sửa DNS A về VPS trước."
+    sect "2) Panel forward (probe ACME qua HTTP public)"
+    for host in "$DOMAIN" "$DOMAIN_ALIAS"; do
+        if acme_probe "$host"; then ok "  $host: panel đã forward về MER nginx (ACME HTTP-01 sẵn sàng)"
+        else warn "  $host: probe ACME không khớp — panel chưa forward host này"; probe_fail+=("$host"); fi
+    done
+    if (( ${#probe_fail[@]} > 0 )); then
+        local vf; vf="$(write_panel_vhost)"
+        warn "Panel chưa forward: ${probe_fail[*]}. Đã sinh sẵn vhost panel: $vf"
+        info "  Bước panel tối thiểu (aaPanel): Website -> Add site $DOMAIN_ALIAS (+ www/admin/api/docs/dev.$DOMAIN_ALIAS) -> Config: dán toàn bộ $vf -> Save."
+        info "  Xong chạy lại đúng một lệnh: ./menu.sh vps ssl-auto"
+        # Vẫn cấp lineage nào probe đạt; lineage chưa forward để lần sau.
+    fi
+    sect "3) Cert từng lineage (idempotent, còn >30 ngày bỏ qua)"
+    local issued=0 domain
+    for domain in "$DOMAIN" "$DOMAIN_ALIAS"; do
+        if printf '%s\n' "${probe_fail[@]:-}" | grep -qx "$domain"; then
+            warn "  Bỏ qua cấp $domain lần này (panel chưa forward) — cert hiện tại: $(cert_days_left "$domain" || true) ngày còn lại (rỗng = chưa có)."
+            continue
+        fi
+        if issue_lineage "$domain"; then issued=1; else warn "  Cấp $domain chưa xong (xem lỗi trên)."; fi
+    done
+    if [[ -n "$(cert_days_left "$DOMAIN_ALIAS")" ]]; then
+        local vf2; vf2="$(write_panel_vhost)"
+        info "Cert $DOMAIN_ALIAS đã có — vhost panel bản đủ 80+443: $vf2 (dán vào Config site $DOMAIN_ALIAS trên panel nếu lớp 2 .com còn 000/502, rồi reload panel)."
+    fi
+    sect "4) Nạp lại nginx hai lớp + health 12 host"
+    recreate_nginx
+    reload_panel_nginx
+    cmd_health
+}
+
 cmd_ssl() {
     local sub="${1:-check}"; shift || true
     case "$sub" in
@@ -1173,7 +1341,8 @@ cmd_ssl() {
                 openssl x509 -noout -ext subjectAltName -in "$cf" 2>/dev/null | sed 's/^/  /' || true
             fi
             ;;
-        *) die "ssl: dùng init | renew | check" ;;
+        auto) cmd_ssl_auto ;;
+        *) die "ssl: dùng init | renew | check | auto" ;;
     esac
 }
 
@@ -1886,6 +2055,7 @@ HẰNG NGÀY
                           Build --no-cache; BẢO TOÀN 100% volume mer-cms_* + uploads (gõ xác nhận)
 
 SSL
+  ssl-auto                SSL hai domain một lệnh: DNS 12 host -> probe panel -> cấp cert HTTP-01 -> health
   ssl check               Kiểm tra cert mọi host (hạn dùng + SAN) + thông tin cert trong volume
   ssl renew               Gia hạn wildcard, reload MER nginx VÀ panel nginx
   ssl init [--staging|--force]
@@ -2001,6 +2171,7 @@ main() {
         rebuild) cmd_rebuild "${1:-}" ;;
         rebuild-clean) cmd_rebuild_clean "${1:-all}" ;;
         ssl) cmd_ssl "$@" ;;
+        ssl-auto) cmd_ssl_auto ;;
         check-ssl) cmd_ssl check ;;
         renew-ssl) cmd_ssl renew ;;
         bootstrap) cmd_bootstrap ;;
