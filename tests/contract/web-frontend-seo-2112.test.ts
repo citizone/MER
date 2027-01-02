@@ -59,7 +59,7 @@ test("og:image declares real type and no invented dimensions for raster covers",
 	assert.equal(cardImage.type, "image/png");
 	assert.equal(cardImage.width, 1200);
 	assert.equal(cardImage.height, 630);
-	assert.match(String(cardImage.url), /^https:\/\/mercms\.shop\/og\?/);
+	assert.match(String(cardImage.url), /^https:\/\/mercms\.com\/og\?/);
 });
 
 test("schemaImageUrl keeps raster covers and swaps SVG for the PNG card", () => {
@@ -69,11 +69,11 @@ test("schemaImageUrl keeps raster covers and swaps SVG for the PNG card", () => 
 	);
 	assert.equal(
 		schemaImageUrl("Món thật", "/uploads/mon.png"),
-		"https://mercms.shop/uploads/mon.png",
+		"https://mercms.com/uploads/mon.png",
 	);
 	assert.match(
 		schemaImageUrl("Món thật", "/images/mer-wide-img-cafe-fnb.svg"),
-		/^https:\/\/mercms\.shop\/og\?/,
+		/^https:\/\/mercms\.com\/og\?/,
 	);
 	// The three dynamic detail pages must use it for Product schema.
 	for (const page of [

@@ -56,7 +56,10 @@ test("dev console certs: static wildcard lineage per domain", () => {
 test("dev console health + env example cover both domains", () => {
 	const manage = readFileSync("scripts/manage.sh", "utf8");
 	assert.match(manage, /DOMAIN_ALIAS="\$\(env_get DOMAIN_ALIAS\)"/);
-	assert.match(manage, /for dev_host in "dev\.\$DOMAIN" "dev\.\$DOMAIN_ALIAS"/);
+	// Health layer 2 is a 12-host spec table (011-003): both dev hosts
+	// are warn-level entries expecting the console (200/302).
+	assert.match(manage, /"dev\.\$DOMAIN\|\/dev-console\|200,302\|warn"/);
+	assert.match(manage, /"dev\.\$DOMAIN_ALIAS\|\/dev-console\|200,302\|warn"/);
 	const envExample = readFileSync(".env.production.example", "utf8");
 	assert.match(envExample, /^DOMAIN_ALIAS=mercms\.com$/m);
 });
