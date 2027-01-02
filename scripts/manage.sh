@@ -1070,6 +1070,10 @@ cmd_update() {
         validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
         info ">> Cập nhật riêng dịch vụ: $target"
         apply_services "$target"
+        # nginx render template lúc start: mọi đường update đều tạo lại
+        # nginx đúng một lần trước health (target=nginx đã force-recreate
+        # trong apply_services rồi, không làm lần hai).
+        [[ "$target" == "nginx" ]] || recreate_nginx
         wait_healthy 240 || true
         health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
         # Cập nhật riêng 1 dịch vụ KHÔNG ghi marker deploy toàn hệ thống:
@@ -1116,13 +1120,18 @@ cmd_update() {
             dc build || die "Build toàn cục thất bại."
             dc run --rm migrate || die "Migrate thất bại."
             UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
-            recreate_nginx
         elif [[ -z "$svcs" ]]; then
             info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
             UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
         else
             info ">> Dịch vụ bị ảnh hưởng bởi phần code chưa deploy: $(printf '%s' "$svcs" | paste -sd' ' -)"
-            apply_services "$svcs"
+            # nginx tách khỏi apply_services: recreate_nginx ở dưới tạo
+            # lại đúng một lần cho MỌI đường diff (kể cả diff không chạm
+            # template — vd chỉ scripts/manage.sh đổi kỳ vọng health,
+            # sự cố 2027-01-02 việc 005+006 nginx vẫn 301 cũ).
+            local svcs_no_nginx
+            svcs_no_nginx="$(printf '%s\n' "$svcs" | grep -vx nginx || true)"
+            [[ -z "$svcs_no_nginx" ]] || apply_services "$svcs_no_nginx"
         fi
     else
         # Marker thiếu/hỏng/không phải tổ tiên của HEAD: không chứng minh
@@ -1136,8 +1145,10 @@ cmd_update() {
         dc run --rm migrate || die "Migrate thất bại."
         info ">> Up toàn bộ stack..."
         UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
-        recreate_nginx
     fi
+    # Đúng một lần cho mọi đường update còn lại (__ALL__/diff rỗng/diff
+    # thường/marker thiếu) trước health; marker chỉ ghi sau health đạt.
+    recreate_nginx
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
