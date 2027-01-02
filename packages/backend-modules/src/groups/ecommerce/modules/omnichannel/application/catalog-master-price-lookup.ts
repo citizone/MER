@@ -17,14 +17,25 @@ export class CatalogMasterPriceLookup implements MasterPriceLookup {
 		sku: string,
 	): Promise<number | undefined> {
 		const normalized = sku.trim().toUpperCase();
-		const page = await this.catalog.list(
-			tenantId,
-			{ search: normalized },
-			{ page: 1, pageSize: 100 },
-		);
-		const product = page.items.find(
-			(entry) => entry.sku.toUpperCase() === normalized,
-		);
+		// Search is substring-based, so the exact SKU can sit past the
+		// first page when many SKUs share a prefix; walk every page
+		// before declaring there is no master price.
+		let product: { id: string; sku: string } | undefined;
+		for (let pageNumber = 1; !product; pageNumber += 1) {
+			const page = await this.catalog.list(
+				tenantId,
+				{ search: normalized },
+				{ page: pageNumber, pageSize: 100 },
+			);
+			product = page.items.find(
+				(entry) => entry.sku.toUpperCase() === normalized,
+			);
+			if (
+				page.items.length === 0 ||
+				pageNumber * page.pageSize >= page.total
+			)
+				break;
+		}
 		if (!product) return undefined;
 		const variants = await this.catalog.listVariants(tenantId, product.id);
 		const variant = variants.find(

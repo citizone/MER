@@ -341,27 +341,40 @@ export class OmnichannelService {
 		return updated;
 	}
 
-	/** What the channel may still sell, per SKU, read live from INV. */
+	/**
+	 * What the channel may still sell, per SKU, read live from INV.
+	 * Every balance page is folded in — capping at the first page
+	 * would silently drop SKUs past it from the stock sync. An
+	 * inactive channel may sell nothing, so its sync quantity is 0
+	 * even though the warehouse still holds stock.
+	 */
 	getChannelAvailability(
 		tenantId: string,
 		channelId: string,
 	): ChannelAvailability[] {
 		const channel = this.getChannel(tenantId, channelId);
-		const balances = this.deps.inventory.listBalances(
-			tenantId,
-			{ warehouseId: channel.warehouseId },
-			{ page: 1, pageSize: 200 },
-		);
-		return balances.items.map((balance) => ({
-			sku: balance.sku,
-			onHand: balance.onHand,
-			available: balance.available,
-			buffer: channel.stockBuffer,
-			channelAvailable: Math.max(
-				0,
-				balance.available - channel.stockBuffer,
-			),
-		}));
+		const rows: ChannelAvailability[] = [];
+		for (let page = 1; ; page += 1) {
+			const balances = this.deps.inventory.listBalances(
+				tenantId,
+				{ warehouseId: channel.warehouseId },
+				{ page, pageSize: 200 },
+			);
+			for (const balance of balances.items) {
+				rows.push({
+					sku: balance.sku,
+					onHand: balance.onHand,
+					available: balance.available,
+					buffer: channel.stockBuffer,
+					channelAvailable: channel.active
+						? Math.max(0, balance.available - channel.stockBuffer)
+						: 0,
+				});
+			}
+			if (balances.items.length === 0 || rows.length >= balances.total)
+				break;
+		}
+		return rows;
 	}
 
 	// ── Order import ────────────────────────────────────────────────────
@@ -470,6 +483,15 @@ export class OmnichannelService {
 					},
 				);
 			}
+			// Expired-lot units count in `available` but issueStock
+			// refuses them; surface that here, before a customer or
+			// order record exists, instead of mid-issue rollback.
+			this.deps.inventory.assertSellable(
+				tenantId,
+				channel.warehouseId,
+				sku,
+				quantity,
+			);
 		}
 
 		const customer = this.resolveCustomer(tenantId, input, options);
@@ -664,6 +686,13 @@ export class OmnichannelService {
 		let warehouseId = input.warehouseId;
 		if (input.channelId) {
 			const channel = this.getChannel(tenantId, input.channelId);
+			if (!channel.active) {
+				throw new ApiError(
+					"CHANNEL_INACTIVE",
+					`Channel is inactive: ${channel.name}`,
+					409,
+				);
+			}
 			if (
 				warehouseId !== undefined &&
 				warehouseId !== channel.warehouseId
@@ -898,16 +927,36 @@ export class OmnichannelService {
 		}
 		const correlationId = options.correlationId ?? createCorrelationId();
 		this.releaseHold(preOrder, correlationId, options);
-		this.deps.inventory.issueStock(tenantId, {
-			warehouseId: preOrder.warehouseId,
-			sku: preOrder.sku,
-			quantity: preOrder.quantity,
-			referenceType: "omni-preorder-pickup",
-			referenceId: preOrder.id,
-			actorId: options.actorId,
-			correlationId,
-			emitSideEffects: false,
-		});
+		try {
+			this.deps.inventory.issueStock(tenantId, {
+				warehouseId: preOrder.warehouseId,
+				sku: preOrder.sku,
+				quantity: preOrder.quantity,
+				referenceType: "omni-preorder-pickup",
+				referenceId: preOrder.id,
+				actorId: options.actorId,
+				correlationId,
+				emitSideEffects: false,
+			});
+		} catch (error) {
+			// Put the hold back so the pre-order stays ready-for-pickup
+			// and a retry does not release units it no longer holds.
+			try {
+				this.deps.inventory.reserveStock(tenantId, {
+					warehouseId: preOrder.warehouseId,
+					sku: preOrder.sku,
+					quantity: preOrder.quantity,
+					referenceType: "omni-preorder",
+					referenceId: preOrder.id,
+					actorId: options.actorId,
+					correlationId,
+					emitSideEffects: false,
+				});
+			} catch {
+				// Best-effort compensation; the original error wins.
+			}
+			throw error;
+		}
 		const updated: PreOrder = {
 			...preOrder,
 			status: "picked-up",
@@ -1000,7 +1049,27 @@ export class OmnichannelService {
 			preOrder.warehouseId,
 			preOrder.sku,
 		);
-		if (balance.available < preOrder.quantity) return preOrder;
+		// A channel pre-order sells from the channel allocation, so
+		// the channel buffer stays held back exactly as in order
+		// import; reserving into the buffer would oversell it.
+		const buffer = preOrder.channelId
+			? (this.store.findChannel(preOrder.tenantId, preOrder.channelId)
+					?.stockBuffer ?? 0)
+			: 0;
+		if (balance.available - buffer < preOrder.quantity) return preOrder;
+		try {
+			// Never hold expired-lot units: pickup issue would refuse
+			// them after the hold was released, stranding the order.
+			this.deps.inventory.assertSellable(
+				preOrder.tenantId,
+				preOrder.warehouseId,
+				preOrder.sku,
+				preOrder.quantity,
+			);
+		} catch (error) {
+			if (error instanceof ApiError) return preOrder;
+			throw error;
+		}
 		const correlationId = options.correlationId ?? createCorrelationId();
 		this.deps.inventory.reserveStock(preOrder.tenantId, {
 			warehouseId: preOrder.warehouseId,
@@ -1215,7 +1284,7 @@ export class OmnichannelService {
 			if (!order) {
 				statement = {
 					id: randomUUID(),
-					tenantId,
+					tenantId: channel.tenantId,
 					channelId: channel.id,
 					externalOrderId: row.externalOrderId,
 					feeAmount: row.feeAmount,
@@ -1228,7 +1297,7 @@ export class OmnichannelService {
 				const discrepancyAmount = row.payoutAmount - expectedPayout;
 				statement = {
 					id: randomUUID(),
-					tenantId,
+					tenantId: channel.tenantId,
 					channelId: channel.id,
 					externalOrderId: row.externalOrderId,
 					orderId: order.id,
@@ -1411,20 +1480,28 @@ export class OmnichannelService {
 	}
 
 	getPriceSyncPolicy(tenantId: string): PriceSyncPolicy {
-		return (
-			this.store.getPriceSyncPolicy(tenantId) ?? {
-				mode: "report-only",
-				driftThresholdPercent: 0,
-			}
+		const stored = this.store.getPriceSyncPolicy(tenantId);
+		if (stored) return stored;
+		// Price-drift tolerance is an operator setting
+		// (omnichannel.priceDriftThresholdPercent, percent) until a
+		// policy is stored explicitly; clamped to the policy bounds
+		// so a bad stored value can never widen tolerance silently.
+		const threshold = getNumberSetting(
+			tenantId,
+			"omnichannel.priceDriftThresholdPercent",
+			0,
 		);
+		return {
+			mode: "report-only",
+			driftThresholdPercent: Math.min(100, Math.max(0, threshold)),
+		};
 	}
 
-	setPriceSyncPolicy(
-		tenantId: string,
-		policy: PriceSyncPolicy,
-		options: CallOptions = {},
-	): PriceSyncPolicy {
-		if (policy.mode !== "report-only" && policy.mode !== "apply-master") {
+	private assertPriceSyncPolicy(policy: PriceSyncPolicy): PriceSyncPolicy {
+		if (
+			!policy ||
+			(policy.mode !== "report-only" && policy.mode !== "apply-master")
+		) {
 			throw new ApiError(
 				"INVALID_PRICE_SYNC_MODE",
 				"mode must be report-only or apply-master",
@@ -1433,7 +1510,8 @@ export class OmnichannelService {
 		}
 		if (
 			typeof policy.driftThresholdPercent !== "number" ||
-			!(policy.driftThresholdPercent >= 0) ||
+			!Number.isFinite(policy.driftThresholdPercent) ||
+			policy.driftThresholdPercent < 0 ||
 			policy.driftThresholdPercent > 100
 		) {
 			throw new ApiError(
@@ -1442,6 +1520,15 @@ export class OmnichannelService {
 				400,
 			);
 		}
+		return policy;
+	}
+
+	setPriceSyncPolicy(
+		tenantId: string,
+		policy: PriceSyncPolicy,
+		options: CallOptions = {},
+	): PriceSyncPolicy {
+		this.assertPriceSyncPolicy(policy);
 		const previousPolicy = this.getPriceSyncPolicy(tenantId);
 		this.store.setPriceSyncPolicy(tenantId, policy);
 		this.audit(
@@ -1466,7 +1553,13 @@ export class OmnichannelService {
 			tenantId,
 			entry.sku,
 		);
-		if (masterPrice === undefined) {
+		if (
+			masterPrice === undefined ||
+			!Number.isInteger(masterPrice) ||
+			masterPrice < 0
+		) {
+			// A malformed master price is no master price: report it,
+			// never let apply-master write it onto a channel.
 			return {
 				channelId: entry.channelId,
 				sku: entry.sku,
@@ -1502,6 +1595,8 @@ export class OmnichannelService {
 		tenantId: string,
 		filter: { channelId?: string } = {},
 	): Promise<PriceDriftEntry[]> {
+		if (filter.channelId !== undefined)
+			this.getChannel(tenantId, filter.channelId);
 		const policy = this.getPriceSyncPolicy(tenantId);
 		const prices = this.store
 			.listChannelPrices(tenantId)
@@ -1531,7 +1626,12 @@ export class OmnichannelService {
 		input: { channelId?: string; policy?: PriceSyncPolicy } = {},
 		options: CallOptions = {},
 	): Promise<PriceSyncRun> {
-		const policy = input.policy ?? this.getPriceSyncPolicy(tenantId);
+		if (input.channelId !== undefined)
+			this.getChannel(tenantId, input.channelId);
+		const policy =
+			input.policy !== undefined
+				? this.assertPriceSyncPolicy(input.policy)
+				: this.getPriceSyncPolicy(tenantId);
 		const correlationId = options.correlationId ?? createCorrelationId();
 		const run: PriceSyncRun = {
 			id: randomUUID(),
@@ -1635,7 +1735,9 @@ export class OmnichannelService {
 					entry.channelId === filter.channelId,
 			)
 			.filter(
-				(entry) => filter.sku === undefined || entry.sku === filter.sku,
+				(entry) =>
+					filter.sku === undefined ||
+					entry.sku === filter.sku.trim().toUpperCase(),
 			)
 			.filter((entry) => matchesSearch(filter.search, [entry.sku]))
 			.reverse() // same-ms rows: latest inserted first
