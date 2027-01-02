@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertNonEmptyString,
@@ -596,7 +597,9 @@ export class RealEstateService {
 		}
 		const expiresAt =
 			this.optionalDate(raw.expiresAt, "expiresAt", v) ??
-			now + DEFAULT_LISTING_DAYS * DAY_MS;
+			now +
+				getNumberSetting(tenant, "realEstate.listingDays", DEFAULT_LISTING_DAYS) *
+					DAY_MS;
 		if (raw.expiresAt !== undefined && expiresAt <= now) {
 			v.add(
 				"expiresAt",
@@ -881,7 +884,11 @@ export class RealEstateService {
 		);
 		const base = Math.max(now, listing.expiresAt);
 		listing.expiresAt =
-			explicit ?? base + (days ?? DEFAULT_LISTING_DAYS) * DAY_MS;
+			explicit ??
+			base +
+				(days ??
+					getNumberSetting(tenantId, "realEstate.listingDays", DEFAULT_LISTING_DAYS)) *
+					DAY_MS;
 		if (listing.status === "expired") {
 			listing.status = listing.statusBeforeExpiry ?? "approved";
 			listing.statusBeforeExpiry = undefined;
@@ -933,7 +940,11 @@ export class RealEstateService {
 		);
 		listing.featuredUntil = clear
 			? undefined
-			: (explicit ?? now + (days ?? DEFAULT_FEATURED_DAYS) * DAY_MS);
+			: (explicit ??
+					now +
+						(days ??
+							getNumberSetting(tenantId, "realEstate.featuredDays", DEFAULT_FEATURED_DAYS)) *
+							DAY_MS);
 		return this.saveListing(
 			listing,
 			options,

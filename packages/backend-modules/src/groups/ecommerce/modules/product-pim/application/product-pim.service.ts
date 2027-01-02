@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertEnum,
@@ -1526,7 +1527,7 @@ export class ProductPimService {
 	): DataQualityReport {
 		const profile = this.getProfile(tenantId, profileId);
 		const validator = new FieldValidator();
-		let threshold = 80;
+		let threshold = getNumberSetting(tenantId, "pim.dataQualityThreshold", 80);
 		validator.check(() => {
 			if (input.threshold !== undefined)
 				threshold = assertNumber(input.threshold, "threshold", {

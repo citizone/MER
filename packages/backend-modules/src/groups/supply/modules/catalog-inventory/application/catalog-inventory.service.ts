@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
     ApiError,
     FieldValidator,
     getAuditContext,
@@ -593,8 +594,8 @@ export class CatalogInventoryService {
         now: number = Date.now(),
     ): ReplenishmentReport {
         const validator = new FieldValidator();
-        let leadTimeDays = 7;
-        let coverDays = 14;
+        let leadTimeDays = getNumberSetting(tenantId, "inventory.defaultLeadTimeDays", 7);
+        let coverDays = getNumberSetting(tenantId, "inventory.replenishmentCoverDays", 14);
         let warehouseId: string | undefined;
         if (input.leadTimeDays !== undefined) {
             validator.check(() => {
@@ -631,7 +632,7 @@ export class CatalogInventoryService {
         validator.throwIfInvalid();
         if (warehouseId !== undefined) this.getWarehouse(tenantId, warehouseId);
 
-        const windowDays = 28 as const;
+        const windowDays = getNumberSetting(tenantId, "inventory.salesWindowDays", 28);
         const windowStart = now - windowDays * 86_400_000;
         const issued = new Map<string, number>();
         const keys = new Map<string, { warehouseId: string; sku: string }>();

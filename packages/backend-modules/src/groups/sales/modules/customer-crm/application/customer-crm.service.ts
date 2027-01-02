@@ -246,6 +246,11 @@ export class CustomerCrmService {
 		},
 		options: CallOptions = {},
 	): Customer & { duplicated?: boolean } {
+		const winbackExclusionDays = getNumberSetting(
+			tenantId,
+			"crm.winbackExclusionDays",
+			WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS,
+		)
 		const name = assertNonEmptyString(input.name, "name")
 		if (input.type !== "individual" && input.type !== "business") {
 			throw new ApiError(
@@ -2814,6 +2819,11 @@ export class CustomerCrmService {
 		input: CreateWinbackCampaignInput,
 		options: CallOptions = {},
 	): WinbackCampaign {
+		const winbackExclusionDays = getNumberSetting(
+			tenantId,
+			"crm.winbackExclusionDays",
+			WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS,
+		)
 		const name = assertNonEmptyString(input.name, "name")
 		const messageTemplate = assertNonEmptyString(
 			input.messageTemplate,
@@ -2821,11 +2831,11 @@ export class CustomerCrmService {
 		)
 		if (
 			!Number.isInteger(input.inactiveDays) ||
-			input.inactiveDays < WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS
+			input.inactiveDays < winbackExclusionDays
 		) {
 			throw new ApiError(
 				"INVALID_INACTIVE_DAYS",
-				`inactiveDays must be an integer of at least ${WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS} (the recent-purchase exclusion floor)`,
+				`inactiveDays must be an integer of at least ${winbackExclusionDays} (the recent-purchase exclusion floor)`,
 				400,
 			)
 		}
@@ -2940,7 +2950,15 @@ export class CustomerCrmService {
 			)
 			const daysSinceLast = Math.floor((now - lastPurchaseAt) / DAY_MS)
 			if (daysSinceLast < campaign.inactiveDays) continue
-			if (daysSinceLast < WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS) continue
+			if (
+				daysSinceLast <
+				getNumberSetting(
+					tenantId,
+					"crm.winbackExclusionDays",
+					WINBACK_RECENT_PURCHASE_EXCLUSION_DAYS,
+				)
+			)
+				continue
 			targeted += 1
 			// CRM-UP26: outreach only on a consented channel.
 			if (!customer.consent?.channels.includes(campaign.channel)) {

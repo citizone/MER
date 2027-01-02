@@ -723,3 +723,51 @@ export function resolveFlexPricingConfig(
 		item?.data as Partial<FlexPricingConfig> | undefined,
 	);
 }
+
+/**
+ * Landing site copy (Muse 010): the published mer-platform item kind
+ * "site-copy" (slug "landing", one per locale) carries the landing
+ * dictionary in data.copy.landing, keyed by the mer.landing.* suffix.
+ * Merge is fail-closed per field: only keys that exist in the
+ * built-in dictionary and non-empty string values override, so a
+ * missing/unpublished/invalid item renders the shipped copy exactly.
+ * {{moduleCount}} / {{routeCount}} tokens resolve from
+ * platform-stats at render time — counts are never baked into the DB.
+ */
+import { landingText, type LandingKey } from "../landing/locales";
+import { MODULE_COUNT, formatRouteCount } from "./platform-stats";
+
+export function resolveLandingCopy(
+	content: MerPlatformPublicContent | null | undefined,
+	locale: MerPlatformLocale,
+): Record<LandingKey, string> {
+	const fallback = landingText[locale];
+	const items = content?.items?.["site-copy"];
+	const item = Array.isArray(items)
+		? items.find(
+				(entry) =>
+					entry && entry.slug === "landing" && entry.locale === locale,
+			)
+		: undefined;
+	const landing = (item?.data as { copy?: { landing?: unknown } } | undefined)
+		?.copy?.landing;
+	if (!landing || typeof landing !== "object" || Array.isArray(landing)) {
+		return { ...fallback };
+	}
+	const overrides = landing as Record<string, unknown>;
+	const out: Record<LandingKey, string> = { ...fallback };
+	for (const key of Object.keys(fallback) as LandingKey[]) {
+		const suffix = key.startsWith("mer.landing.")
+			? key.slice("mer.landing.".length)
+			: key;
+		const value = overrides[suffix];
+		if (typeof value === "string" && value.trim()) {
+			out[key] = value
+				.split("{{moduleCount}}")
+				.join(String(MODULE_COUNT))
+				.split("{{routeCount}}")
+				.join(formatRouteCount(locale));
+		}
+	}
+	return out;
+}

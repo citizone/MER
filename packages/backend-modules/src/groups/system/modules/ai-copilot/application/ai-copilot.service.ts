@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertEnum,
 	assertNonEmptyString,
@@ -427,6 +428,7 @@ export class AiCopilotService {
 				});
 			}
 		}
+		const lowConfidenceThreshold = getNumberSetting(tenantId, "aiCopilot.lowConfidenceThreshold", LOW_CONFIDENCE_THRESHOLD);
 		result.lines.forEach((line, index) => {
 			if (!line.sku) {
 				issues.push({
@@ -437,15 +439,15 @@ export class AiCopilotService {
 					lineIndex: index,
 				});
 			}
-			if (line.confidence < LOW_CONFIDENCE_THRESHOLD) {
+			if (line.confidence < lowConfidenceThreshold) {
 				issues.push({
 					code: "low-confidence",
-					message: `Line ${index + 1} confidence ${line.confidence.toFixed(2)} is below ${LOW_CONFIDENCE_THRESHOLD}`,
+					message: `Line ${index + 1} confidence ${line.confidence.toFixed(2)} is below ${lowConfidenceThreshold}`,
 					messageKey: "mer.system.aiCopilot.issueLowConfidence",
 					messageParams: {
 						v0: index + 1,
 						v1: line.confidence.toFixed(2),
-						v2: LOW_CONFIDENCE_THRESHOLD,
+						v2: lowConfidenceThreshold,
 					},
 					lineIndex: index,
 				});

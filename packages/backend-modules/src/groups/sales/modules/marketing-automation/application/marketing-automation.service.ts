@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -1781,9 +1782,16 @@ export class MarketingAutomationService {
 		options: CallOptions = {},
 	): { sent: CartReminder[]; skipped: number } {
 		const at = input.at ?? Date.now();
-		const idleMs = input.idleMs ?? 30 * 60_000;
-		const maxReminders = input.maxReminders ?? 3;
-		const minIntervalMs = input.minIntervalMs ?? 24 * 3_600_000;
+		const idleMs =
+			input.idleMs ??
+			getNumberSetting(tenantId, "marketing.cartReminderIdleMinutes", 30) * 60_000;
+		const maxReminders =
+			input.maxReminders ??
+			getNumberSetting(tenantId, "marketing.cartReminderMaxCount", 3);
+		const minIntervalMs =
+			input.minIntervalMs ??
+			getNumberSetting(tenantId, "marketing.cartReminderMinIntervalHours", 24) *
+				3_600_000;
 		const sent: CartReminder[] = [];
 		let skipped = 0;
 		for (const cart of this.store.listCarts(tenantId)) {
