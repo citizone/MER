@@ -1171,7 +1171,7 @@ export const PRODUCTS: SiteProduct[] = [
 		groupVi: "Nhóm H — MER Platform & Website",
 		groupEn: "Group H — MER Platform & websites",
 		tier: "core",
-		routes: 29,
+		routes: 34,
 		categories: ["nen-tang-tuy-bien", "thoi-trang", "tap-hoa-sieu-thi-mini", "nha-thuoc", "dien-thoai-dien-may", "vat-lieu-xay-dung", "noi-that-gia-dung", "salon-spa", "gara-o-to-xe-may", "me-va-be", "sach-van-phong-pham"],
 	},
 	{

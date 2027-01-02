@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	assertNumber as assertValidNumber,
@@ -190,7 +191,7 @@ export class SupportWarrantyService {
 		if (stored) return stored;
 		return {
 			tenantId: tenantId.trim().toLowerCase(),
-			exchangeWindowDays: DEFAULT_EXCHANGE_WINDOW_DAYS,
+			exchangeWindowDays: getNumberSetting(tenantId, "pos.exchangeWindowDays", DEFAULT_EXCHANGE_WINDOW_DAYS),
 			categoryExchangeWindows: {},
 			updatedAt: 0,
 		};
@@ -319,7 +320,7 @@ export class SupportWarrantyService {
 		const warrantyMonths =
 			input.warrantyMonths !== undefined
 				? assertPositiveInt(input.warrantyMonths, "warrantyMonths")
-				: DEFAULT_WARRANTY_MONTHS;
+				: getNumberSetting(tenantId, "warranty.defaultMonths", DEFAULT_WARRANTY_MONTHS);
 		const now = Date.now();
 		const record: SerialRecord = {
 			id: randomUUID(),

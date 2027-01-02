@@ -4610,6 +4610,38 @@ export class MerPlatformService {
 				validator.add(field, "UNKNOWN_FIELD", `${field} is not a ${kind} field`);
 				continue;
 			}
+			if (kind === "price-tool") {
+				// Flex pricing override: numbers for budget bounds,
+				// bounded JSON arrays for types/features/costs/stages.
+				// Shape detail is merged fail-closed on the public
+				// site; here we bound size and refuse scripts/secrets.
+				if (
+					key === "version" ||
+					key === "budgetMinMillion" ||
+					key === "budgetMaxMillion" ||
+					key === "budgetDefaultMillion"
+				) {
+					if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1_000_000) {
+						validator.add(field, "INVALID_NUMBER", `${field} must be a positive number`);
+					} else {
+						out[key] = value;
+					}
+					continue;
+				}
+				const serialized = JSON.stringify(value) ?? "";
+				if (
+					!Array.isArray(value) ||
+					value.length === 0 ||
+					value.length > 100 ||
+					serialized.length > 200_000 ||
+					SCRIPT_PATTERN.test(serialized)
+				) {
+					validator.add(field, "INVALID_TYPE", `${field} must be a non-empty list of at most 100 entries without scripts`);
+				} else {
+					out[key] = JSON.parse(serialized) as unknown;
+				}
+				continue;
+			}
 			if (key === "features" || key === "tags") {
 				if (!Array.isArray(value) || value.length > 50 || value.some((v) => typeof v !== "string" || !v.trim() || v.length > 300 || SCRIPT_PATTERN.test(v))) {
 					validator.add(field, "INVALID_TYPE", `${field} must be a list of up to 50 short text lines`);

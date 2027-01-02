@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
+	getSetting,
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -116,9 +118,21 @@ export class TradeInService {
 		if (stored) return stored;
 		return {
 			tenantId: tenantId.trim().toLowerCase(),
-			conditionFactors: { ...DEFAULT_CONDITION_FACTORS },
-			tierBonusCap: DEFAULT_TIER_BONUS_CAP,
-			collectionWindowDays: DEFAULT_COLLECTION_WINDOW_DAYS,
+			conditionFactors: getSetting(
+				tenantId,
+				"tradeIn.conditionFactors",
+				{ ...DEFAULT_CONDITION_FACTORS },
+			),
+			tierBonusCap: getNumberSetting(
+				tenantId,
+				"tradeIn.tierBonusCapVnd",
+				DEFAULT_TIER_BONUS_CAP,
+			),
+			collectionWindowDays: getNumberSetting(
+				tenantId,
+				"tradeIn.collectionWindowDays",
+				DEFAULT_COLLECTION_WINDOW_DAYS,
+			),
 			updatedAt: 0,
 		};
 	}
@@ -315,7 +329,10 @@ export class TradeInService {
 				input.customerId,
 			);
 			tier = benefits.effectiveTier;
-			tierBonusPercent = DEFAULT_TIER_BONUS_PERCENT[tier] ?? 0;
+			tierBonusPercent =
+				getSetting(tenantId, "tradeIn.tierBonusPercent", {
+					...DEFAULT_TIER_BONUS_PERCENT,
+				})[tier] ?? 0;
 			tierBonusAmount = Math.min(
 				Math.round((tradeInValue * tierBonusPercent) / 100),
 				config.tierBonusCap,

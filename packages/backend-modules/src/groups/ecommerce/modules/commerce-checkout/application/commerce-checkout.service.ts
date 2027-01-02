@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertEnum,
@@ -383,7 +384,7 @@ export class CommerceCheckoutService {
 			items = this.parseItems(input?.items, v);
 		}
 
-		let ttlMinutes = DEFAULT_SESSION_TTL_MINUTES;
+		let ttlMinutes = getNumberSetting(tenant, "checkout.sessionTtlMinutes", DEFAULT_SESSION_TTL_MINUTES);
 		if (input?.ttlMinutes !== undefined) {
 			v.check(() => {
 				ttlMinutes = assertNumber(input.ttlMinutes, "ttlMinutes", {

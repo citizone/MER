@@ -9,6 +9,7 @@ import { PageHero } from "./ui";
 import { Booking, Reveal } from "./premium";
 import { ESTIMATOR_FAQ, EstimatorGuide } from "./estimator-guide";
 import { PriceExperience } from "./price-tool";
+import type { FlexPricingConfig } from "./price-tool-data";
 import { PRICING_FAQ } from "./pricing";
 import { JsonLd, faqJsonLd } from "./jsonld";
 
@@ -18,7 +19,7 @@ import { JsonLd, faqJsonLd } from "./jsonld";
  * packages, process, tech, FAQ, contact/Zalo prefilled), keeping
  * the estimator guide sections and FAQ structured data.
  */
-export function EstimatorView() {
+export function EstimatorView({ flexConfig }: { flexConfig?: FlexPricingConfig }) {
 	return (
 		<>
 			<JsonLd
@@ -30,6 +31,7 @@ export function EstimatorView() {
 				)}
 			/>
 			<PriceExperience
+				flexConfig={flexConfig}
 				crumb={{ vi: "Ước tính chi phí", en: "Cost estimator" }}
 				faq={PRICING_FAQ}
 				showPolicyLinks

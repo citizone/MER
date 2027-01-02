@@ -1,3 +1,4 @@
+import { ApiError, mockProvidersAllowed } from "@mer/backend-platform";
 import type {
 	ChannelPublishInput,
 	ChannelPublisher,
@@ -20,6 +21,14 @@ import type {
  */
 export class MockChannelPublisher implements ChannelPublisher {
 	publish(input: ChannelPublishInput): { externalId: string } {
+		// Muse 009: never report a fake channel publish in production.
+		if (!mockProvidersAllowed()) {
+			throw new ApiError(
+				"CHANNEL_PUBLISHER_NOT_CONFIGURED",
+				"No real channel publisher is configured; refusing to publish through the mock adapter in production",
+				503,
+			);
+		}
 		if (input.channel === "broken") {
 			throw new Error(
 				`Channel broken is unreachable (mock adapter simulation)`,

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertEnum,
 	assertNonEmptyString,
@@ -63,8 +64,6 @@ export interface QuotationLineInput {
 }
 
 const DAY_MS = 86_400_000;
-const DEFAULT_VAT_RATE = 0.1;
-const DEFAULT_VALIDITY_DAYS = 15;
 const DEFAULT_DUE_DAYS = 30;
 
 function normalizeSku(value: unknown): string {
@@ -378,7 +377,7 @@ export class B2bSalesService {
 					400,
 				);
 			}
-			const vatRate = line.vatRate ?? DEFAULT_VAT_RATE;
+			const vatRate = line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 			if (typeof vatRate !== "number" || vatRate < 0 || vatRate > 1) {
 				throw new ApiError(
 					"INVALID_VAT_RATE",
@@ -401,7 +400,7 @@ export class B2bSalesService {
 			...totalsOf(lines),
 			validUntil:
 				input.validUntil ??
-				now + (input.validityDays ?? DEFAULT_VALIDITY_DAYS) * DAY_MS,
+				now + (input.validityDays ?? getNumberSetting(tenantId, "b2b.quoteValidityDays", 15)) * DAY_MS,
 			createdBy: options.actorId,
 			createdAt: now,
 			updatedAt: now,
@@ -780,7 +779,7 @@ export class B2bSalesService {
 			input.dueDays ??
 			this.store.findCreditTerms(tenantId, order.customerId)
 				?.paymentTermDays ??
-			DEFAULT_DUE_DAYS;
+			getNumberSetting(tenantId, "b2b.paymentDueDays", DEFAULT_DUE_DAYS);
 		if (!Number.isInteger(dueDays) || dueDays < 0) {
 			throw new ApiError(
 				"INVALID_DUE_DAYS",
@@ -1108,7 +1107,7 @@ export class B2bSalesService {
 		});
 		const paymentTermDays =
 			input.paymentTermDays === undefined
-				? DEFAULT_DUE_DAYS
+				? getNumberSetting(tenantId, "b2b.paymentDueDays", DEFAULT_DUE_DAYS)
 				: assertNumber(input.paymentTermDays, "paymentTermDays", {
 						min: 0,
 						max: 365,
@@ -1313,7 +1312,7 @@ export class B2bSalesService {
 					{ sku },
 				);
 			}
-			const vatRate = line.vatRate ?? DEFAULT_VAT_RATE;
+			const vatRate = line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 			if (typeof vatRate !== "number" || vatRate < 0 || vatRate > 1) {
 				throw new ApiError(
 					"INVALID_VAT_RATE",
