@@ -1,6 +1,8 @@
 /**
- * Shared SEO metadata builder for inner pages. The apex
- * (mercms.shop) is the indexable public surface, so every page
+ * Shared SEO metadata builder for inner pages. The primary apex
+ * (mercms.com, the international face) is the indexable public
+ * surface; mercms.shop 301-redirects here and is never canonical,
+ * so every page
  * carries its own title, description, canonical URL, Open Graph and
  * Twitter card, mirroring the home page policy. Filter/view query
  * parameters never change the canonical: it always points at the
@@ -12,14 +14,19 @@
  * is used as-is; SVG artwork falls back to the generated card with
  * the page title on it.
  *
- * No hreflang is declared: vi/en is a client-side toggle on the same
- * URL, not separate localized URLs, so alternate-language tags would
- * be false. The canonical language of record is Vietnamese.
+ * hreflang: vi is the canonical URL itself, en is the same path
+ * with ?lang=en (LanguageProvider honours the parameter), and
+ * x-default points at the vi canonical.
  */
 import type { Metadata } from "next";
 import { landingText, type LandingKey } from "../landing/locales";
 
-export const SITE_URL = "https://mercms.shop";
+const configuredSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "")
+	.trim()
+	.replace(/\/+$/, "");
+export const SITE_URL = /^https:\/\/[a-z0-9.-]+$/i.test(configuredSiteUrl)
+	? configuredSiteUrl
+	: "https://mercms.com";
 
 /**
  * Date the current public content set went live (matches the
@@ -180,7 +187,14 @@ export function pageMetadata({
 		creator: "MER Team",
 		publisher: "MER Platform",
 		...(section ? { category: section } : {}),
-		alternates: { canonical: canonicalUrl },
+		alternates: {
+			canonical: canonicalUrl,
+			languages: {
+				vi: canonicalUrl,
+				en: `${canonicalUrl}?lang=en`,
+				"x-default": canonicalUrl,
+			},
+		},
 		robots: noIndex
 			? { index: false, follow: true }
 			: {

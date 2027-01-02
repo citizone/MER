@@ -68,7 +68,16 @@ export function allowedOriginsFromEnv(env: CorsEnv): string[] {
 			`https://dev.${domain}`,
 		];
 		const alias = env.DOMAIN_ALIAS?.trim().toLowerCase();
-		if (alias && alias !== domain) origins.push(`https://dev.${alias}`);
+		if (alias && alias !== domain) {
+			// The alias domain is the primary public face (mercms.com):
+			// its apex + admin + dev origins call this API too — no
+			// domain or subdomain is abandoned.
+			origins.push(
+				`https://${alias}`,
+				`https://admin.${alias}`,
+				`https://dev.${alias}`,
+			);
+		}
 		return origins;
 	}
 	if (env.NODE_ENV !== "production") return [...DEV_ORIGINS];

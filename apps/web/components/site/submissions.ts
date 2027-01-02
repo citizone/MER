@@ -17,6 +17,7 @@ import {
 	type MerPlatformLocale,
 } from "./mer-platform";
 import { idempotencyKeyFor } from "./idempotency";
+import { trackGaEvent } from "./analytics";
 
 /**
  * "order" = MER Tech / MER An Vat order or stock enquiry;
@@ -298,6 +299,12 @@ export async function submitMerSubmission(
 				message: "Submission was not stored (missing id)",
 			};
 		}
+		// GA4 lead event on API-confirmed save only; kind/channel are
+		// enums, never visitor PII.
+		trackGaEvent("generate_lead", {
+			lead_kind: input.kind,
+			lead_channel: normalizeChannel(input.channel),
+		});
 		return {
 			ok: true,
 			id,

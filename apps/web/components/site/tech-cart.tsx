@@ -31,6 +31,7 @@ import Link from "next/link";
 import styles from "../landing/landing.module.css";
 import cart from "./tech-cart.module.css";
 import { useLanguage } from "./language";
+import { trackGaEvent } from "./analytics";
 import { PageHero, ZALO_URL } from "./ui";
 import { isValidVnPhone } from "./pillar-forms";
 import {
@@ -1524,7 +1525,14 @@ export function TechCheckoutView() {
 					session.data.status !== "open")
 			) {
 				session = null;
-				clearTechIdempotencyKey();
+				// GA4 purchase on server-confirmed order; totals are
+			// server-recomputed, no buyer PII leaves the page.
+			trackGaEvent("purchase", {
+				transaction_id: order.code,
+				value: order.totals.grandTotalVnd,
+				currency: "VND",
+			});
+			clearTechIdempotencyKey();
 			}
 			if (!session) {
 				session = await createTechCheckout(cartToken, {

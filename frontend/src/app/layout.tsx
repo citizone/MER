@@ -4,6 +4,7 @@ import enLocale from "@/components/Common/locales/en.json";
 import viLocale from "@/components/Common/locales/vi.json";
 import { Metadata } from "next";
 import Script from "next/script";
+import { googleTagSnippet } from "@/lib/mer/analytics";
 import React from "react";
 // import { hkGrotesk } from '@/config/fonts';
 import "../assets/scss/themes.scss";
@@ -15,28 +16,10 @@ import "swiper/css/navigation";
 import "swiper/css/pagination";
 
 /**
- * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
- * mercms.shop and its subdomains (this console serves
- * admin.mercms.shop) so localhost/preview traffic never reaches the
- * production property. The same snippet lives in the apex root layout
- * (apps/web/app/layout.tsx) and the static docs pages
- * (infra/docs-site/*.html) — keep all copies in sync.
+ * Google Analytics 4 on every MER domain/subdomain (.com + .shop,
+ * this console serves admin./dev. on both); see lib/mer/analytics.ts.
  */
-const GOOGLE_TAG = `(function () {
-  var host = window.location.hostname;
-  if (host !== "mercms.shop" && !host.endsWith(".mercms.shop")) return;
-  var script = document.createElement("script");
-  script.async = true;
-  script.src = "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
-  document.head.appendChild(script);
-  window.dataLayer = window.dataLayer || [];
-  function gtag() {
-    window.dataLayer.push(arguments);
-  }
-  window.gtag = gtag;
-  gtag("js", new Date());
-  gtag("config", "G-SS0HEQPR5S");
-})();`;
+const GOOGLE_TAG = googleTagSnippet(undefined, false);
 
 // Metadata follows the persisted UI language (I18N_LANGUAGE cookie,
 // mirrored from localStorage by the i18n module); Vietnamese default.

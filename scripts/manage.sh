@@ -856,8 +856,10 @@ cmd_health() {
     local fail=0 code
     wait_nginx
     sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua panel)"
+    code="$(http_code "https://$DOMAIN_ALIAS:$HTTPS_PORT/" --resolve "$DOMAIN_ALIAS:$HTTPS_PORT:127.0.0.1" -k)"
+    [[ "$code" == "200" ]] && ok "  apex $DOMAIN_ALIAS / -> 200" || { err "  apex $DOMAIN_ALIAS / -> $code"; fail=1; }
     code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
-    [[ "$code" == "200" ]] && ok "  apex / -> 200" || { err "  apex / -> $code"; fail=1; }
+    [[ "$code" == "301" ]] && ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS" || { err "  apex $DOMAIN / -> $code (kỳ vọng 301)"; fail=1; }
     code="$(http_code "https://api.$DOMAIN:$HTTPS_PORT/api/v1/health" --resolve "api.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "200" ]] && ok "  api /api/v1/health -> 200" || { err "  api /api/v1/health -> $code"; fail=1; }
     code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
@@ -865,8 +867,10 @@ cmd_health() {
     local layer1=$fail
 
     sect "Lớp 2 — Public qua panel nginx (80/443)"
+    code="$(http_code "https://$DOMAIN_ALIAS/")"
+    if [[ "$code" == "200" ]]; then ok "  https://$DOMAIN_ALIAS/ -> 200"; else warn "  https://$DOMAIN_ALIAS/ -> $code (kiểm tra DNS + panel forward + cert wildcard $DOMAIN_ALIAS)"; fi
     code="$(http_code "https://$DOMAIN/")"
-    [[ "$code" == "200" ]] && ok "  https://$DOMAIN/ -> 200" || { err "  https://$DOMAIN/ -> $code"; fail=1; }
+    [[ "$code" == "301" ]] && ok "  https://$DOMAIN/ -> 301 sang $DOMAIN_ALIAS" || { err "  https://$DOMAIN/ -> $code (kỳ vọng 301)"; fail=1; }
     code="$(http_code "https://api.$DOMAIN/api/v1/health")"
     [[ "$code" == "200" ]] && ok "  https://api.$DOMAIN/api/v1/health -> 200" || { err "  https://api.$DOMAIN/api/v1/health -> $code"; fail=1; }
     code="$(http_code "https://admin.$DOMAIN/login")"
@@ -987,14 +991,14 @@ submit_indexnow_soft() {
     local key="${MER_INDEXNOW_KEY:-$(env_get MER_INDEXNOW_KEY)}"
     local host="${MER_INDEXNOW_HOST:-$(env_get MER_INDEXNOW_HOST)}"
     if command -v node >/dev/null 2>&1; then
-        MER_INDEXNOW_ENABLED="$enabled" MER_INDEXNOW_KEY="$key" MER_INDEXNOW_HOST="$host" \
+        MER_INDEXNOW_ENABLED="$enabled" MER_INDEXNOW_KEY="$key" MER_INDEXNOW_HOST="$host" DOMAIN_ALIAS="$DOMAIN_ALIAS" \
         MER_INDEXNOW_RETRIES="${retries:-1}" MER_INDEXNOW_RETRY_DELAY_MS="${delay:-5000}" \
             node scripts/indexnow-submit.mjs --soft || true
     else
         # Host VPS có thể không có node: chạy script qua stdin trong
         # container api (đã healthy ở bước này) thay vì bỏ qua.
         dc exec -T \
-            -e MER_INDEXNOW_ENABLED="$enabled" -e MER_INDEXNOW_KEY="$key" -e MER_INDEXNOW_HOST="$host" \
+            -e MER_INDEXNOW_ENABLED="$enabled" -e MER_INDEXNOW_KEY="$key" -e MER_INDEXNOW_HOST="$host" -e DOMAIN_ALIAS="$DOMAIN_ALIAS" \
             -e MER_INDEXNOW_RETRIES="${retries:-1}" \
             -e MER_INDEXNOW_RETRY_DELAY_MS="${delay:-5000}" \
             api node --input-type=module - --soft \

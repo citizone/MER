@@ -128,3 +128,35 @@ báo riêng dòng dev.mercms.com.
 - Phiên Muse 002 chưa được cấp dải migration — hỏi Peter trước khi làm migration.
 - Cách push hiện tại: GitHub connector snapshot push (máy không có git credential trực tiếp),
   file lớn (OpenAPI/api-client) push riêng từng file, đồng bộ MER/main/develop cùng cây.
+
+## Domain chính mercms.com (SEO Google, Peter chốt 2027-01-02)
+
+`mercms.com` là mặt chính chuyên nghiệp/quốc tế: canonical, sitemap,
+robots, OG/Twitter, Schema.org, hreflang vi/en + x-default và
+IndexNow đều trỏ `.com` (`NEXT_PUBLIC_SITE_URL`, mặc định
+`https://mercms.com`). `mercms.shop` KHÔNG bị bỏ rơi: apex/www
+301 sang `mercms.com` giữ path+query, còn `admin`/`api`/`docs`/`dev`
+chạy giống hệt nhau trên CẢ hai domain (không redirect phá
+session/API), GA tracking cả hai domain.
+
+Việc Peter cần làm trên DNS/panel/VPS trước/sau deploy:
+
+1. DNS A record trỏ về VPS cho: `mercms.com`, `www.mercms.com`,
+   `admin.mercms.com`, `api.mercms.com`, `docs.mercms.com`,
+   `dev.mercms.com` (các host `.shop` giữ nguyên).
+2. Panel forward cả 6 host `.com` về cổng nginx MER giống các host
+   `.shop` hiện tại.
+3. Cấp cert wildcard lineage `mercms.com` (apex + `*.mercms.com`,
+   DNS-01) vào volume letsencrypt; thiếu cert này thì chỉ handshake
+   `.com` lỗi, `.shop` vẫn chạy. Lệnh một dòng trên VPS (điền token
+   DNS của nhà cung cấp vào `.env` trước nếu script yêu cầu):
+
+```bash
+cd /www/wwwroot/MER; DOMAIN=mercms.com bash infra/scripts/init-ssl-wildcard.sh; ./menu.sh vps auto; ./menu.sh vps health
+```
+
+4. Google Search Console: thêm Domain Property `mercms.com` (giữ
+   property `mercms.shop`), submit `https://mercms.com/sitemap.xml`,
+   dùng Change of Address từ `.shop` sang `.com` nếu đủ điều kiện.
+5. Google Analytics: property hiện tại dùng chung, kiểm tra data
+   stream nhận cả hai domain sau deploy.

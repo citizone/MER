@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "../components/site/seo";
+import { pageMetadata, SITE_URL } from "../components/site/seo";
 import LandingPage from "../components/landing/LandingPage";
 import { landingText } from "../components/landing/locales";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../components/site/mer-platform";
 
 /**
- * Apex home (https://mercms.shop/) — public MER Platform landing page
+ * Apex home (https://mercms.com/) — public MER Platform landing page
  * (see components/landing/LandingPage.tsx): layout after the owner
  * Figma board, earthy-brown/gold MER palette, routes visitors to the
  * admin app, docs and contact email.
@@ -28,7 +28,7 @@ const fallback = {
 	messengerUrl: "https://m.me/subin.subin.90",
 	seoTitle: landingText.vi["mer.landing.seoTitle"],
 	seoDescription: landingText.vi["mer.landing.seoDescription"],
-	ogImageUrl: "https://mercms.shop/images/mer-wide-poster-backend.svg",
+	ogImageUrl: `${SITE_URL}/images/mer-wide-poster-backend.svg`,
 	faq: [],
 	pricing: [],
 };

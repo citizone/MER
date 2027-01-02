@@ -4,7 +4,7 @@
  * share the index; Google does not use IndexNow).
  *
  * The key is public by design: IndexNow proves ownership by serving
- * the same key at https://mercms.shop/<key>.txt, which lives in
+ * the same key at https://mercms.com/<key>.txt, which lives in
  * apps/web/public/<key>.txt — keep the two in sync when rotating.
  *
  * Automation: manage.sh deploy/update runs this with --soft after
@@ -22,14 +22,14 @@
  *
  * Right after the key file is first deployed, IndexNow answers
  * HTTP 403 SiteVerificationNotCompleted until it has fetched and
- * verified https://mercms.shop/<key>.txt (usually 30-60 minutes).
+ * verified https://mercms.com/<key>.txt (usually 30-60 minutes).
  * That is not a site error: this script retries a few times with
  * backoff, then reports clearly and (with --soft) never fails a
  * deploy. Re-run it later to submit. MER_INDEXNOW_RETRIES and
  * MER_INDEXNOW_RETRY_DELAY_MS tune the retry loop;
  * MER_INDEXNOW_ENDPOINT overrides the API URL (tests).
  */
-const HOST = (process.env.MER_INDEXNOW_HOST || "mercms.shop")
+const HOST = (process.env.MER_INDEXNOW_HOST || process.env.DOMAIN_ALIAS || "mercms.com")
 	.trim()
 	.toLowerCase()
 	.replace(/^https?:\/\//, "")
