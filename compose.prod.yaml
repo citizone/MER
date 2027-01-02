@@ -301,8 +301,20 @@ services:
         # issued, strip every alias block so a missing .com cert
         # can never block nginx -- .shop serves immediately.
         if [ ! -f "/etc/letsencrypt/live/$${DOMAIN_ALIAS}/fullchain.pem" ] || [ ! -f "/etc/letsencrypt/live/$${DOMAIN_ALIAS}/privkey.pem" ]; then
+          # No alias cert yet: NEVER 301 the legacy apex/www to a
+          # dead alias. Strip legacy redirect blocks + alias
+          # subdomains, and rewrite the alias apex/www blocks to
+          # serve $${DOMAIN} with its own cert until ssl-auto
+          # issues the alias lineage (then recreate flips to 301).
           sed -i '/MER-ALIAS-BEGIN/,/MER-ALIAS-END/d' /etc/nginx/conf.d/mer.conf
-          echo "nginx: $${DOMAIN_ALIAS} cert not found - alias vhosts disabled until issued, $${DOMAIN} serving"
+          sed -i '/MER-LEGACY-BEGIN/,/MER-LEGACY-END/d' /etc/nginx/conf.d/mer.conf
+          sed -i "/MER-ALIAS-APEX-BEGIN/,/MER-ALIAS-APEX-END/s/server_name $${DOMAIN_ALIAS};/server_name $${DOMAIN};/" /etc/nginx/conf.d/mer.conf
+          sed -i "/MER-ALIAS-APEX-BEGIN/,/MER-ALIAS-APEX-END/s|live/$${DOMAIN_ALIAS}/|live/$${DOMAIN}/|g" /etc/nginx/conf.d/mer.conf
+          sed -i "/MER-ALIAS-WWW-BEGIN/,/MER-ALIAS-WWW-END/s/server_name www.$${DOMAIN_ALIAS};/server_name www.$${DOMAIN};/" /etc/nginx/conf.d/mer.conf
+          sed -i "/MER-ALIAS-WWW-BEGIN/,/MER-ALIAS-WWW-END/s|live/$${DOMAIN_ALIAS}/|live/$${DOMAIN}/|g" /etc/nginx/conf.d/mer.conf
+          sed -i "/MER-ALIAS-WWW-BEGIN/,/MER-ALIAS-WWW-END/s|return 301 https://$${DOMAIN_ALIAS}|return 301 https://$${DOMAIN}|" /etc/nginx/conf.d/mer.conf
+          sed -i "s|return 301 https://$${DOMAIN_ALIAS}|return 301 https://$${DOMAIN}|g" /etc/nginx/conf.d/mer.conf
+          echo "nginx: $${DOMAIN_ALIAS} cert not found - $${DOMAIN} serving storefront, no 301 to alias yet"
         fi
         nginx -t
         ( while true; do

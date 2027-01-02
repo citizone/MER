@@ -90,6 +90,7 @@ server {
 # www (both domains) -> primary apex: permanent, path and query
 # preserved, so ${DOMAIN_ALIAS} is the only canonical storefront host.
 # ---------------------------------------------------------------------
+# MER-LEGACY-BEGIN (301 to alias only once alias cert exists; stripped before)
 server {
   listen 443 ssl;
   http2 on;
@@ -105,8 +106,9 @@ server {
 
   return 301 https://${DOMAIN_ALIAS}$request_uri;
 }
+# MER-LEGACY-END
 
-# MER-ALIAS-BEGIN (stripped at render time until the ${DOMAIN_ALIAS} cert exists)
+# MER-ALIAS-WWW-BEGIN (before alias cert: rewritten to www.${DOMAIN} -> ${DOMAIN})
 server {
   listen 443 ssl;
   http2 on;
@@ -122,12 +124,13 @@ server {
 
   return 301 https://${DOMAIN_ALIAS}$request_uri;
 }
-# MER-ALIAS-END
+# MER-ALIAS-WWW-END
 
 # ---------------------------------------------------------------------
 # Apex — main site / storefront on ${DOMAIN_ALIAS} (indexable,
 # canonical); legacy ${DOMAIN} 301-redirects here, never abandoned.
 # ---------------------------------------------------------------------
+# MER-LEGACY-BEGIN (301 to alias only once alias cert exists; stripped before)
 server {
   listen 443 ssl;
   http2 on;
@@ -148,8 +151,9 @@ server {
   # and Search Console property keep working through the 301).
   return 301 https://${DOMAIN_ALIAS}$request_uri;
 }
+# MER-LEGACY-END
 
-# MER-ALIAS-BEGIN (stripped at render time until the ${DOMAIN_ALIAS} cert exists)
+# MER-ALIAS-APEX-BEGIN (before alias cert: rewritten to serve ${DOMAIN} storefront)
 server {
   listen 443 ssl;
   http2 on;
@@ -424,7 +428,7 @@ server {
     proxy_cache_valid 404 1m;
   }
 }
-# MER-ALIAS-END
+# MER-ALIAS-APEX-END
 
 # ---------------------------------------------------------------------
 # Admin console (ARCH-19) — admin.${DOMAIN}
