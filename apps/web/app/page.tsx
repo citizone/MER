@@ -5,6 +5,7 @@ import { landingText } from "../components/landing/locales";
 import {
 	fetchMerPlatformContent,
 	resolveMerPlatformContent,
+	sliceMerPlatformContentForLanding,
 } from "../components/site/mer-platform";
 
 /**
@@ -54,7 +55,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
 	// No locale filter: the landing resolves vi/en client-side, so both
-	// languages of FAQ/pricing/menu must arrive in one payload.
-	const platformContent = await fetchMerPlatformContent();
+	// languages of FAQ/pricing/menu must arrive in one payload. Slice
+	// to exactly what LandingPage renders before crossing to the
+	// client — the full corpus (site-copy/articles) was ~1.4MB of
+	// inline RSC payload on the live homepage.
+	const platformContent = sliceMerPlatformContentForLanding(
+		await fetchMerPlatformContent(),
+	);
 	return <LandingPage platformContent={platformContent} />;
 }
