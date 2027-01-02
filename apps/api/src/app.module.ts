@@ -83,6 +83,7 @@ import { RequestTraceInterceptor } from "./request-trace.interceptor";
 import { AuditLogInterceptor } from "./audit-log.interceptor";
 import { IndexNowInterceptor } from "./indexnow.interceptor";
 import { FirstRunBootstrapService } from "./bootstrap/first-run-bootstrap.service";
+import { PlatformOperatorBootstrapService } from "./bootstrap/platform-operator-bootstrap.service";
 import { DemoAdminBootstrapService } from "./bootstrap/demo-admin-bootstrap.service";
 import { MerPlatformBootstrapService } from "./bootstrap/mer-platform-bootstrap.service";
 import { SessionGuard } from "./session.guard";
@@ -196,6 +197,9 @@ class DatabaseModule {}
 			useFactory: () => new IndexNowInterceptor(),
 		},
 		FirstRunBootstrapService,
+		// Platform operator (Dev Console / platform-admin sign-in):
+		// ensured from PLATFORM_ADMIN_* on every start, no-op without.
+		PlatformOperatorBootstrapService,
 		// After first-run: the real organisation must exist before
 		// the public demo org is ensured (see demo bootstrap docs).
 		DemoAdminBootstrapService,

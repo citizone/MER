@@ -1,5 +1,5 @@
 "use client";
-import { API_ROUTE_COUNT } from "./platform-stats";
+import { API_ROUTE_COUNT, MODULE_COUNT } from "./platform-stats";
 
 /**
  * Premium 2026-2027 layer for the MER Platform site: scroll reveal,
@@ -256,7 +256,7 @@ export function BentoCapabilities() {
 							</div>
 							<div>
 								<b>
-									<CountUp value={67} />
+									<CountUp value={MODULE_COUNT} />
 								</b>
 								<span>{t("mer.landing.statModules")}</span>
 							</div>

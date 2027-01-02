@@ -31,6 +31,7 @@ import {
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
+import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
 import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
 import {
   ExportPage,
@@ -56,6 +57,7 @@ import {
   getChain,
   getChainSettlement,
   getClv,
+  getLeadBreakdown,
   getLeadTimeSeries,
   getCustomer,
   getPointsBalance,
@@ -1932,6 +1934,27 @@ function LeadsSection() {
         }
         labelKeys={{
           leads: "mer.chart.leads",
+          platform: "mer.crm.pillarPlatform",
+          tech: "mer.crm.pillarTech",
+          market: "mer.crm.pillarMarket",
+        }}
+      />
+      <BreakdownChartCard
+        title={t("mer.chart.leadBreakdown")}
+        reloadKey={`${orgId}|${pillar}`}
+        load={groupBy =>
+          getLeadBreakdown(orgId, {
+            groupBy: groupBy as "status" | "pillar" | "kind" | "channel",
+            pillar: pillar || undefined,
+          })
+        }
+        groupOptions={[
+          { value: "status", labelKey: "mer.chart.groupBy.status" },
+          { value: "pillar", labelKey: "mer.chart.groupBy.pillar" },
+          { value: "kind", labelKey: "mer.chart.groupBy.kind" },
+          { value: "channel", labelKey: "mer.chart.groupBy.channel" },
+        ]}
+        labelKeys={{
           platform: "mer.crm.pillarPlatform",
           tech: "mer.crm.pillarTech",
           market: "mer.crm.pillarMarket",

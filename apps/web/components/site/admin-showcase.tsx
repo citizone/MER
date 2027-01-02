@@ -18,6 +18,7 @@ import { ADMIN_ILLUSTRATION_LABEL, ADMIN_SCREENS } from "./admin-screens";
 import styles from "./admin-showcase.module.css";
 import { DemoEnterButton } from "./demo-enter";
 import { imageFit } from "./images";
+import { MODULE_COUNT } from "./platform-stats";
 
 const UI = {
 	kicker: { vi: "Bên trong hệ thống MER", en: "Inside the MER system" },
@@ -26,8 +27,8 @@ const UI = {
 		en: "A real admin the MER team builds — not just a storefront",
 	},
 	lead: {
-		vi: "73 module thật phía sau mỗi website: điều hành, bán hàng, kho, khách hàng, báo cáo, nhân sự và phân quyền. Chọn từng màn hình để xem hệ thống giải quyết nỗi lo nào của doanh nghiệp.",
-		en: "67 real modules behind every website: operations, sales, warehouse, customers, reports, HR and permissions. Pick a screen to see which business pain it solves.",
+		vi: `${MODULE_COUNT} module thật phía sau mỗi website: điều hành, bán hàng, kho, khách hàng, báo cáo, nhân sự và phân quyền. Chọn từng màn hình để xem hệ thống giải quyết nỗi lo nào của doanh nghiệp.`,
+		en: `${MODULE_COUNT} real modules behind every website: operations, sales, warehouse, customers, reports, HR and permissions. Pick a screen to see which business pain it solves.`,
 	},
 	note: {
 		vi: "Hình minh họa giao diện với dữ liệu giả lập — không phải ảnh chụp dữ liệu khách hàng thật.",

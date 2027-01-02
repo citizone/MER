@@ -5,6 +5,7 @@ import { Card, CardBody, Col, Row, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import {
+  getPurchasingBreakdown,
   getPurchasingTimeSeries,
   listOrders,
   listReceipts,
@@ -13,6 +14,7 @@ import {
   type PurchaseOrderStatus,
 } from "@/lib/mer/purchasing";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
+import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): live aggregates
 // from suppliers, purchase orders and goods receipts. Order sums
@@ -315,6 +317,20 @@ export default function PurchasingDashboard() {
           receiptValue: "mer.chart.receiptValue",
           receiptCount: "mer.chart.receiptCount",
         }}
+      />
+      <BreakdownChartCard
+        title={t("mer.chart.purchasingBreakdown")}
+        unit="VND"
+        load={groupBy =>
+          getPurchasingBreakdown(purOrgId(), {
+            groupBy: groupBy as "supplier" | "status" | "warehouse",
+          })
+        }
+        groupOptions={[
+          { value: "supplier", labelKey: "mer.chart.groupBy.supplier" },
+          { value: "status", labelKey: "mer.chart.groupBy.status" },
+          { value: "warehouse", labelKey: "mer.chart.groupBy.warehouse" },
+        ]}
       />
     </React.Fragment>
   );

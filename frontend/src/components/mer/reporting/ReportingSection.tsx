@@ -43,6 +43,8 @@ import {
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
 import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
+import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
+import KpiSparklineCards from "@/components/mer/shared/chart/KpiSparklineCards";
 import type { PageResult } from "@/lib/mer/api";
 import {
   METRIC_KEYS,
@@ -58,6 +60,8 @@ import {
   escalateAlert,
   evaluateAlerts,
   getRevenueRootCause,
+  getChartBreakdown,
+  getChartKpis,
   getChartTimeSeries,
   getSuggestionQuality,
   listAlertInstances,
@@ -256,16 +260,42 @@ function SalesChartCard() {
   const { t } = useLabels();
   if (!orgId) return null;
   return (
-    <TimeSeriesChartCard
-      title={t("mer.chart.salesTotal")}
-      reloadKey={orgId}
-      load={granularity => getChartTimeSeries(orgId, { granularity })}
-      labelKeys={{
-        "sales.total": "mer.chart.salesTotal",
-        "sales.orders": "mer.chart.salesOrders",
-        "sales.vat": "mer.chart.salesVat",
-      }}
-    />
+    <React.Fragment>
+      <KpiSparklineCards
+        reloadKey={orgId}
+        load={() => getChartKpis(orgId, { compare: "previous" })}
+        labelKeys={{
+          "sales.total": "mer.chart.salesTotal",
+          "sales.orders": "mer.chart.salesOrders",
+          "sales.vat": "mer.chart.salesVat",
+        }}
+      />
+      <TimeSeriesChartCard
+        title={t("mer.chart.salesTotal")}
+        reloadKey={orgId}
+        load={granularity => getChartTimeSeries(orgId, { granularity })}
+        labelKeys={{
+          "sales.total": "mer.chart.salesTotal",
+          "sales.orders": "mer.chart.salesOrders",
+          "sales.vat": "mer.chart.salesVat",
+        }}
+      />
+      <BreakdownChartCard
+        title={t("mer.chart.salesBreakdown")}
+        reloadKey={orgId}
+        unit="VND"
+        load={groupBy =>
+          getChartBreakdown(orgId, {
+            groupBy: groupBy as "paymentMethod" | "warehouse" | "status",
+          })
+        }
+        groupOptions={[
+          { value: "paymentMethod", labelKey: "mer.chart.groupBy.paymentMethod" },
+          { value: "warehouse", labelKey: "mer.chart.groupBy.warehouse" },
+          { value: "status", labelKey: "mer.chart.groupBy.status" },
+        ]}
+      />
+    </React.Fragment>
   );
 }
 

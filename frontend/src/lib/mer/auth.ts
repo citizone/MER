@@ -120,6 +120,19 @@ export const DEMO_EMAIL =
 export const isDemoEmail = (email: string): boolean =>
   email.trim().toLowerCase() === DEMO_EMAIL.toLowerCase();
 
+/**
+ * Reserved platform tenant scope: the platform operator account
+ * (Dev Console / platform-admin console) lives there, not in any
+ * customer organisation. Sign-in reaches it explicitly via
+ * /login?org=platform; the API guard accepts platform.* routes
+ * only from sessions in this scope.
+ */
+export const PLATFORM_ORG_ID = "platform";
+
+export const isPlatformSession = (
+  session: { orgId?: string } | null | undefined
+): boolean => session?.orgId === PLATFORM_ORG_ID;
+
 export const isDemoSession = (
   session: { orgId?: string; email?: string } | null | undefined
 ): boolean =>

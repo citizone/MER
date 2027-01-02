@@ -137,7 +137,7 @@ export const PROJECTS: SiteProject[] = [
     },
     scope: {
       vi: ["Nền tảng quản trị nội dung, sự kiện và vận hành", `${MODULE_COUNT} module nghiệp vụ và ${formatRouteCount("vi")} route API`, "Admin, POS, bán đa kênh và thanh toán", "Lõi bắt buộc, gói ngành và frontend theo Figma"],
-      en: ["Content, event and operations administration platform", `67 business modules and ${formatRouteCount("en")} API routes`, "Admin, POS, multi-channel sales and payments", "Mandatory core, industry packs and Figma-based frontend"],
+      en: ["Content, event and operations administration platform", `${MODULE_COUNT} business modules and ${formatRouteCount("en")} API routes`, "Admin, POS, multi-channel sales and payments", "Mandatory core, industry packs and Figma-based frontend"],
     },
     tech: ["React", "Next.js", "Node.js", "Tailwind CSS", "Figma"],
     highlights: {

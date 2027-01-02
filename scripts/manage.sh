@@ -150,6 +150,49 @@ env_present() {
     [[ -n "$(env_get "$1")" ]]
 }
 
+# ensure_encryption_secret_keys: khoá mã hoá 32 byte (MFA/webhook/payment
+# credentials) thiếu/rỗng/còn giá trị mẫu CHANGE_ME trong .env thì tự sinh
+# ĐÚNG MỘT LẦN khi deploy VPS (openssl rand -base64 32) và ghi vào .env —
+# tính năng liên quan hết fail-closed, health/status không còn cảnh báo
+# thiếu. Khoá đã có giá trị thật thì KHÔNG BAO GIỜ ghi đè/xoay (xoay khoá
+# đang dùng = mất khả năng giải mã dữ liệu cũ), kể cả khi định dạng lạ
+# (env_sanity chỉ cảnh báo). Không in giá trị khoá ra log, chỉ in tên khoá.
+# Ghi qua file tạm cùng thư mục rồi cat đè (giữ inode/quyền sở hữu), xong
+# chmod 600 .env. Chỉ chạy ở MER_ENV=vps; status/health/pilot-check là
+# chỉ-đọc nên không gọi hàm này.
+ensure_encryption_secret_keys() {
+    [[ "$MER_ENV" == "vps" ]] || return 0
+    [[ -f "$ENV_FILE" ]] || return 0
+    local sk sv secret tmp
+    for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
+        sv="$(env_get "$sk")"
+        case "$sv" in
+            ""|CHANGE_ME*) ;;
+            *) continue ;;
+        esac
+        secret="$(openssl rand -base64 32 2>/dev/null || true)"
+        if [[ -z "$secret" ]]; then
+            secret="$(head -c 32 /dev/urandom 2>/dev/null | base64 2>/dev/null | tr -d '\n' || true)"
+        fi
+        if [[ ! "$secret" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+            warn ".env: không sinh được $sk (thiếu openssl//dev/urandom?) — tính năng liên quan vẫn fail-closed, sinh tay CHỈ khi thiếu: openssl rand -base64 32"
+            continue
+        fi
+        tmp="$(mktemp "$(dirname "$ENV_FILE")/.env.tmp.XXXXXX")" || {
+            warn ".env: không tạo được file tạm để ghi $sk — bỏ qua, tính năng liên quan vẫn fail-closed."
+            continue
+        }
+        chmod 600 "$tmp" 2>/dev/null || true
+        grep -vE "^[[:space:]]*${sk}=" "$ENV_FILE" > "$tmp" || true
+        printf '%s=%s\n' "$sk" "$secret" >> "$tmp"
+        cat "$tmp" > "$ENV_FILE"
+        rm -f "$tmp"
+        chmod 600 "$ENV_FILE" 2>/dev/null || true
+        secret=""
+        ok ".env: đã tự sinh $sk (chỉ khi thiếu/rỗng, không ghi đè khoá đang dùng, không in giá trị)."
+    done
+}
+
 DOMAIN="$(env_get DOMAIN)";            DOMAIN="${DOMAIN:-mercms.shop}"
 HTTPS_PORT="$(env_get MER_HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-18443}"
 HTTP_PORT="$(env_get MER_HTTP_PORT)";   HTTP_PORT="${HTTP_PORT:-18080}"
@@ -499,19 +542,19 @@ env_sanity() {
     if ! env_present SSL_EMAIL; then
         warn ".env: SSL_EMAIL trống — không chặn deploy (gateway giữ chứng chỉ); điền khi cần certbot riêng."
     fi
-    # Khoá mã hoá 32 byte (MFA/webhook/payment credentials): thiếu/rỗng
-    # thì tính năng tương ứng tự từ chối ở production (fail-closed),
-    # stack vẫn boot. Chỉ báo TÊN khoá thiếu/hỏng định dạng — không in
-    # giá trị, không tự sinh/xoay khoá (xoay khoá đang dùng = mất khả
-    # năng giải mã dữ liệu cũ). Chỉ sinh khi thiếu hẳn, trên VPS:
-    #   openssl rand -base64 32   (đặt vào .env, chmod 600)
+    # Khoá mã hoá 32 byte (MFA/webhook/payment credentials): deploy VPS
+    # (preflight) tự sinh khi thiếu/rỗng/CHANGE_ME qua
+    # ensure_encryption_secret_keys — không bao giờ xoay/ghi đè khoá đang
+    # dùng (xoay = mất khả năng giải mã dữ liệu cũ). env_sanity là
+    # chỉ-đọc (status/health/pilot-check) nên ở đây chỉ báo TÊN khoá
+    # thiếu/hỏng định dạng, không in giá trị, không tự ghi .env.
     local sk sv
     for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
         sv="$(env_get "$sk")"
         if [[ -z "$sv" ]]; then
-            warn ".env: $sk thiếu/rỗng — tính năng liên quan sẽ từ chối ở production (fail-closed). Sinh mới CHỈ khi thiếu: openssl rand -base64 32"
+            warn ".env: $sk thiếu/rỗng — tính năng liên quan sẽ từ chối ở production (fail-closed). Deploy VPS (./menu.sh vps auto) sẽ tự sinh khi thiếu; hoặc sinh tay: openssl rand -base64 32"
         elif [[ "$sv" == CHANGE_ME* ]]; then
-            warn ".env: $sk vẫn là giá trị mẫu CHANGE_ME — thay bằng khoá thật 32 byte (openssl rand -base64 32)."
+            warn ".env: $sk vẫn là giá trị mẫu CHANGE_ME — deploy VPS sẽ tự sinh khoá thật thay thế; hoặc thay tay bằng khoá 32 byte (openssl rand -base64 32)."
         elif [[ ! "$sv" =~ ^[0-9a-fA-F]{64}$ && ! "$sv" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
             warn ".env: $sk có mặt nhưng không đúng định dạng 32 byte (hex 64 ký tự hoặc base64 44 ký tự) — kiểm tra lại, KHÔNG tự xoay nếu đã dùng để mã hoá dữ liệu."
         fi
@@ -852,6 +895,9 @@ preflight() {
         die "Disk chỉ còn ${avail_gb}GB trống (< ${MIN_FREE_GB}GB tối thiểu). Dọn disk trước khi deploy (ảnh docker cũ: docker image prune — KHÔNG prune volume)."
     fi
     ok "Disk trống: ${avail_gb}GB"
+    # Sinh khoá mã hoá còn thiếu TRƯỚC env_sanity/build/up để container
+    # nhận khoá ngay lần deploy này và health/status hết cảnh báo thiếu.
+    ensure_encryption_secret_keys
     env_sanity 0
     (( ENV_PROBLEMS == 0 )) || die "Preflight dừng: .env còn $ENV_PROBLEMS vấn đề bắt buộc (xem ở trên)."
     if git_dirty_tracked; then
@@ -1732,7 +1778,7 @@ cmd_pilot_check() {
     local sk
     for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
         if env_present "$sk"; then ok "  $sk: đã có mặt."
-        else warn "  ⛔ $sk: thiếu/rỗng — sinh CHỈ khi thiếu (openssl rand -base64 32), đặt vào .env trên VPS, không gửi qua chat."; blockers=$((blockers+1)); fi
+        else warn "  ⛔ $sk: thiếu/rỗng — chạy deploy VPS (./menu.sh vps auto) để tự sinh khi thiếu, hoặc sinh tay openssl rand -base64 32 đặt vào .env trên VPS, không gửi qua chat."; blockers=$((blockers+1)); fi
     done
     if env_present NEXT_PUBLIC_MER_ORG_ID; then ok "  NEXT_PUBLIC_MER_ORG_ID: đã có mặt (admin đúng tổ chức)."
     else warn "  ⛔ NEXT_PUBLIC_MER_ORG_ID trống — admin báo 'Chưa cấu hình tổ chức' (chạy bootstrap, điền org id, rebuild frontend)."; blockers=$((blockers+1)); fi
