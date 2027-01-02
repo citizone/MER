@@ -751,16 +751,27 @@ service_fingerprint() {
         fi
     } | sha256sum | cut -c1-16
 }
+# 011-018: fingerprint chỉ là bằng chứng khi kèm image ID của container
+# đã thật sự chạy bản đó (định dạng svc=fp:imageID). File cũ chỉ có fp
+# (011-016 ghi cho mọi service sau health kể cả service không rebuild)
+# KHÔNG chứng minh được container chứa code đó -> phải rebuild một lần.
 stored_fingerprint() {
     [[ -f "$SERVICE_FINGERPRINT_FILE" ]] || { printf ''; return 0; }
-    awk -F= -v s="$1" '$1==s {print $2}' "$SERVICE_FINGERPRINT_FILE" | head -n1
+    awk -F= -v s="$1" '$1==s {split($2,a,":"); print a[1]}' "$SERVICE_FINGERPRINT_FILE" | head -n1
+}
+stored_image_id() {
+    [[ -f "$SERVICE_FINGERPRINT_FILE" ]] || { printf ''; return 0; }
+    awk -F= -v s="$1" '$1==s {i=index($2,":"); print (i ? substr($2,i+1) : "")}' "$SERVICE_FINGERPRINT_FILE" | head -n1
+}
+container_image_id() {
+    docker inspect --format '{{.Image}}' "mer-cms-$1" 2>/dev/null || printf ''
 }
 write_service_fingerprints() {
     local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc
     : > "$tmp" || { warn "Không ghi được fingerprint service — lần sau có thể build thừa."; return 0; }
     for svc in "${CORE_SERVICES[@]}"; do
         [[ "$svc" == "migrate" ]] && continue
-        printf '%s=%s\n' "$svc" "$(service_fingerprint "$svc")" >> "$tmp"
+        printf '%s=%s:%s\n' "$svc" "$(service_fingerprint "$svc")" "$(container_image_id "$svc")" >> "$tmp"
     done
     mv -f "$tmp" "$SERVICE_FINGERPRINT_FILE" || rm -f "$tmp"
 }
@@ -770,7 +781,7 @@ write_service_fingerprints() {
 # path (vd sửa rồi revert). Thiếu container -> tạo. Force -> tất cả.
 PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
 smart_plan() {
-    local affected="$1" svc state fp stored action reason
+    local affected="$1" svc state fp stored stored_img img action reason
     PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
     sect "Kế hoạch thông minh theo service (reuse = giữ nguyên container/image)"
     printf '  %-10s %-10s %s\n' "SERVICE" "HÀNH ĐỘNG" "LÝ DO"
@@ -779,12 +790,16 @@ smart_plan() {
         state="$(container_state "$svc")"
         fp="$(service_fingerprint "$svc")"
         stored="$(stored_fingerprint "$svc")"
+        stored_img="$(stored_image_id "$svc")"
+        img="$(container_image_id "$svc")"
         if [[ "$FORCE_REBUILD" == "1" ]]; then
             action="rebuild"; reason="ép --force (làm lại từ đầu)"
         elif [[ -z "$state" || "$state" == exited* || "$state" == dead* || "$state" == created* ]]; then
             action="create"; reason="container thiếu/không chạy ($state)"
+        elif [[ -n "$stored" && "$stored" == "$fp" && -n "$stored_img" && "$stored_img" == "$img" ]]; then
+            action="reuse"; reason="fingerprint + image khớp ($fp)"
         elif [[ -n "$stored" && "$stored" == "$fp" ]]; then
-            action="reuse"; reason="fingerprint không đổi $fp"
+            action="rebuild"; reason="fingerprint khớp nhưng image container không có bằng chứng (${stored_img:-chưa ghi} != ${img:-không rõ}) — build lại để chứng minh"
         elif [[ "$affected" == *__ALL__* || $'\n'"$affected"$'\n' == *$'\n'"$svc"$'\n'* ]]; then
             action="rebuild"; reason="đầu vào thay đổi (fingerprint ${stored:-chưa có} -> $fp)"
         elif [[ -n "$stored" && "$stored" != "$fp" ]]; then
@@ -826,11 +841,10 @@ apply_plan() {
             fi
         done
         info ">> Up --no-deps: ${build_list[*]}"
-        if [[ "$FORCE_REBUILD" == "1" ]]; then
-            up_or_die "${build_list[*]}" dc up -d --no-deps --force-recreate "${build_list[@]}"
-        else
-            up_or_die "${build_list[*]}" dc up -d --no-deps "${build_list[@]}"
-        fi
+        # Luôn force-recreate phần vừa build: image tag :latest đổi
+        # nhưng compose có thể coi container "không đổi" và giữ
+        # container cũ (011-018: web 7 giờ tuổi, thiếu GTM).
+        up_or_die "${build_list[*]}" dc up -d --no-deps --force-recreate "${build_list[@]}"
     fi
     if (( ${#plain_list[@]} > 0 )); then
         info ">> Tạo lại --no-deps (không build): ${plain_list[*]}"

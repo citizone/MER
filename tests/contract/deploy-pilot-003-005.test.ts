@@ -182,6 +182,8 @@ test("update/deploy paths create missing core services (realtime incident 011-00
 		manage.slice(start, manage.indexOf("\n}\n", start) + 3),
 		"ensure_core_services",
 		'container_state() { printf "running/healthy"; }',
+		// 011-018: image ID của container đang chạy (stub docker inspect).
+		'docker() { local n="${@: -1}"; printf "sha256:img-%s" "${n#mer-cms-}"; }',
 		"ensure_core_services",
 		'printf "DONE\\n"',
 	].join("\n");
@@ -223,6 +225,8 @@ test("smart reuse: fingerprint plan builds only changed services, force builds a
 		'die() { printf "DIE %s\\n" "$*" >&2; exit 1; }',
 		'env_get() { printf ""; }',
 		'container_state() { printf "running/healthy"; }',
+		// 011-018: image ID của container đang chạy (stub docker inspect).
+		'docker() { local n="${@: -1}"; printf "sha256:img-%s" "${n#mer-cms-}"; }',
 		'recreate_nginx() { printf "RECREATE_NGINX\\n"; }',
 		'up_or_die() { shift; printf "UP %s\\n" "$*"; }',
 		'dc() { printf "DC %s\\n" "$*"; }',
@@ -233,6 +237,17 @@ test("smart reuse: fingerprint plan builds only changed services, force builds a
 		'echo "--- api changed"',
 		'sed -i "s/^api=.*/api=deadbeefdeadbeef/" "$SERVICE_FINGERPRINT_FILE"',
 		'smart_plan "api"; apply_plan',
+		'write_service_fingerprints',
+		'echo "--- stale image"',
+		// Fingerprint khớp nhưng image container khác bằng chứng đã ghi
+		// (web cũ 7 giờ tuổi thiếu GTM): phải rebuild đúng web.
+		'sed -i "s|^web=\\([^:]*\\):.*|web=\\1:sha256:img-cu|" "$SERVICE_FINGERPRINT_FILE"',
+		'smart_plan "__ALL__"; apply_plan',
+		'write_service_fingerprints',
+		'echo "--- old format no image proof"',
+		// File fingerprint cũ 011-016 chỉ có fp, không image: rebuild.
+		'sed -i "s|^frontend=\\([^:]*\\):.*|frontend=\\1|" "$SERVICE_FINGERPRINT_FILE"',
+		'smart_plan "__ALL__"; apply_plan',
 		'echo "--- force"',
 		'FORCE_REBUILD=1; smart_plan "__ALL__"; apply_plan; maybe_recreate_nginx',
 		'echo "--- shared mapping"',
@@ -244,10 +259,18 @@ test("smart reuse: fingerprint plan builds only changed services, force builds a
 	assert.match(unchanged, /api\s+reuse/);
 	assert.doesNotMatch(unchanged, /DC build|UP dc up/, "unchanged: no build/up calls");
 	assert.match(unchanged, /nginx: fingerprint không đổi/);
-	const apiChanged = out.split("--- api changed")[1].split("--- force")[0];
+	const apiChanged = out.split("--- api changed")[1].split("--- stale image")[0];
 	assert.match(apiChanged, /DC build api/);
 	assert.doesNotMatch(apiChanged, /DC build .*web|DC build .*frontend/, "only api builds");
 	assert.match(apiChanged, /web\s+reuse/);
+	const stale = out.split("--- stale image")[1].split("--- old format")[0];
+	assert.match(stale, /web\s+rebuild/);
+	assert.match(stale, /image container không có bằng chứng/);
+	assert.match(stale, /DC build web/);
+	assert.doesNotMatch(stale, /DC build .*api/, "only stale web rebuilds");
+	const oldFormat = out.split("--- old format no image proof")[1].split("--- force")[0];
+	assert.match(oldFormat, /frontend\s+rebuild/);
+	assert.match(oldFormat, /DC build frontend/);
 	const force = out.split("--- force")[1].split("--- shared mapping")[0];
 	assert.match(force, /DC build --no-cache api realtime web worker frontend/);
 	assert.match(force, /RECREATE_NGINX/);
