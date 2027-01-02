@@ -161,16 +161,19 @@ test("manage.sh: up failure names the service, full-stack up converges once, mar
 	assert.match(manage, /dependency failed\|is unhealthy\|exited with code/);
 	assert.match(manage, /migrate_failed\(\)/);
 
-	// Every full-stack up (deploy, update paths, cmd_up) converges:
-	// wait healthy + one idempotent retry on a transient healthy-gate
-	// failure; a real migrate failure is not retried.
-	const convergeSites = manage.match(
-		/UP_CONVERGE=1 up_or_die "(?:hội tụ )?toàn bộ stack" dc up -d/g,
-	);
+	// Full-stack up (cmd_up) and the dependency-gated convergence ups
+	// (ensure_core_services, recreate_nginx) converge: wait healthy +
+	// one idempotent retry on a transient healthy-gate failure; a real
+	// migrate failure is not retried. Smart deploy/update paths
+	// (011-016/034) up only changed services with --no-deps instead of
+	// a full-stack up, so they need no converge retry.
+	const convergeSites = manage.match(/UP_CONVERGE=1 up_or_die/g);
 	assert.ok(
-		(convergeSites?.length ?? 0) >= 5,
-		`expected >=5 converge full-stack up sites, got ${convergeSites?.length}`,
+		(convergeSites?.length ?? 0) >= 3,
+		`expected >=3 converge up sites, got ${convergeSites?.length}`,
 	);
+	assert.match(manage, /smart_plan/);
+	assert.match(manage, /ensure_core_services/);
 	assert.match(manage, /MER_UP_RETRY_WAIT_S/);
 	assert.match(manage, /gate service_completed_successfully fail thật, không retry/);
 
@@ -190,7 +193,7 @@ test("manage.sh: up failure names the service, full-stack up converges once, mar
 		const nextFn = manage.indexOf("\ncmd_", start + 1);
 		const body = manage.slice(start, nextFn > start ? nextFn : undefined);
 		const healthAt = body.indexOf("health_or_die");
-		const markerAt = body.indexOf("write_deployed_revision");
+		const markerAt = body.indexOf("record_deploy_proof marker");
 		assert.ok(healthAt >= 0, `${fn}: health gate present`);
 		assert.ok(markerAt > healthAt, `${fn}: marker only after health`);
 	}

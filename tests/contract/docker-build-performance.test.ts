@@ -118,13 +118,16 @@ test("docker: manage.sh tracks deployed revision instead of trusting the pull", 
 	// A stale-but-valid marker rebuilds exactly the undeployed diff.
 	assert.ok(manage.includes('files="$(git diff --name-only "$deployed" "$head")"'));
 	assert.ok(manage.includes('git merge-base --is-ancestor "$deployed" "$head"'));
-	// Marker is written after successful deploy and full update only:
-	// exactly two call sites, and targeted `update <service>` returns
-	// before any marker write.
-	assert.equal(manage.split("\n    write_deployed_revision\n").length - 1, 2);
+	// Marker is written after successful deploy and full update only,
+	// through record_deploy_proof (034: verify container/image proof ->
+	// fingerprints -> marker), exactly two marker call sites, and
+	// targeted `update <service>` records only its own fingerprint
+	// proof (nomarker), never the whole-stack marker.
+	assert.equal(manage.split("record_deploy_proof marker").length - 1, 2);
 	const targeted = manage.slice(
 		manage.indexOf('if [[ -n "$target" ]]'),
 		manage.indexOf('local head deployed files svcs'),
 	);
-	assert.ok(!targeted.includes("write_deployed_revision"));
+	assert.ok(!targeted.includes("record_deploy_proof marker"));
+	assert.ok(targeted.includes("record_deploy_proof nomarker"));
 });

@@ -738,12 +738,24 @@ for f in ("compose.yaml", "compose.prod.yaml"):
 print(hashlib.sha256("\n".join(out).encode()).hexdigest()[:16])
 PYEOF
 }
+# Hash TOÀN BỘ file .env (034): compose interpolate environment của
+# api/realtime/worker/web/frontend/nginx/certbot từ .env, nên .env đổi
+# mà fingerprint không đổi thì smart deploy reuse container với env cũ
+# (đổi secret/domain/cổng không có hiệu lực mà báo khoẻ). Chỉ lưu hash
+# rút gọn của cả file — không bao giờ ghi/in giá trị từng khoá. db loại
+# trừ: POSTGRES_PASSWORD chỉ áp dụng khi init volume rỗng, recreate db
+# vì .env đổi không đổi được mật khẩu trong volume mà chỉ gây downtime.
+env_file_hash() {
+    if [[ -f "$ENV_FILE" ]]; then sha256sum "$ENV_FILE" 2>/dev/null | cut -c1-16
+    else printf 'noenv'; fi
+}
 service_fingerprint() {
     local svc="$1" rev="${2:-HEAD}" paths=() p
     while IFS= read -r p; do paths+=("$p"); done < <(service_input_paths "$svc")
     {
         git ls-tree -r "$rev" -- "${paths[@]}" 2>/dev/null
         printf 'compose:%s\n' "$(compose_service_hash "$svc" "$rev")"
+        [[ "$svc" == "db" ]] || printf 'env:%s\n' "$(env_file_hash)"
         if [[ "$svc" == "web" || "$svc" == "frontend" ]]; then
             printf 'arg:NEXT_PUBLIC_SITE_URL=%s\n' "$(env_get NEXT_PUBLIC_SITE_URL)"
             printf 'arg:NEXT_PUBLIC_GA_MEASUREMENT_ID=%s\n' "$(env_get NEXT_PUBLIC_GA_MEASUREMENT_ID)"
@@ -766,35 +778,139 @@ stored_image_id() {
 container_image_id() {
     docker inspect --format '{{.Image}}' "mer-cms-$1" 2>/dev/null || printf ''
 }
+container_id() {
+    docker inspect --format '{{.Id}}' "mer-cms-$1" 2>/dev/null || printf ''
+}
+container_started_at() {
+    docker inspect --format '{{.State.StartedAt}}' "mer-cms-$1" 2>/dev/null || printf ''
+}
+# Image tag mà compose gán cho service (để đối chiếu container sau
+# rebuild có thật sự chạy image vừa build, không phải image cũ).
+service_image_tag() {
+    case "$1" in
+        api|realtime|worker|migrate) printf 'mer-cms-app:latest' ;;
+        web) printf 'mer-cms-web:latest' ;;
+        frontend) [[ "$MER_ENV" == "local" ]] && printf 'mer-cms-frontend:local' || printf 'mer-cms-frontend:latest' ;;
+        db) printf 'postgres:16.11-bookworm' ;;
+        nginx) printf 'nginx:1.27-alpine' ;;
+        certbot) printf 'certbot/certbot:v3.1.0' ;;
+        *) printf '' ;;
+    esac
+}
+tag_image_id() {
+    local tag; tag="$(service_image_tag "$1")"
+    [[ -n "$tag" ]] || { printf ''; return 0; }
+    docker image inspect --format '{{.Id}}' "$tag" 2>/dev/null || printf ''
+}
+short_id() { local v="${1#sha256:}"; printf '%s' "${v:0:12}"; }
 # 011-020: chỉ ghi fingerprint+bằng chứng image cho service đã được
 # chứng minh trong lần chạy này (reuse có proof, hoặc vừa rebuild/
 # create xong + health đạt). Service chưa chứng minh giữ nguyên dòng
 # cũ (hoặc không ghi) — không bao giờ "bless" container cũ thành bản
 # mới trên đường no-op/marker khớp.
 PLAN_PROVEN=""
+# PLAN_ROWS: mỗi dòng "svc|action|fp_truoc|fp_sau|container_truoc|image_truoc"
+# chụp tại smart_plan để verify_plan_proof đối chiếu SAU health (034).
+PLAN_ROWS=""
 write_service_fingerprints() {
-    local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc old
-    : > "$tmp" || { warn "Không ghi được fingerprint service — lần sau có thể build thừa."; return 0; }
+    # Không có kế hoạch đã chứng minh thì KHÔNG ghi đè/bless service nào
+    # (034: bản cũ coi PLAN_PROVEN rỗng = chứng minh tất cả).
+    if [[ -z "$PLAN_PROVEN" ]]; then
+        warn "Fingerprint: không có kế hoạch đã chứng minh trong lần chạy này — giữ nguyên file bằng chứng cũ."
+        return 1
+    fi
+    local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc old img
+    : > "$tmp" || { warn "Không ghi được fingerprint service — lần sau có thể build thừa."; return 1; }
     for svc in "${CORE_SERVICES[@]}"; do
         [[ "$svc" == "migrate" ]] && continue
-        if [[ -z "$PLAN_PROVEN" || $'\n'"$PLAN_PROVEN"$'\n' == *$'\n'"$svc"$'\n'* ]]; then
-            printf '%s=%s:%s\n' "$svc" "$(service_fingerprint "$svc")" "$(container_image_id "$svc")" >> "$tmp"
+        if [[ $'\n'"$PLAN_PROVEN"$'\n' == *$'\n'"$svc"$'\n'* ]]; then
+            img="$(container_image_id "$svc")"
+            if [[ -z "$img" ]]; then
+                warn "Fingerprint $svc: container không có image ID để làm bằng chứng — KHÔNG ghi file fingerprint mới."
+                rm -f "$tmp"; return 1
+            fi
+            printf '%s=%s:%s\n' "$svc" "$(service_fingerprint "$svc")" "$img" >> "$tmp"
         else
             old="$(grep -E "^${svc}=" "$SERVICE_FINGERPRINT_FILE" 2>/dev/null | head -n1 || true)"
             [[ -n "$old" ]] && printf '%s\n' "$old" >> "$tmp"
             warn "Fingerprint $svc: chưa chứng minh trong lần này — giữ bằng chứng cũ, lần sau sẽ kiểm tra/build lại."
         fi
     done
-    mv -f "$tmp" "$SERVICE_FINGERPRINT_FILE" || rm -f "$tmp"
+    if ! mv -f "$tmp" "$SERVICE_FINGERPRINT_FILE"; then
+        rm -f "$tmp"
+        warn "Không ghi được $SERVICE_FINGERPRINT_FILE — bằng chứng cũ giữ nguyên."
+        return 1
+    fi
+    return 0
+}
+# verify_plan_proof (034): bằng chứng SAU deploy, chạy sau health đạt,
+# TRƯỚC khi ghi fingerprint/marker. reuse phải là đúng container+image
+# cũ; rebuild/recreate phải là container MỚI chạy đúng image tag hiện
+# tại; create phải có container đang chạy. Mâu thuẫn = fail-closed:
+# không ghi bằng chứng, lần update sau tự làm lại phần chưa chứng minh.
+verify_plan_proof() {
+    [[ -n "$PLAN_ROWS" ]] || { warn "Bằng chứng deploy: không có kế hoạch để đối chiếu."; return 1; }
+    local svc action fp_old fp_new cid_old img_old cid_new img_new tag_img state verdict fails=0
+    sect "Bằng chứng sau deploy (kế hoạch vs container/image thật)"
+    printf '  %-10s %-9s %-20s %-27s %-27s %s\n' "SERVICE" "HÀNH ĐỘNG" "FINGERPRINT" "CONTAINER" "IMAGE" "KẾT LUẬN"
+    while IFS='|' read -r svc action fp_old fp_new cid_old img_old; do
+        [[ -n "$svc" ]] || continue
+        cid_new="$(container_id "$svc")"; img_new="$(container_image_id "$svc")"
+        state="$(container_state "$svc")"; tag_img="$(tag_image_id "$svc")"
+        verdict="OK"
+        case "$state" in
+            running|running/healthy|running/starting) : ;;
+            *) verdict="FAIL container state=${state:-thiếu}" ;;
+        esac
+        if [[ "$verdict" == "OK" ]]; then
+            case "$action" in
+                reuse)
+                    [[ "$cid_new" == "$cid_old" && "$img_new" == "$img_old" ]] \
+                        || verdict="FAIL reuse nhưng container/image đã đổi" ;;
+                create)
+                    if [[ -z "$cid_new" ]]; then verdict="FAIL create nhưng không có container"
+                    elif [[ -n "$cid_old" && "$cid_new" == "$cid_old" ]]; then verdict="FAIL create nhưng container cũ (exited) vẫn nguyên"; fi ;;
+                rebuild|recreate)
+                    if [[ -n "$cid_old" && "$cid_new" == "$cid_old" ]]; then
+                        verdict="FAIL $action nhưng container cũ vẫn nguyên (chưa recreate)"
+                    elif is_buildable "$svc" && [[ -n "$tag_img" && "$img_new" != "$tag_img" ]]; then
+                        verdict="FAIL container không chạy image tag $(service_image_tag "$svc")"
+                    fi ;;
+            esac
+        fi
+        [[ "$verdict" == FAIL* ]] && fails=$((fails + 1))
+        printf '  %-10s %-9s %-20s %-27s %-27s %s (started %s)\n' \
+            "$svc" "$action" "${fp_old:-none}->${fp_new}" \
+            "$(short_id "$cid_old")->$(short_id "$cid_new")" \
+            "$(short_id "$img_old")->$(short_id "$img_new")" \
+            "$verdict" "$(container_started_at "$svc")"
+    done <<< "$PLAN_ROWS"
+    if (( fails > 0 )); then
+        err "Bằng chứng deploy KHÔNG khớp kế hoạch ở $fails service — KHÔNG ghi fingerprint/marker. Chạy lại update để làm lại phần chưa chứng minh."
+        return 1
+    fi
+    ok "Bằng chứng deploy khớp kế hoạch cho mọi service trong kế hoạch."
+    return 0
+}
+# record_deploy_proof [marker|nomarker]: verify -> fingerprint ->
+# marker. Marker chỉ ghi khi fingerprint ghi thành công; verify fail
+# là die (health xanh của stack cũ không được tính là deploy xong).
+record_deploy_proof() {
+    verify_plan_proof || die "Deploy dừng ở bước bằng chứng: container/image thật không khớp kế hoạch (xem bảng trên). Marker/fingerprint KHÔNG ghi — chạy lại update."
+    if write_service_fingerprints; then
+        [[ "${1:-marker}" == "marker" ]] && write_deployed_revision
+    else
+        warn "Health đã đạt nhưng không ghi được fingerprint — KHÔNG ghi marker deploy; lần update sau sẽ kiểm chứng/build lại phần chưa có bằng chứng."
+    fi
 }
 # smart_plan <affected: danh sách dòng|__ALL__|rỗng>: in bảng kế hoạch,
 # đặt PLAN_BUILD/PLAN_RECREATE/PLAN_NGINX. Fingerprint khớp + container
 # đang chạy -> reuse (không build, không recreate) kể cả khi diff chạm
 # path (vd sửa rồi revert). Thiếu container -> tạo. Force -> tất cả.
-PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""
+PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""; PLAN_ROWS=""
 smart_plan() {
     local affected="$1" svc state fp stored stored_img img action reason
-    PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""
+    PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""; PLAN_ROWS=""
     sect "Kế hoạch thông minh theo service (reuse = giữ nguyên container/image)"
     printf '  %-10s %-10s %s\n' "SERVICE" "HÀNH ĐỘNG" "LÝ DO"
     for svc in "${CORE_SERVICES[@]}"; do
@@ -821,9 +937,16 @@ smart_plan() {
         else
             action="reuse"; reason="không bị ảnh hưởng bởi diff"
         fi
+        # Service không build (db/nginx/certbot): hành động thật là
+        # recreate, gọi đúng tên để bằng chứng sau deploy không nói dối.
+        if [[ "$action" == "rebuild" ]] && ! is_buildable "$svc"; then action="recreate"; fi
         printf '  %-10s %-10s %s\n' "$svc" "$action" "$reason"
         # Mọi service trong kế hoạch đều được chứng minh sau khi
         # apply_plan + health đạt (reuse có proof hoặc vừa làm lại).
+        # Chụp trạng thái trước để verify_plan_proof đối chiếu sau
+        # health (034): reuse phải nguyên container/image, rebuild/
+        # recreate phải container mới + đúng image tag.
+        PLAN_ROWS+="$svc|$action|${stored:-}|$fp|$(container_id "$svc")|$img"$'\n'
         PLAN_PROVEN+="$svc"$'\n' 
         if [[ "$action" != "reuse" ]]; then
             if [[ "$svc" == "nginx" ]]; then PLAN_NGINX=1
@@ -1023,12 +1146,19 @@ cmd_status() {
 # --------------------------------------------------------------------------
 # 7. health — kiểm tra 2 lớp, quy trách nhiệm rõ lớp nào hỏng
 # --------------------------------------------------------------------------
+HTTP_CODE_ERR=""
 http_code() { # $1=url, thêm đối số curl tuỳ chọn ở $@[2..]
+    # 034: giữ lý do curl (DNS/TLS/timeout/refused) trong HTTP_CODE_ERR
+    # để mã 000 không còn là lỗi mù; chỉ dòng đầu, cắt ngắn.
     local url="$1"; shift
-    local out
-    out="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$@" "$url" 2>/dev/null || true)"
+    local out errf
+    errf="$(mktemp "${TMPDIR:-/tmp}/mer-curl.XXXXXX" 2>/dev/null || printf '/tmp/mer-curl.%s' "$$")"
+    out="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$@" "$url" 2>"$errf" || true)"
+    HTTP_CODE_ERR="$(head -n 1 "$errf" 2>/dev/null | cut -c1-160)"
+    rm -f "$errf"
     printf '%s' "${out:-000}"
 }
+curl_err_suffix() { [[ -n "$HTTP_CODE_ERR" ]] && printf ' (curl: %s)' "$HTTP_CODE_ERR"; }
 
 # Sau khi nginx bị tạo lại (vd: update nginx), container cần vài giây để
 # render cấu hình + chạy nginx -t + khởi động xong mới bắt đầu nghe ở
@@ -1056,7 +1186,7 @@ wait_nginx() {
 # (rẻ, không đụng db) rồi caller wait_healthy + health như thường.
 recreate_nginx() {
     info ">> Tạo lại nginx (render template mới)..."
-    up_or_die "tạo lại nginx" dc up -d --force-recreate nginx
+    UP_CONVERGE=1 up_or_die "tạo lại nginx" dc up -d --force-recreate nginx
     wait_nginx
 }
 
@@ -1085,38 +1215,58 @@ ensure_core_services() {
     if (( ${#build_missing[@]} > 0 )); then
         dc build "${build_missing[@]}" || die "Build dịch vụ lõi còn thiếu thất bại: ${build_missing[*]}"
     fi
-    up_or_die "tạo dịch vụ lõi còn thiếu: ${missing[*]}" dc up -d "${missing[@]}"
+    UP_CONVERGE=1 up_or_die "tạo dịch vụ lõi còn thiếu: ${missing[*]}" dc up -d "${missing[@]}"
 }
 
 cmd_health() {
-    local fail=0 code
+    # 034: đếm pass/fail/warn thật, phân biệt lớp 1 / lớp 2 / cert,
+    # kiểm trạng thái container lõi (worker/frontend/db chết mà HTTP
+    # vẫn xanh từng bị báo khoẻ), kết luận không nói "khoẻ" khi còn
+    # cảnh báo. Exit khác 0 khi có bất kỳ FAIL chặn nào.
+    local fail=0 layer1_fail=0 layer2_fail=0 cert_fail=0
+    local pass=0 fails=0 warns=0 code svc state
     wait_nginx
-    sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua gateway)"
+    sect "Lớp 1 — container lõi + MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua gateway)"
+    for svc in db api realtime web frontend worker nginx certbot; do
+        state="$(container_state "$svc")"
+        case "$svc:$state" in
+            *:running/healthy|nginx:running|certbot:running)
+                ok "  container $svc -> $state"; pass=$((pass + 1)) ;;
+            *:)
+                err "  container $svc -> chưa được tạo (chạy ./menu.sh vps auto để hội tụ)"; fail=1; layer1_fail=1; fails=$((fails + 1)) ;;
+            *)
+                err "  container $svc -> $state (xem: $0 logs $svc)"; fail=1; layer1_fail=1; fails=$((fails + 1)) ;;
+        esac
+    done
     code="$(http_code "https://$DOMAIN_ALIAS:$HTTPS_PORT/" --resolve "$DOMAIN_ALIAS:$HTTPS_PORT:127.0.0.1" -k)"
     if docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null; then
-        [[ "$code" == "200" ]] && ok "  apex $DOMAIN_ALIAS / -> 200" || { err "  apex $DOMAIN_ALIAS / -> $code"; fail=1; }
+        if [[ "$code" == "200" ]]; then ok "  apex $DOMAIN_ALIAS / -> 200"; pass=$((pass + 1));
+        else err "  apex $DOMAIN_ALIAS / -> $code$(curl_err_suffix)"; fail=1; layer1_fail=1; fails=$((fails + 1)); fi
     else
-        warn "  apex $DOMAIN_ALIAS / -> $code (cert $DOMAIN_ALIAS chưa cấp, alias vhost đang tắt; $DOMAIN vẫn phục vụ)"
+        warn "  apex $DOMAIN_ALIAS / -> $code (cert $DOMAIN_ALIAS chưa cấp, alias vhost đang tắt; $DOMAIN vẫn phục vụ)"; warns=$((warns + 1))
     fi
     code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     if docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null; then
-        [[ "$code" == "301" ]] && ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS" || { err "  apex $DOMAIN / -> $code (kỳ vọng 301)"; fail=1; }
+        if [[ "$code" == "301" ]]; then ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS"; pass=$((pass + 1));
+        else err "  apex $DOMAIN / -> $code (kỳ vọng 301)$(curl_err_suffix)"; fail=1; layer1_fail=1; fails=$((fails + 1)); fi
     else
-        [[ "$code" == "200" ]] && ok "  apex $DOMAIN / -> 200 (chưa cert $DOMAIN_ALIAS, chưa 301 — chạy ./menu.sh vps ssl-auto)" || { err "  apex $DOMAIN / -> $code (kỳ vọng 200 khi chưa cert $DOMAIN_ALIAS)"; fail=1; }
+        if [[ "$code" == "200" ]]; then ok "  apex $DOMAIN / -> 200 (chưa cert $DOMAIN_ALIAS, chưa 301 — chạy ./menu.sh vps ssl-auto)"; pass=$((pass + 1));
+        else err "  apex $DOMAIN / -> $code (kỳ vọng 200 khi chưa cert $DOMAIN_ALIAS)$(curl_err_suffix)"; fail=1; layer1_fail=1; fails=$((fails + 1)); fi
     fi
     code="$(http_code "https://api.$DOMAIN:$HTTPS_PORT/api/v1/health" --resolve "api.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
-    [[ "$code" == "200" ]] && ok "  api /api/v1/health -> 200" || { err "  api /api/v1/health -> $code"; fail=1; }
+    if [[ "$code" == "200" ]]; then ok "  api /api/v1/health -> 200"; pass=$((pass + 1));
+    else err "  api /api/v1/health -> $code$(curl_err_suffix)"; fail=1; layer1_fail=1; fails=$((fails + 1)); fi
     code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
-    [[ "$code" == "200" ]] && ok "  admin /login -> 200" || { err "  admin /login -> $code"; fail=1; }
+    if [[ "$code" == "200" ]]; then ok "  admin /login -> 200"; pass=$((pass + 1));
+    else err "  admin /login -> $code$(curl_err_suffix)"; fail=1; layer1_fail=1; fails=$((fails + 1)); fi
     code="$(http_code "http://127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz")"
     if [[ "$code" == "200" ]]; then
-        ok "  realtime 127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz -> 200"
+        ok "  realtime 127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz -> 200"; pass=$((pass + 1))
     elif [[ -z "$(container_state realtime)" ]]; then
-        err "  realtime /healthz -> $code (container realtime chưa được tạo — chạy ./menu.sh vps auto để tự tạo, hoặc: docker compose -f compose.yaml -f compose.prod.yaml up -d realtime)"; fail=1
+        err "  realtime /healthz -> $code$(curl_err_suffix) (container realtime chưa được tạo — chạy ./menu.sh vps auto để tự tạo, hoặc: docker compose -f compose.yaml -f compose.prod.yaml up -d realtime)"; fail=1; layer1_fail=1; fails=$((fails + 1))
     else
-        err "  realtime /healthz -> $code (service realtime chưa khoẻ — xem: $0 logs realtime)"; fail=1
+        err "  realtime /healthz -> $code$(curl_err_suffix) (service realtime chưa khoẻ — xem: $0 logs realtime)"; fail=1; layer1_fail=1; fails=$((fails + 1))
     fi
-    local layer1=$fail
 
     sect "Lớp 2 — Public qua gateway nginx hệ thống/panel (80/443), đủ 14 host hai domain"
     # host|path|kỳ vọng|mức: fail = chặn deploy, warn = cảnh báo (thiếu
@@ -1136,30 +1286,33 @@ cmd_health() {
         IFS='|' read -r host path expect level <<< "$spec"
         code="$(http_code "https://$host$path")"
         if [[ ",$expect," == *",$code,"* ]]; then
-            ok "  https://$host$path -> $code"
+            ok "  https://$host$path -> $code"; pass=$((pass + 1))
         elif [[ "$level" == "fail" ]]; then
-            err "  https://$host$path -> $code (kỳ vọng $expect)"; fail=1
+            err "  https://$host$path -> $code (kỳ vọng $expect)$(curl_err_suffix)"; fail=1; layer2_fail=1; fails=$((fails + 1))
         else
-            warn "  https://$host$path -> $code (kỳ vọng $expect; kiểm tra DNS + gateway forward + cert — chạy ./menu.sh vps ssl-auto --panel-install)"
+            warn "  https://$host$path -> $code (kỳ vọng $expect; kiểm tra DNS + gateway forward + cert — chạy ./menu.sh vps ssl-auto --panel-install)$(curl_err_suffix)"; warns=$((warns + 1))
         fi
     done
     sect "Hạn cert từng lineage"
     local lineage days
     for lineage in "$DOMAIN" "$DOMAIN_ALIAS"; do
         days="$(cert_days_left "$lineage")"
-        if [[ -z "$days" ]]; then warn "  Cert $lineage: chưa có/không đọc được — chạy ./menu.sh vps ssl-auto"
-        elif (( days < 0 )); then err "  Cert $lineage ĐÃ HẾT HẠN — chạy ./menu.sh vps ssl-auto"; fail=1
-        elif (( days <= 30 )); then warn "  Cert $lineage còn $days ngày — ssl-auto sẽ gia hạn"
-        else ok "  Cert $lineage còn $days ngày"; fi
+        if [[ -z "$days" ]]; then warn "  Cert $lineage: chưa có/không đọc được — chạy ./menu.sh vps ssl-auto"; warns=$((warns + 1))
+        elif (( days < 0 )); then err "  Cert $lineage ĐÃ HẾT HẠN — chạy ./menu.sh vps ssl-auto"; fail=1; cert_fail=1; fails=$((fails + 1))
+        elif (( days <= 30 )); then warn "  Cert $lineage còn $days ngày — ssl-auto sẽ gia hạn"; warns=$((warns + 1))
+        else ok "  Cert $lineage còn $days ngày"; pass=$((pass + 1)); fi
     done
 
-    sect "Kết luận"
-    if (( fail == 0 )); then
-        ok "Cả 2 lớp đều khoẻ."
-    elif (( layer1 != 0 )); then
-        err "Hỏng ở LỚP 1 (stack MER / MER nginx). Kiểm tra: $0 ps ; $0 logs nginx ; $0 logs api"
+    sect "Kết luận (pass=$pass fail=$fails warn=$warns)"
+    if (( fail == 0 && warns == 0 )); then
+        ok "Cả 2 lớp đều khoẻ (pass=$pass, fail=0, warn=0)."
+    elif (( fail == 0 )); then
+        warn "Lớp chặn khoẻ nhưng còn $warns cảnh báo không chặn (pass=$pass, fail=0, warn=$warns) — xem các dòng ! ở trên, thường là DNS/gateway/cert phía alias/docs/dev/ws."
     else
-        err "Lớp 1 khoẻ nhưng LỚP 2 hỏng -> lỗi ở gateway nginx public (hệ thống /etc/nginx/sites-enabled/ hoặc aaPanel -> 127.0.0.1:$HTTPS_PORT). Kiểm tra file gateway site $DOMAIN + cert đọc từ volume $LE_VOLUME, rồi ./menu.sh vps ssl-auto --panel-install."
+        (( layer1_fail == 1 )) && err "Hỏng ở LỚP 1 (container lõi / stack MER / MER nginx). Kiểm tra: $0 ps ; $0 logs nginx ; $0 logs api"
+        (( layer2_fail == 1 )) && err "Hỏng ở LỚP 2 public (gateway nginx hệ thống /etc/nginx/sites-enabled/ hoặc aaPanel -> 127.0.0.1:$HTTPS_PORT). Kiểm tra file gateway site $DOMAIN + cert đọc từ volume $LE_VOLUME, rồi ./menu.sh vps ssl-auto --panel-install."
+        (( cert_fail == 1 )) && err "Cert đã hết hạn — chạy ./menu.sh vps ssl-auto ngay."
+        err "Health THẤT BẠI (pass=$pass, fail=$fails, warn=$warns)."
     fi
     return $fail
 }
@@ -1205,14 +1358,16 @@ apply_services() {
         # Backend dùng chung 1 image: chạy migrate một lần trước khi up api
         local b
         for b in "${build_list[@]}"; do
-            if [[ "$b" == "api" || "$b" == "worker" || "$b" == "web" ]]; then
+            if [[ "$b" == "api" || "$b" == "worker" || "$b" == "web" || "$b" == "realtime" ]]; then
                 info ">> Chạy migrate (one-shot) bằng image mới..."
                 dc run --rm migrate || die "Migrate thất bại — KHÔNG up dịch vụ mới. Kiểm tra log migrate ở trên."
                 break
             fi
         done
         info ">> Up: ${build_list[*]}"
-        up_or_die "${build_list[*]}" dc up -d --no-deps "${build_list[@]}"
+        # 034: cùng chốt với apply_plan (011-018) — image tag đổi mà
+        # không force-recreate thì compose có thể giữ container cũ.
+        up_or_die "${build_list[*]}" dc up -d --no-deps --force-recreate "${build_list[@]}"
     fi
     if (( ${#plain_list[@]} > 0 )); then
         local normal=() p
@@ -1287,8 +1442,7 @@ cmd_deploy() {
     maybe_recreate_nginx
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
-    write_deployed_revision
-    write_service_fingerprints
+    record_deploy_proof marker
     submit_indexnow_soft
     ok "DEPLOY HOÀN TẤT."
 }
@@ -1305,6 +1459,20 @@ cmd_update() {
     if [[ -n "$target" ]]; then
         validate_service "$target" || die "Dịch vụ không hợp lệ: $target (hợp lệ: ${CORE_SERVICES[*]} docs pgadmin)"
         info ">> Cập nhật riêng dịch vụ: $target"
+        # 034: chụp bằng chứng trước cho service lõi để verify sau
+        # health + ghi fingerprint riêng service này (docs/pgadmin/
+        # migrate không thuộc fingerprint lõi).
+        PLAN_PROVEN=""; PLAN_ROWS=""
+        case " ${CORE_SERVICES[*]} " in
+            *" $target "*)
+                if [[ "$target" != "migrate" ]]; then
+                    local t_action="recreate"
+                    is_buildable "$target" && t_action="rebuild"
+                    [[ -z "$(container_state "$target")" ]] && t_action="create"
+                    PLAN_ROWS="$target|$t_action|$(stored_fingerprint "$target")|$(service_fingerprint "$target")|$(container_id "$target")|$(container_image_id "$target")"$'\n'
+                    PLAN_PROVEN="$target"$'\n'
+                fi ;;
+        esac
         apply_services "$target"
         ensure_core_services
         # nginx render template lúc start: mọi đường update đều tạo lại
@@ -1315,6 +1483,9 @@ cmd_update() {
         health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
         # Cập nhật riêng 1 dịch vụ KHÔNG ghi marker deploy toàn hệ thống:
         # các dịch vụ còn lại có thể vẫn đang chạy bản code cũ hơn HEAD.
+        # Nhưng fingerprint của chính service này thì ghi sau khi bằng
+        # chứng khớp (034), để lần smart update sau reuse có proof.
+        [[ -n "$PLAN_ROWS" ]] && record_deploy_proof nomarker
         info "Cập nhật riêng dịch vụ $target xong — không ghi marker deploy toàn hệ thống."
         submit_indexnow_soft
         ok "UPDATE HOÀN TẤT."
@@ -1337,7 +1508,7 @@ cmd_update() {
             maybe_recreate_nginx
             wait_healthy 240 || true
             health_or_die "Kiểm tra sức khoẻ thất bại."
-            write_service_fingerprints
+            record_deploy_proof nomarker
             submit_indexnow_soft
             ok "Đã ở bản mới nhất (tái sử dụng container không đổi)."
             return 0
@@ -1389,8 +1560,7 @@ cmd_update() {
     maybe_recreate_nginx
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
-    write_deployed_revision
-    write_service_fingerprints
+    record_deploy_proof marker
     submit_indexnow_soft
     ok "UPDATE HOÀN TẤT."
 }
@@ -2103,6 +2273,39 @@ cmd_seed_demo() {
     ok "Seed demo xong. Kiểm chứng: https://admin.$DOMAIN/login?demo=1 (dashboard có số liệu)."
 }
 
+# 034: bản backup-full mới nhất ĐÃ HOÀN CHỈNH — thư mục *.incomplete
+# (backup dở dang bị đổi tên) không bao giờ được chọn làm "mới nhất"
+# cho restore/verify/offsite.
+latest_full_backup_dir() {
+    local root d
+    for root in "$(FULL_BACKUP_ROOT)" "$PROJECT_DIR/backups/full"; do
+        [[ -d "$root" ]] || continue
+        while IFS= read -r d; do
+            [[ -d "$d" ]] || continue
+            [[ "$d" == *.incomplete ]] && continue
+            printf '%s' "$d"; return 0
+        done < <(ls -1dt "$root"/mer-full-* 2>/dev/null || true)
+    done
+    printf ''
+}
+# Kiểm uploads.tar.gz: đọc được toàn bộ mục + không có đường dẫn
+# tuyệt đối/../ (chống tar path traversal khi giải nén restore).
+# In số mục qua biến TAR_ENTRY_COUNT.
+TAR_ENTRY_COUNT=0
+verify_uploads_tar() {
+    local file="$1" listing entry
+    listing="$(tar -tzf "$file" 2>/dev/null)" || return 1
+    TAR_ENTRY_COUNT=0
+    while IFS= read -r entry; do
+        [[ -n "$entry" ]] || continue
+        TAR_ENTRY_COUNT=$((TAR_ENTRY_COUNT + 1))
+        case "$entry" in
+            /*|../*|*/../*|*/..) err "uploads.tar.gz chứa đường dẫn nguy hiểm: $entry"; return 1 ;;
+        esac
+    done <<< "$listing"
+    return 0
+}
+
 # --------------------------------------------------------------------------
 # 11. backup / backups / restore
 # --------------------------------------------------------------------------
@@ -2126,7 +2329,9 @@ cmd_backup() {
     rm -f "$dump_err"
     [[ -s "$file" ]] || { rm -f "$file"; die "File sao lưu rỗng — coi như thất bại, đã xoá."; }
     gzip -t "$file" 2>/dev/null || { rm -f "$file"; die "File sao lưu hỏng (gzip -t lỗi) — đã xoá, không giữ bản hỏng."; }
-    ( cd "$BACKUP_DIR" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256" ) 2>/dev/null || true
+    if ! ( cd "$BACKUP_DIR" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256" ); then
+        die "Đã dump $file nhưng KHÔNG ghi được .sha256 — coi như backup chưa hoàn chỉnh, kiểm tra disk/quyền $BACKUP_DIR rồi chạy lại."
+    fi
     ok "Đã sao lưu: $file ($(du -h "$file" | cut -f1), gzip OK, có .sha256)"
     # Xoay vòng: chỉ giữ $BACKUP_KEEP bản mới nhất theo mẫu tên của chính script
     local -a files=()
@@ -2181,7 +2386,11 @@ cmd_restore() {
     local rc=0
     gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$PG_DB" >/dev/null || rc=$?
     info ">> Bật lại api/realtime/worker/web/frontend..."
-    dc up -d api realtime worker web frontend >/dev/null 2>&1 || warn "Chưa bật lại được hết dịch vụ — kiểm tra: $0 ps"
+    local up_rc=0
+    dc up -d api realtime worker web frontend || up_rc=$?
+    if (( rc == 0 && up_rc != 0 )); then
+        die "DB đã khôi phục nhưng bật lại dịch vụ THẤT BẠI (mã $up_rc) — stack chưa sống, kiểm tra: $0 ps ; bản trước-khôi-phục: $pre"
+    fi
     if (( rc == 0 )); then
         ok "Khôi phục xong. Nên chạy: $0 health"
     else
@@ -2190,23 +2399,62 @@ cmd_restore() {
 }
 
 # Kiểm chứng bản sao lưu bằng cách khôi phục thử vào database tạm
-# mer_restore_test rồi xoá: backup chưa restore thử chưa tính là backup.
-# Không đụng database thật.
+# DUY NHẤT cho lần chạy này (mer_restore_test_<epoch>_<pid>_<rand>)
+# rồi xoá: backup chưa restore thử chưa tính là backup. 034: tên cố
+# định cũ đụng nhau khi chạy song song/cron và nguy hiểm nếu PG_DB
+# trùng tên drill; stderr restore không còn bị nuốt; có timeout;
+# đếm bảng phải là số > 0 mới tính thành công; uploads.tar.gz của
+# backup-full cũng được kiểm toàn vẹn + chống path traversal.
+DRILL_DB=""
+cleanup_drill_db() {
+    [[ -n "$DRILL_DB" ]] || return 0
+    # Chỉ xoá đúng DB drill của chính lần chạy này (tiền tố đã validate).
+    case "$DRILL_DB" in mer_restore_test_*) : ;; *) return 0 ;; esac
+    dc exec -T db psql -q -U "$PG_USER" -d postgres \
+        -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$DRILL_DB' AND pid <> pg_backend_pid()" \
+        -c "DROP DATABASE IF EXISTS \"$DRILL_DB\"" >/dev/null 2>&1 || true
+    DRILL_DB=""
+}
 cmd_backup_verify() {
-    local file="${1:-}"
+    local file="${1:-}" dir=""
     ensure_db_running
     if [[ -n "$file" && -d "$file" ]]; then
+        dir="$file"
         # Thư mục backup-full: kiểm checksum TOÀN BỘ (db+uploads+env+
         # manifest) trước khi khôi phục thử DB — bản thiếu/hỏng
         # SHA256SUMS là bản dở dang, fail-closed.
-        [[ -f "$file/SHA256SUMS" ]] || die "backup-verify: $file thiếu SHA256SUMS — bản backup dở dang, không dùng."
-        ( cd "$file" && sha256sum -c SHA256SUMS >/dev/null ) \
-            || die "backup-verify: SHA256SUMS không khớp — bản backup hỏng/bị sửa: $file"
+        [[ "$dir" == *.incomplete ]] && die "backup-verify: $dir là bản dở dang (.incomplete) — không dùng."
+        [[ -f "$dir/SHA256SUMS" ]] || die "backup-verify: $dir thiếu SHA256SUMS — bản backup dở dang, không dùng."
+        ( cd "$dir" && sha256sum -c SHA256SUMS >/dev/null ) \
+            || die "backup-verify: SHA256SUMS không khớp — bản backup hỏng/bị sửa: $dir"
         ok "SHA256SUMS toàn bộ khớp."
-        file="$file/db.sql.gz"
+        if [[ -f "$dir/uploads.tar.gz" ]]; then
+            verify_uploads_tar "$dir/uploads.tar.gz" \
+                || die "backup-verify: uploads.tar.gz hỏng hoặc chứa đường dẫn nguy hiểm: $dir/uploads.tar.gz"
+            ok "uploads.tar.gz toàn vẹn: $TAR_ENTRY_COUNT mục, không path traversal."
+        else
+            warn "backup-verify: $dir không có uploads.tar.gz — chỉ kiểm chứng được DB."
+        fi
+        file="$dir/db.sql.gz"
     fi
     if [[ -z "$file" ]]; then
-        file="$(ls -1t "$BACKUP_DIR"/full/mer-full-*/db.sql.gz "$BACKUP_DIR"/mer-*.sql.gz "$PROJECT_DIR"/backups/full/mer-full-*/db.sql.gz "$PROJECT_DIR"/backups/mer-*.sql.gz 2>/dev/null | head -1 || true)"
+        local latest_dir; latest_dir="$(latest_full_backup_dir)"
+        local -a candidates=()
+        [[ -n "$latest_dir" && -f "$latest_dir/db.sql.gz" ]] && candidates+=("$latest_dir/db.sql.gz")
+        local plain
+        plain="$(ls -1t "$BACKUP_DIR"/mer-*.sql.gz "$PROJECT_DIR"/backups/mer-*.sql.gz 2>/dev/null | head -1 || true)"
+        [[ -n "$plain" ]] && candidates+=("$plain")
+        if (( ${#candidates[@]} > 0 )); then
+            file="$(ls -1t "${candidates[@]}" 2>/dev/null | head -1 || true)"
+        fi
+        # Chọn theo thư mục full mới nhất thì kiểm luôn uploads của nó.
+        if [[ -n "$latest_dir" && "$file" == "$latest_dir/db.sql.gz" && -f "$latest_dir/uploads.tar.gz" ]]; then
+            ( cd "$latest_dir" && sha256sum -c SHA256SUMS >/dev/null 2>&1 ) \
+                || die "backup-verify: SHA256SUMS của $latest_dir không khớp — bản backup hỏng/bị sửa."
+            verify_uploads_tar "$latest_dir/uploads.tar.gz" \
+                || die "backup-verify: uploads.tar.gz hỏng hoặc chứa đường dẫn nguy hiểm: $latest_dir/uploads.tar.gz"
+            ok "Backup-full mới nhất ($latest_dir): SHA256SUMS khớp, uploads.tar.gz $TAR_ENTRY_COUNT mục."
+        fi
     fi
     [[ -n "$file" && -f "$file" ]] || die "backup-verify: không có file sao lưu. Chạy: $0 backup"
     gzip -t "$file" 2>/dev/null || die "backup-verify: file hỏng (gzip -t lỗi): $file"
@@ -2214,24 +2462,52 @@ cmd_backup_verify() {
         ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null ) \
             || die "backup-verify: sha256 không khớp — file đã bị sửa/hỏng: $file"
         ok "sha256 khớp."
-    fi
-    info ">> Khôi phục thử $file vào database tạm mer_restore_test..."
-    dc exec -T db psql -q -U "$PG_USER" -d postgres \
-        -c "DROP DATABASE IF EXISTS mer_restore_test" \
-        -c "CREATE DATABASE mer_restore_test" >/dev/null \
-        || die "backup-verify: không tạo được database tạm."
-    if gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d mer_restore_test >/dev/null 2>&1; then
-        local tables
-        tables="$(dc exec -T db psql -tA -U "$PG_USER" -d mer_restore_test \
-            -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'" 2>/dev/null || echo '?')"
-        dc exec -T db psql -q -U "$PG_USER" -d postgres \
-            -c "DROP DATABASE IF EXISTS mer_restore_test" >/dev/null || true
-        ok "Khôi phục thử THÀNH CÔNG: $tables bảng. Bản sao lưu dùng được."
     else
-        dc exec -T db psql -q -U "$PG_USER" -d postgres \
-            -c "DROP DATABASE IF EXISTS mer_restore_test" >/dev/null || true
-        die "backup-verify: khôi phục thử THẤT BẠI — bản sao lưu không dùng được: $file"
+        warn "backup-verify: $file không có .sha256 (bản cũ) — vẫn restore thử, nhưng nên tạo bản backup mới có checksum."
     fi
+    # Dump plain-SQL của pg_dump luôn có header này; thiếu = sai file/
+    # sai định dạng, dừng trước khi tạo DB drill.
+    if ! ( set +o pipefail; gunzip -c "$file" 2>/dev/null | head -n 30 ) | grep -q "PostgreSQL database dump"; then
+        die "backup-verify: $file không phải pg_dump plain-SQL (thiếu header) — không restore thử."
+    fi
+    local timeout_s="${MER_BACKUP_VERIFY_TIMEOUT_S:-1800}"
+    [[ "$timeout_s" =~ ^[0-9]+$ ]] && (( timeout_s > 0 )) || die "backup-verify: MER_BACKUP_VERIFY_TIMEOUT_S phải là số giây dương (nhận: $timeout_s)"
+    DRILL_DB="mer_restore_test_$(date +%s)_$$_$RANDOM"
+    [[ "$DRILL_DB" =~ ^mer_restore_test_[0-9_]+$ ]] || die "backup-verify: tên DB drill không hợp lệ: $DRILL_DB"
+    if [[ "$DRILL_DB" == "$PG_DB" || "$PG_DB" == mer_restore_test_* ]]; then
+        DRILL_DB=""
+        die "backup-verify: PG_DB ($PG_DB) trùng mẫu DB drill — dừng để tuyệt đối không chạm database thật."
+    fi
+    trap cleanup_drill_db EXIT INT TERM
+    info ">> Khôi phục thử $file vào database tạm $DRILL_DB (timeout ${timeout_s}s, DB thật $PG_DB không bị chạm)..."
+    dc exec -T db psql -q -U "$PG_USER" -d postgres \
+        -c "CREATE DATABASE \"$DRILL_DB\"" >/dev/null \
+        || die "backup-verify: không tạo được database tạm $DRILL_DB."
+    local errf rc=0
+    errf="$(mktemp "${TMPDIR:-/tmp}/mer-verify.XXXXXX")"
+    # timeout không gọi được bash function dc nên gọi thẳng docker compose.
+    if command -v timeout >/dev/null 2>&1; then
+        gunzip -c "$file" | timeout "$timeout_s" env COMPOSE_BAKE=true docker compose "${COMPOSE_FILES[@]}" exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$DRILL_DB" >/dev/null 2>"$errf" || rc=$?
+    else
+        warn "Không có lệnh timeout trên máy này — restore thử không giới hạn thời gian."
+        gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$DRILL_DB" >/dev/null 2>"$errf" || rc=$?
+    fi
+    if (( rc != 0 )); then
+        err "backup-verify: khôi phục thử THẤT BẠI (mã $rc$([[ $rc == 124 ]] && echo ', quá timeout')). Lỗi thật (15 dòng cuối):"
+        tail -n 15 "$errf" >&2 || true
+        rm -f "$errf"
+        cleanup_drill_db; trap - EXIT INT TERM
+        die "Bản sao lưu không dùng được: $file"
+    fi
+    rm -f "$errf"
+    local tables
+    tables="$(dc exec -T db psql -tA -U "$PG_USER" -d "$DRILL_DB" \
+        -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'" 2>/dev/null || echo '')"
+    cleanup_drill_db; trap - EXIT INT TERM
+    if [[ ! "$tables" =~ ^[0-9]+$ ]] || (( tables == 0 )); then
+        die "backup-verify: restore xong nhưng không đếm được bảng public (kết quả: '${tables:-rỗng}') — coi như THẤT BẠI, bản sao lưu không chứng minh được: $file"
+    fi
+    ok "Khôi phục thử THÀNH CÔNG: $tables bảng trong DB tạm (đã xoá DB tạm). Bản sao lưu dùng được."
 }
 
 # Cài lịch sao lưu tự động hằng ngày 02:30 qua cron của user hiện tại.
@@ -2281,6 +2557,8 @@ FULL_BACKUP_ROOT() { printf '%s/full' "$BACKUP_DIR"; }
 backup_full_prune() {
     local root; root="$(FULL_BACKUP_ROOT)"
     [[ -d "$root" ]] || return 0
+    # Guard rm -rf: root phải đúng dạng .../full, không bao giờ là / hay rỗng.
+    case "$root" in */full) : ;; *) warn "backup prune: thư mục gốc lạ ($root) — bỏ qua prune."; return 0 ;; esac
     local -a dirs=()
     mapfile -t dirs < <(ls -1d "$root"/mer-full-* 2>/dev/null | sort -r || true)
     (( ${#dirs[@]} <= 1 )) && return 0
@@ -2289,6 +2567,9 @@ backup_full_prune() {
     local i d base ts epoch age_days week keep
     for i in "${!dirs[@]}"; do
         d="${dirs[$i]}"; base="$(basename "$d")"
+        # Bản dở dang giữ lại để người vận hành xem/xoá tay, prune không đụng.
+        [[ "$base" == *.incomplete ]] && continue
+        case "$d" in "$root"/mer-full-*) : ;; *) continue ;; esac
         ts="${base#mer-full-}"; ts="${ts%%-pre-restore*}"; ts="${ts%%-pre-update*}"
         # mer-full-YYYYMMDD-HHMMSS -> epoch (bản tên lạ: giữ, không xoá)
         epoch="$(date -d "${ts:0:4}-${ts:4:2}-${ts:6:2} ${ts:9:2}:${ts:11:2}:${ts:13:2}" +%s 2>/dev/null || echo "")"
@@ -2320,9 +2601,9 @@ backup_full_prune() {
 cmd_backup_offsite() {
     local dir="${1:-}"
     if [[ -z "$dir" ]]; then
-        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* 2>/dev/null | head -1 || true)"
+        dir="$(latest_full_backup_dir)"
     fi
-    [[ -n "$dir" && -d "$dir" ]] || die "backup-offsite: không có bản backup-full nào. Chạy: $0 backup-full"
+    [[ -n "$dir" && -d "$dir" && "$dir" != *.incomplete ]] || die "backup-offsite: không có bản backup-full hoàn chỉnh nào. Chạy: $0 backup-full"
     local hook="${MER_BACKUP_OFFSITE_CMD:-$(env_get MER_BACKUP_OFFSITE_CMD)}"
     if [[ -z "$hook" ]]; then
         warn "Chưa cấu hình offsite (MER_BACKUP_OFFSITE_CMD trống)."
@@ -2375,6 +2656,11 @@ cmd_backup_full() {
         warn "Thư mục uploads không tồn tại ($UPLOADS_DIR) — ghi nhận trống trong manifest."
         tar -czf "$dir/uploads.tar.gz" --files-from /dev/null
     fi
+    if ! verify_uploads_tar "$dir/uploads.tar.gz"; then
+        mv "$dir" "$dir.incomplete" 2>/dev/null || true
+        die "uploads.tar.gz vừa tạo đã hỏng/chứa đường dẫn nguy hiểm — bản dở dang đã đổi tên $dir.incomplete (không dùng để restore)."
+    fi
+    info "  uploads.tar.gz toàn vẹn: $TAR_ENTRY_COUNT mục."
     # 3) .env (secret: 600, chỉ nằm trong thư mục backup 700)
     if [[ -f "$ENV_FILE" ]]; then
         cp "$ENV_FILE" "$dir/env.backup" && chmod 600 "$dir/env.backup"
@@ -2396,9 +2682,12 @@ cmd_backup_full() {
         echo "compose_files=${COMPOSE_FILES[*]}"
         echo "label=${label:-manual}"
     } > "$dir/manifest.txt"
-    ( cd "$dir" && sha256sum db.sql.gz uploads.tar.gz manifest.txt \
+    if ! ( cd "$dir" && sha256sum db.sql.gz uploads.tar.gz manifest.txt \
         $( [[ -f env.backup ]] && echo env.backup ) \
-        $( [[ -f env.local.backup ]] && echo env.local.backup ) > SHA256SUMS )
+        $( [[ -f env.local.backup ]] && echo env.local.backup ) > SHA256SUMS ); then
+        mv "$dir" "$dir.incomplete" 2>/dev/null || true
+        die "Không ghi được SHA256SUMS — bản dở dang đã đổi tên $dir.incomplete (không dùng để restore)."
+    fi
     ok "Backup toàn diện xong: $dir ($(du -sh "$dir" | cut -f1))"
     LAST_FULL_BACKUP_DIR="$dir"
     backup_full_prune
@@ -2414,11 +2703,13 @@ cmd_backups_full() {
     local root; root="$(FULL_BACKUP_ROOT)"
     sect "Backup toàn diện trong $root (giữ ${BACKUP_FULL_KEEP_DAYS} ngày + ${BACKUP_FULL_KEEP_WEEKS} tuần)"
     if ls -d "$root"/mer-full-* >/dev/null 2>&1; then
-        local d
+        local d incomplete=0
         for d in $(ls -1dt "$root"/mer-full-*); do
+            if [[ "$d" == *.incomplete ]]; then incomplete=$((incomplete + 1)); continue; fi
             printf '  %s  (%s)  commit %s\n' "$d" "$(du -sh "$d" | cut -f1)" \
                 "$(grep -E '^git_commit=' "$d/manifest.txt" 2>/dev/null | cut -d= -f2 | cut -c1-8 || echo '?')"
         done
+        (( incomplete > 0 )) && warn "Có $incomplete thư mục *.incomplete (backup dở dang, không dùng để restore) — xem/xoá tay khi chắc chắn."
     else
         info "  (chưa có bản nào — chạy: $0 backup-full)"
     fi
@@ -2429,10 +2720,10 @@ cmd_restore_full() {
     local dir="${1:-}"
     ensure_db_running
     if [[ -z "$dir" || "$dir" == "latest" ]]; then
-        dir="$(ls -1dt "$(FULL_BACKUP_ROOT)"/mer-full-* "$PROJECT_DIR"/backups/full/mer-full-* 2>/dev/null | head -1 || true)"
+        dir="$(latest_full_backup_dir)"
     fi
-    [[ -n "$dir" && -d "$dir" && -f "$dir/db.sql.gz" ]] \
-        || die "restore-full: cần thư mục backup-full hợp lệ. Xem danh sách: $0 backups-full"
+    [[ -n "$dir" && -d "$dir" && -f "$dir/db.sql.gz" && "$dir" != *.incomplete ]] \
+        || die "restore-full: cần thư mục backup-full hoàn chỉnh (không phải .incomplete). Xem danh sách: $0 backups-full"
     sect "KHÔI PHỤC TOÀN DIỆN từ $dir"
     [[ -f "$dir/manifest.txt" ]] && sed 's/^/  /' "$dir/manifest.txt"
     if [[ -f "$dir/SHA256SUMS" ]]; then
@@ -2443,6 +2734,10 @@ cmd_restore_full() {
         die "restore-full: bản backup thiếu SHA256SUMS — coi như dở dang/hỏng, KHÔNG khôi phục (fail-closed). Chọn bản khác: $0 backups-full"
     fi
     gzip -t "$dir/db.sql.gz" 2>/dev/null || die "restore-full: db.sql.gz hỏng."
+    if [[ -f "$dir/uploads.tar.gz" ]]; then
+        verify_uploads_tar "$dir/uploads.tar.gz" \
+            || die "restore-full: uploads.tar.gz hỏng hoặc chứa đường dẫn nguy hiểm — KHÔNG khôi phục."
+    fi
     warn "GHI ĐÈ database + uploads hiện tại. .env KHÔNG tự ghi đè (hỏi riêng ở cuối)."
     confirm_typed "restore-full" "Script tự backup-full trạng thái hiện tại TRƯỚC khi khôi phục." \
         || { info "Đã huỷ."; return 0; }
@@ -2451,7 +2746,7 @@ cmd_restore_full() {
     # Uploads: giải nén ra tạm rồi chép đè (không rm -rf thư mục thật).
     if [[ -f "$dir/uploads.tar.gz" ]]; then
         local tmp; tmp="$(mktemp -d "${TMPDIR:-/tmp}/mer-restore-uploads.XXXXXX")"
-        if tar -xzf "$dir/uploads.tar.gz" -C "$tmp" 2>/dev/null; then
+        if tar -xzf "$dir/uploads.tar.gz" -C "$tmp"; then
             mkdir -p "$UPLOADS_DIR"
             local src="$tmp/$(basename "$UPLOADS_DIR")"
             if [[ ! -d "$src" ]]; then
@@ -2462,10 +2757,14 @@ cmd_restore_full() {
                 mapfile -t tops < <(find "$tmp" -mindepth 1 -maxdepth 1 -type d)
                 if (( ${#tops[@]} == 1 )); then src="${tops[0]}"; else src="$tmp"; fi
             fi
-            cp -a "$src"/. "$UPLOADS_DIR"/ 2>/dev/null || warn "Chép uploads có lỗi — kiểm tra quyền $UPLOADS_DIR"
+            if ! cp -a "$src"/. "$UPLOADS_DIR"/; then
+                rm -rf -- "$tmp"
+                die "Chép uploads vào $UPLOADS_DIR thất bại — DỪNG trước khi ghi đè DB. Uploads có thể dở dang; bản trước-khôi-phục: $pre"
+            fi
             ok "Đã khôi phục uploads vào $UPLOADS_DIR (bản trước: $pre)"
         else
-            warn "Giải nén uploads thất bại — DB vẫn khôi phục tiếp, uploads giữ nguyên."
+            rm -rf -- "$tmp"
+            die "Giải nén uploads thất bại — DỪNG trước khi ghi đè DB, uploads/DB hiện tại giữ nguyên. Bản trước-khôi-phục: $pre"
         fi
         rm -rf -- "$tmp"
     fi
@@ -2485,7 +2784,10 @@ cmd_restore_full() {
     local commit; commit="$(grep -E '^git_commit=' "$dir/manifest.txt" 2>/dev/null | cut -d= -f2 || true)"
     info "Code tại thời điểm backup: ${commit:-không rõ}. Nếu migration không tương thích ngược với code hiện tại,"
     info "rollback code về đúng commit đó (git checkout $commit) rồi up lại — script không tự reset code."
-    if [[ "$MER_ENV" == "vps" ]]; then cmd_health || warn "Health chưa đạt sau restore — xem quy trách nhiệm ở trên, bản trước-khôi-phục: $pre"; fi
+    if [[ "$MER_ENV" == "vps" ]] && ! cmd_health; then
+        err "Restore đã ghi dữ liệu nhưng health CHƯA đạt — không tính là xong. Bản trước-khôi-phục: $pre"
+        return 1
+    fi
     ok "Restore toàn diện xong. Bản trước-khôi-phục: $pre"
 }
 
@@ -2770,7 +3072,7 @@ KHỞI TẠO & DỮ LIỆU
   restore-full [thư mục]  Khôi phục DB+uploads (kiểm checksum, tự backup hiện tại trước, gõ xác nhận;
                           .env chỉ ghi đè khi xác nhận riêng). Không đối số = bản mới nhất
   backup-offsite [thư mục] Đẩy backup-full ra ngoài máy qua MER_BACKUP_OFFSITE_CMD (mặc định tắt)
-  backup-verify [file|thư mục] Khôi phục thử vào DB tạm mer_restore_test
+  backup-verify [file|thư mục] Khôi phục thử vào DB tạm duy nhất mer_restore_test_* (alias: restore-drill)
   backup-schedule         Cron 02:30 backup-full hằng ngày + 03:15 Chủ nhật backup-verify
   backups                 Liệt kê các bản sao lưu DB-only
   restore <file.sql.gz>   Khôi phục DB (kiểm sha256, tự sao lưu hiện tại trước; gõ xác nhận)
@@ -2883,7 +3185,7 @@ main() {
         backup-prune) backup_full_prune ;;
         backups) cmd_backups ;;
         restore) cmd_restore "${1:-}" ;;
-        backup-verify) cmd_backup_verify "${1:-}" ;;
+        backup-verify|restore-drill) cmd_backup_verify "${1:-}" ;;
         backup-schedule) cmd_backup_schedule ;;
         env-check) env_sanity 0; (( ENV_PROBLEMS == 0 )) || exit 1 ;;
         menu) cmd_menu ;;

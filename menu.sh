@@ -166,8 +166,12 @@ local_start() {
     local_preflight
     run env MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" docker compose \
         -f compose.yaml -f compose.dev.yaml -f compose.local.yaml up -d --build
-    wait_local_health || true
+    # 034: health local fail thì báo fail thật (exit khác 0), không
+    # in link rồi coi như xong. Menu tương tác vẫn mở để xử lý tiếp.
+    local health_rc=0
+    wait_local_health || health_rc=$?
     print_local_links
+    return $health_rc
 }
 
 local_stop() {
@@ -180,7 +184,7 @@ local_stop() {
 }
 
 local_menu() {
-    local_start
+    local_start || true
     [[ -t 0 && -t 1 ]] || return 0
     local choice
     while true; do
@@ -202,7 +206,7 @@ EOF
             1) print_local_links ;;
             2) run local_compose ps ;;
             3) run local_compose logs -f --tail=200 || true ;;
-            4) run env MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml restart; wait_local_health || true ;;
+            4) run env MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml restart; wait_local_health || warn "Stack local chưa healthy sau restart — xem logs (mục 3)." ;;
             5) run env MER_ENV=local bash manage.sh backup-full ;;
             6) run env MER_ENV=local bash manage.sh backups-full; printf 'Thư mục backup (Enter = mới nhất): ' >&2; local d=""; read -r d || true; run env MER_ENV=local bash manage.sh restore-full "$d" ;;
             7) run env MER_ENV=local bash manage.sh backup-verify ;;
@@ -317,8 +321,13 @@ vps_auto() {
         return 1
     fi
     sect "3/3 Trạng thái"
-    run env MER_ENV=vps bash manage.sh status || true
+    local status_rc=0
+    run env MER_ENV=vps bash manage.sh status || status_rc=$?
     print_vps_links
+    if (( status_rc != 0 )); then
+        warn "Update + health đã đạt nhưng lệnh status lỗi (mã $status_rc) — kiểm tra lại bằng ./menu.sh vps status."
+        return $status_rc
+    fi
     ok "VPS xong. Backup pre-update nằm trong thư mục backup-full mới nhất (./menu.sh backups)."
 }
 
@@ -373,7 +382,8 @@ MER menu.sh — Local hay VPS, một cửa vào.
   ./menu.sh restore [dir]    Khôi phục toàn diện (kiểm checksum, tự backup
                              trạng thái hiện tại trước, gõ xác nhận)
   ./menu.sh backups          Danh sách backup
-  ./menu.sh verify           Khôi phục thử bản mới nhất vào DB tạm
+  ./menu.sh verify           Khôi phục thử bản mới nhất vào DB tạm duy nhất
+  ./menu.sh vps backup-verify [dir]  Như verify, ép môi trường VPS (alias restore-drill)
   ./menu.sh offsite          Đẩy backup mới nhất ra ngoài máy
   ./menu.sh schedule         Cron backup 02:30 hằng ngày + verify hằng tuần
   ./menu.sh pilot-check      Cổng sẵn sàng pilot 30 ngày/1 chi nhánh (chỉ đọc)
@@ -404,7 +414,7 @@ main() {
                 menu) local_menu ;;
                 start|up) local_start ;;
                 stop|down) local_stop ;;
-                restart) run env MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml restart; wait_local_health || true; print_local_links ;;
+                restart) run env MER_UPLOADS_DIR="$SCRIPT_DIR/uploads" docker compose -f compose.yaml -f compose.dev.yaml -f compose.local.yaml restart; wait_local_health || { print_local_links; return 1; }; print_local_links ;;
                 status|ps) run local_compose ps ;;
                 logs) shift; run local_compose logs -f --tail=200 "$@" ;;
                 links) print_local_links ;;
@@ -418,17 +428,18 @@ main() {
                 auto|update|deploy) shift; vps_auto "${1:-}" ;;
                 status) run env MER_ENV=vps bash manage.sh status ;;
                 health) run env MER_ENV=vps bash manage.sh health ;;
+                backup-verify|restore-drill) shift; run env MER_ENV=vps bash manage.sh backup-verify "${1:-}" ;;
                 ssl-auto) shift; run env MER_ENV=vps bash manage.sh ssl-auto "$@" ;;
                 pilot-check) run env MER_ENV=vps bash manage.sh pilot-check ;;
                 logs) shift; run docker compose -f compose.yaml -f compose.prod.yaml logs -f --tail=200 "$@" ;;
                 links) print_vps_links ;;
-                *) die "vps: dùng auto|status|health|ssl-auto|pilot-check|logs|links" ;;
+                *) die "vps: dùng auto|status|health|backup-verify|ssl-auto|pilot-check|logs|links" ;;
             esac
             ;;
         backup)   run env MER_ENV="$(detect_env)" bash manage.sh backup-full "${2:-}" ;;
         restore)  run env MER_ENV="$(detect_env)" bash manage.sh restore-full "${2:-}" ;;
         backups)  run env MER_ENV="$(detect_env)" bash manage.sh backups-full ;;
-        verify)   run env MER_ENV="$(detect_env)" bash manage.sh backup-verify "${2:-}" ;;
+        verify|restore-drill) run env MER_ENV="$(detect_env)" bash manage.sh backup-verify "${2:-}" ;;
         offsite)  run env MER_ENV="$(detect_env)" bash manage.sh backup-offsite "${2:-}" ;;
         schedule) run env MER_ENV="$(detect_env)" bash manage.sh backup-schedule ;;
         pilot-check) run env MER_ENV="$(detect_env)" bash manage.sh pilot-check ;;
