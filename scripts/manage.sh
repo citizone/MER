@@ -194,6 +194,7 @@ ensure_encryption_secret_keys() {
 }
 
 DOMAIN="$(env_get DOMAIN)";            DOMAIN="${DOMAIN:-mercms.shop}"
+DOMAIN_ALIAS="$(env_get DOMAIN_ALIAS)"; DOMAIN_ALIAS="${DOMAIN_ALIAS:-mercms.com}"
 HTTPS_PORT="$(env_get MER_HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-18443}"
 HTTP_PORT="$(env_get MER_HTTP_PORT)";   HTTP_PORT="${HTTP_PORT:-18080}"
 UPLOADS_DIR="$(env_get MER_UPLOADS_DIR)"
@@ -870,6 +871,16 @@ cmd_health() {
     [[ "$code" == "200" ]] && ok "  https://api.$DOMAIN/api/v1/health -> 200" || { err "  https://api.$DOMAIN/api/v1/health -> $code"; fail=1; }
     code="$(http_code "https://admin.$DOMAIN/login")"
     [[ "$code" == "200" ]] && ok "  https://admin.$DOMAIN/login -> 200" || { err "  https://admin.$DOMAIN/login -> $code"; fail=1; }
+
+    sect "Dev Console (chỉ cảnh báo, không chặn deploy chính)"
+    for dev_host in "dev.$DOMAIN" "dev.$DOMAIN_ALIAS"; do
+        code="$(http_code "https://$dev_host/dev-console")"
+        if [[ "$code" == "200" || "$code" == "302" ]]; then
+            ok "  https://$dev_host/dev-console -> $code"
+        else
+            warn "  https://$dev_host/dev-console -> $code (kiểm tra DNS A record + cert cho $dev_host; xem HANDOFF-DEV-CONSOLE.md)"
+        fi
+    done
 
     sect "Kết luận"
     if (( fail == 0 )); then
