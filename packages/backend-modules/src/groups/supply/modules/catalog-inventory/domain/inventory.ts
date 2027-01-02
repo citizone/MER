@@ -207,7 +207,7 @@ export interface ReplenishmentReport {
 	/** Epoch milliseconds the report was generated at. */
 	generatedAt: number;
 	/** Trailing usage window the daily rate is derived from. */
-	windowDays: 28;
+	windowDays: number;
 	leadTimeDays: number;
 	coverDays: number;
 	/** Soonest stockout first; only SKUs running out within lead time. */
