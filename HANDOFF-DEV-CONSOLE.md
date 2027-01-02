@@ -156,6 +156,16 @@ Panel chưa forward `.com` thì lệnh sinh sẵn `panel-vhost-mercms.com.conf`
 api/docs/dev) → Config dán toàn bộ file → Save → chạy lại đúng
 `./menu.sh vps ssl-auto`. Không cần DNS-01/token nhà cung cấp nữa.
 
+Tự động cài vhost panel (011-008): `./menu.sh vps ssl-auto
+--panel-install` tự thêm 7 host thiếu (6 host `.com` +
+`dev.mercms.shop`) vào đúng vhost panel đang giữ `mercms.shop` +
+proxy MER — chỉ khi tìm thấy đúng một vhost khớp và không host nào
+thuộc site khác; backup file gốc kèm timestamp
+(`*.mer-backup-YYYYMMDDHHMMSS`), panel `nginx -t` fail hoặc reload
+fail thì khôi phục backup, đạt thì reload panel rồi tiếp tục
+probe/cấp cert. Idempotent: đủ host thì không sửa. Không chắc chắn
+thì dừng, in bước aaPanel tay, không sửa mù.
+
 Việc Peter cần làm trên DNS/panel/VPS trước/sau deploy:
 
 1. DNS A record trỏ về VPS cho: `mercms.com`, `www.mercms.com`,

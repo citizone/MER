@@ -356,7 +356,7 @@ MER menu.sh — Local hay VPS, một cửa vào.
   ./menu.sh local start|stop|restart|status|logs|links
   ./menu.sh vps              Menu VPS (không terminal: chạy auto luôn)
   ./menu.sh vps auto         Backup-full -> update -> health -> link public
-  ./menu.sh vps ssl-auto     SSL hai domain một lệnh: DNS 12 host -> panel -> cert -> health
+  ./menu.sh vps ssl-auto [--panel-install]  SSL hai domain: DNS 12 host -> panel -> cert -> health
   ./menu.sh backup           Backup toàn diện: DB + uploads + .env(600)
                              + manifest commit + SHA256SUMS (xoay 7 ngày/4 tuần,
                              tự đẩy offsite nếu có MER_BACKUP_OFFSITE_CMD)
@@ -408,7 +408,7 @@ main() {
                 auto|update|deploy) vps_auto ;;
                 status) run env MER_ENV=vps bash manage.sh status ;;
                 health) run env MER_ENV=vps bash manage.sh health ;;
-                ssl-auto) run env MER_ENV=vps bash manage.sh ssl-auto ;;
+                ssl-auto) shift; run env MER_ENV=vps bash manage.sh ssl-auto "$@" ;;
                 pilot-check) run env MER_ENV=vps bash manage.sh pilot-check ;;
                 logs) shift; run docker compose -f compose.yaml -f compose.prod.yaml logs -f --tail=200 "$@" ;;
                 links) print_vps_links ;;

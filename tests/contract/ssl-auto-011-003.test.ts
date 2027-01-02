@@ -17,9 +17,9 @@ test("shell scripts parse", () => {
 });
 
 test("ssl-auto wired through menu and manage dispatch", () => {
-	assert.match(menu, /ssl-auto\) run env MER_ENV=vps bash manage\.sh ssl-auto/);
-	assert.match(manage, /ssl-auto\) cmd_ssl_auto/);
-	assert.match(manage, /auto\) cmd_ssl_auto/);
+	assert.match(menu, /ssl-auto\) shift; run env MER_ENV=vps bash manage\.sh ssl-auto "\$@"/);
+	assert.match(manage, /ssl-auto\) cmd_ssl_auto "\$@"/);
+	assert.match(manage, /auto\) cmd_ssl_auto "\$@"/);
 });
 
 test("12 hosts: apex/www/admin/api/docs/dev x both domains", () => {
@@ -53,17 +53,46 @@ test("idempotent issuance: >30 days skipped, keep-until-expiring, no volume dele
 	assert.match(auto, /cmd_health/);
 });
 
-test("panel not forwarding: generates paste-ready vhost, never writes panel dirs", () => {
+test("panel not forwarding: generates paste-ready vhost; panel writes only via --panel-install", () => {
 	assert.match(manage, /write_panel_vhost\(\)/);
 	assert.match(manage, /panel-vhost-\$\{DOMAIN_ALIAS\}\.conf/);
 	assert.match(manage, /proxy_pass https:\/\/127\.0\.0\.1:\$\{HTTPS_PORT\}/);
 	assert.match(manage, /proxy_ssl_server_name on/);
 	assert.match(manage, /acme-challenge/);
-	assert.ok(!manage.includes("/www/server/panel/vhost"), "no direct panel vhost writes");
+	// 011-008: panel vhost dir is only touched by panel_install, opt-in
+	// via --panel-install; the default ssl-auto path never writes there.
+	const auto = manage.slice(manage.indexOf("cmd_ssl_auto()"), manage.indexOf("cmd_ssl()"));
+	assert.match(auto, /--panel-install/);
+	assert.match(auto, /panel_install \|\| warn/);
 });
 
 test("health reports cert expiry per lineage", () => {
 	assert.match(manage, /Hạn cert từng lineage/);
 	assert.match(manage, /cert_days_left\(\)/);
 	assert.match(manage, /for lineage in "\$DOMAIN" "\$DOMAIN_ALIAS"/);
+});
+
+test("panel-install: backup, nginx -t gate, restore, idempotent, no blind edits (011-008)", () => {
+	const fn = manage.slice(manage.indexOf("panel_install_hosts()"), manage.indexOf("cmd_ssl_auto()"));
+	// 7 missing hosts: 6 alias + dev.$DOMAIN
+	assert.match(fn, /printf 'dev\.%s\\n' "\$DOMAIN"/);
+	assert.match(manage, /PANEL_VHOST_DIR="\$\{MER_PANEL_VHOST_DIR:-\/www\/server\/panel\/vhost\/nginx\}"/);
+	// exactly one candidate vhost (apex + MER proxy) or manual fallback
+	assert.match(fn, /\$\{#candidates\[@\]\} != 1/);
+	assert.match(fn, /proxy_pass\[\[:space:\]\]\+https\?/);
+	assert.match(fn, /panel_install_manual/);
+	// host owned by another vhost -> abort, never steal
+	assert.match(fn, /đã có trong vhost khác/);
+	// timestamped backup before edit; restore on nginx -t / reload failure
+	assert.match(fn, /\.mer-backup-\$\(date \+%Y%m%d%H%M%S\)/);
+	assert.match(fn, /cp -a "\$vhost" "\$backup"/);
+	assert.ok((fn.match(/cat "\$backup" > "\$vhost"/g) ?? []).length >= 2, "restore on -t and reload failure");
+	assert.match(fn, /"\$PANEL_NGINX_BIN" -t -c "\$PANEL_NGINX_CONF"/);
+	assert.match(fn, /"\$PANEL_NGINX_BIN" -s reload -c "\$PANEL_NGINX_CONF"/);
+	// idempotent: all hosts present -> exit 3 path, no edit
+	assert.match(fn, /sys\.exit\(0 if changed else 3\)/);
+	assert.match(fn, /rc == 3/);
+	assert.match(fn, /idempotent, không sửa/);
+	// unknown flag rejected
+	assert.match(manage, /ssl-auto: dùng \[--panel-install\]/);
 });
