@@ -4,6 +4,7 @@ import {
 	assertEnum,
 	assertNumber,
 	assertString,
+	getNumberSetting,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import { isDateString } from "../domain/hrm-payroll";
@@ -85,7 +86,8 @@ export class HrmUp26Service {
 				max: 180,
 			}),
 			radiusMeters: assertNumber(
-				input?.radiusMeters ?? 200,
+				input?.radiusMeters ??
+					getNumberSetting(tenantId, "hrm.attendanceSiteRadiusMeters", 200),
 				"radiusMeters",
 				{
 					min: 10,

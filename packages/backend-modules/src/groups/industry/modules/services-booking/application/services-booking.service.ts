@@ -350,7 +350,7 @@ export class ServicesBookingService {
 		};
 		this.store.insertBooking(booking);
 		const offsetMinutes =
-			input.reminderOffsetMinutes ?? DEFAULT_REMINDER_OFFSET_MINUTES;
+			input.reminderOffsetMinutes ?? getNumberSetting(tenantId, "booking.reminderBeforeMinutes", DEFAULT_REMINDER_OFFSET_MINUTES);
 		const reminder: BookingReminder = {
 			id: randomUUID(),
 			tenantId: booking.tenantId,

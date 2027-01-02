@@ -37,7 +37,8 @@ function seedPlatformTenant(service: PlatformSeoService, tenantId: string) {
 		defaultLocale: "vi",
 		locales: ["vi"],
 		domains: [
-			{ domain: "mercms.shop", isPrimary: true },
+			{ domain: "mercms.com", isPrimary: true },
+			{ domain: "mercms.shop" },
 			{ domain: "admin.mercms.shop" },
 			{ domain: "api.mercms.shop" },
 			{ domain: "docs.mercms.shop" },
@@ -46,22 +47,30 @@ function seedPlatformTenant(service: PlatformSeoService, tenantId: string) {
 }
 
 test("policy table: the five platform hosts carry their architecture roles", () => {
-	const apex = platformHostPolicy("mercms.shop");
+	const apex = platformHostPolicy("mercms.com");
 	assert.equal(apex?.role, "storefront");
 	assert.equal(apex?.indexable, true);
 	assert.equal(apex?.sitemapEligible, true);
-	assert.equal(apex?.canonicalHost, "mercms.shop");
+	assert.equal(apex?.canonicalHost, "mercms.com");
+
+	// Legacy .shop apex: 301 to .com, never canonical/indexable.
+	const legacy = platformHostPolicy("mercms.shop");
+	assert.equal(legacy?.role, "redirect");
+	assert.equal(legacy?.indexable, false);
+	assert.equal(legacy?.sitemapEligible, false);
+	assert.equal(legacy?.canonicalHost, "mercms.com");
 
 	const www = platformHostPolicy("www.mercms.shop");
 	assert.equal(www?.role, "redirect");
 	assert.equal(www?.indexable, false);
 	assert.equal(www?.sitemapEligible, false);
-	assert.equal(www?.canonicalHost, "mercms.shop");
+	assert.equal(www?.canonicalHost, "mercms.com");
 
 	const docs = platformHostPolicy("docs.mercms.shop");
 	assert.equal(docs?.role, "docs");
 	assert.equal(docs?.indexable, true);
 	assert.equal(docs?.sitemapEligible, true);
+	assert.equal(docs?.canonicalHost, "docs.mercms.com");
 
 	for (const host of ["admin.mercms.shop", "api.mercms.shop"]) {
 		const policy = platformHostPolicy(host);
@@ -78,7 +87,7 @@ test("policy: unlisted platform subdomains fail closed; tenant domains are out o
 	assert.equal(staging.indexable, false);
 	assert.equal(staging.sitemapEligible, false);
 	assert.equal(staging.robotsDisallowAll, true);
-	assert.equal(staging.canonicalHost, "mercms.shop");
+	assert.equal(staging.canonicalHost, "mercms.com");
 
 	assert.equal(platformHostPolicy("shop.example.com"), undefined);
 	const tenant = effectiveHostPolicy("shop.example.com");
@@ -88,25 +97,30 @@ test("policy: unlisted platform subdomains fail closed; tenant domains are out o
 });
 
 test("policy helpers: canonical host and forced robots resolve per host", () => {
-	assert.equal(canonicalHostFor("www.mercms.shop"), "mercms.shop");
-	assert.equal(canonicalHostFor("mercms.shop"), "mercms.shop");
-	assert.equal(canonicalHostFor("docs.mercms.shop"), "docs.mercms.shop");
+	assert.equal(canonicalHostFor("www.mercms.shop"), "mercms.com");
+	assert.equal(canonicalHostFor("mercms.shop"), "mercms.com");
+	assert.equal(canonicalHostFor("mercms.com"), "mercms.com");
+	assert.equal(canonicalHostFor("docs.mercms.shop"), "docs.mercms.com");
 	assert.equal(canonicalHostFor("shop.example.com"), "shop.example.com");
 	assert.equal(forcedRobotsForHost("admin.mercms.shop"), "noindex,nofollow");
 	assert.equal(forcedRobotsForHost("api.mercms.shop"), "noindex,nofollow");
-	assert.equal(forcedRobotsForHost("mercms.shop"), undefined);
+	assert.equal(forcedRobotsForHost("mercms.shop"), "noindex,nofollow");
+	assert.equal(forcedRobotsForHost("mercms.com"), undefined);
 	assert.equal(isSitemapEligibleHost("admin.mercms.shop"), false);
-	assert.equal(isSitemapEligibleHost("mercms.shop"), true);
+	assert.equal(isSitemapEligibleHost("mercms.shop"), false);
+	assert.equal(isSitemapEligibleHost("mercms.com"), true);
 	assert.equal(isRobotsDisallowAllHost("api.mercms.shop"), true);
-	assert.equal(isRobotsDisallowAllHost("mercms.shop"), false);
+	assert.equal(isRobotsDisallowAllHost("mercms.com"), false);
 });
 
 test("settings: platform domains are stamped with role + indexation; platform policy wins", () => {
 	const service = makeService();
 	const settings = seedPlatformTenant(service, "org-mer");
 	const byHost = new Map(settings.domains.map((d) => [d.domain, d]));
-	assert.equal(byHost.get("mercms.shop")?.hostRole, "storefront");
-	assert.equal(byHost.get("mercms.shop")?.indexation, "index");
+	assert.equal(byHost.get("mercms.com")?.hostRole, "storefront");
+	assert.equal(byHost.get("mercms.com")?.indexation, "index");
+	assert.equal(byHost.get("mercms.shop")?.hostRole, "redirect");
+	assert.equal(byHost.get("mercms.shop")?.indexation, "noindex");
 	assert.equal(byHost.get("admin.mercms.shop")?.hostRole, "admin");
 	assert.equal(byHost.get("admin.mercms.shop")?.indexation, "noindex");
 	assert.equal(byHost.get("api.mercms.shop")?.hostRole, "api");
@@ -134,6 +148,7 @@ test("sitemap: generation refuses non-public hosts and never lists their URLs", 
 		"admin.mercms.shop",
 		"api.mercms.shop",
 		"www.mercms.shop",
+		"mercms.shop",
 		"staging.mercms.shop",
 	]) {
 		assert.throws(
@@ -142,10 +157,10 @@ test("sitemap: generation refuses non-public hosts and never lists their URLs", 
 			host,
 		);
 	}
-	const apex = generateSitemapIndex({ domain: "mercms.shop", providers });
+	const apex = generateSitemapIndex({ domain: "mercms.com", providers });
 	assert.equal(apex.totalUrls, 1);
 	assert.ok(
-		apex.indexXml.includes("https://mercms.shop/sitemap-products.xml"),
+		apex.indexXml.includes("https://mercms.com/sitemap-products.xml"),
 	);
 	assert.ok(!apex.indexXml.includes("admin.mercms.shop"));
 	assert.ok(!apex.indexXml.includes("api.mercms.shop"));
@@ -161,7 +176,7 @@ test("sitemap: generation refuses non-public hosts and never lists their URLs", 
 		() => service.sitemapIndex("org-mer", "admin.mercms.shop"),
 		/not sitemap-eligible/,
 	);
-	const serviceIndex = service.sitemapIndex("org-mer", "mercms.shop");
+	const serviceIndex = service.sitemapIndex("org-mer", "mercms.com");
 	assert.equal(serviceIndex.totalUrls, 1);
 });
 
@@ -171,9 +186,9 @@ test("robots: admin/api hosts disallow everything and advertise no sitemap", () 
 		assert.equal(robots, "User-agent: *\nDisallow: /");
 		assert.ok(!robots.includes("Sitemap:"));
 	}
-	const apex = generateRobotsTxt({ domain: "mercms.shop" });
+	const apex = generateRobotsTxt({ domain: "mercms.com" });
 	assert.ok(apex.includes("Allow: /"));
-	assert.ok(apex.includes("Sitemap: https://mercms.shop/sitemap.xml"));
+	assert.ok(apex.includes("Sitemap: https://mercms.com/sitemap.xml"));
 
 	const service = makeService();
 	seedPlatformTenant(service, "org-mer");
@@ -213,7 +228,7 @@ test("metadata: admin/api hosts force noindex; www canonicalizes to the apex", (
 	});
 	assert.equal(
 		onWww.canonicalUrl,
-		"https://mercms.shop/products/ao-thun-mer",
+		"https://mercms.com/products/ao-thun-mer",
 	);
 	assert.equal(onWww.openGraph.url, onWww.canonicalUrl);
 
@@ -222,12 +237,12 @@ test("metadata: admin/api hosts force noindex; www canonicalizes to the apex", (
 		path: "/products/ao-thun-mer",
 		entityType: "product",
 		entityId: "p1",
-		domain: "mercms.shop",
+		domain: "mercms.com",
 	});
 	assert.equal(onApex.robots, "index,follow");
 	assert.equal(
 		onApex.canonicalUrl,
-		"https://mercms.shop/products/ao-thun-mer",
+		"https://mercms.com/products/ao-thun-mer",
 	);
 });
 

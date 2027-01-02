@@ -5,6 +5,7 @@ import {
 	FieldValidator,
 	assertNumber,
 	assertString,
+	getNumberSetting,
 } from "@mer/backend-platform";
 import type { Asset } from "../domain/assets-maintenance";
 import type { AssetsMaintenanceStore } from "./assets-maintenance-store";
@@ -373,7 +374,9 @@ export class Up26AssetsService {
 		input: { withinDays?: number; at?: number } = {},
 	): MaintenanceReminder[] {
 		const at = input.at ?? Date.now();
-		const withinDays = input.withinDays ?? 30;
+		const withinDays =
+			input.withinDays ??
+			getNumberSetting(tenantId, "assets.maintenanceDueWithinDays", 30);
 		const reminders: MaintenanceReminder[] = [];
 		const assetById = new Map(
 			this.store.listAssets(tenantId).map((asset) => [asset.id, asset]),
@@ -561,7 +564,8 @@ export class Up26AssetsService {
 		input: { idleDays?: number; at?: number } = {},
 	) {
 		const at = input.at ?? Date.now();
-		const idleDays = input.idleDays ?? 90;
+		const idleDays =
+			input.idleDays ?? getNumberSetting(tenantId, "assets.idleDays", 90);
 		const tickets = this.store.listTickets(tenantId);
 		return this.store
 			.listAssets(tenantId)

@@ -5,6 +5,7 @@ import {
 	assertEnum,
 	assertNumber,
 	assertString,
+	getNumberSetting,
 } from "@mer/backend-platform";
 import type { MarketingAutomationService } from "./marketing-automation.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
@@ -418,7 +419,16 @@ export class MarketingUp26Service {
 			maxDiscount: input.maxDiscount,
 			maxUses: 1,
 			perCustomerLimit: 1,
-			endsAt: Date.now() + (input.validDays ?? 14) * 24 * 3600000,
+			endsAt:
+				Date.now() +
+				(input.validDays ??
+					getNumberSetting(
+						tenantId,
+						"marketing.personalOfferValidDays",
+						14,
+					)) *
+					24 *
+					3600000,
 		});
 		const offer: PersonalOffer = {
 			id: randomUUID(),

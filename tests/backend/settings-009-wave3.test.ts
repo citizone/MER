@@ -26,7 +26,13 @@ test("wave3: platform stats derive from PRODUCTS, no hand-typed totals", () => {
 test("wave3: price-tool item publishes flex pricing to public content", () => {
 	const service = new MerPlatformService(new InMemoryMerPlatformStore());
 	service.seedDefaults(ORG);
-	const item = service.createItem(ORG, {
+	// seedDefaults already publishes the price-tool (010 work 002);
+	// edit that item instead of creating a duplicate slug.
+	const seeded = service
+		.listItems(ORG, { kind: "price-tool", locale: "vi" })
+		.items.find((row) => row.slug === "flex-pricing");
+	assert.ok(seeded, "seeded price-tool exists");
+	const item = service.updateItem(ORG, seeded.id, {
 		kind: "price-tool",
 		slug: "flex-pricing",
 		locale: "vi",
@@ -49,7 +55,8 @@ test("wave3: price-tool item publishes flex pricing to public content", () => {
 			],
 		},
 	} as never);
-	service.transitionItem(ORG, item.id, "published");
+	if (item.status !== "published")
+		service.transitionItem(ORG, item.id, "published");
 	const content = service.publicContent("mercms", "vi");
 	const config = resolveFlexPricingConfig(content as never);
 	assert.equal(config.version, 2);
