@@ -5,6 +5,7 @@ import ReactApexChart from "react-apexcharts";
 import type { DailySalesPoint } from "@/lib/mer/dashboardSeries";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
+import { formatDecimalTrim, formatGroupedNumber, formatVndAmount } from "@/lib/mer/money";
 
 // Velzon ecommerce Revenue chart pattern (template_admin
 // DashboardEcommerce/DashboardEcommerceCharts.tsx RevenueCharts):
@@ -16,7 +17,7 @@ import { useTranslation } from "react-i18next";
 const numberLocale = () =>
   i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
 const fmtVnd = (v: number) =>
-  `${Math.round(v).toLocaleString(numberLocale())} ₫`;
+  formatVndAmount(v, numberLocale());
 
 export default function RevenueOrdersChart({
   points,
@@ -48,9 +49,9 @@ export default function RevenueOrdersChart({
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
                 ? t("mer.dashboard.chart.millionShort", {
-                    value: (v / 1_000_000).toLocaleString(numberLocale()),
+                    value: formatDecimalTrim((v / 1_000_000), numberLocale()),
                   })
-                : v.toLocaleString(numberLocale()),
+                : formatDecimalTrim(v, numberLocale()),
           },
         },
         {
@@ -58,7 +59,7 @@ export default function RevenueOrdersChart({
           title: { text: t("mer.dashboard.chart.orders") },
           labels: {
             formatter: (v: number) =>
-              Math.round(v).toLocaleString(numberLocale()),
+              formatGroupedNumber(v, numberLocale()),
           },
         },
       ],
@@ -86,7 +87,7 @@ export default function RevenueOrdersChart({
               y === undefined
                 ? y
                 : t("mer.dashboard.chart.ordersCount", {
-                    value: Math.round(y).toLocaleString(numberLocale()),
+                    value: formatGroupedNumber(y, numberLocale()),
                   }),
           },
         ],

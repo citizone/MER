@@ -65,6 +65,7 @@ import {
   type SalesChannel,
 } from "@/lib/mer/omnichannel";
 import { matchesSearch } from "@/lib/mer/text";
+import { formatDecimalPlain, formatDecimalTrim, formatGroupedNumber } from "@/lib/mer/money";
 import {
   ErrorNotice,
   errText,
@@ -86,6 +87,8 @@ import {
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
+import { roundTo } from "@/lib/mer/core";
+import { MoneyText } from "@/components/mer/shared/Money";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Omnichannel (sprint 2 professionalization).
@@ -487,15 +490,15 @@ function OmniDashboard({
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
-                  ? `${(v / 1_000_000).toLocaleString(numberLocale())} ${t("mer.omnichannel.millionSuffix")}`
-                  : v.toLocaleString(numberLocale()),
+                  ? `${formatDecimalTrim((v / 1_000_000), numberLocale())} ${t("mer.omnichannel.millionSuffix")}`
+                  : formatDecimalTrim(v, numberLocale()),
             },
           },
           {
             opposite: true,
             title: { text: t("mer.omnichannel.orders") },
             labels: {
-              formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()),
+              formatter: (v: number) => formatGroupedNumber(v, numberLocale()),
             },
           },
         ],
@@ -1217,8 +1220,8 @@ function OrdersSection() {
           <FormGroup className="mb-3">
             <Label>{t("mer.omnichannel.estimatedTotalInclVat")}</Label>
             <div className="fw-semibold fs-16" style={{ minHeight: 38 }}>
-              {fmtVnd(
-                Math.round(
+              <MoneyText
+                value={roundTo(
                   lines.reduce(
                     (s, l) =>
                       s +
@@ -1227,8 +1230,8 @@ function OrdersSection() {
                         (1 + Number(l.vatPercent || 0) / 100),
                     0
                   )
-                )
-              )}
+                )}
+              />
             </div>
           </FormGroup>
         </Col>
@@ -2868,7 +2871,7 @@ function PriceSyncSection() {
                         d.status === "drifted" ? "text-danger fw-medium" : ""
                       }
                     >
-                      {d.driftPercent.toFixed(2)}
+                      {formatDecimalPlain(d.driftPercent, numberLocale(), 2)}
                     </span>
                   ),
               },

@@ -75,11 +75,14 @@ import {
   type CrudBadgeColor,
 } from "@/components/mer/shared/CrudDataTable";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
+import { formatDecimalTrim, formatGroupedNumber } from "@/lib/mer/money";
 import {
   CrudToastContainer,
   notifyError,
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
+import { roundTo } from "@/lib/mer/core";
+import { MoneyText } from "@/components/mer/shared/Money";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POS — point of sale (sprint 2 professionalization).
@@ -447,7 +450,7 @@ function PosDashboard({
   }, [orgId, refreshKey]);
 
   const revenue = orders.reduce((sum, o) => sum + o.total, 0);
-  const avg = orders.length ? Math.round(revenue / orders.length) : 0;
+  const avg = orders.length ? roundTo(revenue / orders.length) : 0;
 
   const chart = useMemo(() => {
     const days: { label: string; revenue: number; orders: number }[] = [];
@@ -496,15 +499,15 @@ function PosDashboard({
             labels: {
               formatter: (v: number) =>
                 Math.abs(v) >= 1_000_000
-                  ? `${(v / 1_000_000).toLocaleString(numberLocale())} ${t("mer.pos.millionSuffix")}`
-                  : v.toLocaleString(numberLocale()),
+                  ? `${formatDecimalTrim((v / 1_000_000), numberLocale())} ${t("mer.pos.millionSuffix")}`
+                  : formatDecimalTrim(v, numberLocale()),
             },
           },
           {
             opposite: true,
             title: { text: t("mer.pos.orders") },
             labels: {
-              formatter: (v: number) => Math.round(v).toLocaleString(numberLocale()),
+              formatter: (v: number) => formatGroupedNumber(v, numberLocale()),
             },
           },
         ],
@@ -1110,7 +1113,7 @@ function OrdersSection() {
                       fmtVnd(receipt.order.discountTotal),
                     ],
                     [
-                      `VAT (${Math.round(receipt.order.vatRate * 100)}%)`,
+                      `VAT (${roundTo(receipt.order.vatRate * 100)}%)`,
                       fmtVnd(receipt.order.vatAmount),
                     ],
                     [t("mer.pos.totalPaid"), fmtVnd(receipt.order.total)],
@@ -1286,16 +1289,16 @@ function OrdersSection() {
           <FormGroup className="mb-3">
             <Label>{t("mer.pos.estimatedTotalInclVat")}</Label>
             <div className="fw-semibold fs-16" style={{ minHeight: 38 }}>
-              {fmtVnd(
-                Math.round(
+              <MoneyText
+                value={roundTo(
                   toSaleLines(lines).reduce(
                     (s, l) =>
                       s + l.quantity * l.unitPrice - (l.discountAmount ?? 0),
                     0
                   ) *
                     (1 + Number(vatPercent || 0) / 100)
-                )
-              )}
+                )}
+              />
             </div>
           </FormGroup>
         </Col>

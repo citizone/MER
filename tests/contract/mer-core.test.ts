@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -25,6 +25,12 @@ import {
 	unwrapOr,
 } from "../../packages/i18n/src/core";
 import { calc as backendCalc } from "../../packages/backend-platform/src/core";
+import {
+	ApiError,
+	assertNonEmptyString,
+	parseApiParams,
+	parseApiQueryParams,
+} from "../../packages/backend-platform/src/api-standard";
 
 const root = join(__dirname, "..", "..");
 
@@ -33,6 +39,31 @@ test("core is one implementation: backend re-export and admin mirror", () => {
 	const canonical = readFileSync(join(root, "packages/i18n/src/core.ts"), "utf8");
 	const mirror = readFileSync(join(root, "frontend/src/lib/mer/core.ts"), "utf8");
 	assert.equal(mirror, canonical, "admin core mirror must stay byte-identical");
+	// Storefront (Nuxt) cannot import the workspace package either, so
+	// its mirror — apps/storefront/app/lib/mer/core.ts when present —
+	// is held to the same byte-identical rule. Guarded by existence so
+	// the contract holds before/after the mirror lands; any core.ts
+	// under apps/storefront counts as that mirror.
+	const storefront = join(root, "apps/storefront");
+	if (existsSync(storefront)) {
+		const mirrors: string[] = [];
+		const walk = (dir: string): void => {
+			for (const entry of readdirSync(dir)) {
+				if (entry === "node_modules" || entry === ".nuxt" || entry === ".output")
+					continue;
+				const path = join(dir, entry);
+				if (statSync(path).isDirectory()) walk(path);
+				else if (entry === "core.ts") mirrors.push(path);
+			}
+		};
+		walk(storefront);
+		for (const path of mirrors)
+			assert.equal(
+				readFileSync(path, "utf8"),
+				canonical,
+				`storefront core mirror must stay byte-identical: ${path}`,
+			);
+	}
 });
 
 test("calc: JSON in, one standard result out", () => {
@@ -134,6 +165,176 @@ test("parseParams collects every field error in one result", () => {
 	assert.equal(missing.ok, false);
 });
 
+test("parseApiParams returns typed values with defaults applied", () => {
+	const spec = {
+		qty: { type: "int", required: true, min: 1 },
+		price: { type: "money", default: 0 },
+		ratio: { type: "number", min: 0, max: 1 },
+		status: { type: "enum", values: ["open", "closed"], default: "open" },
+		due: { type: "date" },
+		active: { type: "bool", default: true },
+		tags: { type: "array", items: "int" },
+		name: { type: "string", required: true, maxLength: 50 },
+	} as const;
+	assert.deepEqual(
+		parseApiParams(spec, {
+			qty: "2",
+			price: "1.290.000 ₫",
+			ratio: "0.5",
+			due: "2027-01-31",
+			active: "false",
+			tags: "1,2",
+			name: "  Widget  ",
+			unknownKey: "stripped",
+		}),
+		{
+			qty: 2,
+			price: 1_290_000,
+			ratio: 0.5,
+			status: "open",
+			due: "2027-01-31",
+			active: false,
+			tags: [1, 2],
+			name: "Widget",
+		},
+	);
+	// Null/undefined input reads as {} so defaults + REQUIRED apply.
+	assert.deepEqual(parseApiParams({ price: spec.price }, undefined), { price: 0 });
+});
+
+test("parseApiParams throws one 400 with every field error in the envelope", () => {
+	const spec = {
+		qty: { type: "int", required: true, min: 1 },
+		price: { type: "money", min: 0 },
+		status: { type: "enum", values: ["open", "closed"] },
+		due: { type: "date" },
+		name: { type: "string", required: true },
+	} as const;
+	let caught: unknown;
+	try {
+		parseApiParams(spec, { qty: 0, price: "-5", status: "nope", due: "2027-02-30" });
+	} catch (error) {
+		caught = error;
+	}
+	assert.ok(caught instanceof ApiError);
+	assert.equal(caught.status, 400);
+	assert.equal(caught.code, "VALIDATION_FAILED");
+	const envelope = caught.toEnvelope("req-12345678");
+	assert.equal(envelope.error.code, "VALIDATION_FAILED");
+	assert.equal(envelope.error.requestId, "req-12345678");
+	const fields = (envelope.error.details as { fields: { field: string; code: string; message: string }[] }).fields;
+	// All five mistakes at once, in spec order — never first-only.
+	assert.deepEqual(
+		fields.map((f) => `${f.field}:${f.code}`),
+		["qty:INVALID", "price:INVALID", "status:INVALID", "due:INVALID", "name:REQUIRED"],
+	);
+	assert.match(envelope.error.message, /qty must be >= 1/);
+	assert.match(envelope.error.message, /name is required/);
+	// strictUnknown rejects extra keys; non-object input is one error.
+	assert.throws(
+		() => parseApiParams(spec, { qty: 1, name: "x", hacker: 1 }, { strictUnknown: true }),
+		(error: unknown) =>
+			error instanceof ApiError &&
+			JSON.stringify(error.details).includes("UNKNOWN_FIELD"),
+	);
+	assert.throws(
+		() => parseApiParams(spec, "qty=1"),
+		(error: unknown) =>
+			error instanceof ApiError &&
+			error.status === 400 &&
+			JSON.stringify(error.details).includes("INVALID_OBJECT"),
+	);
+	// A malformed spec is a programmer error (500), not a client 400.
+	assert.throws(
+		() => parseApiParams({ qty: { type: "nope" } } as never, {}),
+		(error: unknown) =>
+			error instanceof ApiError && error.status === 500 && error.code === "INVALID_SPEC",
+	);
+});
+
+test("parseApiParams enforces platform string/array rules", () => {
+	const spec = {
+		name: { type: "string", required: true },
+		tags: { type: "array", items: "string" },
+	} as const;
+	// Control characters merge with core errors instead of hiding them.
+	assert.throws(
+		() => parseApiParams(spec, { name: "a\0b", tags: ["ok", "bad\u0007"] }),
+		(error: unknown) => {
+			if (!(error instanceof ApiError)) return false;
+			const fields = (error.details as { fields: { field: string; code: string }[] }).fields;
+			assert.deepEqual(
+				fields.map((f) => `${f.field}:${f.code}`),
+				["name:INVALID_CHARS", "tags[1]:INVALID_CHARS"],
+			);
+			return true;
+		},
+	);
+	// Default string ceiling and array ceiling apply without a spec cap.
+	assert.throws(() => parseApiParams(spec, { name: "x".repeat(10_001) }), ApiError);
+	assert.equal(parseApiParams(spec, { name: "x".repeat(10_000) }).name?.length, 10_000);
+	assert.throws(
+		() => parseApiParams(spec, { name: "x", tags: Array.from({ length: 1_001 }, () => "t") }),
+		/TOO_MANY|at most 1000 items/,
+	);
+});
+
+test("parseApiQueryParams reads query strings, URLSearchParams and records", () => {
+	const spec = {
+		q: { type: "string", default: "" },
+		page: { type: "int", default: 1, min: 1 },
+		status: { type: "enum", values: ["open", "closed"] },
+		tag: { type: "array", items: "string" },
+	} as const;
+	assert.deepEqual(parseApiQueryParams(spec, "?q=ao&page=2&status=open&tag=a&tag=b"), {
+		q: "ao",
+		page: 2,
+		status: "open",
+		tag: ["a", "b"],
+	});
+	assert.deepEqual(
+		parseApiQueryParams(spec, new URLSearchParams("q=&page=3")),
+		{ q: "", page: 3, status: undefined, tag: undefined },
+	);
+	assert.deepEqual(parseApiQueryParams(spec, { page: "4", tag: ["x"] }).page, 4);
+	assert.deepEqual(parseApiQueryParams(spec, null), {
+		q: "",
+		page: 1,
+		status: undefined,
+		tag: undefined,
+	});
+	// A repeated scalar key fails instead of silently picking one.
+	assert.throws(() => parseApiQueryParams(spec, "page=1&page=2"), ApiError);
+	assert.throws(() => parseApiQueryParams(spec, "status=nope"), ApiError);
+});
+
+test("assertNonEmptyString keeps its historical codes and messages", () => {
+	assert.equal(assertNonEmptyString("  SKU-1 ", "sku"), "SKU-1");
+	const fieldsOf = (run: () => unknown) => {
+		try {
+			run();
+		} catch (error) {
+			assert.ok(error instanceof ApiError);
+			assert.equal(error.status, 400);
+			assert.equal(error.code, "VALIDATION_FAILED");
+			return (error.details as { fields: unknown[] }).fields;
+		}
+		throw new Error("expected a throw");
+	};
+	assert.deepEqual(fieldsOf(() => assertNonEmptyString("", "sku")), [
+		{ field: "sku", code: "REQUIRED", message: "sku is required" },
+	]);
+	assert.deepEqual(fieldsOf(() => assertNonEmptyString(123, "sku")), [
+		{ field: "sku", code: "REQUIRED", message: "sku is required" },
+	]);
+	assert.deepEqual(fieldsOf(() => assertNonEmptyString("y".repeat(11), "sku", { maxLength: 10 })), [
+		{ field: "sku", code: "TOO_LONG", message: "sku at most 10 characters, currently 11" },
+	]);
+	assert.deepEqual(fieldsOf(() => assertNonEmptyString("a\0b", "sku")), [
+		{ field: "sku", code: "INVALID_CHARS", message: "sku contains invalid control characters" },
+	]);
+});
+
 test("pagination, sort, dates, json helpers", () => {
 	assert.deepEqual(parsePagination({ page: "3", pageSize: "9999" }), {
 		page: 3,
@@ -193,5 +394,5 @@ test("ratchet: project-wide Math.round count does not grow", () => {
 		}
 	};
 	for (const dir of ["packages", "apps", "frontend/src"]) walk(join(root, dir));
-	assert.ok(total <= 353, `Math.round occurrences grew to ${total} (ceiling 353)`);
+	assert.ok(total <= 155, `Math.round occurrences grew to ${total} (ceiling 155, wave 021)`);
 });

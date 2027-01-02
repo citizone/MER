@@ -10,6 +10,7 @@ import {
   kpiSparkline,
   type ApiKpis,
 } from "@/lib/mer/chartSeries";
+import { formatDecimalTrim, formatGroupedNumber, formatVndAmount } from "@/lib/mer/money";
 
 // Velzon KPI sparkline cards (template_admin DashboardEcommerce
 // mini-chart pattern) fed by the reporting /charts/kpis API: real
@@ -71,8 +72,8 @@ export default function KpiSparklineCards({
 
   const fmt = (unit: string, v: number) =>
     unit === "VND"
-      ? `${Math.round(v).toLocaleString(locale)} ₫`
-      : Math.round(v).toLocaleString(locale);
+      ? formatVndAmount(v, locale)
+      : formatGroupedNumber(v, locale);
 
   return (
     <React.Fragment>
@@ -105,10 +106,7 @@ export default function KpiSparklineCards({
                           : direction === "down"
                             ? "▼"
                             : "="}{" "}
-                        {Math.abs(item.deltaPercent ?? 0).toLocaleString(
-                          locale,
-                          { maximumFractionDigits: 1 }
-                        )}
+                        {formatDecimalTrim(Math.abs(item.deltaPercent ?? 0), locale, 1)}
                         %
                       </Badge>
                     )}

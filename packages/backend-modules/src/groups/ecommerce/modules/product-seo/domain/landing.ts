@@ -1,3 +1,4 @@
+import { applyRate, roundTo } from "@mer/backend-platform/src/core";
 import type { JsonLdObject } from "./json-ld";
 import { formatPrice } from "./metadata";
 
@@ -228,7 +229,7 @@ export function tradeInBuyPrice(
 	referencePrice: number,
 	grade: TradeInConditionGrade,
 ): number {
-	return Math.round(referencePrice * TRADE_IN_CONDITION_FACTORS[grade]);
+	return applyRate(referencePrice, TRADE_IN_CONDITION_FACTORS[grade]);
 }
 
 export interface TradeInPriceRow {
@@ -269,7 +270,7 @@ export function buildTradeInServiceJsonLd(input: {
 		TRADE_IN_CONDITION_GRADES.map((grade) => ({
 			"@type": "Offer",
 			name: `${row.modelLine} — condition ${grade}`,
-			price: tradeInBuyPrice(row.referencePrice, grade).toFixed(2),
+			price: roundTo(tradeInBuyPrice(row.referencePrice, grade), 2).toFixed(2),
 			priceCurrency: row.currency,
 			availability: "https://schema.org/InStock",
 			itemCondition:

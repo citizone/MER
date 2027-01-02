@@ -37,6 +37,7 @@ import {
 	ensureTechServerCart,
 	syncTechCartFromServer,
 } from "./tech-cart";
+import { formatDecimalPlain } from "./money";
 
 const FALLBACK_COVER = "/images/mer-wide-img-electronics.svg";
 
@@ -180,7 +181,7 @@ function ListItemCard({
 	onRemove: (slug: string) => void;
 	removeLabel: string;
 }) {
-	const { pick } = useLanguage();
+	const { pick, language } = useLanguage();
 	return (
 		<article className={lists.card}>
 			{item.slug && item.available ? (
@@ -227,7 +228,7 @@ function ListItemCard({
 				{item.rating && item.rating.count > 0 ? (
 					<p className={lists.cardMeta}>
 						<Stars value={item.rating.average ?? 0} />{" "}
-						{item.rating.average?.toFixed(1)} ({item.rating.count}{" "}
+						{item.rating.average != null ? formatDecimalPlain(item.rating.average, language, 1) : null} ({item.rating.count}{" "}
 						{pick({ vi: "đánh giá", en: "reviews" })})
 					</p>
 				) : null}
@@ -476,7 +477,7 @@ export function TechWishlistView() {
 }
 
 export function TechCompareView() {
-	const { pick } = useLanguage();
+	const { pick, language } = useLanguage();
 	const [items, setItems] = useState<TechListItem[] | null>(null);
 	const [failed, setFailed] = useState(false);
 
@@ -684,9 +685,7 @@ export function TechCompareView() {
 																	0
 																}
 															/>{" "}
-															{item.rating.average?.toFixed(
-																1,
-															)}{" "}
+															{item.rating.average != null ? formatDecimalPlain(item.rating.average, language, 1) : null}{" "}
 															({item.rating.count}
 															)
 														</>
@@ -942,7 +941,7 @@ export function TechReviewsSection({ slug }: { slug: string }) {
 			{data && data.summary.count > 0 ? (
 				<p className={lists.reviewSummary}>
 					<Stars value={data.summary.average ?? 0} />{" "}
-					<strong>{data.summary.average?.toFixed(1)}/5</strong> ·{" "}
+					<strong>{data.summary.average != null ? formatDecimalPlain(data.summary.average, language, 1) : null}/5</strong> ·{" "}
 					{data.summary.count}{" "}
 					{pick({ vi: "đánh giá đã duyệt", en: "approved reviews" })}
 					{data.summary.verifiedCount > 0

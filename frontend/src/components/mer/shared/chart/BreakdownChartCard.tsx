@@ -10,6 +10,7 @@ import {
   isEmptyBreakdown,
   type ApiBreakdown,
 } from "@/lib/mer/chartSeries";
+import { formatDecimalTrim, formatGroupedNumber, formatVndAmount } from "@/lib/mer/money";
 
 // Velzon ApexCharts donut card (template_admin pattern, same shell as
 // TimeSeriesChartCard) fed by a real MER chart breakdown API
@@ -90,8 +91,8 @@ export default function BreakdownChartCard({
     () =>
       (v: number): string =>
         unit === "VND"
-          ? `${Math.round(v).toLocaleString(locale)} ₫`
-          : Math.round(v).toLocaleString(locale),
+          ? formatVndAmount(v, locale)
+          : formatGroupedNumber(v, locale),
     [unit, locale]
   );
 
@@ -110,7 +111,7 @@ export default function BreakdownChartCard({
         legend: { position: "bottom" as const },
         dataLabels: {
           formatter: (percent: number) =>
-            `${percent.toLocaleString(locale, { maximumFractionDigits: 1 })}%`,
+            `${formatDecimalTrim(percent, locale, 1)}%`,
         },
         plotOptions: {
           pie: {
@@ -131,9 +132,7 @@ export default function BreakdownChartCard({
             formatter: (v: number, opts: any) => {
               const slice = slices[opts?.seriesIndex ?? 0];
               const pct = slice
-                ? ` (${slice.percent.toLocaleString(locale, {
-                    maximumFractionDigits: 1,
-                  })}%)`
+                ? ` (${formatDecimalTrim(slice.percent, locale, 1)}%)`
                 : "";
               return `${fmt(v)}${pct}`;
             },

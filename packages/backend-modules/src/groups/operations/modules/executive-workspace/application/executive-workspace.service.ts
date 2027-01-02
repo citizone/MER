@@ -3,6 +3,7 @@ import {
 	ApiError,
 	assertNonEmptyString,
 	normalizeSearchText,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import type { FinanceReceivablesService } from "../../../../finance/modules/finance-receivables/application/finance-receivables.service";
@@ -565,7 +566,7 @@ export class ExecutiveWorkspaceService {
 			},
 		];
 		if (overview.okrProgress) {
-			const pct = Math.round(overview.okrProgress.progress * 10000) / 100;
+			const pct = roundTo(overview.okrProgress.progress * 100, 2);
 			lineItems.push({
 				key: "mer.system.briefing.okrProgress",
 				params: { v0: overview.okrProgress.cycleId, v1: pct },
@@ -798,7 +799,7 @@ export class ExecutiveWorkspaceService {
 				question,
 				intent: "okr",
 				answer: overview.okrProgress
-					? `OKR progress ${overview.okrProgress.cycleId}: ${Math.round(overview.okrProgress.progress * 10000) / 100}%.`
+					? `OKR progress ${overview.okrProgress.cycleId}: ${roundTo(overview.okrProgress.progress * 100, 2)}%.`
 					: "No OKR cycle selected (pass cycleId).",
 				answerKey: overview.okrProgress
 					? "mer.system.ask.okr"
@@ -807,9 +808,7 @@ export class ExecutiveWorkspaceService {
 					? {
 							v0: overview.okrProgress.cycleId,
 							v1:
-								Math.round(
-									overview.okrProgress.progress * 10000,
-								) / 100,
+								roundTo(overview.okrProgress.progress * 100, 2),
 						}
 					: {},
 				source: "strategy-okr:scorecard",

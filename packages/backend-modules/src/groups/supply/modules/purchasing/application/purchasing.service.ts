@@ -9,6 +9,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -568,7 +569,7 @@ export class PurchasingService {
 			return {
 				key,
 				value,
-				percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+				percent: total === 0 ? 0 : divideTo(value * 100, total, 1),
 			};
 		});
 		if (groupBy !== "status" && total > shown) {
@@ -576,7 +577,7 @@ export class PurchasingService {
 			items.push({
 				key: "__other",
 				value,
-				percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+				percent: total === 0 ? 0 : divideTo(value * 100, total, 1),
 			});
 		}
 		return {

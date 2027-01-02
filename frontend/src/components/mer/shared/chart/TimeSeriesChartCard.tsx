@@ -5,6 +5,7 @@ import { Card, CardBody, Input, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import { ErrorNotice, errText } from "@/components/mer/shared";
+import { formatDecimalTrim, formatGroupedNumber, formatVndAmount } from "@/lib/mer/money";
 import {
   apexSeries,
   axisUnits,
@@ -79,11 +80,9 @@ export default function TimeSeriesChartCard({
     const fmt = (unit: string) => (v: number) =>
       unit === "VND"
         ? Math.abs(v) >= 1_000_000
-          ? `${(v / 1_000_000).toLocaleString(locale, {
-              maximumFractionDigits: 1,
-            })}m`
-          : Math.round(v).toLocaleString(locale)
-        : Math.round(v).toLocaleString(locale);
+          ? `${formatDecimalTrim((v / 1_000_000), locale, 1)}m`
+          : formatGroupedNumber(v, locale)
+        : formatGroupedNumber(v, locale);
     const yaxis = units.map((unit, i) => ({
       seriesName: series[data.series.findIndex(s => s.unit === unit)]?.name,
       opposite: i > 0,
@@ -116,8 +115,8 @@ export default function TimeSeriesChartCard({
             formatter: (v: number, opts: any) => {
               const unit = data.series[opts?.seriesIndex ?? 0]?.unit;
               return unit === "VND"
-                ? `${Math.round(v).toLocaleString(locale)} ₫`
-                : Math.round(v).toLocaleString(locale);
+                ? formatVndAmount(v, locale)
+                : formatGroupedNumber(v, locale);
             },
           },
         },

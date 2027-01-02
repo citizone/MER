@@ -6,6 +6,7 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -513,7 +514,7 @@ export class LogisticsService {
 				carrierCode: carrier.code,
 				serviceId: row.serviceId,
 				serviceCode: service?.code,
-				fee: Math.round(fee),
+				fee: roundTo(fee),
 				estimatedTransitHours: service?.estimatedTransitHours,
 				promiseMinHours: promise?.minHours,
 				promiseMaxHours: promise?.maxHours,

@@ -51,6 +51,7 @@ import {
   normalizeLegacySystemText,
   sourceLabelText,
 } from "@/lib/mer/systemLabels";
+import { roundTo } from "@/lib/mer/core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // executive-workspace admin screens (frontend Phase 6 — FE-15).
@@ -73,7 +74,7 @@ const SEVERITY_LABEL: Record<string, string> = {
   critical: "mer.executive.severityCritical",
 };
 
-const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
+const pct = (v: number): string => `${roundTo(v * 100, 1)}%`;
 
 const WorkspacesView = () => {
   const { t } = useTranslation();

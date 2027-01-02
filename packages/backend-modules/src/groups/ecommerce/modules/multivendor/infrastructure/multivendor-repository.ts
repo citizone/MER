@@ -1,4 +1,4 @@
-import { ApiError } from "@mer/backend-platform";
+import { ApiError, roundTo } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 
 /**
@@ -47,7 +47,7 @@ function cleanText(value: unknown, max = 500): string {
 }
 
 function cleanMoney(value: unknown): number {
-	const amount = Math.round(Number(value));
+	const amount = roundTo(Number(value));
 	return Number.isFinite(amount) && amount > 0 ? amount : 0;
 }
 

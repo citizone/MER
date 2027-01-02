@@ -10,6 +10,10 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	applyRate,
+	divideTo,
+	percentOf,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -277,7 +281,7 @@ export class GrowthAiService {
 		const model = this.modelFor(tenantId, input.modelKey);
 		const inputTokens = estimateTokens(input.inputText);
 		const outputTokens = estimateTokens(input.outputText);
-		const cost = Math.round(
+		const cost = roundTo(
 			(inputTokens / 1000) * model.costPer1kInputTokens +
 				(outputTokens / 1000) * model.costPer1kOutputTokens,
 		);
@@ -1664,7 +1668,7 @@ export class GrowthAiService {
 				? Math.floor((now - last.createdAt) / DAY_MS)
 				: null;
 			const averageOrderValue =
-				frequency > 0 ? Math.round(monetary / frequency) : 0;
+				frequency > 0 ? divideTo(monetary, frequency) : 0;
 			const recencyComponent =
 				recencyDays === null ? 1 : Math.min(recencyDays, 120) / 120;
 			const frequencyComponent = 1 - Math.min(frequency, 10) / 10;
@@ -1675,7 +1679,7 @@ export class GrowthAiService {
 				).toFixed(4),
 			);
 			const monthsInWindow = Math.max(1, windowDays / 30);
-			const clvEstimate = Math.round((monetary / monthsInWindow) * 12);
+			const clvEstimate = applyRate(monetary / monthsInWindow, 12);
 			const segment = this.segmentFor({
 				recencyDays,
 				frequency,
@@ -1894,7 +1898,7 @@ export class GrowthAiService {
 			500_000,
 			Math.max(
 				50_000,
-				Math.round((insight.clvEstimate * 0.02) / 10_000) * 10_000,
+				divideTo(percentOf(insight.clvEstimate, 2), 10_000) * 10_000,
 			),
 		);
 		const expiresAt = dayKey(Date.now() + validDays * DAY_MS);

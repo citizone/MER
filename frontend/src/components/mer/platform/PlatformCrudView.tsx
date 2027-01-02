@@ -48,6 +48,7 @@ import {
 import { useTranslation } from "react-i18next";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
+import { formatVndAmount } from "@/lib/mer/money";
 import {
   auditActionLabel,
   containsTechnicalText,
@@ -691,7 +692,7 @@ export default function PlatformCrudView({
         }
         if (col.kind === "money") {
           return typeof value === "number"
-            ? `${value.toLocaleString(numberLocale())} ₫`
+            ? formatVndAmount(value, numberLocale())
             : "—";
         }
         if (col.kind === "count") {

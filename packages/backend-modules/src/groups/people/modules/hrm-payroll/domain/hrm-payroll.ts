@@ -19,6 +19,7 @@
  * All money is integer VND; fractional intermediate results are rounded
  * half-up at the component level.
  */
+import { applyRate, divideTo, roundTo } from "@mer/backend-platform/src/core";
 
 export interface Department {
 	id: string;
@@ -177,7 +178,7 @@ export function computePersonalIncomeTax(
 		tax += slice * bracket.rate;
 		lower = bracket.upTo;
 	}
-	return Math.round(tax);
+	return roundTo(tax);
 }
 
 export interface PayslipComputationInput {
@@ -222,7 +223,7 @@ export interface PayslipComputation {
 }
 
 function insurancePart(base: number, rate: number): number {
-	return Math.round(base * rate);
+	return applyRate(base, rate);
 }
 
 /** The reduced payroll formula — one pure function, fully testable. */
@@ -230,12 +231,8 @@ export function computePayslip(
 	input: PayslipComputationInput,
 ): PayslipComputation {
 	const { config } = input;
-	const overtimePay = Math.round(
-		input.overtimeHours * input.overtimeRatePerHour,
-	);
-	const unpaidLeaveDeduction = Math.round(
-		(input.baseSalary * input.unpaidLeaveDays) / input.workingDays,
-	);
+	const overtimePay = applyRate(input.overtimeHours, input.overtimeRatePerHour);
+	const unpaidLeaveDeduction = divideTo(input.baseSalary * input.unpaidLeaveDays, input.workingDays);
 	const grossPay =
 		input.baseSalary +
 		input.allowances +

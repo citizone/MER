@@ -55,6 +55,7 @@ import {
   newestFirst,
   pageSlice,
 } from "@/components/mer/marketing/ModuleKit";
+import { roundTo } from "@/lib/mer/core";
 import {
   assignConversation,
   confirmDraftOrder,
@@ -1827,7 +1828,7 @@ function AssignmentsSection() {
           {
             label: t("mer.social.averageHandlingRate"),
             value: stats.length
-              ? `${Math.round((stats.reduce((s, x) => s + x.ratio, 0) / stats.length) * 100)}%`
+              ? `${roundTo((stats.reduce((s, x) => s + x.ratio, 0) / stats.length) * 100)}%`
               : "—",
             icon: "ri-percent-line",
             color: "warning",
@@ -1875,7 +1876,7 @@ function AssignmentsSection() {
           {
             key: "ratio",
             header: t("mer.social.handlingRate"),
-            render: s => `${Math.round(s.ratio * 100)}%`,
+            render: s => `${roundTo(s.ratio * 100)}%`,
           },
         ]}
       />

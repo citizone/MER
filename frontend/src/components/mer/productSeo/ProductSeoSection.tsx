@@ -77,6 +77,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
+import { roundTo } from "@/lib/mer/core";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
@@ -1838,7 +1839,7 @@ const TradeInView = () => {
                             {Object.entries(TRADE_IN_GRADE_FACTORS)
                               .map(
                                 ([g, f]) =>
-                                  `${g} ${fmtVnd(Math.round(Number(r.referencePrice) * f))}`
+                                  `${g} ${fmtVnd(roundTo(Number(r.referencePrice) * f))}`
                               )
                               .join(" · ")}
                           </li>

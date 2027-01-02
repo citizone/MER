@@ -25,6 +25,7 @@ import {
 	type FoodOrderView,
 	type FoodQuote,
 } from "./storefront-api";
+import { MoneyText } from "./money-ui";
 
 const CART_KEY = "mer-food-cart-v1";
 const CART_EVENT = "mer-food-cart-changed";
@@ -612,7 +613,7 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 					<div className={`${pillar.full} ${pillar.foodTotals}`} role="status">
 						<p>
 							{pick({ vi: "Tiền món", en: "Subtotal" })}:{" "}
-							<strong>{formatVnd(quote?.subtotalVnd ?? localSubtotal)}</strong>
+							<strong><MoneyText value={quote?.subtotalVnd ?? localSubtotal} locale={language} /></strong>
 						</p>
 						<p>
 							{pick({ vi: "Phí giao", en: "Delivery fee" })}: <strong>{feeLine()}</strong>
@@ -621,7 +622,7 @@ export function FoodCartPanel({ items }: { items: FoodItem[] }) {
 							{pick({ vi: "Tổng tiền", en: "Total" })}:{" "}
 							<strong>
 								{quote?.totalVnd !== null && quote?.totalVnd !== undefined
-									? formatVnd(quote.totalVnd)
+									? (<MoneyText value={quote.totalVnd} locale={language} />)
 									: pick({
 											vi: "MER xác nhận sau khi báo phí giao",
 											en: "confirmed by MER once the fee is stated",

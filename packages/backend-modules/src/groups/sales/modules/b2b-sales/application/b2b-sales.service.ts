@@ -9,6 +9,7 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	applyRate,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -77,7 +78,7 @@ function priceLine(
 	vatRate: number,
 ): B2bLine {
 	const subtotal = quantity * unitPrice;
-	const vatAmount = Math.round(subtotal * vatRate);
+	const vatAmount = applyRate(subtotal, vatRate);
 	return {
 		sku,
 		quantity,

@@ -20,6 +20,7 @@ import {
 } from "@/components/mer/shared/CrudDataTable";
 import { errText } from "@/components/mer/shared";
 import type { PaymentTransaction, PaymentsModule } from "@/lib/mer/payments";
+import { formatVndAmount } from "@/lib/mer/money";
 
 // Shared Velzon building blocks for the three payments modules
 // (card-animate KPI widgets, soft status badges, form controls with
@@ -77,9 +78,9 @@ export function fmtMoney(
 ): string {
   if (value === null || value === undefined) return "—";
   if (!currency || currency === "VND") {
-    return `${value.toLocaleString(locale)} ₫`;
+    return formatVndAmount(value, locale);
   }
-  return `${value.toLocaleString(locale)} ${currency}`;
+  return formatVndAmount(value, locale, currency);
 }
 
 export function fmtDateTime(

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ApiError, assertNumber, paginate, parsePageQuery } from "@mer/backend-platform";
+import { ApiError, assertNumber, paginate, parsePageQuery, divideTo, roundTo } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
 	buildCategoryBreadcrumb,
@@ -1887,8 +1887,8 @@ export class ProductSeoService {
 			const prev = before.get(row.page);
 			if (!prev) continue;
 			const clickChangePct = prev.clicks > 0
-				? Math.round(((row.clicks - prev.clicks) / prev.clicks) * 10000) / 100 : 0;
-			const positionChange = Math.round((row.position - prev.position) * 100) / 100;
+				? divideTo((row.clicks - prev.clicks) * 100, prev.clicks, 2) : 0;
+			const positionChange = roundTo(row.position - prev.position, 2);
 			const reasons: string[] = [];
 			if (clickChangePct <= -clickDropPct) reasons.push(`clicks decreased by ${Math.abs(clickChangePct)}%`);
 			if (positionChange >= positionDrop) reasons.push(`ranking dropped by ${positionChange} positions`);

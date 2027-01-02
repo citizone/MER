@@ -43,6 +43,7 @@ import {
   useCommerceOrgId,
   useDashboard,
 } from "./shared";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 const MANAGE = "commerce-reviews.manage";
 const REVIEW_STATUSES: ReviewStatus[] = ["pending", "approved", "rejected"];
@@ -59,6 +60,7 @@ function Stars({ rating }: { rating: number }) {
 }
 
 export function ReviewsDashboardScreen() {
+  const { i18n } = useTranslation();
   const { data, error, loading } = useDashboard(reviewsDashboard);
   return (
     <CommercePage
@@ -95,7 +97,7 @@ export function ReviewsDashboardScreen() {
                   icon: "ri-star-smile-line",
                   color: "primary",
                   labelKey: "mer.commerce.reviews.averageRating",
-                  value: `${data.averageRating.toLocaleString(undefined, { maximumFractionDigits: 1 })} / 5`,
+                  value: `${formatDecimalTrim(data.averageRating, i18n.language, 1)} / 5`,
                 },
                 {
                   icon: "ri-close-circle-line",

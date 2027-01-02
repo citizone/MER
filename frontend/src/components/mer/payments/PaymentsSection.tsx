@@ -45,6 +45,7 @@ import {
 } from "@/lib/mer/payments";
 import ConnectionsView from "./ConnectionsView";
 import TransactionsView, { SessionsView } from "./TransactionsView";
+import { formatDecimalTrim } from "@/lib/mer/money";
 import {
   CapabilityBadge,
   ConfirmPage,
@@ -136,8 +137,8 @@ function DashboardView({
           labels: {
             formatter: (value: number) =>
               Math.abs(value) >= 1_000_000
-                ? `${(value / 1_000_000).toLocaleString(locale)} ${t("mer.payments.millionSuffix")}`
-                : value.toLocaleString(locale),
+                ? `${formatDecimalTrim((value / 1_000_000), locale)} ${t("mer.payments.millionSuffix")}`
+                : formatDecimalTrim(value, locale),
           },
         },
         grid: { strokeDashArray: 3 },

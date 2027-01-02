@@ -54,6 +54,8 @@ import {
 	type PillarItemBase,
 	type TechProduct,
 } from "./pillars-data";
+import { roundTo } from "@mer/i18n";
+import { formatDecimalPlain } from "./money";
 
 const TECH_IMAGE = "/images/mer-wide-img-electronics.svg";
 const FOOD_IMAGE = "/images/mer-wide-img-cafe-fnb.svg";
@@ -355,7 +357,7 @@ function techDiscountPercent(product: TechProduct): number | null {
 		product.compareAtPriceVnd &&
 		product.compareAtPriceVnd > product.priceVnd
 	) {
-		return Math.round(
+		return roundTo(
 			((product.compareAtPriceVnd - product.priceVnd) /
 				product.compareAtPriceVnd) *
 				100,
@@ -3867,7 +3869,7 @@ export function TechDetailView({
 	const discount =
 		effectivePriceVnd && compareAtVnd && compareAtVnd > effectivePriceVnd
 			? {
-					percent: Math.round(
+					percent: roundTo(
 						(1 - effectivePriceVnd / compareAtVnd) * 100,
 					),
 					saved: compareAtVnd - effectivePriceVnd,
@@ -4234,7 +4236,7 @@ export function TechDetailView({
 								<p className={pillar.techDetailRating}>
 									<span aria-hidden="true">★★★★★</span>{" "}
 									<strong>
-										{product.rating.average?.toFixed(1)}/5
+										{product.rating.average != null ? formatDecimalPlain(product.rating.average, language, 1) : null}/5
 									</strong>{" "}
 									· {product.rating.count}{" "}
 									{pick({

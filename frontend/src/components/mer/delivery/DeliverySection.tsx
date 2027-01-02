@@ -71,6 +71,7 @@ import {
   type DeliverySlaWindow,
   type DeliverySourceType,
 } from "@/lib/mer/delivery";
+import { roundTo } from "@/lib/mer/core";
 
 // Delivery & COD — Velzon UI: KPIs + charts from real trips,
 // shared table (auto-search, newest first), popups to create trips,
@@ -365,7 +366,7 @@ const DeliveriesView = () => {
             icon: "ri-checkbox-circle-line",
             color: "success",
             hint: deliveries.length
-              ? t("mer.delivery.ofLoadedTrips", { v0: Math.round((deliveries.filter(d => d.status === "delivered").length / deliveries.length) * 100) })
+              ? t("mer.delivery.ofLoadedTrips", { v0: roundTo((deliveries.filter(d => d.status === "delivered").length / deliveries.length) * 100) })
               : undefined,
           },
           {

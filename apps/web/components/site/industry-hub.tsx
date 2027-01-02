@@ -20,6 +20,7 @@ import type { IndustryHub, IndustryTool } from "./industry-types";
 import { INDUSTRY_HUBS_A } from "./industry-content-a";
 import { INDUSTRY_HUBS_B } from "./industry-content-b";
 import { INDUSTRY_HUBS_C } from "./industry-content-c";
+import { formatDecimalPlain, formatGroupedNumber, formatRatioPercent } from "./money";
 
 export const INDUSTRY_HUBS: Record<string, IndustryHub> = {
 	...INDUSTRY_HUBS_A,
@@ -29,9 +30,7 @@ export const INDUSTRY_HUBS: Record<string, IndustryHub> = {
 
 const L = (vi: string, en: string) => ({ vi, en });
 const fmt = (value: number, language: string) =>
-	new Intl.NumberFormat(language === "vi" ? "vi-VN" : "en-US", {
-		maximumFractionDigits: 0,
-	}).format(Math.round(value));
+	formatGroupedNumber(value, language);
 
 function NumberField({
 	label,
@@ -97,7 +96,7 @@ function ToolWidget({ tool, industryName }: { tool: IndustryTool; industryName: 
 			const profit = b - a - (b * c) / 100;
 			return [
 				{ label: L("Lãi mỗi đơn sau phí", "Profit per order after fees"), value: `${fmt(profit, language)} ${pick(L("nghìn đồng", "k VND"))}` },
-				{ label: L("Biên lãi trên giá bán", "Margin on selling price"), value: b > 0 ? `${((profit / b) * 100).toFixed(1)}%` : "—" },
+				{ label: L("Biên lãi trên giá bán", "Margin on selling price"), value: b > 0 ? formatRatioPercent(profit / b, language, 1) : "—" },
 				{ label: L("Đơn cần để bù 30 triệu chi phí cố định", "Orders to cover 30M fixed cost"), value: profit > 0 ? fmt(30000 / profit, language) : "—" },
 			];
 		}
@@ -106,7 +105,7 @@ function ToolWidget({ tool, industryName }: { tool: IndustryTool; industryName: 
 			return [
 				{ label: L("Điểm đặt hàng lại", "Reorder point"), value: `${fmt(reorder, language)} ${pick(L("sản phẩm", "units"))}` },
 				{ label: L("Tồn an toàn", "Safety stock"), value: `${fmt(a * b * (c / 100), language)} ${pick(L("sản phẩm", "units"))}` },
-				{ label: L("Ngày đủ bán với tồn hiện tại", "Days of cover at current stock"), value: a > 0 ? `${(d / a).toFixed(1)} ${pick(L("ngày", "days"))}` : "—" },
+				{ label: L("Ngày đủ bán với tồn hiện tại", "Days of cover at current stock"), value: a > 0 ? `${formatDecimalPlain(d / a, language, 1)} ${pick(L("ngày", "days"))}` : "—" },
 			];
 		}
 		if (tool === "quote") {

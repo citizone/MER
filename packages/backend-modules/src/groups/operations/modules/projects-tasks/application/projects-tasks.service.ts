@@ -13,6 +13,7 @@ import {
 	parsePageQuery,
 	matchesSearch,
 	normalizeSearchText,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1099,15 +1100,14 @@ export class ProjectsTasksService {
 			progressPercent:
 				tasks.length === 0
 					? 0
-					: Math.round((completedTaskCount / tasks.length) * 1000) /
-						10,
+					: divideTo(completedTaskCount * 100, tasks.length, 1),
 			totalLoggedMinutes,
 			totalCost,
 			budget: project.budget,
 			budgetUsedPercent:
 				project.budget === 0
 					? 0
-					: Math.round((totalCost / project.budget) * 1000) / 10,
+					: divideTo(totalCost * 100, project.budget, 1),
 			remainingBudget: project.budget - totalCost,
 		};
 	}
@@ -2087,9 +2087,7 @@ export class ProjectsTasksService {
 			);
 		const blendedHourlyRate =
 			report.totalLoggedMinutes > 0
-				? Math.round(
-						report.totalCost / (report.totalLoggedMinutes / 60),
-					)
+				? divideTo(report.totalCost, report.totalLoggedMinutes / 60)
 				: (project.hourlyRate ?? 0);
 		const running = this.store
 			.listTimers(tenantId)
@@ -2127,7 +2125,7 @@ export class ProjectsTasksService {
 			totalCost + costOfLog(remainingEstimatedMinutes, blendedHourlyRate);
 		const forecastProfit = revenue - forecastTotalCost;
 		const marginPercent =
-			revenue === 0 ? 0 : Math.round((grossProfit / revenue) * 1000) / 10;
+			revenue === 0 ? 0 : divideTo(grossProfit * 100, revenue, 1);
 		return {
 			projectId: project.id,
 			code: project.code,

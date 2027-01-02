@@ -4,6 +4,8 @@ import {
 	assertNonEmptyString,
 	assertNumber as assertValidNumber,
 	createCorrelationId,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -718,7 +720,7 @@ export class StrategyOkrService {
 			progress:
 				weights <= 0
 					? 0
-					: Math.round((weighted / weights) * 10000) / 10000,
+					: divideTo(weighted, weights, 4),
 			objectives: entries,
 		};
 	}
@@ -1173,7 +1175,7 @@ export class StrategyOkrService {
 				"scenarios must be a non-empty array",
 				400,
 			);
-		const round = (n: number) => Math.round(n);
+		const round = (n: number) => roundTo(n);
 		const scenarios = input.scenarios.map((sc) => {
 			const revenue = round(
 				baseRevenue *
@@ -1201,7 +1203,7 @@ export class StrategyOkrService {
 				profit,
 				marginPct:
 					revenue > 0
-						? Math.round((profit / revenue) * 10000) / 100
+						? divideTo(profit * 100, revenue, 2)
 						: 0,
 				profitDeltaVsBase: profit - (baseRevenue - baseCost),
 			};

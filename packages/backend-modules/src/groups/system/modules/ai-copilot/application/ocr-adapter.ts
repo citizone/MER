@@ -1,3 +1,4 @@
+import { applyRate } from "@mer/backend-platform/src/core";
 import type { AiDocumentType, ExtractedLine } from "../domain/ai-copilot";
 
 /**
@@ -65,7 +66,7 @@ export class DeterministicMockOcrAdapter implements DocumentExtractorAdapter {
 	extract(payload: OcrDocumentPayload): OcrExtractionResult {
 		const lines: ExtractedLine[] = (payload.lines ?? []).map((line) => {
 			const amount =
-				line.amount ?? Math.round(line.quantity * line.unitPrice);
+				line.amount ?? applyRate(line.quantity, line.unitPrice);
 			let confidence = 0.98;
 			if (!line.description || line.description.trim().length === 0)
 				confidence -= 0.5;
@@ -84,7 +85,7 @@ export class DeterministicMockOcrAdapter implements DocumentExtractorAdapter {
 		const subtotal = lines.reduce((sum, line) => sum + line.amount, 0);
 		const vatAmount =
 			payload.vatRate !== undefined
-				? Math.round(subtotal * payload.vatRate)
+				? applyRate(subtotal, payload.vatRate)
 				: (payload.vatAmount ?? 0);
 		const confidence =
 			lines.length === 0

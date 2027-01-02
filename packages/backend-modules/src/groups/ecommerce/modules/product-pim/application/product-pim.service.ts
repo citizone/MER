@@ -11,6 +11,7 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	applyRate,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -2099,7 +2100,7 @@ export class ProductPimService {
 				lineTotal:
 					unitPrice === undefined
 						? undefined
-						: Math.round(unitPrice * component.quantity),
+						: applyRate(unitPrice, component.quantity),
 			};
 		});
 		if (own !== undefined)

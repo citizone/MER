@@ -1,5 +1,5 @@
 import type { AuditStore } from "@mer/backend-platform";
-import { ApiError, assertNumber } from "@mer/backend-platform";
+import { ApiError, assertNumber, applyRate, roundTo } from "@mer/backend-platform";
 import type { AccountingService } from "../../../../finance/modules/accounting/application/accounting.service";
 import type { PosSalesService } from "../../../../sales/modules/pos-sales/application/pos-sales.service";
 import type { BiBudgetingStore } from "./bi-budgeting-store";
@@ -22,7 +22,7 @@ export interface ForecastScenarioInput {
 }
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return roundTo(value, 2);
 }
 
 function addPeriod(period: string, months: number): string {
@@ -206,13 +206,8 @@ export class Up26BiService {
 			});
 			let cash = openingCash;
 			const monthly = Array.from({ length: months }, (_, index) => {
-				const revenue = Math.round(
-					baseRevenue *
-						Math.pow(1 + def.revenueGrowthPct / 100, index + 1),
-				);
-				const cost = Math.round(
-					baseCost * Math.pow(1 + def.costGrowthPct / 100, index + 1),
-				);
+				const revenue = applyRate(baseRevenue, Math.pow(1 + def.revenueGrowthPct / 100, index + 1));
+				const cost = applyRate(baseCost, Math.pow(1 + def.costGrowthPct / 100, index + 1));
 				const netCashFlow = revenue - cost;
 				cash += netCashFlow;
 				return {
@@ -310,9 +305,7 @@ export class Up26BiService {
 			const key = `${line.branchId ?? "-"}:${line.departmentId ?? "-"}`;
 			const plannedTotal = plannedByAccount.get(line.accountCode) ?? 0;
 			const share = plannedTotal > 0 ? line.amount / plannedTotal : 0;
-			const allocated = Math.round(
-				(actualByAccount.get(line.accountCode) ?? 0) * share,
-			);
+			const allocated = applyRate(actualByAccount.get(line.accountCode) ?? 0, share);
 			const group = groups.get(key) ?? {
 				branchId: line.branchId,
 				departmentId: line.departmentId,

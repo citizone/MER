@@ -1,5 +1,6 @@
 // API public MER Platform: /public/mer-platform/:siteKey/*
 // Catalog la nguon san pham duy nhat; loi API -> trang thai trong that.
+import { roundTo } from "../lib/mer/core";
 export interface MerProduct {
   slug: string; name: string; priceVnd: number | null;
   compareAtPriceVnd: number | null; coverUrl: string;
@@ -11,7 +12,7 @@ export interface MerListing {
 function text(v: unknown): string { return typeof v === "string" ? v.trim() : ""; }
 function price(v: unknown): number | null {
   const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  return Number.isFinite(n) && n > 0 ? roundTo(n) : null;
 }
 const SEED_SKU = /^MER-[A-Z]+-\d{4}$/i;
 // Seed/demo markers mirroring the Next.js gate (isSeedSlug /

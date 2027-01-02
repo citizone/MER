@@ -34,6 +34,9 @@ import { useTranslation } from "react-i18next";
 import { enumLabel, localizeRecordText } from "@/lib/mer/systemLabels";
 import i18n from "@/components/Common/data/i18n";
 import { matchesSearch } from "@/lib/mer/text";
+import { roundTo } from "@/lib/mer/core";
+import { formatDecimalPlain } from "@/lib/mer/money";
+import { MoneyInput } from "@/components/mer/shared/Money";
 // Module-level labels/configs cannot call hooks; they resolve through the
 // same i18next instance (keySeparator: false). Components shadow this with
 // useTranslation() so they re-render on language change.
@@ -41,7 +44,7 @@ const t = (key: string, options?: Record<string, unknown>): string =>
   i18n.t(key, options as never) as unknown as string;
 
 const num = (v: string | boolean | undefined) => Number(v ?? 0) || 0;
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+const pct = (v: number) => `${roundTo(v * 100)}%`;
 
 function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   const { t } = useTranslation();
@@ -358,10 +361,29 @@ function PricingView() {
       {errors[name] && <div className="invalid-feedback d-block">{errors[name]}</div>}
     </FormGroup>
   );
+  const moneyField = (
+    name: "currentPrice" | "costPrice" | "candidatePrice",
+    label: string,
+  ) => (
+    <FormGroup className="mb-3">
+      <MoneyInput
+        label={label}
+        required
+        value={form[name]}
+        invalid={!!errors[name]}
+        error={errors[name]}
+        invalidMessage={t("mer.growthAi.wholeNumbersOnly")}
+        onChange={raw => {
+          setErrors(prev => ({ ...prev, [name]: "" }));
+          setForm(prev => ({ ...prev, [name]: raw }));
+        }}
+      />
+    </FormGroup>
+  );
   return <Shell title={t("mer.growthAi.smartPricing")}>
     <KpiRow kpis={[
-      { label: t("mer.growthAi.currentMargin"), value: result ? `${Math.round(result.marginNowPct)}%` : "—", icon: "ri-percent-line", color: "primary" },
-      { label: t("mer.growthAi.candidateMargin"), value: result ? `${Math.round(result.marginCandidatePct)}%` : "—", icon: "ri-price-tag-3-line", color: "success" },
+      { label: t("mer.growthAi.currentMargin"), value: result ? `${roundTo(result.marginNowPct)}%` : "—", icon: "ri-percent-line", color: "primary" },
+      { label: t("mer.growthAi.candidateMargin"), value: result ? `${roundTo(result.marginCandidatePct)}%` : "—", icon: "ri-price-tag-3-line", color: "success" },
       { label: t("mer.growthAi.projectedMonthlyProfit"), value: result ? fmtVnd(result.projectedProfitCandidate) : "—", icon: "ri-money-dollar-circle-line", color: "info" },
       { label: t("mer.growthAi.pendingApprovals"), value: fmtNum(actions.filter(a => a.status === "pending").length), icon: "ri-time-line", color: "warning" },
     ]} />
@@ -369,9 +391,9 @@ function PricingView() {
       <Col xl={5}><Card><CardBody>
         <h5 className="card-title">{t("mer.growthAi.simulateAPrice")}</h5>
         {field("sku", t("mer.growthAi.sku"), false)}
-        {field("currentPrice", t("mer.growthAi.currentPriceVnd"))}
-        {field("costPrice", t("mer.growthAi.costPriceVnd"))}
-        {field("candidatePrice", t("mer.growthAi.candidatePriceVnd"))}
+        {moneyField("currentPrice", t("mer.growthAi.currentPriceVnd"))}
+        {moneyField("costPrice", t("mer.growthAi.costPriceVnd"))}
+        {moneyField("candidatePrice", t("mer.growthAi.candidatePriceVnd"))}
         <FormGroup className="mb-3"><Label>{t("mer.growthAi.monthlyVolumeOptional")}</Label>
           <Input value={form.monthlyVolume} invalid={!!errors.monthlyVolume}
             onChange={setNumeric("monthlyVolume")} />
@@ -385,14 +407,14 @@ function PricingView() {
               <BarChartCard title={t("mer.growthAi.monthlyProfitCurrentVsCandidate")}
                 labels={[t("mer.growthAi.current"), t("mer.growthAi.candidate")]}
                 values={[result.projectedProfitNow, result.projectedProfitCandidate]}
-                seriesName={t("mer.growthAi.profit")} format={v => fmtVnd(Math.round(v))} />
+                seriesName={t("mer.growthAi.profit")} format={v => fmtVnd(roundTo(v))} />
               <Card><CardBody>
                 {result.lossBlocked
                   ? <Alert color="danger">{t("mer.growthAi.candidatePriceIsBelowCostThisLoss")}</Alert>
                   : <Alert color="success">{t("mer.growthAi.candidatePriceIsNotLossMakingIn")}</Alert>}
                 <FieldList fields={[
-                  { label: t("mer.growthAi.priceChange"), value: `${Math.round(result.priceChangePct)}%` },
-                  { label: t("mer.growthAi.expectedDemandChange"), value: `${Math.round(result.demandChangePct)}%` },
+                  { label: t("mer.growthAi.priceChange"), value: `${roundTo(result.priceChangePct)}%` },
+                  { label: t("mer.growthAi.expectedDemandChange"), value: `${roundTo(result.demandChangePct)}%` },
                   { label: t("mer.growthAi.projectedMonthlyVolume"), value: fmtNum(Math.round(result.projectedMonthlyVolume)) },
                   { label: t("mer.growthAi.currentMonthlyProfit"), value: fmtVnd(result.projectedProfitNow) },
                 ]} />
@@ -429,7 +451,7 @@ function ModelsView() {
     <BarChartCard title={t("mer.growthAi.inputCostByModel")}
       labels={models.slice(0, 8).map(m => m.displayName)}
       values={models.slice(0, 8).map(m => m.costPer1kInputTokens)}
-      seriesName={t("₫ / 1.000 token", "VND / 1k tokens")} format={v => fmtVnd(Math.round(v))} />
+      seriesName={t("₫ / 1.000 token", "VND / 1k tokens")} format={v => fmtVnd(roundTo(v))} />
     <CrudDataTable title={t("mer.growthAi.models")} loading={loading}
       rows={pageSlice(rows, page)} total={rows.length} page={page} pageSize={10}
       onPageChange={setPage} searchValue={search}
@@ -543,7 +565,7 @@ function UsageView() {
     <BarChartCard title={t("mer.growthAi.costByModel")}
       labels={(data?.byModel ?? []).slice(0, 8).map(m => m.modelKey)}
       values={(data?.byModel ?? []).slice(0, 8).map(m => m.cost)}
-      seriesName={t("mer.growthAi.cost")} format={v => fmtVnd(Math.round(v))} />
+      seriesName={t("mer.growthAi.cost")} format={v => fmtVnd(roundTo(v))} />
     <CrudDataTable title={t("mer.growthAi.usageByOperation")} loading={loading}
       rows={pageSlice(rows, page)} total={rows.length} page={page} pageSize={10}
       onPageChange={setPage} searchValue={search}
@@ -599,7 +621,7 @@ function PolicyView() {
         <Row>
           <Col md={4}><FormGroup className="mb-3">
             <Label>{t("mer.growthAi.executionConfidenceThreshold6058")}</Label>
-            <Input type="number" min={0} max={100} value={Math.round(form.minConfidenceToExecute * 100)}
+            <Input type="number" min={0} max={100} value={roundTo(form.minConfidenceToExecute * 100)}
               onChange={e => setForm({ ...form,
                 minConfidenceToExecute: Math.min(100, Math.max(0, Number(e.target.value) || 0)) / 100 })} />
           </FormGroup></Col>
@@ -615,7 +637,7 @@ function PolicyView() {
           </FormGroup></Col>
           <Col md={4}><FormGroup className="mb-3">
             <Label>{t("mer.growthAi.autoSendConfidenceThreshold")}</Label>
-            <Input type="number" min={0} max={100} value={Math.round(form.inboxAutoSendMinConfidence * 100)}
+            <Input type="number" min={0} max={100} value={roundTo(form.inboxAutoSendMinConfidence * 100)}
               onChange={e => setForm({ ...form,
                 inboxAutoSendMinConfidence: Math.min(100, Math.max(0, Number(e.target.value) || 0)) / 100 })} />
           </FormGroup></Col>
@@ -731,7 +753,7 @@ function SeasonalEventsView() {
       { label: t("mer.growthAi.seasonalEvents"), value: fmtNum(events.length), icon: "ri-calendar-event-line", color: "primary" },
       { label: t("mer.growthAi.highestDemandFactor"), value: events.length ? `×${Math.max(...events.map(e => e.upliftFactor))}` : "—", icon: "ri-line-chart-line", color: "success" },
       { label: t("mer.growthAi.upcomingEvents"), value: fmtNum(events.filter(e => e.endDate >= new Date().toISOString().slice(0, 10)).length), icon: "ri-time-line", color: "info" },
-      { label: t("mer.growthAi.averageFactor"), value: events.length ? `×${(events.reduce((s, e) => s + e.upliftFactor, 0) / events.length).toFixed(2)}` : "—", icon: "ri-percent-line", color: "warning" },
+      { label: t("mer.growthAi.averageFactor"), value: events.length ? `×${formatDecimalPlain(events.reduce((s, e) => s + e.upliftFactor, 0) / events.length, i18n.language, 2)}` : "—", icon: "ri-percent-line", color: "warning" },
     ]} />
     <ErrorNotice error={error} />
     <BarChartCard title={t("mer.growthAi.demandFactorByEvent")}

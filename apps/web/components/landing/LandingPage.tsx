@@ -68,6 +68,7 @@ import {
 	processImage,
 	imageFit,
 } from "../site/images";
+import { formatDecimalTrim } from "../site/money";
 
 /** Photos per industry/project live in ../site/images (one image per
  * category, example and article; the MER poster stays as the hero
@@ -608,7 +609,7 @@ const LandingPage = ({
 							const [low, high] = pkg.budgetMillionVnd;
 							const fmt = (value: number) =>
 								value >= 1000
-									? `${(value / 1000).toLocaleString("vi-VN")} ${t("mer.landing.pkgBillionUnit")}`
+									? `${formatDecimalTrim(value / 1000, "vi")} ${t("mer.landing.pkgBillionUnit")}`
 									: `${value} ${t("mer.landing.pkgMillionUnit")}`;
 							return (
 								<article key={pkg.id} className={`${styles.pkgCardHome} ${pkg.popular ? styles.pkgPopularHome : ""}`}>

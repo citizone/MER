@@ -11,6 +11,7 @@ import {
 	parsePageQuery,
 	matchesSearch,
 	getSetting,
+	applyRate,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1297,7 +1298,7 @@ export class HrmPayrollService {
 				this.attendanceOvertimeHours(tenantId, employee.id, period);
 			const overtimeRatePerHour =
 				contract.overtimeRatePerHour ??
-				Math.round((contract.baseSalary / (workingDays * 8)) * 1.5);
+				applyRate(contract.baseSalary / (workingDays * 8), 1.5);
 			const computation = computePayslip({
 				baseSalary: contract.baseSalary,
 				allowances: contract.allowances,

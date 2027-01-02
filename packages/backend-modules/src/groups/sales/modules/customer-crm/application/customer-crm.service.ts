@@ -11,6 +11,9 @@ import {
 	matchesSearch,
 	getNumberSetting,
 	getSetting,
+	applyRate,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform"
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform"
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox"
@@ -537,7 +540,7 @@ export class CustomerCrmService {
 				closed,
 				cancelled,
 				conversionPercent:
-					total === 0 ? 0 : Math.round((closed / total) * 1000) / 10,
+					total === 0 ? 0 : divideTo(closed * 100, total, 1),
 			},
 		}
 	}
@@ -589,7 +592,7 @@ export class CustomerCrmService {
 				return {
 					key,
 					value,
-					percent: total === 0 ? 0 : Math.round((value / total) * 1000) / 10,
+					percent: total === 0 ? 0 : divideTo(value * 100, total, 1),
 				}
 			})
 		return {
@@ -1090,7 +1093,7 @@ export class CustomerCrmService {
 				lastPurchaseAt,
 				daysSinceLastPurchase,
 				typicalCycleDays: Math.round(typicalCycleDays * 10) / 10,
-				overdueRatio: Math.round(overdueRatio * 100) / 100,
+				overdueRatio: roundTo(overdueRatio, 2),
 				riskScore,
 				riskLevel: riskScore >= 75 ? "high" : riskScore >= 50 ? "medium" : "low",
 				orderCount: positives.length,
@@ -2730,7 +2733,7 @@ export class CustomerCrmService {
 		const lastPurchaseAt =
 			positives[orderCount - 1]?.occurredAt ?? null
 		const averageOrderValue =
-			orderCount > 0 ? Math.round(grossValue / orderCount) : 0
+			orderCount > 0 ? divideTo(grossValue, orderCount) : 0
 		let monthsObserved = 1
 		let ordersPerMonth = 0
 		let retentionFactor = 0.25
@@ -2748,9 +2751,7 @@ export class CustomerCrmService {
 						: daysSinceLast <= 365
 							? 0.5
 							: 0.25
-			projectedNext12MonthsValue = Math.round(
-				averageOrderValue * ordersPerMonth * 12 * retentionFactor,
-			)
+			projectedNext12MonthsValue = applyRate(averageOrderValue, ordersPerMonth * 12 * retentionFactor)
 		}
 		return {
 			customerId: customer.id,

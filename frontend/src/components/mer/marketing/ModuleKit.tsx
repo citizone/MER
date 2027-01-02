@@ -20,6 +20,7 @@ import {
   Row,
 } from "reactstrap";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
+import { formatDecimalTrim, formatGroupedNumber } from "@/lib/mer/money";
 
 /** vi (default) / en only, following the admin language switcher. */
 export const isEn = (): boolean =>
@@ -112,7 +113,7 @@ export function BarChartCard({
       yaxis: {
         labels: {
           formatter: (v: number) =>
-            format ? format(v) : Math.round(v).toLocaleString(numberLocale()),
+            format ? format(v) : formatGroupedNumber(v, numberLocale()),
         },
       },
       grid: { strokeDashArray: 3, yaxis: { lines: { show: false } } },
@@ -120,7 +121,7 @@ export function BarChartCard({
       tooltip: {
         y: {
           formatter: (v: number) =>
-            format ? format(v) : v.toLocaleString(numberLocale()),
+            format ? format(v) : formatDecimalTrim(v, numberLocale()),
         },
       },
     };

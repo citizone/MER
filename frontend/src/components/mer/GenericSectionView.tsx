@@ -31,6 +31,7 @@ import {
   type SystemNamedRecord,
   type TranslateFn,
 } from "@/lib/mer/systemLabels";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Generic real-data screen for declared submenus whose dedicated view has
@@ -121,7 +122,8 @@ function cellText(
         i18n.language?.startsWith("en") ? "en-US" : "vi-VN",
         { hour12: false }
       );
-    return value.toLocaleString(
+    return formatDecimalTrim(
+      value,
       i18n.language?.startsWith("en") ? "en-US" : "vi-VN"
     );
   }

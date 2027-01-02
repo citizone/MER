@@ -12,6 +12,7 @@ import {
 	matchesSearch,
 	paginate,
 	parsePageQuery,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { CommerceCartService } from "../../commerce-cart/application/commerce-cart.service";
@@ -1302,8 +1303,7 @@ export class CommerceCheckoutService {
 			conversionRate:
 				sessions.length === 0
 					? 0
-					: Math.round((placed.length / sessions.length) * 10_000) /
-						10_000,
+					: divideTo(placed.length, sessions.length, 4),
 			placedValueVnd: placed.reduce(
 				(sum, session) => sum + session.totals.grandTotalVnd,
 				0,

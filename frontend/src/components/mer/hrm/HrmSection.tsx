@@ -38,6 +38,7 @@ import {
   notifySuccess,
 } from "@/components/mer/shared/CrudToast";
 import { ErrorNotice, errText, fmtTime, fmtVnd } from "@/components/mer/shared";
+import { formatDecimalTrim } from "@/lib/mer/money";
 import {
   CANDIDATE_STAGES,
   checkIn,
@@ -1148,9 +1149,7 @@ const AttendanceView = ({ refData }: { refData: ReferenceData }) => {
                 {t("mer.hrm.workedHoursCurrentList")}
               </p>
               <h4 className="fs-22 fw-semibold mb-0 mt-2 mer-kpi-value">
-                {(totalMinutes / 60).toLocaleString(fmtLocale(), {
-                  maximumFractionDigits: 1,
-                })}{" "}
+                {formatDecimalTrim((totalMinutes / 60), fmtLocale(), 1)}{" "}
                 {t("mer.hrm.hours")}
               </h4>
               <p className="text-muted mb-0 fs-12 mt-1 mer-kpi-hint">{"\u00a0"}</p>
