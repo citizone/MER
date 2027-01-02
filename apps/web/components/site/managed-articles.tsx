@@ -36,6 +36,7 @@ import {
 	managedArticlesForStaticPage,
 	relatedManagedArticles,
 	resolveArticleCategorySlug,
+	sliceArticlesForCards,
 	type MerPlatformArticle,
 } from "./mer-platform";
 
@@ -51,6 +52,7 @@ const STATIC_SLUGS = new Set(ARTICLES.map((article) => article.slug));
 
 function usePublishedArticles(
 	initialArticles: MerPlatformArticle[] = [],
+	keepBodySlug?: string,
 ): LoadState {
 	const { language } = useLanguage();
 	// Server-resolved articles seed the first render, so SSR HTML
@@ -77,7 +79,10 @@ function usePublishedArticles(
 			}
 			setState({
 				phase: "done",
-				articles: publishedArticles(content, language),
+				articles: sliceArticlesForCards(
+					publishedArticles(content, language),
+					keepBodySlug,
+				),
 			});
 		});
 		return () => {
@@ -329,7 +334,7 @@ export function ManagedArticleDetail({
 	initialArticles?: MerPlatformArticle[];
 }) {
 	const { t, pick, language } = useLanguage();
-	const { phase, articles } = usePublishedArticles(initialArticles);
+	const { phase, articles } = usePublishedArticles(initialArticles, slug);
 	const fetched = articles.find((item) => item.slug === slug);
 	// Server article stands until the client fetch resolves; after
 	// that a static slug falls back to its static detail, while an

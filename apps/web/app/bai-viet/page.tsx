@@ -4,6 +4,7 @@ import { ManagedArticlesSection } from "../../components/site/managed-articles";
 import {
 	fetchMerPlatformContent,
 	publishedArticles,
+	sliceArticlesForCards,
 } from "../../components/site/mer-platform";
 import { staticPageMetadata } from "../../components/site/seo";
 
@@ -26,7 +27,7 @@ export default async function ArticlesPage() {
 			{/* Published API articles (kind=article); renders nothing
 			    when the API is empty/unreachable, static list stays. */}
 			<ManagedArticlesSection
-				initialArticles={publishedArticles(content, "vi")}
+				initialArticles={sliceArticlesForCards(publishedArticles(content, "vi"))}
 			/>
 		</>
 	);

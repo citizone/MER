@@ -5,6 +5,7 @@ import { ManagedArticlesSection } from "../../../../components/site/managed-arti
 import {
 	fetchMerPlatformContent,
 	publishedArticles,
+	sliceArticlesForCards,
 } from "../../../../components/site/mer-platform";
 import { ARTICLE_CATEGORIES } from "../../../../components/site/content";
 import { pageMetadata } from "../../../../components/site/seo";
@@ -48,7 +49,7 @@ export default async function ArticleCategoryPage({
 		<>
 			<ArticlesView categorySlug={slug} />
 			<ManagedArticlesSection
-				initialArticles={publishedArticles(content, "vi")}
+				initialArticles={sliceArticlesForCards(publishedArticles(content, "vi"))}
 				categorySlug={slug}
 			/>
 		</>

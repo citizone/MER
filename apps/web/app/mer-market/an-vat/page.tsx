@@ -4,6 +4,7 @@ import { FoodView } from "../../../components/site/pillars";
 import {
 	FOOD_CATEGORIES,
 	foodItems,
+	slicePillarItemsForList,
 } from "../../../components/site/pillars-data";
 import { pageMetadata } from "../../../components/site/seo";
 import { JsonLd, collectionJsonLd } from "../../../components/site/jsonld";
@@ -41,7 +42,7 @@ export default async function MerAnVatPage() {
 				})}
 			/>
 			<FoodView
-				items={foodItems(content)}
+				items={slicePillarItemsForList(foodItems(content))}
 			/>
 		</>
 	);
