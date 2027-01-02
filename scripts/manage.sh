@@ -766,12 +766,24 @@ stored_image_id() {
 container_image_id() {
     docker inspect --format '{{.Image}}' "mer-cms-$1" 2>/dev/null || printf ''
 }
+# 011-020: chỉ ghi fingerprint+bằng chứng image cho service đã được
+# chứng minh trong lần chạy này (reuse có proof, hoặc vừa rebuild/
+# create xong + health đạt). Service chưa chứng minh giữ nguyên dòng
+# cũ (hoặc không ghi) — không bao giờ "bless" container cũ thành bản
+# mới trên đường no-op/marker khớp.
+PLAN_PROVEN=""
 write_service_fingerprints() {
-    local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc
+    local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc old
     : > "$tmp" || { warn "Không ghi được fingerprint service — lần sau có thể build thừa."; return 0; }
     for svc in "${CORE_SERVICES[@]}"; do
         [[ "$svc" == "migrate" ]] && continue
-        printf '%s=%s:%s\n' "$svc" "$(service_fingerprint "$svc")" "$(container_image_id "$svc")" >> "$tmp"
+        if [[ -z "$PLAN_PROVEN" || $'\n'"$PLAN_PROVEN"$'\n' == *$'\n'"$svc"$'\n'* ]]; then
+            printf '%s=%s:%s\n' "$svc" "$(service_fingerprint "$svc")" "$(container_image_id "$svc")" >> "$tmp"
+        else
+            old="$(grep -E "^${svc}=" "$SERVICE_FINGERPRINT_FILE" 2>/dev/null | head -n1 || true)"
+            [[ -n "$old" ]] && printf '%s\n' "$old" >> "$tmp"
+            warn "Fingerprint $svc: chưa chứng minh trong lần này — giữ bằng chứng cũ, lần sau sẽ kiểm tra/build lại."
+        fi
     done
     mv -f "$tmp" "$SERVICE_FINGERPRINT_FILE" || rm -f "$tmp"
 }
@@ -779,10 +791,10 @@ write_service_fingerprints() {
 # đặt PLAN_BUILD/PLAN_RECREATE/PLAN_NGINX. Fingerprint khớp + container
 # đang chạy -> reuse (không build, không recreate) kể cả khi diff chạm
 # path (vd sửa rồi revert). Thiếu container -> tạo. Force -> tất cả.
-PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
+PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""
 smart_plan() {
     local affected="$1" svc state fp stored stored_img img action reason
-    PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
+    PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0; PLAN_PROVEN=""
     sect "Kế hoạch thông minh theo service (reuse = giữ nguyên container/image)"
     printf '  %-10s %-10s %s\n' "SERVICE" "HÀNH ĐỘNG" "LÝ DO"
     for svc in "${CORE_SERVICES[@]}"; do
@@ -810,6 +822,9 @@ smart_plan() {
             action="reuse"; reason="không bị ảnh hưởng bởi diff"
         fi
         printf '  %-10s %-10s %s\n' "$svc" "$action" "$reason"
+        # Mọi service trong kế hoạch đều được chứng minh sau khi
+        # apply_plan + health đạt (reuse có proof hoặc vừa làm lại).
+        PLAN_PROVEN+="$svc"$'\n' 
         if [[ "$action" != "reuse" ]]; then
             if [[ "$svc" == "nginx" ]]; then PLAN_NGINX=1
             elif is_buildable "$svc"; then PLAN_BUILD+="$svc"$'\n'
@@ -1315,7 +1330,7 @@ cmd_update() {
     deployed="$(deployed_revision)"
     if [[ "$deployed" == "$head" ]]; then
         if [[ "$FORCE_REBUILD" != "1" ]]; then
-            info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — kiểm tra fingerprint từng service, chỉ chữa phần thiếu/đổi:"
+            info "Marker khớp HEAD (${head:0:8}) — KHÔNG bỏ qua kiểm chứng: vẫn smart_plan kiểm tra fingerprint + bằng chứng image từng service, service nào thiếu proof (container cũ) sẽ build lại:"
             smart_plan ""
             apply_plan
             ensure_core_services
