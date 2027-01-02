@@ -12,6 +12,7 @@
  * following the multivendor repository pattern. Bank account
  * numbers are masked to last-4 before they reach the trail.
  */
+import { roundTo } from "@mer/backend-platform/src/core";
 import type { AuditStore } from "@mer/backend-platform";
 
 export interface CafeDatabase {
@@ -179,7 +180,7 @@ export class CafeOperationsRepository {
 				input.unit.trim(),
 				input.stockQuantity ?? 0,
 				input.minStock ?? 0,
-				Math.max(0, Math.round(input.unitCostVnd ?? 0)),
+				Math.max(0, roundTo(input.unitCostVnd ?? 0)),
 				input.supplierName?.trim() ?? "",
 			],
 		);
@@ -340,7 +341,7 @@ export class CafeOperationsRepository {
 			[
 				tenantId,
 				input.code.trim(),
-				Math.round(input.amountVnd),
+				roundTo(input.amountVnd),
 				input.method.trim(),
 				input.orderCode?.trim() ?? "",
 				input.paymentCode?.trim() ?? "",
@@ -385,7 +386,7 @@ export class CafeOperationsRepository {
 				tenantId,
 				input.code.trim(),
 				input.openedBy?.trim() ?? "",
-				Math.max(0, Math.round(input.openingCashVnd ?? 0)),
+				Math.max(0, roundTo(input.openingCashVnd ?? 0)),
 			],
 		);
 		const saved = rows(result)[0] ?? null;
@@ -440,7 +441,7 @@ export class CafeOperationsRepository {
 			  FROM totals t
 			 WHERE s.tenant_id = $1 AND s.code = $2 AND s.status = 'open'
 			 RETURNING s.*`,
-			[tenantId, code.trim(), Math.round(actualCashVnd)],
+			[tenantId, code.trim(), roundTo(actualCashVnd)],
 		);
 		const saved = rows(result)[0] ?? null;
 		if (saved) {
@@ -546,7 +547,7 @@ export class CafeOperationsRepository {
 		const name = encodeURIComponent(String(bank.account_name ?? ""));
 		return (
 			`https://img.vietqr.io/image/${bank.bank_bin}-${bank.account_number}` +
-			`-compact2.png?amount=${Math.round(amountVnd)}&addInfo=${note}` +
+			`-compact2.png?amount=${roundTo(amountVnd)}&addInfo=${note}` +
 			(name ? `&accountName=${name}` : "")
 		);
 	}

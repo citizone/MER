@@ -20,6 +20,7 @@ import {
   countBy, newestFirst, sumBy,
   type ConfirmState,
 } from "../documents/bizKit";
+import { roundTo } from "@/lib/mer/core";
 
 // Trade-in: valuation workflow (quote → accept against a sale → collect
 // the device into used stock), condition-grade factors and target-model
@@ -237,7 +238,7 @@ const ConditionGradesView = () => {
         <DetailRows rows={[
           ...TRADE_IN_GRADES.map(g => [
             t(GRADE_LABEL[g].labelKey),
-            config ? `${Math.round(config.conditionFactors[g] * 100)}% ${t("mer.tradeIn.ofBasePrice")}` : "—",
+            config ? `${roundTo(config.conditionFactors[g] * 100)}% ${t("mer.tradeIn.ofBasePrice")}` : "—",
           ] as [string, React.ReactNode]),
           [t("mer.tradeIn.loyaltyBonusCap"),
             config ? fmtVnd(config.tierBonusCap) : "—"],
@@ -253,10 +254,10 @@ const ConditionGradesView = () => {
         submitLabel={t("mer.tradeIn.saveSettings")}
         onClose={() => setEditOpen(false)}
         initialValues={{
-          factorA: String(Math.round((config?.conditionFactors.A ?? 1) * 100)),
-          factorB: String(Math.round((config?.conditionFactors.B ?? 0.8) * 100)),
-          factorC: String(Math.round((config?.conditionFactors.C ?? 0.6) * 100)),
-          factorD: String(Math.round((config?.conditionFactors.D ?? 0.4) * 100)),
+          factorA: String(roundTo((config?.conditionFactors.A ?? 1) * 100)),
+          factorB: String(roundTo((config?.conditionFactors.B ?? 0.8) * 100)),
+          factorC: String(roundTo((config?.conditionFactors.C ?? 0.6) * 100)),
+          factorD: String(roundTo((config?.conditionFactors.D ?? 0.4) * 100)),
           tierBonusCap: String(config?.tierBonusCap ?? ""),
           collectionWindowDays: String(config?.collectionWindowDays ?? 3),
         }}

@@ -6,6 +6,7 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1003,7 +1004,7 @@ export class DeliveryCodService {
 			.sort((a, b) => a.promisedHours - b.promisedHours)[0];
 		return {
 			feeTableId: best.row.id,
-			fee: Math.round(best.fee),
+			fee: roundTo(best.fee),
 			slaWindowId: sla?.id,
 			promisedHours: sla?.promisedHours,
 		};

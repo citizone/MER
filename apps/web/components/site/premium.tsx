@@ -39,6 +39,8 @@ import {
 	imageTeamLeader,
 	imageFit,
 } from "./images";
+import { formatDecimalPlain } from "./money";
+import { roundTo } from "@mer/i18n";
 
 /* ------------------------------------------------------------------ */
 /* Motion primitives                                                   */
@@ -451,9 +453,11 @@ export function formatBudgetMillion(
 ): string {
 	if (value >= 1000) {
 		const billions = value / 1000;
-		const text = billions
-			.toFixed(billions >= 10 ? 0 : 1)
-			.replace(".", language === "vi" ? "," : ".");
+		const text = formatDecimalPlain(
+			billions,
+			language,
+			billions >= 10 ? 0 : 1,
+		);
 		return language === "vi"
 			? `${text} ${billionLabel}`
 			: `${billionLabel.replace("billion", text + " billion")}`;
@@ -482,9 +486,9 @@ const EST_DESIGNS: { id: string; key: LandingKey; factor: number }[] = [
 ];
 
 function roundBudget(value: number): number {
-	if (value < 20) return Math.max(3, Math.round(value));
-	if (value < 100) return Math.round(value / 5) * 5;
-	return Math.round(value / 10) * 10;
+	if (value < 20) return Math.max(3, roundTo(value));
+	if (value < 100) return roundTo(value / 5) * 5;
+	return roundTo(value / 10) * 10;
 }
 
 export function Estimator() {
@@ -506,8 +510,8 @@ export function Estimator() {
 				Math.round(base.weeks[1] * scaleFactor) + extraWeeks,
 			] as [number, number],
 			budget: [
-				Math.round((base.budget[0] * scaleFactor * designFactor + extraBudget) / 5) * 5,
-				Math.round((base.budget[1] * scaleFactor * designFactor + extraBudget) / 5) * 5,
+				roundTo((base.budget[0] * scaleFactor * designFactor + extraBudget) / 5) * 5,
+				roundTo((base.budget[1] * scaleFactor * designFactor + extraBudget) / 5) * 5,
 			] as [number, number],
 		};
 	}, [type, scale, design, features]);

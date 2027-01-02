@@ -1,4 +1,4 @@
-import { ApiError } from "@mer/backend-platform";
+import { ApiError, roundTo } from "@mer/backend-platform";
 import type { CeoDashboard, CeoDashboardQuery } from "../domain/ceo-dashboard";
 
 /**
@@ -159,7 +159,7 @@ function isoDate(ms: number): string {
 }
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return roundTo(value, 2);
 }
 
 function pct(part: number, whole: number): number {

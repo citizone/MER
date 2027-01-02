@@ -14,6 +14,7 @@ import {
 } from "@/lib/mer/accounting";
 import { ErrorNotice, errText, fmtNum, fmtVnd } from "@/components/mer/shared";
 import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 // Module dashboard (Velzon DashboardEcommerce pattern: card-animate KPI
 // widgets + ApexCharts card) wired to real accounting APIs only:
@@ -147,8 +148,8 @@ export default function AccountingDashboard({ orgId }: { orgId: string }) {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.accounting.millionSuffix")}`
-                : v.toLocaleString(locale),
+                ? `${formatDecimalTrim((v / 1_000_000), locale)} ${t("mer.accounting.millionSuffix")}`
+                : formatDecimalTrim(v, locale),
           },
         },
         colors: ["#5a3418", "#2e7d4f"],

@@ -60,6 +60,7 @@ import {
 } from "@/lib/mer/okr";
 import { listEmployees, type Employee } from "@/lib/mer/hrm";
 import OkrDashboard from "./OkrDashboard";
+import { roundTo } from "@/lib/mer/core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // strategy-okr admin screens, rebuilt on the shared Velzon CRUD
@@ -116,10 +117,10 @@ const krProgress = (kr: KeyResult): number => {
   return Math.max(0, Math.min(1, raw));
 };
 
-const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
+const pct = (v: number): string => `${roundTo(v * 100, 1)}%`;
 
 function ProgressCell({ value }: { value: number }) {
-  const percent = Math.round(value * 1000) / 10;
+  const percent = roundTo(value * 100, 1);
   return (
     <div style={{ minWidth: 120 }}>
       <div className="d-flex justify-content-between fs-12 text-muted">

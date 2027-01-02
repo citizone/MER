@@ -1,3 +1,4 @@
+import { roundTo } from "@mer/backend-platform/src/core";
 import type { Availability, PublishedProduct } from "./published-product";
 
 /**
@@ -30,7 +31,7 @@ export function buildProductJsonLd(
 			"@type": "Offer",
 			url,
 			priceCurrency: product.price.currency,
-			price: product.price.amount.toFixed(2),
+			price: roundTo(product.price.amount, 2).toFixed(2),
 			availability: SCHEMA_AVAILABILITY[product.availability],
 			itemCondition: "https://schema.org/NewCondition",
 		},

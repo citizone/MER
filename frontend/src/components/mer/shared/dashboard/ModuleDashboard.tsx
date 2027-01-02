@@ -34,6 +34,7 @@ import {
   ProgressList,
 } from "./kit";
 import { MODULE_DASHBOARDS } from "./moduleDashboardConfig";
+import { formatGroupedNumber } from "@/lib/mer/money";
 import {
   actionQueue,
   dailyTrend,
@@ -236,9 +237,7 @@ export default function ModuleDashboard({ module }: { module: ModuleMenu }) {
                       )}
                       hint={
                         i === 0 && money !== null
-                          ? `${t("mer.moduleDashboard.totalValue")}: ${Math.round(
-                              money
-                            ).toLocaleString(en ? "en-GB" : "vi-VN")} ₫${
+                          ? `${t("mer.moduleDashboard.totalValue")}: ${formatGroupedNumber(money, en ? "en-GB" : "vi-VN")} ₫${
                               result.capped
                                 ? ` (${t("mer.moduleDashboard.mostRecent", { count: PAGE_SIZE })})`
                                 : ""

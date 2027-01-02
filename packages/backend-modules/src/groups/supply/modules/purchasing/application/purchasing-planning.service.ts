@@ -7,6 +7,8 @@ import {
 	assertNumber,
 	paginate,
 	parsePageQuery,
+	applyRate,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { CatalogInventoryService } from "../../catalog-inventory/public";
@@ -58,7 +60,7 @@ function normalizeSku(value: unknown): string {
 }
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return roundTo(value, 2);
 }
 
 /**
@@ -238,9 +240,7 @@ export class PurchasingPlanningService {
 				sku,
 				unitCost: quote.unitCost,
 				vatRate: quote.vatRate,
-				unitCostWithVat: Math.round(
-					quote.unitCost * (1 + quote.vatRate),
-				),
+				unitCostWithVat: applyRate(quote.unitCost, 1 + quote.vatRate),
 				minQuantity: quote.minQuantity,
 				leadTimeDays: quote.leadTimeDays,
 				validUntil: quote.validUntil,
@@ -482,7 +482,7 @@ export class PurchasingPlanningService {
 				warehouseId: row.warehouseId,
 				sku: row.sku,
 				available: row.available,
-				dailyDemand: Math.round(row.dailyDemand * 10_000) / 10_000,
+				dailyDemand: roundTo(row.dailyDemand, 4),
 				daysUntilStockout: round2(daysUntilStockout),
 				estimatedStockoutAt: Math.round(
 					now + daysUntilStockout * 86_400_000,

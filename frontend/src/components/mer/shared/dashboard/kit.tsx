@@ -14,6 +14,8 @@ import { Badge, Card, CardBody, Col, Progress, Row, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { DASHBOARD_COLORS, type ActionItem, type RecentItem } from "./types";
 import { useTranslation } from "react-i18next";
+import { formatDecimalTrim, formatGroupedNumber } from "@/lib/mer/money";
+import { roundTo } from "@/lib/mer/core";
 
 const useNumberLocale = (): string => {
   const { i18n } = useTranslation();
@@ -136,9 +138,7 @@ export function KpiStatCard({
                         : "ri-arrow-down-line"
                     }`}
                   ></i>{" "}
-                  {Math.abs(delta.percent).toLocaleString(locale, {
-                    maximumFractionDigits: 1,
-                  })}
+                  {formatDecimalTrim(Math.abs(delta.percent), locale, 1)}
                   %
                 </Badge>
               )}
@@ -258,7 +258,7 @@ export function ChartCard({
       },
       yaxis: {
         labels: {
-          formatter: (v: number) => Math.round(v).toLocaleString(locale),
+          formatter: (v: number) => formatGroupedNumber(v, locale),
         },
       },
     };
@@ -307,7 +307,7 @@ export function ProgressList({
           <EmptyState text={emptyText} />
         ) : (
           items.map((item, i) => {
-            const share = Math.round((item.count / total) * 100);
+            const share = roundTo((item.count / total) * 100);
             const label = <span className="text-truncate">{item.label}</span>;
             return (
               <div key={`${item.label}-${i}`} className="mb-3">

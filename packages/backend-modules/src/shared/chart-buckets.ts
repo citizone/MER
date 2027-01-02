@@ -1,4 +1,4 @@
-import { ApiError } from "@mer/backend-platform";
+import { ApiError, divideTo } from "@mer/backend-platform";
 
 /**
  * Shared chart bucketing for admin report/dashboard components
@@ -355,7 +355,6 @@ export function chartDeltaPercent(
 ): number | null {
 	if (compareValue === null || compareValue === 0) return null;
 	return (
-		Math.round(((value - compareValue) / Math.abs(compareValue)) * 10_000) /
-		100
+		divideTo((value - compareValue) * 100, Math.abs(compareValue), 2)
 	);
 }

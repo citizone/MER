@@ -8,6 +8,7 @@
  * derives the payable and the purchase journal — purchasing itself
  * never writes stock or money books directly.
  */
+import { applyRate } from "@mer/backend-platform/src/core";
 
 export interface Supplier {
 	id: string;
@@ -122,7 +123,7 @@ export function priceLine(
 	vatRate: number,
 ): { subtotal: number; vatAmount: number } {
 	const subtotal = quantity * unitCost;
-	return { subtotal, vatAmount: Math.round(subtotal * vatRate) };
+	return { subtotal, vatAmount: applyRate(subtotal, vatRate) };
 }
 
 /**

@@ -11,6 +11,9 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	applyRate,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -285,7 +288,7 @@ function extractAmount(text: string): number | undefined {
 				? 1_000_000
 				: 1_000;
 		if (Number.isFinite(value) && value > 0)
-			return Math.round(value * factor);
+			return applyRate(value, factor);
 	}
 	const grouped = text.match(
 		/(\d{1,3}(?:[.,]\d{3})+)\s*(?:đ|vnd|vnđ|đồng|dong)?\b/i,
@@ -911,7 +914,7 @@ export class AiCopilotService {
 			revenue,
 			orderCount: orders.length,
 			averageOrderValue:
-				orders.length === 0 ? 0 : Math.round(revenue / orders.length),
+				orders.length === 0 ? 0 : divideTo(revenue, orders.length),
 		};
 		const answer = `Doanh thu ${periodDays} last days: ${revenue} VND from ${orders.length} POS orders (average ${figures.averageOrderValue} VND/order).`;
 		this.log(tenantId, "ask", scope, callOptions, { question });
@@ -1103,7 +1106,7 @@ export class AiCopilotService {
 					: 1;
 			forecast.push({
 				date: dayKey(dayStart),
-				amount: Math.round(baseline * factor),
+				amount: applyRate(baseline, factor),
 			});
 		}
 		const velocity = this.salesVelocity(tenantId, 30);
@@ -1132,7 +1135,7 @@ export class AiCopilotService {
 			horizonDays,
 			windowDays,
 			method: "trailing-mean with weekday seasonality (weekday mean / overall mean, factor 1 without history)",
-			baselineDailyAverage: Math.round(baseline),
+			baselineDailyAverage: roundTo(baseline),
 			history,
 			forecast,
 			totalForecast: forecast.reduce((sum, day) => sum + day.amount, 0),
@@ -1189,15 +1192,15 @@ export class AiCopilotService {
 					kind: "revenue-drop",
 					metric: `revenue:${yesterday}`,
 					observedValue: observed,
-					baselineValue: Math.round(baseline),
+					baselineValue: roundTo(baseline),
 					deviationRatio: ratio,
-					detail: `Doanh thu ${yesterday} reached ${observed} VND, only ${(ratio * 100).toFixed(0)}% of the previous 14-day average (${Math.round(baseline)} VND).`,
+					detail: `Doanh thu ${yesterday} reached ${observed} VND, only ${(ratio * 100).toFixed(0)}% of the previous 14-day average (${roundTo(baseline)} VND).`,
 					detailKey: "mer.system.aiCopilot.anomalyRevenueDrop",
 					detailParams: {
 						v0: yesterday,
 						v1: observed,
 						v2: (ratio * 100).toFixed(0),
-						v3: Math.round(baseline),
+						v3: roundTo(baseline),
 					},
 					key: `revenue-drop:revenue:${yesterday}`,
 				});
@@ -1206,15 +1209,15 @@ export class AiCopilotService {
 					kind: "revenue-spike",
 					metric: `revenue:${yesterday}`,
 					observedValue: observed,
-					baselineValue: Math.round(baseline),
+					baselineValue: roundTo(baseline),
 					deviationRatio: ratio,
-					detail: `Doanh thu ${yesterday} reached ${observed} VND, is ${ratio.toFixed(2)} times the previous 14-day average (${Math.round(baseline)} VND).`,
+					detail: `Doanh thu ${yesterday} reached ${observed} VND, is ${ratio.toFixed(2)} times the previous 14-day average (${roundTo(baseline)} VND).`,
 					detailKey: "mer.system.aiCopilot.anomalyRevenueSpike",
 					detailParams: {
 						v0: yesterday,
 						v1: observed,
 						v2: ratio.toFixed(2),
-						v3: Math.round(baseline),
+						v3: roundTo(baseline),
 					},
 					key: `revenue-spike:revenue:${yesterday}`,
 				});
@@ -1330,7 +1333,7 @@ export class AiCopilotService {
 					(line.discountAmount ?? 0),
 				0,
 			);
-			const total = subtotal + Math.round(subtotal * order.vatRate);
+			const total = subtotal + applyRate(subtotal, order.vatRate);
 			title = `Sales order draft — ${order.customerName ?? order.customerId}`;
 			body =
 				order.lines

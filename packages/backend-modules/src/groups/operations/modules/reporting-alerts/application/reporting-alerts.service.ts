@@ -7,6 +7,7 @@ import {
 	parsePageQuery,
 	matchesSearch,
 	normalizeSearchText,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -904,7 +905,7 @@ export class ReportingAlertsService {
 				percent:
 					total === 0
 						? 0
-						: Math.round((value / total) * 10_000) / 100,
+						: divideTo(value * 100, total, 2),
 				compareValue,
 				deltaPercent: chartDeltaPercent(value, compareValue),
 			};
@@ -1458,11 +1459,7 @@ export class ReportingAlertsService {
 						? current.value > 0
 							? 100
 							: 0
-						: Math.round(
-								(Math.abs(current.value - baseline.value) /
-									baseline.value) *
-									100,
-							);
+						: divideTo(Math.abs(current.value - baseline.value) * 100, baseline.value);
 				limit = rule.deviationPct ?? 0;
 				breached =
 					observed >= limit && current.value !== baseline.value;
@@ -2005,11 +2002,7 @@ export class ReportingAlertsService {
 			meanDeviationPct:
 				deviations.length === 0
 					? 0
-					: Math.round(
-							(deviations.reduce((sum, value) => sum + value, 0) /
-								deviations.length) *
-								100,
-						) / 100,
+					: divideTo(deviations.reduce((sum, value) => sum + value, 0), deviations.length, 2),
 		};
 	}
 

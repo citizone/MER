@@ -7,6 +7,7 @@ import {
 	paginate,
 	parsePageQuery,
 	normalizeSearchText,
+	divideTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -864,7 +865,7 @@ export class FnbKitchenService {
 					averageOrderValue:
 						tableOrders.length === 0
 							? 0
-							: Math.round(totalRevenue / tableOrders.length),
+							: divideTo(totalRevenue, tableOrders.length),
 					averageOccupancyMinutes:
 						closed.length === 0
 							? null
@@ -879,7 +880,7 @@ export class FnbKitchenService {
 					turnoverPerDay:
 						Math.round((closed.length / windowDays) * 100) / 100,
 					revenuePerSeat:
-						table.seats === 0 ? 0 : Math.round(totalRevenue / table.seats),
+						table.seats === 0 ? 0 : divideTo(totalRevenue, table.seats),
 				};
 			})
 			.sort((a, b) => b.totalRevenue - a.totalRevenue);

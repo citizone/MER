@@ -72,6 +72,7 @@ import {
 import { queryAuditLogs, type AuditEvent } from "@/lib/mer/audit";
 import { auditActionLabel, fieldLabel } from "@/lib/mer/systemLabels";
 import { Stars } from "./ReviewsModeration";
+import { formatDecimalPlain } from "@/lib/mer/money";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Product view / delete pages (no-popup standard, 2026-12-21):
@@ -206,7 +207,7 @@ export default function ProductDetailPage({
   onNavigate: (path: string) => void;
   onDeleted: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [product, setProduct] = useState<ProductRecord | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [related, setRelated] = useState<RelatedData>(emptyRelated);
@@ -1082,7 +1083,7 @@ export default function ProductDetailPage({
                 {related.rating.average !== null && (
                   <React.Fragment>
                     <Stars rating={Math.round(related.rating.average)} />{" "}
-                    {related.rating.average.toFixed(1)} ·{" "}
+                    {formatDecimalPlain(related.rating.average, i18n.language, 1)} ·{" "}
                   </React.Fragment>
                 )}
                 {t("mer.catalog.ratingSummary", {

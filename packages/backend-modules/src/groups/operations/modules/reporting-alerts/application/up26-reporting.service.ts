@@ -5,6 +5,8 @@ import {
 	assertEnum,
 	assertNumber,
 	assertString,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform";
 import type { PosSalesService } from "../../../../sales/modules/pos-sales/application/pos-sales.service";
 import {
@@ -71,7 +73,7 @@ function tenantKey(tenantId: string): string {
 }
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return roundTo(value, 2);
 }
 
 export class Up26ReportingService {
@@ -512,7 +514,7 @@ export class Up26ReportingService {
 				averageOrderValue:
 					current.length === 0
 						? 0
-						: Math.round(currentRevenue / current.length),
+						: divideTo(currentRevenue, current.length),
 			},
 			previous: {
 				from: previousFrom,
@@ -522,7 +524,7 @@ export class Up26ReportingService {
 				averageOrderValue:
 					previous.length === 0
 						? 0
-						: Math.round(previousRevenue / previous.length),
+						: divideTo(previousRevenue, previous.length),
 			},
 			delta,
 			deltaPct:

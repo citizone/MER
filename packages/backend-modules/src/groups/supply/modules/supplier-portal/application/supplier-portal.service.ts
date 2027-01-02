@@ -5,6 +5,8 @@ import {
 	createCorrelationId,
 	paginate,
 	parsePageQuery,
+	divideTo,
+	roundTo,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -1066,7 +1068,7 @@ export class SupplierPortalService {
 		if (qualityRate !== null) parts.push({ weight: 0.25, rate: qualityRate });
 		const totalWeight = parts.reduce((a, x) => a + x.weight, 0);
 		const score = totalWeight
-			? Math.round((parts.reduce((a, x) => a + x.weight * x.rate, 0) / totalWeight) * 10000) / 100 : null;
+			? divideTo(parts.reduce((a, x) => a + x.weight * x.rate, 0) * 100, totalWeight, 2) : null;
 		const receivedLines = orders.flatMap((o) => o.lines);
 		const fillRate = receivedLines.length
 			? receivedLines.reduce((a, l) => a + Math.min(l.receivedQuantity, l.quantity), 0) /
@@ -1074,7 +1076,7 @@ export class SupplierPortalService {
 		return { supplierId, generatedAt: Date.now(), score,
 			grade: score === null ? "insufficient-data" : score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : "D",
 			onTimeRate, fullConfirmationRate: fullRate, documentQualityRate: qualityRate,
-			fillRate: fillRate === null ? null : Math.round(fillRate * 10000) / 10000,
+			fillRate: fillRate === null ? null : roundTo(fillRate, 4),
 			counts: { orders: orders.length, asns: asns.length,
 				confirmations: confirmations.length, documents: documents.length } };
 	}

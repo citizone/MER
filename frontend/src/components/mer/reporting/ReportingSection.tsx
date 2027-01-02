@@ -46,6 +46,7 @@ import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCa
 import BreakdownChartCard from "@/components/mer/shared/chart/BreakdownChartCard";
 import KpiSparklineCards from "@/components/mer/shared/chart/KpiSparklineCards";
 import type { PageResult } from "@/lib/mer/api";
+import { roundTo } from "@/lib/mer/core";
 import {
   METRIC_KEYS,
   acknowledgeAlert,
@@ -2360,7 +2361,7 @@ function QualityView() {
         [t("mer.reporting.rejected"), fmtNum(quality.rejected)],
         [
           t("mer.reporting.acceptanceRate"),
-          `${Math.round(quality.acceptanceRate * 1000) / 10}%`,
+          `${roundTo(quality.acceptanceRate * 100, 1)}%`,
         ],
         [t("mer.reporting.meanDeviation"), `${quality.meanDeviationPct}%`],
       ]

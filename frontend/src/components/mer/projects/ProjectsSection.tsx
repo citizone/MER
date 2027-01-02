@@ -27,6 +27,7 @@ import {
   ValidatedInput, countBy, newestFirst, sumBy,
   type ConfirmState,
 } from "../documents/bizKit";
+import { roundTo } from "@/lib/mer/core";
 
 // Projects & tasks: project CRUD with budget report / forecast /
 // profitability in the detail popup, milestones, task workflow with
@@ -268,14 +269,14 @@ const ProjectsView = () => {
               [t("mer.projects.budget2"), fmtVnd(selected.budget)],
               ...(report ? [
                 [t("mer.projects.taskProgress"),
-                  `${report.completedTaskCount}/${report.taskCount} (${Math.round(report.progressPercent)}%)`],
+                  `${report.completedTaskCount}/${report.taskCount} (${roundTo(report.progressPercent)}%)`],
                 [t("mer.projects.loggedTime"), fmtHours(report.totalLoggedMinutes, t)],
                 [t("mer.projects.labourCost"), fmtVnd(report.totalCost)],
                 [t("mer.projects.remainingBudget"), fmtVnd(report.remainingBudget)],
               ] as [string, React.ReactNode][] : []),
               ...(profit ? [
                 [t("mer.projects.grossProfit"),
-                  `${fmtVnd(profit.grossProfit)} (${Math.round(profit.marginPercent)}%)`],
+                  `${fmtVnd(profit.grossProfit)} (${roundTo(profit.marginPercent)}%)`],
                 [t("mer.projects.projectHealth"),
                   <StatusPill key="h" status={profit.health} map={RISK} />],
               ] as [string, React.ReactNode][] : []),
@@ -288,7 +289,7 @@ const ProjectsView = () => {
               <div className="mt-2">
                 <div className="d-flex justify-content-between fs-12 text-muted">
                   <span>{t("mer.projects.budgetUsed")}</span>
-                  <span>{Math.round(report.budgetUsedPercent)}%</span>
+                  <span>{roundTo(report.budgetUsedPercent)}%</span>
                 </div>
                 <Progress value={Math.min(100, report.budgetUsedPercent)}
                   color={report.budgetUsedPercent > 100 ? "danger" : "primary"} />

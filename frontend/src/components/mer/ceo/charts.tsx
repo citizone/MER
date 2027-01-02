@@ -5,6 +5,7 @@ import ReactApexChart from "react-apexcharts";
 import { fmtDateShort, fmtNum, fmtVndCompact, fmtVndFull } from "./format";
 import type { CeoComposition, CeoTimePoint } from "./types";
 import { useTranslation } from "react-i18next";
+import { formatDecimalPlain } from "@/lib/mer/money";
 
 // ApexCharts in the Velzon dashboard pattern (template_admin
 // DashboardEcommerce charts: hidden toolbar, dashed grid, centered
@@ -69,7 +70,7 @@ export function CompositionDonut({
       dataLabels: {
         enabled: true,
         formatter: (pct: number) =>
-          `${pct.toFixed(1).replace(".", i18n.language?.startsWith("en") ? "." : ",")}%`,
+          `${formatDecimalPlain(pct, i18n.language, 1)}%`,
         style: { fontSize: "11px" },
         dropShadow: { enabled: false },
       },

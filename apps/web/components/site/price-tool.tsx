@@ -32,6 +32,7 @@ import {
 	WORK_PROCESS,
 	type FeatureGroup,
 } from "./price-tool-data";
+import { roundTo } from "@mer/i18n";
 
 const ICON_PATHS: Record<string, React.ReactNode> = {
 	building: <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h3a1 1 0 0 1 1 1v11M2 21h20M8 7h2m-2 4h2m-2 4h2m4-8h0m0 4h0m0 4h0" />,
@@ -59,9 +60,9 @@ function CardIcon({ icon }: { icon: string }) {
 }
 
 function roundBudget(value: number): number {
-	if (value < 20) return Math.max(3, Math.round(value));
-	if (value < 100) return Math.round(value / 5) * 5;
-	return Math.round(value / 10) * 10;
+	if (value < 20) return Math.max(3, roundTo(value));
+	if (value < 100) return roundTo(value / 5) * 5;
+	return roundTo(value / 10) * 10;
 }
 
 export interface PriceExperienceProps {
@@ -155,7 +156,7 @@ export function PriceExperience({
 			Math.log(config.budgetMinMillion) +
 				(pos / 1000) * (Math.log(config.budgetMaxMillion) - Math.log(config.budgetMinMillion)),
 		);
-		setBudgetMillion(raw < 20 ? Math.max(3, Math.round(raw)) : raw < 100 ? Math.round(raw / 5) * 5 : Math.round(raw / 10) * 10);
+		setBudgetMillion(raw < 20 ? Math.max(3, roundTo(raw)) : raw < 100 ? roundTo(raw / 5) * 5 : roundTo(raw / 10) * 10);
 	};
 
 	const fmtMillion = (value: number) =>
@@ -811,7 +812,7 @@ export function PriceExperience({
 									designLabel: pick(design.label),
 									featureIds,
 									featureLabels: features.map((item) => pick(item.name)),
-									budgetMillion: Math.round(budgetMillion),
+									budgetMillion: roundTo(budgetMillion),
 									planId: chosenPlan.id,
 									planBudgetRangeMillion: chosenPlan.budget,
 									planWeeksRange: chosenPlan.weeks,

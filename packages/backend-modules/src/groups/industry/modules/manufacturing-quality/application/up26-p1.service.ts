@@ -1,6 +1,6 @@
 import type { AuditStore } from "@mer/backend-platform";
 import { randomUUID } from "node:crypto";
-import { ApiError, assertNumber, assertString } from "@mer/backend-platform";
+import { ApiError, assertNumber, assertString, applyRate, divideTo } from "@mer/backend-platform";
 import type { ManufacturingQualityService } from "./manufacturing-quality.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
 
@@ -181,7 +181,7 @@ export class ManufacturingUp26Service {
 				lineCost:
 					unitPrice === undefined
 						? undefined
-						: Math.round(unitPrice * line.quantity),
+						: applyRate(unitPrice, line.quantity),
 			};
 		});
 		const priced = lines.filter((line) => line.lineCost !== undefined);
@@ -194,7 +194,7 @@ export class ManufacturingUp26Service {
 			quantity,
 			lines,
 			totalMaterialCost: totalCost,
-			unitMaterialCost: Math.round(totalCost / quantity),
+			unitMaterialCost: divideTo(totalCost, quantity),
 			unpricedSkus: lines
 				.filter((line) => line.unitPrice === undefined)
 				.map((line) => line.sku),

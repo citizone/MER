@@ -11,6 +11,7 @@ import {
   okrOrgId,
   type KeyResult,
 } from "@/lib/mer/okr";
+import { roundTo } from "@/lib/mer/core";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): every number is
 // aggregated live from the OKR API — objectives, key results and
@@ -135,7 +136,7 @@ export default function OkrDashboard() {
           progressSum += avg;
           progressByObjective.push({
             label: objective.title,
-            value: Math.round(avg * 1000) / 10,
+            value: roundTo(avg * 100, 1),
           });
         }
       });
@@ -254,7 +255,7 @@ export default function OkrDashboard() {
           value={
             data.avgProgress === null
               ? "—"
-              : `${Math.round(data.avgProgress * 1000) / 10}%`
+              : `${roundTo(data.avgProgress * 100, 1)}%`
           }
         />
         <Kpi

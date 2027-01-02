@@ -10,6 +10,7 @@
  * A task that is done accepts no further time logs, and a project can
  * only complete when every task is done.
  */
+import { applyRate } from "@mer/backend-platform/src/core";
 
 export type ProjectStatus = "planned" | "active" | "completed" | "cancelled";
 
@@ -109,7 +110,7 @@ export interface ProjectReport {
 
 /** Cost of one time log in integer VND. */
 export function costOfLog(minutes: number, hourlyRate: number): number {
-	return Math.round((minutes / 60) * hourlyRate);
+	return applyRate(minutes / 60, hourlyRate);
 }
 
 // ── PRJ-UP26: templates, milestone forecast, timers, profitability ──

@@ -12,6 +12,7 @@ import {
   listPayrollRuns,
 } from "@/lib/mer/hrm";
 import { fmtVnd } from "@/components/mer/shared";
+import { formatDecimalTrim } from "@/lib/mer/money";
 
 // Module dashboard (Velzon KPI cards + ApexCharts, same pattern as the
 // main dashboard): every number is aggregated live from the HRM API —
@@ -175,8 +176,8 @@ export default function HrmDashboard() {
           labels: {
             formatter: (v: number) =>
               Math.abs(v) >= 1_000_000
-                ? `${(v / 1_000_000).toLocaleString(locale)} ${t("mer.hrm.millionSuffix")}`
-                : v.toLocaleString(locale),
+                ? `${formatDecimalTrim((v / 1_000_000), locale)} ${t("mer.hrm.millionSuffix")}`
+                : formatDecimalTrim(v, locale),
           },
         },
         colors: ["#2e7d4f"],

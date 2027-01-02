@@ -58,6 +58,7 @@ import {
   type BookingStatus,
   type ServiceOffering,
 } from "@/lib/mer/services";
+import { roundTo } from "@/lib/mer/core";
 
 // Services & booking — Velzon UI: KPIs + charts from real
 // appointments, shared table, booking/service popups,
@@ -691,7 +692,7 @@ const BookingsView = () => {
                 [t("mer.services.servicePrice"), fmtVnd(selected.price)],
                 [
                   t("mer.services.valueAddedTax"),
-                  `${Math.round(selected.vatRate * 100)}%`,
+                  `${roundTo(selected.vatRate * 100)}%`,
                 ],
                 [t("mer.services.roomResource"), selected.resourceId ?? "—"],
                 [t("mer.services.note"), selected.notes ?? "—"],
@@ -826,7 +827,7 @@ const OfferingsView = () => {
             label: t("mer.services.averagePrice"),
             value: offerings.length
               ? fmtVnd(
-                  Math.round(
+                  roundTo(
                     offerings.reduce((s, o) => s + o.price, 0) /
                       offerings.length
                   )
@@ -854,7 +855,7 @@ const OfferingsView = () => {
           {
             key: "vat",
             header: t("mer.services.vat"),
-            render: o => `${Math.round(o.vatRate * 100)}%`,
+            render: o => `${roundTo(o.vatRate * 100)}%`,
           },
           {
             key: "active",
@@ -968,7 +969,7 @@ const OfferingsView = () => {
           name: editing?.name ?? "",
           durationMinutes: String(editing?.durationMinutes ?? 60),
           price: editing ? String(editing.price) : "",
-          vatPercent: String(Math.round((editing?.vatRate ?? 0.1) * 100)),
+          vatPercent: String(roundTo((editing?.vatRate ?? 0.1) * 100)),
           active: editing?.active ?? true,
         }}
         submitLabel={t("mer.services.saveService")}
@@ -1003,7 +1004,7 @@ const OfferingsView = () => {
                 [t("mer.services.status"), selected.active ? t("mer.services.onSale") : t("mer.services.stoppedSelling2")],
                 [t("mer.services.duration"), t("mer.services.minutes2", { v0: fmtNum(selected.durationMinutes) })],
                 [t("mer.services.price"), fmtVnd(selected.price)],
-                [t("mer.services.vat"), `${Math.round(selected.vatRate * 100)}%`],
+                [t("mer.services.vat"), `${roundTo(selected.vatRate * 100)}%`],
                 [t("mer.services.updated"), fmtTime(selected.updatedAt)],
               ]
             : []
