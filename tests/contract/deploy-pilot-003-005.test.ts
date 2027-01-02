@@ -103,3 +103,20 @@ test("bootstrap timeout is validated and clamped before listen", () => {
 	assert.match(main, /Math\.min\(Math\.max\(rawBootstrapTimeoutMs, 1_000\), 120_000\)/);
 	assert.ok(main.indexOf("bootstrapTimeoutMs") < main.indexOf("app.listen"));
 });
+
+test("nginx template/compose changes force-recreate nginx on update paths", () => {
+	// Sự cố 2027-01-02: template đổi không đổi compose hash, up thường
+	// không tạo lại nginx -> config cũ. Mapping + helper + mọi đường
+	// up toàn stack trong update/deploy phải recreate riêng nginx.
+	assert.match(manage, /infra\/nginx\/\*\) echo nginx/);
+	assert.match(manage, /compose\.yaml\|compose\.prod\.yaml\|compose\.db-access\.yaml\) echo __ALL__/);
+	assert.match(
+		manage,
+		/recreate_nginx\(\) \{[^}]*dc up -d --force-recreate nginx[^}]*wait_nginx/s,
+	);
+	const calls = manage.match(/^\s+recreate_nginx$/gm) ?? [];
+	assert.ok(calls.length >= 4, `recreate_nginx wired on deploy/update paths (${calls.length})`);
+	// Không recreate thừa db ở helper.
+	const helper = manage.slice(manage.indexOf("recreate_nginx() {"));
+	assert.doesNotMatch(helper.slice(0, helper.indexOf("\n}\n")), /force-recreate (db|api|web)/);
+});
