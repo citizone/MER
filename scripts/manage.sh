@@ -852,6 +852,18 @@ wait_nginx() {
     return 0
 }
 
+# nginx render config từ template bind-mount lúc container START; nội
+# dung template đổi không đổi compose hash nên `dc up -d` thường KHÔNG
+# tạo lại nginx (sự cố 2027-01-02: deploy đổi redirect .shop->.com mà
+# nginx vẫn config cũ, health lớp 1 đỏ). Mọi đường up toàn stack khi
+# template/compose nginx có thể đã đổi phải force-recreate riêng nginx
+# (rẻ, không đụng db) rồi caller wait_healthy + health như thường.
+recreate_nginx() {
+    info ">> Tạo lại nginx (render template mới)..."
+    up_or_die "tạo lại nginx" dc up -d --force-recreate nginx
+    wait_nginx
+}
+
 cmd_health() {
     local fail=0 code
     wait_nginx
@@ -1019,6 +1031,7 @@ cmd_deploy() {
     dc run --rm migrate || die "Migrate thất bại — dừng deploy."
     info ">> Up toàn bộ stack..."
     UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+    recreate_nginx
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
@@ -1058,6 +1071,7 @@ cmd_update() {
         # DEPLOY-FIX-2212: marker khớp mà container down/unhealthy thì
         # update phải tự chữa (up hội tụ), không chỉ curl rồi die.
         UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
+        recreate_nginx
         wait_healthy 240 || true
         health_or_die "Kiểm tra sức khoẻ thất bại."
         submit_indexnow_soft
@@ -1081,6 +1095,7 @@ cmd_update() {
             dc build || die "Build toàn cục thất bại."
             dc run --rm migrate || die "Migrate thất bại."
             UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+            recreate_nginx
         elif [[ -z "$svcs" ]]; then
             info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
             UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
@@ -1100,6 +1115,7 @@ cmd_update() {
         dc run --rm migrate || die "Migrate thất bại."
         info ">> Up toàn bộ stack..."
         UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+        recreate_nginx
     fi
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
