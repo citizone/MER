@@ -9,6 +9,8 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	getNumberSetting,
+	getSetting,
 } from "@mer/backend-platform"
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform"
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox"
@@ -1179,7 +1181,7 @@ export class CustomerCrmService {
 		if (existing) return { purchase: existing, customer }
 		const pointsEarned = customer.isWalkIn
 			? 0
-			: Math.floor(input.total / POINTS_PER_VND)
+			: Math.floor(input.total / getNumberSetting(tenantId, "loyalty.vndPerPoint", POINTS_PER_VND))
 		const purchase: PurchaseRecord = {
 			id: randomUUID(),
 			tenantId: customer.tenantId,
@@ -1277,7 +1279,7 @@ export class CustomerCrmService {
 		if (existing) return { purchase: existing, customer }
 		const clawback = customer.isWalkIn
 			? 0
-			: Math.floor(input.refundTotal / POINTS_PER_VND)
+			: Math.floor(input.refundTotal / getNumberSetting(tenantId, "loyalty.vndPerPoint", POINTS_PER_VND))
 		// GAP-06: clawback consumes lots FIFO like a spend, capped at the
 		// spendable balance so points never drop below zero.
 		const occurredAt = input.occurredAt ?? Date.now()
@@ -1372,9 +1374,12 @@ export class CustomerCrmService {
 	): CustomerBenefits {
 		const customer = this.resolveCustomer(tenantId, customerId)
 		const effectiveTier = higherTier(customer.tier, customer.spendTier)
-		const table =
+		const table = getSetting(
+			tenantId,
+			"loyalty.categoryDiscounts",
 			this.deps.loyalty?.categoryDiscounts ??
-			DEFAULT_TIER_CATEGORY_DISCOUNTS
+				DEFAULT_TIER_CATEGORY_DISCOUNTS,
+		)
 		const discountPercentByCategory: Record<string, number> = {}
 		for (const [category, byTier] of Object.entries(table)) {
 			discountPercentByCategory[category] = byTier[effectiveTier]
@@ -1489,7 +1494,7 @@ export class CustomerCrmService {
 			balance: customer.loyaltyPoints,
 			spendable,
 			expiredPending: customer.loyaltyPoints - spendable,
-			pointsToVnd: this.pointsToVnd(),
+			pointsToVnd: this.pointsToVnd(tenantId),
 		}
 	}
 
@@ -1798,7 +1803,7 @@ export class CustomerCrmService {
 				400,
 			)
 		}
-		const pointsToVnd = input.pointsToVnd ?? this.pointsToVnd()
+		const pointsToVnd = input.pointsToVnd ?? this.pointsToVnd(tenantId)
 		if (!Number.isInteger(pointsToVnd) || pointsToVnd <= 0) {
 			throw new ApiError(
 				"INVALID_POINTS_RATE",
@@ -3058,12 +3063,20 @@ export class CustomerCrmService {
 
 	// ── GAP-05/GAP-06 internals ─────────────────────────────────────────
 
-	private pointsToVnd(): number {
-		return this.deps.loyalty?.pointsToVnd ?? 1
+	private pointsToVnd(tenantId: string): number {
+		return getNumberSetting(
+			tenantId,
+			"loyalty.pointsToVnd",
+			this.deps.loyalty?.pointsToVnd ?? 1,
+		)
 	}
 
-	private pointExpiryMonths(): number {
-		return this.deps.loyalty?.pointExpiryMonths ?? 12
+	private pointExpiryMonths(tenantId: string): number {
+		return getNumberSetting(
+			tenantId,
+			"loyalty.pointExpiryMonths",
+			this.deps.loyalty?.pointExpiryMonths ?? 12,
+		)
 	}
 
 	/**
@@ -3108,7 +3121,7 @@ export class CustomerCrmService {
 		earnedAt: number,
 	): PointLot {
 		const expires = new Date(earnedAt)
-		expires.setMonth(expires.getMonth() + this.pointExpiryMonths())
+		expires.setMonth(expires.getMonth() + this.pointExpiryMonths(customer.tenantId))
 		const lot: PointLot = {
 			id: randomUUID(),
 			tenantId: customer.tenantId,
@@ -3193,7 +3206,7 @@ export class CustomerCrmService {
 			reference,
 			lotAllocations: allocations,
 			vndValue:
-				type === "spend" ? points * this.pointsToVnd() : undefined,
+				type === "spend" ? points * this.pointsToVnd(customer.tenantId) : undefined,
 			reason,
 			createdAt: now,
 			correlationId,
@@ -3232,10 +3245,27 @@ export class CustomerCrmService {
 		const updated: Customer = {
 			...customer,
 			loyaltyPoints,
-			tier: tierForPoints(loyaltyPoints),
+			tier: tierForPoints(
+				loyaltyPoints,
+				getSetting(customer.tenantId, "loyalty.tierThresholds", {
+					standard: 0,
+					silver: 1_000,
+					gold: 5_000,
+					platinum: 20_000,
+				}),
+			),
 			spendTier: tierForSpend(
 				customer.spendCurrentYear + customer.spendPreviousYear,
-				this.deps.loyalty?.spendThresholds,
+				getSetting(
+					customer.tenantId,
+					"loyalty.spendTierThresholds",
+					this.deps.loyalty?.spendThresholds ?? {
+						standard: 0,
+						silver: 3_000_000,
+						gold: 15_000_000,
+						platinum: 50_000_000,
+					},
+				),
 			),
 			updatedAt: Date.now(),
 		}

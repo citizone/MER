@@ -35,7 +35,11 @@ export type MerPlatformItemKind =
 	// creates/publishes, never seeded with invented prices or stock.
 	| "tech-product"
 	| "food-item"
-	| "classified-listing";
+	| "classified-listing"
+	// Muse 009: flex pricing config for /bang-gia + /uoc-tinh-chi-phi,
+	// one published item (slug flex-pricing) whose data is the
+	// FlexPricingConfig override the public price tool merges.
+	| "price-tool";
 
 export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"page",
@@ -49,6 +53,7 @@ export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"tech-product",
 	"food-item",
 	"classified-listing",
+	"price-tool",
 ];
 
 /** Category vocabularies for the three commerce kinds (data.category). */
@@ -161,6 +166,17 @@ export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
 		"tags",
 		"featured",
 		"available",
+	],
+	"price-tool": [
+		"version",
+		"budgetMinMillion",
+		"budgetMaxMillion",
+		"budgetDefaultMillion",
+		"budgetPresetsMillion",
+		"types",
+		"features",
+		"runningCosts",
+		"paymentStages",
 	],
 	"classified-listing": [
 		"category",

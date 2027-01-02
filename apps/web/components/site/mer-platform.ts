@@ -698,3 +698,28 @@ export function managedArticlesForStaticPage(
 	const start = hash % ordered.length;
 	return [...ordered.slice(start), ...ordered.slice(0, start)].slice(0, count);
 }
+
+/**
+ * Flex pricing config for the price tool (Muse 009 wave 3): the
+ * published mer-platform item kind "price-tool" (slug flex-pricing)
+ * carries the FlexPricingConfig override in its data, edited in
+ * admin and stored in the database. Missing/unpublished/invalid
+ * content falls back to the built-in defaults, field by field.
+ */
+import {
+	mergeFlexPricingConfig,
+	type FlexPricingConfig,
+} from "./price-tool-data";
+
+export function resolveFlexPricingConfig(
+	content: MerPlatformPublicContent | null | undefined,
+): FlexPricingConfig {
+	const items = content?.items?.["price-tool"];
+	const item = Array.isArray(items)
+		? items.find((entry) => entry && entry.slug === "flex-pricing") ??
+			items[0]
+		: undefined;
+	return mergeFlexPricingConfig(
+		item?.data as Partial<FlexPricingConfig> | undefined,
+	);
+}

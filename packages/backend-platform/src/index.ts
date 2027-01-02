@@ -47,5 +47,6 @@ export * from "./persistence/store-snapshots";
 export * from "./route-registry";
 export * from "./openapi";
 export * from "./entitlements";
+export * from "./settings";
 export * from "./csv";
 export * from "./xlsx";

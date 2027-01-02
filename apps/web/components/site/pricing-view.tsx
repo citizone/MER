@@ -19,6 +19,7 @@ import { useLanguage } from "./language";
 import { SectionHead } from "./ui";
 import { Reveal } from "./premium";
 import { PriceExperience } from "./price-tool";
+import type { FlexPricingConfig } from "./price-tool-data";
 import { DemoEnterButton } from "./demo-enter";
 import {
 	InvestmentLevelsSection,
@@ -42,7 +43,7 @@ import { imageFit } from "./images";
 const IMG_CHEAP_TRAP = "/images/mer-wide-pain-cheap-trap.svg";
 const IMG_ERP_DASHBOARD = "/images/mer-wide-img-erp-dashboard.svg";
 
-export function PricingView() {
+export function PricingView({ flexConfig }: { flexConfig?: FlexPricingConfig }) {
 	const { pick } = useLanguage();
 	const [selectedId, setSelectedId] =
 		useState<PricingPackage["id"]>("business");
@@ -51,6 +52,7 @@ export function PricingView() {
 
 	return (
 		<PriceExperience
+			flexConfig={flexConfig}
 			crumb={copy.pricingCrumb}
 			faq={PRICING_FAQ}
 			showPolicyLinks

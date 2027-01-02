@@ -9,6 +9,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	getSetting,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import { OutboxStore } from "@mer/backend-platform/src/events/outbox";
@@ -212,6 +213,88 @@ export class HrmPayrollService {
 		private readonly deps: HrmPayrollServiceDeps,
 	) {
 		this.config = deps.config ?? DEFAULT_PAYROLL_CONFIG;
+	}
+
+	/**
+	 * Effective payroll config for a tenant: the payroll.config
+	 * setting (DB) over the injected/default config. A stored value
+	 * with a broken shape falls back field-by-field to the default,
+	 * so a bad setting can never turn a payslip into NaN.
+	 */
+	private configFor(tenantId: string): PayrollConfig {
+		const stored = getSetting(tenantId, "payroll.config", this.config);
+		const rate = (value: unknown, fallback: number): number =>
+			typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
+				? value
+				: fallback;
+		const positive = (value: unknown, fallback: number): number =>
+			typeof value === "number" && Number.isFinite(value) && value > 0
+				? value
+				: fallback;
+		const employee = (stored?.employeeInsurance ?? {}) as unknown as Record<string, unknown>;
+		const employer = (stored?.employerInsurance ?? {}) as unknown as Record<string, unknown>;
+		return {
+			employeeInsurance: {
+				social: rate(employee.social, this.config.employeeInsurance.social),
+				health: rate(employee.health, this.config.employeeInsurance.health),
+				unemployment: rate(
+					employee.unemployment,
+					this.config.employeeInsurance.unemployment,
+				),
+			},
+			employerInsurance: {
+				social: rate(employer.social, this.config.employerInsurance.social),
+				health: rate(employer.health, this.config.employerInsurance.health),
+				unemployment: rate(
+					employer.unemployment,
+					this.config.employerInsurance.unemployment,
+				),
+			},
+			personalDeduction: positive(
+				stored?.personalDeduction,
+				this.config.personalDeduction,
+			),
+			standardWorkingDays: positive(
+				stored?.standardWorkingDays,
+				this.config.standardWorkingDays,
+			),
+		};
+	}
+
+	/** PIT brackets from the payroll.pitBrackets setting (null = top). */
+	private pitBracketsFor(
+		tenantId: string,
+	): readonly { upTo: number; rate: number }[] | undefined {
+		const stored = getSetting(tenantId, "payroll.pitBrackets", [
+			{ upTo: 5_000_000, rate: 0.05 },
+			{ upTo: 10_000_000, rate: 0.1 },
+			{ upTo: 18_000_000, rate: 0.15 },
+			{ upTo: 32_000_000, rate: 0.2 },
+			{ upTo: 52_000_000, rate: 0.25 },
+			{ upTo: 80_000_000, rate: 0.3 },
+			{ upTo: null, rate: 0.35 },
+		] as { upTo: number | null; rate: number }[]);
+		if (!Array.isArray(stored) || stored.length === 0) return undefined;
+		const brackets: { upTo: number; rate: number }[] = [];
+		let previous = 0;
+		for (const bracket of stored) {
+			const upTo =
+				bracket?.upTo === null
+					? Number.POSITIVE_INFINITY
+					: bracket?.upTo;
+			if (
+				typeof upTo !== "number" ||
+				!(upTo > previous) ||
+				typeof bracket?.rate !== "number" ||
+				bracket.rate < 0 ||
+				bracket.rate > 1
+			) {
+				return undefined;
+			}
+			brackets.push({ upTo, rate: bracket.rate });
+			previous = upTo;
+		}
+		return brackets;
 	}
 
 	/** Registered by the performance module (see CommissionHooks). */
@@ -1142,7 +1225,7 @@ export class HrmPayrollService {
 			);
 		}
 		const workingDays =
-			input.workingDays ?? this.config.standardWorkingDays;
+			input.workingDays ?? this.configFor(tenantId).standardWorkingDays;
 		if (!Number.isInteger(workingDays) || workingDays <= 0) {
 			throw new ApiError(
 				"INVALID_WORKING_DAYS",
@@ -1223,7 +1306,8 @@ export class HrmPayrollService {
 				overtimeHours,
 				overtimeRatePerHour,
 				otherDeductions: adjustment?.otherDeductions ?? 0,
-				config: this.config,
+				config: this.configFor(tenantId),
+				pitBrackets: this.pitBracketsFor(tenantId),
 			});
 			payslips.push({
 				id: randomUUID(),
@@ -1359,7 +1443,10 @@ export class HrmPayrollService {
 					payslip.employeeInsuranceTotal -
 					payslip.personalDeduction,
 			);
-			payslip.incomeTax = computePersonalIncomeTax(payslip.taxableIncome);
+			payslip.incomeTax = computePersonalIncomeTax(
+				payslip.taxableIncome,
+				this.pitBracketsFor(tenantId),
+			);
 			const taxDelta = payslip.incomeTax - taxBefore;
 			payslip.netPay += group.amount - taxDelta;
 			updated.totals.grossTotal += group.amount;

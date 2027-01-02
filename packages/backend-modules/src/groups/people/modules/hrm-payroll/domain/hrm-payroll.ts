@@ -164,11 +164,14 @@ export const PIT_BRACKETS: readonly TaxBracket[] = [
 ];
 
 /** Progressive PIT over a monthly taxable income (integer VND out). */
-export function computePersonalIncomeTax(taxableIncome: number): number {
+export function computePersonalIncomeTax(
+	taxableIncome: number,
+	brackets: readonly TaxBracket[] = PIT_BRACKETS,
+): number {
 	if (taxableIncome <= 0) return 0;
 	let tax = 0;
 	let lower = 0;
-	for (const bracket of PIT_BRACKETS) {
+	for (const bracket of brackets) {
 		if (taxableIncome <= lower) break;
 		const slice = Math.min(taxableIncome, bracket.upTo) - lower;
 		tax += slice * bracket.rate;
@@ -188,6 +191,7 @@ export interface PayslipComputationInput {
 	overtimeRatePerHour: number;
 	otherDeductions: number;
 	config: PayrollConfig;
+	pitBrackets?: readonly TaxBracket[];
 }
 
 export interface PayslipComputation {
@@ -270,7 +274,7 @@ export function computePayslip(
 		0,
 		grossPay - employeeInsuranceTotal - config.personalDeduction,
 	);
-	const incomeTax = computePersonalIncomeTax(taxableIncome);
+	const incomeTax = computePersonalIncomeTax(taxableIncome, input.pitBrackets);
 	const netPay =
 		grossPay - employeeInsuranceTotal - incomeTax - input.otherDeductions;
 	return {

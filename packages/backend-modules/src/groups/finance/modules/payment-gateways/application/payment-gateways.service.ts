@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+	mockProvidersAllowed,
 	ApiError,
 	FieldValidator,
 	assertSafeObject,
@@ -1778,6 +1779,9 @@ export class PaymentGatewaysService {
 			...DEFAULT_PAYMENT_SETTINGS,
 			...(this.store.getSettings(orgId) ?? {}),
 		};
+		// Muse 009: the simulator is a mock provider — production
+		// forces it off regardless of stored settings.
+		if (!mockProvidersAllowed()) settings.simulatorEnabled = false;
 		if (!category) return settings;
 		const connections = this.store.listConnections(orgId);
 		return {
@@ -1815,6 +1819,8 @@ export class PaymentGatewaysService {
 		if (body.simulatorEnabled !== undefined) {
 			if (typeof body.simulatorEnabled !== "boolean")
 				v.add("simulatorEnabled", "INVALID_BOOLEAN", "simulatorEnabled must be a boolean");
+			else if (body.simulatorEnabled && !mockProvidersAllowed())
+				v.add("simulatorEnabled", "SIMULATOR_DISABLED_IN_PRODUCTION", "The payment simulator cannot be enabled in production");
 			else next.simulatorEnabled = body.simulatorEnabled;
 		}
 		if (body.requireManualReviewOnMismatch !== undefined) {

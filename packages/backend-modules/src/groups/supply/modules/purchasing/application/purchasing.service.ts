@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertEmail,
 	assertNonEmptyString,
@@ -397,7 +398,7 @@ export class PurchasingService {
 			sku: normalizeSku(line.sku),
 			quantity: assertPositiveQuantity(line.quantity),
 			unitCost: assertMoney(line.unitCost, "unitCost"),
-			vatRate: assertVatRate(line.vatRate ?? 0.1),
+			vatRate: assertVatRate(line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1)),
 			receivedQuantity: 0,
 		}));
 		let subtotal = 0;
@@ -667,7 +668,7 @@ export class PurchasingService {
 				sku: normalizeSku(line.sku),
 				quantity: assertPositiveQuantity(line.quantity),
 				unitCost: assertMoney(line.unitCost, "unitCost"),
-				vatRate: assertVatRate(line.vatRate ?? 0.1),
+				vatRate: assertVatRate(line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1)),
 				receivedQuantity: 0,
 			}));
 		}

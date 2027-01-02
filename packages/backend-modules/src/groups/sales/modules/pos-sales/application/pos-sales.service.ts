@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -978,7 +979,7 @@ export class PosSalesService {
 	 */
 	resolveExchangeWindowDays(tenantId: string, category?: string): number {
 		const policy = this.deps.warranty?.getPolicy(tenantId);
-		if (!policy) return DEFAULT_EXCHANGE_WINDOW_DAYS;
+		if (!policy) return getNumberSetting(tenantId, "pos.exchangeWindowDays", DEFAULT_EXCHANGE_WINDOW_DAYS);
 		if (category !== undefined) {
 			const override = policy.categoryExchangeWindows[category];
 			if (override !== undefined) return override;

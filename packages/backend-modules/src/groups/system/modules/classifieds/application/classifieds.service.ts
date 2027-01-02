@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	REDACTED,
@@ -17,12 +18,9 @@ import {
 	ATTRIBUTE_KEY_PATTERN,
 	CATEGORY_ATTRIBUTE_TYPES,
 	CLASSIFIEDS_BLUEPRINT,
-	DUPLICATE_WINDOW_MS,
 	LISTING_STATUSES,
-	LISTING_TTL_MS,
 	MAX_PENDING_PER_POSTER,
 	PUBLIC_CLASSIFIED_CATEGORIES,
-	REFRESH_INTERVAL_MS,
 	REPORT_STATUSES,
 	SLUG_PATTERN,
 	type CategoryAttribute,
@@ -710,7 +708,7 @@ export class ClassifiedsService {
 		const duplicate = mine.find(
 			(listing) =>
 				listing.status !== "expired" &&
-				now - listing.createdAt < DUPLICATE_WINDOW_MS &&
+				now - listing.createdAt < getNumberSetting(tenant, "classifieds.duplicateWindowDays", 7) * 24 * 60 * 60 * 1000 &&
 				normalizeListingTitle(listing.title) === normalizedTitle &&
 				(listing.priceVnd ?? null) === (priceVnd ?? null),
 		);
@@ -726,12 +724,17 @@ export class ClassifiedsService {
 		const pendingCount = mine.filter(
 			(listing) => listing.status === "pending",
 		).length;
-		if (pendingCount >= MAX_PENDING_PER_POSTER) {
+		const maxPending = getNumberSetting(
+			tenant,
+			"classifieds.maxPendingPerPoster",
+			MAX_PENDING_PER_POSTER,
+		);
+		if (pendingCount >= maxPending) {
 			throw new ApiError(
 				"POSTER_PENDING_LIMIT",
-				`The poster already has ${MAX_PENDING_PER_POSTER} listings pending review; wait for review to finish before posting more`,
+				`The poster already has ${maxPending} listings pending review; wait for review to finish before posting more`,
 				429,
-				{ posterId, pendingCount, limit: MAX_PENDING_PER_POSTER },
+				{ posterId, pendingCount, limit: maxPending },
 			);
 		}
 
@@ -1184,7 +1187,7 @@ export class ClassifiedsService {
 			rejectReason: undefined,
 			rejectedAt: undefined,
 			rejectedBy: undefined,
-			expiresAt: now + LISTING_TTL_MS,
+			expiresAt: now + getNumberSetting(tenant, "classifieds.listingTtlDays", 30) * 24 * 60 * 60 * 1000,
 			refreshedAt: now,
 			updatedAt: now,
 		};
@@ -1277,7 +1280,9 @@ export class ClassifiedsService {
 			...listing,
 			// Renewing an expired listing relists it; hidden stays hidden.
 			status: listing.status === "expired" ? "approved" : listing.status,
-			expiresAt: Math.max(now, listing.expiresAt ?? now) + LISTING_TTL_MS,
+			expiresAt:
+				Math.max(now, listing.expiresAt ?? now) +
+				getNumberSetting(tenant, "classifieds.listingTtlDays", 30) * 24 * 60 * 60 * 1000,
 			updatedAt: now,
 		};
 		this.store.updateListing(updated);
@@ -1311,7 +1316,12 @@ export class ClassifiedsService {
 		const now = this.now();
 		const lastRefresh =
 			listing.refreshedAt ?? listing.approvedAt ?? listing.createdAt;
-		if (now - lastRefresh < REFRESH_INTERVAL_MS) {
+		const refreshIntervalMs =
+			getNumberSetting(tenant, "classifieds.refreshIntervalHours", 24) *
+			60 *
+			60 *
+			1000;
+		if (now - lastRefresh < refreshIntervalMs) {
 			throw new ApiError(
 				"LISTING_REFRESH_TOO_SOON",
 				"Listing can only be refreshed once every 24 hours",
@@ -1319,8 +1329,8 @@ export class ClassifiedsService {
 				{
 					listingId: listing.id,
 					refreshedAt: lastRefresh,
-					nextRefreshAt: lastRefresh + REFRESH_INTERVAL_MS,
-					retryAfterMs: lastRefresh + REFRESH_INTERVAL_MS - now,
+					nextRefreshAt: lastRefresh + refreshIntervalMs,
+					retryAfterMs: lastRefresh + refreshIntervalMs - now,
 				},
 			);
 		}

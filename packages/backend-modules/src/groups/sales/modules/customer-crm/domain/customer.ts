@@ -19,10 +19,13 @@ export const TIER_THRESHOLDS: Record<MembershipTier, number> = {
 	platinum: 20_000,
 }
 
-export function tierForPoints(points: number): MembershipTier {
-	if (points >= TIER_THRESHOLDS.platinum) return "platinum"
-	if (points >= TIER_THRESHOLDS.gold) return "gold"
-	if (points >= TIER_THRESHOLDS.silver) return "silver"
+export function tierForPoints(
+	points: number,
+	thresholds: Record<MembershipTier, number> = TIER_THRESHOLDS,
+): MembershipTier {
+	if (points >= thresholds.platinum) return "platinum"
+	if (points >= thresholds.gold) return "gold"
+	if (points >= thresholds.silver) return "silver"
 	return "standard"
 }
 

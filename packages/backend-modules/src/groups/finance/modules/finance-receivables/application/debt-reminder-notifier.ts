@@ -1,3 +1,5 @@
+import { mockProvidersAllowed } from "@mer/backend-platform";
+
 import type { DebtReminderChannel } from "../domain/finance-receivables";
 
 export interface DebtReminderSendInput {
@@ -31,6 +33,13 @@ export class MockDebtReminderNotifier implements DebtReminderNotifier {
 	readonly sent: DebtReminderSendInput[] = [];
 
 	send(input: DebtReminderSendInput): DebtReminderSendResult {
+		// Muse 009: in production a mock must not claim delivery.
+		if (!mockProvidersAllowed()) {
+			return {
+				delivered: false,
+				detail: "provider-not-configured",
+			};
+		}
 		this.sent.push(input);
 		return { delivered: true, detail: "mock-delivered" };
 	}

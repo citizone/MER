@@ -22,13 +22,12 @@ import { PRICING_COPY, PRICING_PACKAGES, type PricingPackage } from "./pricing";
 import {
 	buildFlexPlans,
 	DEFAULT_FLEX_PRICING_CONFIG,
+	type FlexPricingConfig,
 	FEATURE_GROUPS,
 	FLEX_COPY,
 	PRICE_COPY,
 	PRICE_DESIGNS,
-	PRICE_FEATURES,
 	PRICE_SCALES,
-	PRICE_TYPES,
 	TECH_STACK,
 	WORK_PROCESS,
 	type FeatureGroup,
@@ -76,6 +75,8 @@ export interface PriceExperienceProps {
 	showPolicyLinks?: boolean;
 	/** pricing = segment ladder/packages; estimator = self-serve tool. */
 	variant?: "pricing" | "estimator";
+	/** Flex pricing config from mer-platform settings (DB); defaults when absent. */
+	flexConfig?: FlexPricingConfig;
 }
 
 export function PriceExperience({
@@ -85,6 +86,7 @@ export function PriceExperience({
 	afterPackages,
 	showPolicyLinks,
 	variant = "pricing",
+	flexConfig,
 }: PriceExperienceProps) {
 	const { language, pick } = useLanguage();
 	const copy = PRICE_COPY;
@@ -95,17 +97,17 @@ export function PriceExperience({
 	const [group, setGroup] = useState<FeatureGroup | "all">("all");
 	const [openFaq, setOpenFaq] = useState(0);
 	const [formSummary, setFormSummary] = useState<string | null>(null);
-	const config = DEFAULT_FLEX_PRICING_CONFIG;
+	const config = flexConfig ?? DEFAULT_FLEX_PRICING_CONFIG;
 	const [budgetMillion, setBudgetMillion] = useState(config.budgetDefaultMillion);
 	const [planId, setPlanId] = useState<"lean" | "balanced" | "expanded">("balanced");
 	const contactRef = useRef<HTMLElement | null>(null);
 
-	const type = PRICE_TYPES.find((item) => item.id === typeId) ?? PRICE_TYPES[0]!;
+	const type = config.types.find((item) => item.id === typeId) ?? config.types[0]!;
 	const scale = PRICE_SCALES.find((item) => item.id === scaleId) ?? PRICE_SCALES[0];
 	const design = PRICE_DESIGNS.find((item) => item.id === designId) ?? PRICE_DESIGNS[1];
-	const features = PRICE_FEATURES.filter((item) => featureIds.includes(item.id));
+	const features = config.features.filter((item) => featureIds.includes(item.id));
 	const visibleFeatures =
-		group === "all" ? PRICE_FEATURES : PRICE_FEATURES.filter((item) => item.group === group);
+		group === "all" ? config.features : config.features.filter((item) => item.group === group);
 
 	const result = useMemo(() => {
 		const extraBudget = features.reduce((sum, item) => sum + item.budget, 0);
@@ -139,7 +141,7 @@ export function PriceExperience({
 	const planName = (id: string) =>
 		pick(id === "lean" ? FLEX_COPY.planLean : id === "expanded" ? FLEX_COPY.planExpanded : FLEX_COPY.planBalanced);
 	const featureName = (id: string) => {
-		const found = PRICE_FEATURES.find((item) => item.id === id);
+		const found = config.features.find((item) => item.id === id);
 		return found ? pick(found.name) : id;
 	};
 	// Log-scale slider: fine control at a few million, still reaches billions.
@@ -247,7 +249,7 @@ export function PriceExperience({
 						</div>
 					</Reveal>
 					<div className={styles.typeGrid} role="group" aria-label={pick(copy.typesTitle)}>
-						{PRICE_TYPES.map((item) => {
+						{config.types.map((item) => {
 							const active = item.id === typeId;
 							return (
 								<button
@@ -489,7 +491,7 @@ export function PriceExperience({
 							{plans.map((plan) => {
 								const active = plan.id === planId;
 								const starter = plan.starterTypeId
-									? PRICE_TYPES.find((item) => item.id === plan.starterTypeId)
+									? config.types.find((item) => item.id === plan.starterTypeId)
 									: undefined;
 								return (
 									<article

@@ -6,11 +6,11 @@
 // RESOURCE_KIND / MENU_ALLOWLIST tables and re-run it.
 //
 // One top-level menu per backend module (73 modules,
-// 1746 routes, 544 declared sections). Each
+// 1756 routes, 546 declared sections). Each
 // section maps to a route under /modules/<slug>/<segment> and lists the
 // exact ARCH-03 endpoints the screen consumes; kind: functions |
 // settings | configuration | logs. Only sections with inMenu: true
-// (271 curated business functions) appear in the sidebar;
+// (272 curated business functions) appear in the sidebar;
 // the rest stay reachable by direct URL. Modules are ordered by
 // MENU_GROUP_ORDER, then the generator's curated MODULE_ORDER.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12487,7 +12487,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-cpu-line",
     "group": "website",
     "apiBase": "/orgs/:orgId/platform-core",
-    "routeCount": 29,
+    "routeCount": 34,
     "submenus": [
       {
         "id": "modules",
@@ -12576,6 +12576,36 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "GET",
             "path": "/orgs/:orgId/platform-core/flags/:key/evaluate",
             "permission": "platform-core.read"
+          }
+        ]
+      },
+      {
+        "id": "settings",
+        "label": "System settings",
+        "labelKey": "mer.menu.section.platform-core.settings",
+        "kind": "functions",
+        "path": "/modules/platform-core/settings",
+        "inMenu": true,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/settings",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/settings/:key",
+            "permission": "platform-core.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/orgs/:orgId/platform-core/settings/:key",
+            "permission": "platform-core.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/orgs/:orgId/platform-core/settings/:key",
+            "permission": "platform-core.manage"
           }
         ]
       },
@@ -12736,6 +12766,21 @@ export const MODULE_MENUS: ModuleMenu[] = [
             "method": "DELETE",
             "path": "/orgs/:orgId/platform-core/solution-composer/solutions/:solutionId",
             "permission": "platform-core.manage"
+          }
+        ]
+      },
+      {
+        "id": "settings-history",
+        "label": "settings-history",
+        "labelKey": "mer.menu.section.platform-core.settings-history",
+        "kind": "functions",
+        "path": "/modules/platform-core/settings-history",
+        "inMenu": false,
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/orgs/:orgId/platform-core/settings-history",
+            "permission": "platform-core.read"
           }
         ]
       },
@@ -13904,7 +13949,7 @@ export const MODULE_MENUS: ModuleMenu[] = [
     "icon": "ri-terminal-box-line",
     "group": "system",
     "apiBase": "",
-    "routeCount": 15,
+    "routeCount": 20,
     "submenus": [
       {
         "id": "console",
@@ -13987,6 +14032,31 @@ export const MODULE_MENUS: ModuleMenu[] = [
           {
             "method": "POST",
             "path": "/platform/dev-console/restart",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "GET",
+            "path": "/platform/dev-console/alert-settings",
+            "permission": "platform.tenants.read"
+          },
+          {
+            "method": "PUT",
+            "path": "/platform/dev-console/alert-settings",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "PATCH",
+            "path": "/platform/dev-console/alert-settings",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "DELETE",
+            "path": "/platform/dev-console/alert-settings",
+            "permission": "platform.tenants.manage"
+          },
+          {
+            "method": "POST",
+            "path": "/platform/dev-console/traces/cleanup",
             "permission": "platform.tenants.manage"
           }
         ]

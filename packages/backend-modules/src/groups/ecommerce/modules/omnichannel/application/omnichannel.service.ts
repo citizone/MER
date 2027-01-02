@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -80,7 +81,6 @@ export interface ImportOrderInput {
 	lines: ImportOrderLineInput[];
 }
 
-const DEFAULT_VAT_RATE = 0.1;
 
 /** OMNI-UP26: one marketplace fee-statement row (JSON import). */
 export interface ChannelFeeRowInput {
@@ -129,7 +129,6 @@ function matchesSearch(
 }
 
 /** GAP-08: how long a pre-order holds stock when the caller sets no deadline. */
-const DEFAULT_PREORDER_HOLD_DAYS = 3;
 
 export interface CreatePreOrderInput {
 	/** Existing CRM customer id. */
@@ -430,7 +429,7 @@ export class OmnichannelService {
 					400,
 				);
 			}
-			const vatRate = line.vatRate ?? DEFAULT_VAT_RATE;
+			const vatRate = line.vatRate ?? getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 			if (typeof vatRate !== "number" || vatRate < 0 || vatRate > 1) {
 				throw new ApiError(
 					"INVALID_VAT_RATE",
@@ -701,7 +700,7 @@ export class OmnichannelService {
 		}
 		const holdUntil =
 			input.holdUntil ??
-			now + (input.holdDays ?? DEFAULT_PREORDER_HOLD_DAYS) * DAY_MS;
+			now + (input.holdDays ?? getNumberSetting(tenantId, "omnichannel.preorderHoldDays", 3)) * DAY_MS;
 		if (holdUntil <= now) {
 			throw new ApiError(
 				"INVALID_HOLD",
@@ -1179,7 +1178,7 @@ export class OmnichannelService {
 		}
 		const tolerance =
 			input.toleranceAmount === undefined
-				? DEFAULT_FEE_TOLERANCE_AMOUNT
+				? getNumberSetting(tenantId, "omnichannel.feeToleranceVnd", DEFAULT_FEE_TOLERANCE_AMOUNT)
 				: assertFeeAmount(input.toleranceAmount, "toleranceAmount");
 		// Validate every row before writing any of them.
 		const rows = input.rows.map((row) => ({
