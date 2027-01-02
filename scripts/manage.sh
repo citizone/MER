@@ -106,6 +106,12 @@ LE_VOLUME="mer-cms_mer-letsencrypt"
 # chạy dù lần pull này không có commit mới. File này là trạng thái của
 # từng máy, không commit vào git (đã có trong .gitignore).
 DEPLOYED_REVISION_FILE="$PROJECT_DIR/.mer-deployed-revision"
+# Fingerprint từng service sau deploy thành công (011-016): hash đầu
+# vào thật (git blob của path thuộc service + khối compose của service
+# + build-arg env) để update sau chỉ rebuild/recreate service đổi,
+# còn lại tái sử dụng container/image. Trạng thái từng máy, gitignore.
+SERVICE_FINGERPRINT_FILE="${MER_SERVICE_FINGERPRINT_FILE:-$PROJECT_DIR/.mer-service-fingerprints}"
+FORCE_REBUILD="${MER_FORCE_REBUILD:-0}"
 
 CORE_SERVICES=(db migrate api realtime web worker frontend nginx certbot)
 BUILDABLE_SERVICES=(api realtime worker web frontend)   # có build: trong compose
@@ -694,6 +700,154 @@ services_for_changes() {
 
 is_buildable() { local s; for s in "${BUILDABLE_SERVICES[@]}"; do [[ "$s" == "$1" ]] && return 0; done; return 1; }
 
+# --- Smart reuse theo fingerprint từng service (011-016) -------------
+# Peter: service nào thật sự đổi mới build/recreate, còn lại giữ nguyên
+# tái sử dụng; chỉ ép --force/MER_FORCE_REBUILD=1 mới làm lại từ đầu.
+service_input_paths() {
+    case "$1" in
+        api|realtime|worker) printf '%s\n' apps/api packages database seed-data infra/docker package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ;;
+        web) printf '%s\n' apps/web packages/ui packages/api-client packages/i18n infra/docker package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ;;
+        frontend) printf '%s\n' frontend infra/docker package.json pnpm-lock.yaml pnpm-workspace.yaml ;;
+        nginx) printf '%s\n' infra/nginx ;;
+        certbot) printf '%s\n' infra/certbot ;;
+        db) printf '%s\n' infra/postgres ;;
+        *) printf '%s\n' infra ;;
+    esac
+}
+# Hash khối định nghĩa service trong compose.yaml+compose.prod.yaml tại
+# rev: compose đổi chỗ khác không kéo service này recreate oan.
+compose_service_hash() {
+    local svc="$1" rev="${2:-HEAD}"
+    MER_SVC="$svc" MER_REV="$rev" python3 - <<'PYEOF' 2>/dev/null || printf 'nohash'
+import hashlib, os, subprocess
+svc, rev = os.environ["MER_SVC"], os.environ["MER_REV"]
+out = []
+for f in ("compose.yaml", "compose.prod.yaml"):
+    try:
+        text = subprocess.run(["git", "show", f"{rev}:{f}"], capture_output=True, text=True, check=True).stdout
+    except Exception:
+        continue
+    capture = False
+    for line in text.splitlines():
+        if line.startswith(f"  {svc}:"):
+            capture = True; out.append(line); continue
+        if capture:
+            if line and not line.startswith("    ") and not line.startswith("\t"):
+                break
+            out.append(line)
+print(hashlib.sha256("\n".join(out).encode()).hexdigest()[:16])
+PYEOF
+}
+service_fingerprint() {
+    local svc="$1" rev="${2:-HEAD}" paths=() p
+    while IFS= read -r p; do paths+=("$p"); done < <(service_input_paths "$svc")
+    {
+        git ls-tree -r "$rev" -- "${paths[@]}" 2>/dev/null
+        printf 'compose:%s\n' "$(compose_service_hash "$svc" "$rev")"
+        if [[ "$svc" == "web" || "$svc" == "frontend" ]]; then
+            printf 'arg:NEXT_PUBLIC_SITE_URL=%s\n' "$(env_get NEXT_PUBLIC_SITE_URL)"
+            printf 'arg:NEXT_PUBLIC_GA_MEASUREMENT_ID=%s\n' "$(env_get NEXT_PUBLIC_GA_MEASUREMENT_ID)"
+            printf 'arg:NEXT_PUBLIC_GTM_ID=%s\n' "$(env_get NEXT_PUBLIC_GTM_ID)"
+        fi
+    } | sha256sum | cut -c1-16
+}
+stored_fingerprint() {
+    [[ -f "$SERVICE_FINGERPRINT_FILE" ]] || { printf ''; return 0; }
+    awk -F= -v s="$1" '$1==s {print $2}' "$SERVICE_FINGERPRINT_FILE" | head -n1
+}
+write_service_fingerprints() {
+    local tmp="${SERVICE_FINGERPRINT_FILE}.tmp.$$" svc
+    : > "$tmp" || { warn "Không ghi được fingerprint service — lần sau có thể build thừa."; return 0; }
+    for svc in "${CORE_SERVICES[@]}"; do
+        [[ "$svc" == "migrate" ]] && continue
+        printf '%s=%s\n' "$svc" "$(service_fingerprint "$svc")" >> "$tmp"
+    done
+    mv -f "$tmp" "$SERVICE_FINGERPRINT_FILE" || rm -f "$tmp"
+}
+# smart_plan <affected: danh sách dòng|__ALL__|rỗng>: in bảng kế hoạch,
+# đặt PLAN_BUILD/PLAN_RECREATE/PLAN_NGINX. Fingerprint khớp + container
+# đang chạy -> reuse (không build, không recreate) kể cả khi diff chạm
+# path (vd sửa rồi revert). Thiếu container -> tạo. Force -> tất cả.
+PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
+smart_plan() {
+    local affected="$1" svc state fp stored action reason
+    PLAN_BUILD=""; PLAN_RECREATE=""; PLAN_NGINX=0
+    sect "Kế hoạch thông minh theo service (reuse = giữ nguyên container/image)"
+    printf '  %-10s %-10s %s\n' "SERVICE" "HÀNH ĐỘNG" "LÝ DO"
+    for svc in "${CORE_SERVICES[@]}"; do
+        [[ "$svc" == "migrate" ]] && continue
+        state="$(container_state "$svc")"
+        fp="$(service_fingerprint "$svc")"
+        stored="$(stored_fingerprint "$svc")"
+        if [[ "$FORCE_REBUILD" == "1" ]]; then
+            action="rebuild"; reason="ép --force (làm lại từ đầu)"
+        elif [[ -z "$state" || "$state" == exited* || "$state" == dead* || "$state" == created* ]]; then
+            action="create"; reason="container thiếu/không chạy ($state)"
+        elif [[ -n "$stored" && "$stored" == "$fp" ]]; then
+            action="reuse"; reason="fingerprint không đổi $fp"
+        elif [[ "$affected" == *__ALL__* || $'\n'"$affected"$'\n' == *$'\n'"$svc"$'\n'* ]]; then
+            action="rebuild"; reason="đầu vào thay đổi (fingerprint ${stored:-chưa có} -> $fp)"
+        elif [[ -n "$stored" && "$stored" != "$fp" ]]; then
+            action="rebuild"; reason="fingerprint lệch ${stored} -> $fp (compose/env)"
+        elif [[ -z "$stored" ]]; then
+            action="rebuild"; reason="chưa có fingerprint đã deploy (đồng bộ lần đầu)"
+        else
+            action="reuse"; reason="không bị ảnh hưởng bởi diff"
+        fi
+        printf '  %-10s %-10s %s\n' "$svc" "$action" "$reason"
+        if [[ "$action" != "reuse" ]]; then
+            if [[ "$svc" == "nginx" ]]; then PLAN_NGINX=1
+            elif is_buildable "$svc"; then PLAN_BUILD+="$svc"$'\n'
+            else PLAN_RECREATE+="$svc"$'\n'; fi
+        fi
+    done
+}
+# apply_plan: build đúng service đổi (BuildKit cache; --no-cache khi
+# force), migrate một lần nếu backend/web đổi, up --no-deps đúng phần
+# đổi; plain service recreate --no-deps. Reuse: không gọi docker nào.
+apply_plan() {
+    local build_list=() plain_list=() s
+    while IFS= read -r s; do [[ -n "$s" ]] && build_list+=("$s"); done <<< "$PLAN_BUILD"
+    while IFS= read -r s; do [[ -n "$s" ]] && plain_list+=("$s"); done <<< "$PLAN_RECREATE"
+    if (( ${#build_list[@]} > 0 )); then
+        if [[ "$FORCE_REBUILD" == "1" ]]; then
+            info ">> Build --no-cache (ép làm lại): ${build_list[*]}"
+            dc build --no-cache "${build_list[@]}" || die "Build thất bại: ${build_list[*]}"
+        else
+            info ">> Build (cache): ${build_list[*]}"
+            dc build "${build_list[@]}" || die "Build thất bại: ${build_list[*]}"
+        fi
+        local b
+        for b in "${build_list[@]}"; do
+            if [[ "$b" == "api" || "$b" == "worker" || "$b" == "web" || "$b" == "realtime" ]]; then
+                info ">> Chạy migrate (one-shot) bằng image mới..."
+                dc run --rm migrate || die "Migrate thất bại — KHÔNG up dịch vụ mới."
+                break
+            fi
+        done
+        info ">> Up --no-deps: ${build_list[*]}"
+        if [[ "$FORCE_REBUILD" == "1" ]]; then
+            up_or_die "${build_list[*]}" dc up -d --no-deps --force-recreate "${build_list[@]}"
+        else
+            up_or_die "${build_list[*]}" dc up -d --no-deps "${build_list[@]}"
+        fi
+    fi
+    if (( ${#plain_list[@]} > 0 )); then
+        info ">> Tạo lại --no-deps (không build): ${plain_list[*]}"
+        up_or_die "tạo lại ${plain_list[*]}" dc up -d --no-deps --force-recreate "${plain_list[@]}"
+    fi
+    if (( ${#build_list[@]} == 0 && ${#plain_list[@]} == 0 )); then
+        ok "Không service nào cần build/recreate — tái sử dụng toàn bộ container hiện tại."
+    fi
+}
+# nginx chỉ recreate khi kế hoạch nói đổi/thiếu/force; fingerprint
+# template+compose khớp thì giữ nguyên (011-016).
+maybe_recreate_nginx() {
+    if (( PLAN_NGINX == 1 )); then recreate_nginx
+    else ok "nginx: fingerprint không đổi — giữ nguyên container (không recreate)."; fi
+}
+
+
 # Chờ các dịch vụ lõi khoẻ (tối đa ~$1 giây): db/api/web/frontend/
 # worker phải running/healthy, nginx/certbot (không healthcheck) chỉ
 # cần running. migrate là one-shot nên không chờ ở đây.
@@ -1029,7 +1183,7 @@ apply_services() {
             fi
         done
         info ">> Up: ${build_list[*]}"
-        up_or_die "${build_list[*]}" dc up -d "${build_list[@]}"
+        up_or_die "${build_list[*]}" dc up -d --no-deps "${build_list[@]}"
     fi
     if (( ${#plain_list[@]} > 0 )); then
         local normal=() p
@@ -1046,7 +1200,7 @@ apply_services() {
         done
         if (( ${#normal[@]} > 0 )); then
             info ">> Tạo lại (không build): ${normal[*]}"
-            up_or_die "tạo lại ${normal[*]}" dc up -d --force-recreate "${normal[@]}"
+            up_or_die "tạo lại ${normal[*]}" dc up -d --no-deps --force-recreate "${normal[@]}"
         fi
     fi
 }
@@ -1093,27 +1247,28 @@ submit_indexnow_soft() {
 }
 
 cmd_deploy() {
-    sect "DEPLOY toàn diện — MER (mer-cms)"
+    [[ "${1:-}" == "--force" ]] && FORCE_REBUILD=1
+    sect "DEPLOY — MER (mer-cms)"
     preflight
     safe_pull
     validate_compose
-    info ">> Build toàn bộ dịch vụ có image tự build..."
-    dc build || die "Build toàn cục thất bại."
-    info ">> Chạy migrate (one-shot)..."
-    dc run --rm migrate || die "Migrate thất bại — dừng deploy."
-    info ">> Up toàn bộ stack..."
-    UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+    smart_plan "__ALL__"
+    apply_plan
     ensure_core_services
-    recreate_nginx
+    maybe_recreate_nginx
     wait_healthy 240 || true
     health_or_die "Deploy xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
+    write_service_fingerprints
     submit_indexnow_soft
     ok "DEPLOY HOÀN TẤT."
 }
 
 cmd_update() {
-    local target="${1:-}"
+    local target="" arg
+    for arg in "$@"; do
+        if [[ "$arg" == "--force" ]]; then FORCE_REBUILD=1; else target="$arg"; fi
+    done
     sect "UPDATE thông minh — MER (mer-cms)"
     preflight
     safe_pull
@@ -1145,17 +1300,20 @@ cmd_update() {
     head="$(git rev-parse HEAD)"
     deployed="$(deployed_revision)"
     if [[ "$deployed" == "$head" ]]; then
-        info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — bỏ qua build. Hội tụ trạng thái compose + kiểm tra sức khoẻ:"
-        # DEPLOY-FIX-2212: marker khớp mà container down/unhealthy thì
-        # update phải tự chữa (up hội tụ), không chỉ curl rồi die.
-        UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
-        ensure_core_services
-        recreate_nginx
-        wait_healthy 240 || true
-        health_or_die "Kiểm tra sức khoẻ thất bại."
-        submit_indexnow_soft
-        ok "Đã ở bản mới nhất."
-        return 0
+        if [[ "$FORCE_REBUILD" != "1" ]]; then
+            info "Container đã chạy đúng bản code hiện tại (${head:0:8}, theo marker deploy) — kiểm tra fingerprint từng service, chỉ chữa phần thiếu/đổi:"
+            smart_plan ""
+            apply_plan
+            ensure_core_services
+            maybe_recreate_nginx
+            wait_healthy 240 || true
+            health_or_die "Kiểm tra sức khoẻ thất bại."
+            write_service_fingerprints
+            submit_indexnow_soft
+            ok "Đã ở bản mới nhất (tái sử dụng container không đổi)."
+            return 0
+        fi
+        info "Ép --force: làm lại toàn bộ service dù marker khớp."
     fi
 
     if [[ -n "$deployed" ]] && git merge-base --is-ancestor "$deployed" "$head"; then
@@ -1169,46 +1327,41 @@ cmd_update() {
             info ">> Bản đã deploy: ${deployed:0:8} -> bản code hiện tại: ${head:0:8}."
         fi
         svcs="$(services_for_changes "$files")"
-        if [[ "$svcs" == *__ALL__* ]]; then
-            info ">> Compose thay đổi -> build + up toàn bộ stack."
-            dc build || die "Build toàn cục thất bại."
-            dc run --rm migrate || die "Migrate thất bại."
-            UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+        # Compose đổi không còn build toàn bộ: fingerprint gồm khối
+        # compose từng service nên chỉ service có định nghĩa đổi mới
+        # rebuild/recreate, còn lại reuse (011-016).
+        if [[ "$FORCE_REBUILD" == "1" || "$svcs" == *__ALL__* ]]; then
+            info ">> So fingerprint từng service, chỉ làm phần đổi (force thì làm hết)."
+            smart_plan "__ALL__"
         elif [[ -z "$svcs" ]]; then
-            info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào — không cần build lại."
-            UP_CONVERGE=1 up_or_die "hội tụ toàn bộ stack" dc up -d
+            info ">> Phần code chưa deploy chỉ chạm docs/scripts/cấu hình không thuộc container nào."
+            smart_plan ""
         else
             info ">> Dịch vụ bị ảnh hưởng bởi phần code chưa deploy: $(printf '%s' "$svcs" | paste -sd' ' -)"
-            # nginx tách khỏi apply_services: recreate_nginx ở dưới tạo
-            # lại đúng một lần cho MỌI đường diff (kể cả diff không chạm
-            # template — vd chỉ scripts/manage.sh đổi kỳ vọng health,
-            # sự cố 2027-01-02 việc 005+006 nginx vẫn 301 cũ).
-            local svcs_no_nginx
-            svcs_no_nginx="$(printf '%s\n' "$svcs" | grep -vx nginx || true)"
-            [[ -z "$svcs_no_nginx" ]] || apply_services "$svcs_no_nginx"
+            smart_plan "$svcs"
         fi
+        apply_plan
     else
         # Marker thiếu/hỏng/không phải tổ tiên của HEAD: không chứng minh
         # được container đang chạy bản code nào. Build lại toàn bộ dịch
         # vụ có image MỘT lần để đồng bộ, rồi ghi marker — các lần update
         # sau sẽ lại đi đường tắt theo marker.
         warn "Không chứng minh được container đang chạy đúng bản code hiện tại (${head:0:8}): marker deploy ${DEPLOYED_REVISION_FILE##*/} thiếu, hỏng, hoặc không thuộc lịch sử của HEAD."
-        info ">> Build lại toàn bộ dịch vụ có image một lần để đồng bộ container với code..."
-        dc build || die "Build toàn cục thất bại."
-        info ">> Chạy migrate (one-shot)..."
-        dc run --rm migrate || die "Migrate thất bại."
-        info ">> Up toàn bộ stack..."
-        UP_CONVERGE=1 up_or_die "toàn bộ stack" dc up -d
+        # Có fingerprint đã deploy thì vẫn chỉ làm service lệch; chưa
+        # có fingerprint nào thì smart_plan tự rebuild đồng bộ lần đầu.
+        smart_plan "__ALL__"
+        apply_plan
     fi
     # Hội tụ service lõi còn thiếu (vd service mới realtime ở đường
     # diff thường) rồi recreate nginx đúng một lần cho mọi đường
     # update còn lại (__ALL__/diff rỗng/diff thường/marker thiếu)
     # trước health; marker chỉ ghi sau health đạt.
     ensure_core_services
-    recreate_nginx
+    maybe_recreate_nginx
     wait_healthy 240 || true
     health_or_die "Update xong nhưng kiểm tra sức khoẻ THẤT BẠI (xem quy trách nhiệm + chẩn đoán ở trên)."
     write_deployed_revision
+    write_service_fingerprints
     submit_indexnow_soft
     ok "UPDATE HOÀN TẤT."
 }
@@ -2673,8 +2826,8 @@ main() {
     local cmd="$1"; shift
     case "$cmd" in
         status) cmd_status ;;
-        deploy) cmd_deploy ;;
-        update) cmd_update "${1:-}" ;;
+        deploy) cmd_deploy "$@" ;;
+        update) cmd_update "$@" ;;
         pull|git-pull) require_docker; safe_pull ;;
         health) cmd_health ;;
         pilot-check) cmd_pilot_check ;;
