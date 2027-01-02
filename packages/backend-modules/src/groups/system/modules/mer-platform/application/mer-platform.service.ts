@@ -60,6 +60,14 @@ import {
 } from "../domain/site-copy-content-default";
 import { SITE_COPY_PILLARS_DEFAULT_DATA } from "../domain/site-copy-pillars-default";
 import { SITE_COPY_VALUE_DEFAULT_DATA } from "../domain/site-copy-value-default";
+import {
+	SITE_COPY_GUIDES_DEFAULT_DATA,
+	SITE_COPY_INDUSTRY_DEFAULT_DATA,
+	SITE_COPY_MODULE_ARTICLES_DEFAULT_DATA,
+	SITE_COPY_POLICIES_DEFAULT_DATA,
+	SITE_COPY_PRICING_DEFAULT_DATA,
+	SITE_COPY_PROJECTS_DEFAULT_DATA,
+} from "../domain/site-copy-pages-default";
 import type { MerPlatformStore } from "./mer-platform-store";
 import { PublicContentCache } from "./public-content-cache";
 import {
@@ -5125,6 +5133,29 @@ function seedItems(): SeedItem[] {
 		{ kind: "site-copy", slug: "value", locale: "en", title: "Value page copy", summary: "All English value-page strings, editable in admin; module/route counts resolve at render time.", sortOrder: 4, data: SITE_COPY_VALUE_DEFAULT_DATA.en },
 		{ kind: "site-copy", slug: "pillars", locale: "vi", title: "Nội dung MER Tech & MER Market", summary: "Chữ danh mục, nhãn trạng thái và điều hướng MER Tech/MER Market tiếng Việt, sửa trong admin.", sortOrder: 5, data: SITE_COPY_PILLARS_DEFAULT_DATA.vi },
 		{ kind: "site-copy", slug: "pillars", locale: "en", title: "MER Tech & MER Market copy", summary: "English MER Tech/MER Market category, label and navigation text, editable in admin.", sortOrder: 5, data: SITE_COPY_PILLARS_DEFAULT_DATA.en },
+	);
+	// Page copy wave 3 (Muse 010 việc 007): industry hubs,
+	// guides, policies, pricing page, projects page and the
+	// module-article group templates — same site-copy contract.
+	// Pain articles already ride the "articles" slug (their text is
+	// shared into ARTICLES) and pain categories the "content" slug;
+	// module-article bodies are generated from product data in code,
+	// only the editorial group templates live here. Existing
+	// pricing-plan/faq/project kinds carry home-page content and are
+	// not duplicated.
+	items.push(
+		{ kind: "site-copy", slug: "industry", locale: "vi", title: "Nội dung trang ngành", summary: "Chữ trang giải pháp theo ngành tiếng Việt, sửa trong admin; slug/variant/tool giữ trong code.", sortOrder: 6, data: SITE_COPY_INDUSTRY_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "industry", locale: "en", title: "Industry hub copy", summary: "English industry solution hub text, editable in admin; slugs/variants/tools stay in code.", sortOrder: 6, data: SITE_COPY_INDUSTRY_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "guides", locale: "vi", title: "Hướng dẫn sử dụng", summary: "Chữ danh mục và bài hướng dẫn tiếng Việt, sửa trong admin.", sortOrder: 7, data: SITE_COPY_GUIDES_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "guides", locale: "en", title: "User guides copy", summary: "English guide category and article text, editable in admin.", sortOrder: 7, data: SITE_COPY_GUIDES_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "policies", locale: "vi", title: "Chính sách & bảo hành", summary: "Chữ trang chính sách tiếng Việt, sửa trong admin; ngày cập nhật giữ trong code.", sortOrder: 8, data: SITE_COPY_POLICIES_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "policies", locale: "en", title: "Policies copy", summary: "English policy page text, editable in admin; update dates stay in code.", sortOrder: 8, data: SITE_COPY_POLICIES_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "pricing", locale: "vi", title: "Nội dung trang bảng giá", summary: "Chữ gói giá, so sánh, FAQ và phân khúc tiếng Việt, sửa trong admin; số tiền giữ trong code.", sortOrder: 9, data: SITE_COPY_PRICING_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "pricing", locale: "en", title: "Pricing page copy", summary: "English pricing package, comparison, FAQ and segment text, editable in admin; amounts stay in code.", sortOrder: 9, data: SITE_COPY_PRICING_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "projects", locale: "vi", title: "Nội dung trang dự án", summary: "Chữ dự án đã bàn giao tiếng Việt, sửa trong admin; link/năm/công nghệ giữ trong code.", sortOrder: 10, data: SITE_COPY_PROJECTS_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "projects", locale: "en", title: "Projects page copy", summary: "English delivered-project text, editable in admin; links/years/tech stay in code.", sortOrder: 10, data: SITE_COPY_PROJECTS_DEFAULT_DATA.en },
+		{ kind: "site-copy", slug: "module-articles", locale: "vi", title: "Mẫu bài viết module", summary: "Đoạn mẫu theo nhóm module tiếng Việt, sửa trong admin; bài viết sinh từ dữ liệu module thật.", sortOrder: 11, data: SITE_COPY_MODULE_ARTICLES_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "module-articles", locale: "en", title: "Module article templates", summary: "English per-group module article templates, editable in admin; articles generate from real module data.", sortOrder: 11, data: SITE_COPY_MODULE_ARTICLES_DEFAULT_DATA.en },
 	);
 	// Articles (vi + en): real, benefit-first explainers an admin can
 	// edit; each carries a category, tags and a shipped cover image.
