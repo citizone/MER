@@ -294,49 +294,55 @@ export function resolveMerPlatformContent(
 }
 
 /**
- * Slice published content down to what the homepage landing actually
- * renders, for the server -> client (RSC) payload. The full /content
- * corpus carries every site-copy slug and article in both locales
- * (~1.4MB inline on the live homepage); LandingPage only resolves
- * settings + faq/pricing-plan/seo/menu-item items via
- * resolveMerPlatformContent. Keeping exactly the fields that resolver
- * reads (both locales, so client-side vi/en switching is unchanged)
- * preserves the rendered page byte-for-byte while the rest of the
- * corpus stays server-side. Null/invalid content passes through so
- * the fail-closed fallback behavior is untouched.
+ * Slice published content down to what a page actually renders, for
+ * the server -> client (RSC) payload and client fetches. The full
+ * /content corpus carries every site-copy slug and article in both
+ * locales (~1.4MB inline on the live homepage before 011-022); each
+ * page declares a JSON spec — kinds, and per kind which of
+ * summary/body/data keys survive, optionally restricted to paths,
+ * slugs or locales — and gets one standard sliced result back.
+ * Settings always pass through (small, resolver-read). Keeping
+ * exactly the fields the page's resolver/view reads preserves the
+ * rendered page while the rest of the corpus stays server-side.
+ * Null/invalid content returns null so fail-closed fallback
+ * behavior is untouched.
  */
-const LANDING_ITEM_FIELDS: Record<
-	string,
-	{ summary: boolean; body: boolean; data: string[] }
-> = {
-	faq: { summary: false, body: true, data: [] },
-	"pricing-plan": {
-		summary: true,
-		body: false,
-		data: ["features", "popular", "ctaHref", "priceLabel"],
-	},
-	seo: { summary: true, body: false, data: ["path", "ogImageUrl"] },
-	"menu-item": { summary: false, body: false, data: ["href"] },
-};
+export interface MerPlatformSliceKindSpec {
+	summary?: boolean;
+	body?: boolean;
+	/** data keys to keep; omitted = keep none. */
+	data?: string[];
+	/** Keep only items whose data.path is listed (seo kind). */
+	paths?: string[];
+	slugs?: string[];
+	locales?: string[];
+}
 
-export function sliceMerPlatformContentForLanding(
+export interface MerPlatformSliceSpec {
+	kinds: Record<string, MerPlatformSliceKindSpec>;
+}
+
+export function sliceMerPlatformContent(
 	content: MerPlatformPublicContent | null | undefined,
+	spec: MerPlatformSliceSpec,
 ): MerPlatformPublicContent | null {
 	if (!content || typeof content !== "object" || !content.settings)
 		return null;
 	const items: Record<string, MerPlatformItem[]> = {};
-	for (const [kind, fields] of Object.entries(LANDING_ITEM_FIELDS)) {
+	for (const [kind, fields] of Object.entries(spec.kinds)) {
 		const rows = Array.isArray(content.items?.[kind])
 			? content.items[kind]
 			: [];
-		// The landing resolver only ever reads the "/" SEO item.
-		const kept =
-			kind === "seo"
-				? rows.filter((item) => text(item.data?.path) === "/")
-				: rows;
+		const kept = rows.filter(
+			(item) =>
+				(!fields.paths ||
+					fields.paths.includes(text(item.data?.path))) &&
+				(!fields.slugs || fields.slugs.includes(item.slug)) &&
+				(!fields.locales || fields.locales.includes(item.locale)),
+		);
 		items[kind] = kept.map((item) => {
 			const data: Record<string, unknown> = {};
-			for (const key of fields.data) {
+			for (const key of fields.data ?? []) {
 				if (item.data && key in item.data) data[key] = item.data[key];
 			}
 			return {
@@ -352,6 +358,25 @@ export function sliceMerPlatformContentForLanding(
 		});
 	}
 	return { ...content, items };
+}
+
+/** Homepage landing spec: settings + faq/pricing/seo("/")/menu. */
+export const LANDING_SLICE_SPEC: MerPlatformSliceSpec = {
+	kinds: {
+		faq: { body: true },
+		"pricing-plan": {
+			summary: true,
+			data: ["features", "popular", "ctaHref", "priceLabel"],
+		},
+		seo: { summary: true, data: ["path", "ogImageUrl"], paths: ["/"] },
+		"menu-item": { data: ["href"] },
+	},
+};
+
+export function sliceMerPlatformContentForLanding(
+	content: MerPlatformPublicContent | null | undefined,
+): MerPlatformPublicContent | null {
+	return sliceMerPlatformContent(content, LANDING_SLICE_SPEC);
 }
 
 /**
@@ -487,7 +512,9 @@ async function fetchMerPlatformContentOnce(
  * not pull the full /content payload: site-copy alone is hundreds
  * of KB per locale. Returns null on any failure.
  */
-export async function fetchMerPlatformArticles(
+export async function fetchMerPlatformItems(
+	kind: string,
+	locale?: MerPlatformLocale,
 	fetchImpl: typeof fetch = fetch,
 ): Promise<MerPlatformItem[] | null> {
 	try {
@@ -495,7 +522,7 @@ export async function fetchMerPlatformArticles(
 		const timer = setTimeout(() => controller.abort(), 5000);
 		try {
 			const response = await fetchImpl(
-				`${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/items/article`,
+				`${merPlatformApiBase()}/public/mer-platform/${encodeURIComponent(merPlatformSiteKey())}/items/${encodeURIComponent(kind)}${locale ? `?locale=${locale}` : ""}`,
 				{
 					signal: controller.signal,
 					headers: { accept: "application/json" },
@@ -513,6 +540,12 @@ export async function fetchMerPlatformArticles(
 	} catch {
 		return null;
 	}
+}
+
+export function fetchMerPlatformArticles(
+	fetchImpl: typeof fetch = fetch,
+): Promise<MerPlatformItem[] | null> {
+	return fetchMerPlatformItems("article", undefined, fetchImpl);
 }
 
 /* ------------------------------------------------------------------ */
@@ -621,6 +654,24 @@ export function publishedArticles(
 			b.date.localeCompare(a.date) ||
 			a.sortOrder - b.sortOrder ||
 			a.slug.localeCompare(b.slug),
+	);
+}
+
+/**
+ * Card slice of published articles: every field listing/related
+ * cards and category resolution read, without the body — the body
+ * is the corpus bulk and only the detail page of that one slug
+ * renders it. `keepBodySlug` preserves the body for that slug
+ * (detail language switching), all other bodies are dropped.
+ */
+export function sliceArticlesForCards(
+	articles: readonly MerPlatformArticle[],
+	keepBodySlug?: string,
+): MerPlatformArticle[] {
+	return articles.map((article) =>
+		article.slug === keepBodySlug || !article.body
+			? article
+			: { ...article, body: "" },
 	);
 }
 

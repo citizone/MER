@@ -497,6 +497,28 @@ export function findPillarItem<T extends PillarItemBase>(
 	);
 }
 
+/**
+ * Payload slice for list/detail props: cards, search, sort, cart
+ * panels and related strips never read `body` — only the detail
+ * page of that one slug renders it. List pages drop every body;
+ * detail pages keep the current slug's body (both locales, so
+ * client-side language switching still works) and drop the rest.
+ */
+export function slicePillarItemsForList<T extends PillarItemBase>(
+	items: readonly T[],
+): T[] {
+	return items.map((item) => (item.body ? { ...item, body: "" } : item));
+}
+
+export function slicePillarItemsForDetail<T extends PillarItemBase>(
+	items: readonly T[],
+	slug: string,
+): T[] {
+	return items.map((item) =>
+		item.slug === slug || !item.body ? item : { ...item, body: "" },
+	);
+}
+
 export function categoryOf(
 	categories: readonly PillarCategory[],
 	slug: string,

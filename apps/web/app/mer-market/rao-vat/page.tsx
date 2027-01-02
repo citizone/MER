@@ -4,6 +4,7 @@ import { ClassifiedView } from "../../../components/site/pillars";
 import {
 	CLASSIFIED_CATEGORIES,
 	classifiedListings,
+	slicePillarItemsForList,
 } from "../../../components/site/pillars-data";
 import { pageMetadata } from "../../../components/site/seo";
 import {
@@ -54,7 +55,7 @@ export default async function MerRaoVatPage() {
 				})}
 			/>
 			<ClassifiedView
-				listings={listings}
+				listings={slicePillarItemsForList(listings)}
 			/>
 		</>
 	);

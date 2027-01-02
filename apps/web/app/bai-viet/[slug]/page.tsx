@@ -7,6 +7,7 @@ import {
 	fetchMerPlatformContent,
 	publishedArticles,
 	resolveArticleCategorySlug,
+	sliceArticlesForCards,
 	type MerPlatformArticle,
 } from "../../../components/site/mer-platform";
 import { TAGS } from "../../../components/site/tags";
@@ -103,7 +104,7 @@ export default async function ArticlePage({
 			slug={slug}
 			staticDetail={hasStatic ? <ArticleDetailView slug={slug} /> : null}
 			initialArticle={apiArticle}
-			initialArticles={publishedArticles(content, "vi")}
+			initialArticles={sliceArticlesForCards(publishedArticles(content, "vi"), slug)}
 		/>
 	);
 }

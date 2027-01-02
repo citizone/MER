@@ -33,6 +33,7 @@ import { FoodAddButton, FoodCartPanel } from "./food-cart";
 import {
 	fetchMerPlatformArticles,
 	publishedArticles,
+	sliceArticlesForCards,
 	type MerPlatformArticle,
 } from "./mer-platform";
 import {
@@ -1209,7 +1210,9 @@ function TechArticles() {
 		let cancelled = false;
 		void fetchMerPlatformArticles().then((content) => {
 			if (!cancelled)
-				setArticles(publishedArticles(content, language).slice(0, 3));
+				setArticles(
+					sliceArticlesForCards(publishedArticles(content, language)).slice(0, 3),
+				);
 		});
 		return () => {
 			cancelled = true;
