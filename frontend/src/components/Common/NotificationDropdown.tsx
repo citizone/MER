@@ -34,6 +34,7 @@ import {
   NotificationAvatar,
   relativeTimeLabel,
 } from "@/components/mer/notifications/notificationPresentation";
+import { connectRealtime } from "@/lib/mer/realtime";
 
 const bell = "/images/svg/bell.svg";
 
@@ -134,9 +135,19 @@ const NotificationDropdown = () => {
       if (!document.hidden) void pollChanges();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    // Realtime (011-009): a domain event in this org triggers the
+    // same cheap /changes check immediately instead of waiting for
+    // the 60s poll. Polling stays as the fallback when the gateway
+    // is unreachable — no behaviour change in that case.
+    const closeRealtime = connectRealtime({
+      onEvent: () => {
+        void pollChanges();
+      },
+    });
     return () => {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      closeRealtime();
     };
     // Initial load + polling lifecycle only; load/pollChanges are stable
     // per orgId/language and re-running would reset the poll baseline.

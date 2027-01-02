@@ -123,6 +123,21 @@ services:
       resources:
         limits: { cpus: "${MER_WORKER_CPU:-0.75}", memory: "${MER_WORKER_MEM:-1280M}" }
 
+  # Realtime gateway (011-009): always-on, localhost debug/health port
+  # only — browsers reach it through nginx ws.* vhosts.
+  realtime:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${REALTIME_HOST_PORT:-13003}:3003"]
+    environment:
+      <<: *prod-env
+      REALTIME_PORT: "3003"
+      REALTIME_MAX_CLIENTS: ${REALTIME_MAX_CLIENTS:-1000}
+      REALTIME_MAX_CLIENTS_PER_TENANT: ${REALTIME_MAX_CLIENTS_PER_TENANT:-200}
+      REALTIME_MAX_CLIENTS_PER_ACCOUNT: ${REALTIME_MAX_CLIENTS_PER_ACCOUNT:-10}
+    deploy:
+      resources:
+        limits: { cpus: "${MER_REALTIME_CPU:-0.5}", memory: "${MER_REALTIME_MEM:-512M}" }
+
   web:
     restart: unless-stopped
     ports: !reset []

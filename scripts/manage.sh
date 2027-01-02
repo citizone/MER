@@ -96,8 +96,8 @@ LE_VOLUME="mer-cms_mer-letsencrypt"
 # từng máy, không commit vào git (đã có trong .gitignore).
 DEPLOYED_REVISION_FILE="$PROJECT_DIR/.mer-deployed-revision"
 
-CORE_SERVICES=(db migrate api web worker frontend nginx certbot)
-BUILDABLE_SERVICES=(api worker web frontend)   # có build: trong compose
+CORE_SERVICES=(db migrate api realtime web worker frontend nginx certbot)
+BUILDABLE_SERVICES=(api realtime worker web frontend)   # có build: trong compose
 RECREATE_ONLY_SERVICES=(db nginx certbot docs pgadmin)
 
 # --------------------------------------------------------------------------
@@ -197,6 +197,7 @@ ensure_encryption_secret_keys() {
 DOMAIN="$(env_get DOMAIN)";            DOMAIN="${DOMAIN:-mercms.shop}"
 DOMAIN_ALIAS="$(env_get DOMAIN_ALIAS)"; DOMAIN_ALIAS="${DOMAIN_ALIAS:-mercms.com}"
 HTTPS_PORT="$(env_get MER_HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-18443}"
+REALTIME_HOST_PORT="$(env_get REALTIME_HOST_PORT)"; REALTIME_HOST_PORT="${REALTIME_HOST_PORT:-13003}"
 HTTP_PORT="$(env_get MER_HTTP_PORT)";   HTTP_PORT="${HTTP_PORT:-18080}"
 UPLOADS_DIR="$(env_get MER_UPLOADS_DIR)"
 if [[ "$MER_ENV" == "local" && "$UPLOADS_DIR" == /www/* ]]; then UPLOADS_DIR=""; fi
@@ -665,11 +666,11 @@ services_for_changes() {
                 echo web ;;
             # Shared build inputs: both images.
             infra/docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.json|tsconfig.*.json)
-                echo api; echo worker; echo web ;;
+                echo api; echo realtime; echo worker; echo web ;;
             # Backend inputs (incl. migrations/seed, which ship in the
             # api image): no tsc/Next build needed for these.
             apps/*|packages/*|database/*|seed-data/*)
-                echo api; echo worker ;;
+                echo api; echo realtime; echo worker ;;
             infra/nginx/*) echo nginx ;;
             infra/certbot/*) echo certbot ;;
             infra/docs-site/*) echo docs ;;
@@ -699,7 +700,7 @@ wait_healthy() {
     local waited=0 svc state pending="" last_report="" dead_streak=0
     while (( waited <= timeout_s )); do
         pending=""
-        for svc in db api web frontend worker nginx certbot; do
+        for svc in db api realtime web frontend worker nginx certbot; do
             state="$(container_state "$svc")"
             case "$svc:$state" in
                 *:running/healthy) : ;;
@@ -885,9 +886,11 @@ cmd_health() {
     [[ "$code" == "200" ]] && ok "  api /api/v1/health -> 200" || { err "  api /api/v1/health -> $code"; fail=1; }
     code="$(http_code "https://admin.$DOMAIN:$HTTPS_PORT/login" --resolve "admin.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "200" ]] && ok "  admin /login -> 200" || { err "  admin /login -> $code"; fail=1; }
+    code="$(http_code "http://127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz")"
+    [[ "$code" == "200" ]] && ok "  realtime 127.0.0.1:${REALTIME_HOST_PORT:-13003}/healthz -> 200" || { err "  realtime /healthz -> $code (service realtime chưa khoẻ)"; fail=1; }
     local layer1=$fail
 
-    sect "Lớp 2 — Public qua panel nginx (80/443), đủ 12 host hai domain"
+    sect "Lớp 2 — Public qua panel nginx (80/443), đủ 14 host hai domain"
     # host|path|kỳ vọng|mức: fail = chặn deploy, warn = cảnh báo (thiếu
     # DNS/panel/cert phía .com/docs/dev không chặn .shop đang phục vụ).
     local spec host path expect level
@@ -897,9 +900,11 @@ cmd_health() {
         "$DOMAIN|/|$legacy_expect|fail" "www.$DOMAIN|/|301|fail" \
         "admin.$DOMAIN|/login|200|fail" "api.$DOMAIN|/api/v1/health|200|fail" \
         "docs.$DOMAIN|/|200|warn" "dev.$DOMAIN|/dev-console|200,302|warn" \
+        "ws.$DOMAIN|/healthz|200|warn" \
         "$DOMAIN_ALIAS|/|200|warn" "www.$DOMAIN_ALIAS|/|301|warn" \
         "admin.$DOMAIN_ALIAS|/login|200|warn" "api.$DOMAIN_ALIAS|/api/v1/health|200|warn" \
-        "docs.$DOMAIN_ALIAS|/|200|warn" "dev.$DOMAIN_ALIAS|/dev-console|200,302|warn"; do
+        "docs.$DOMAIN_ALIAS|/|200|warn" "dev.$DOMAIN_ALIAS|/dev-console|200,302|warn" \
+        "ws.$DOMAIN_ALIAS|/healthz|200|warn"; do
         IFS='|' read -r host path expect level <<< "$spec"
         code="$(http_code "https://$host$path")"
         if [[ ",$expect," == *",$code,"* ]]; then
@@ -1179,15 +1184,15 @@ reload_panel_nginx() {
 
 
 # --------------------------------------------------------------------------
-# SSL hai domain (011-003): 12 host = apex/www/admin/api/docs/dev x
+# SSL hai domain (011-003, +ws 011-009): 14 host = apex/www/admin/api/docs/dev/ws x
 # DOMAIN (.shop, legacy) + DOMAIN_ALIAS (.com, chính). Một lệnh
 # `./menu.sh vps ssl-auto`: DNS -> probe ACME qua panel -> cấp/gia hạn
 # cert HTTP-01 webroot (idempotent) -> recreate nginx + reload panel
 # -> health 12 host. Panel chưa forward thì sinh sẵn file vhost panel
 # để dán, in đúng bước tối thiểu, KHÔNG tự ghi vào thư mục panel.
 # --------------------------------------------------------------------------
-SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev.")
-ssl_all_hosts() { # in 12 host, mỗi dòng một host
+SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev." "ws.")
+ssl_all_hosts() { # in 14 host, mỗi dòng một host
     local d pre
     for d in "$DOMAIN" "$DOMAIN_ALIAS"; do
         for pre in "${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$d"; done
@@ -1231,7 +1236,7 @@ write_panel_vhost() {
     cat > "$out" <<EOF
 # Panel gateway vhost cho ${DOMAIN_ALIAS} — sinh bởi ./menu.sh vps ssl-auto.
 # Cách dùng aaPanel: Website -> Add site (domain: ${DOMAIN_ALIAS}, thêm
-# www/admin/api/docs/dev.${DOMAIN_ALIAS}) -> Config: thay toàn bộ bằng
+# www/admin/api/docs/dev/ws.${DOMAIN_ALIAS}) -> Config: thay toàn bộ bằng
 # nội dung file này -> Save -> chạy lại ./menu.sh vps ssl-auto.
 # Cert panel đọc thẳng volume letsencrypt của MER (cùng file MER nginx).
 server {
@@ -1271,7 +1276,7 @@ server {
 EOF
     printf '%s' "$out"
 }
-# issue_lineage <domain>: certbot HTTP-01 webroot cho 6 host của domain,
+# issue_lineage <domain>: certbot HTTP-01 webroot cho 7 host của domain,
 # --keep-until-expiring + kiểm tra hạn trước: còn >30 ngày thì bỏ qua
 # (idempotent, không ghi đè cert còn hạn, không xoá volume).
 issue_lineage() {
@@ -1287,25 +1292,26 @@ issue_lineage() {
         return 1
     fi
     for pre in "${SSL_HOSTS_PREFIXES[@]}"; do args+=(-d "${pre}${domain}"); done
-    info ">> Cấp/gia hạn cert $domain (HTTP-01 webroot, 6 host)..."
+    info ">> Cấp/gia hạn cert $domain (HTTP-01 webroot, 7 host)..."
     dc run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
         --cert-name "$domain" "${args[@]}" \
         --email "$email" --agree-tos --non-interactive --keep-until-expiring \
         --deploy-hook 'touch /var/run/nginx-signal/.reload-nginx'
 }
-# panel_install_hosts: 7 host panel còn thiếu = 6 host DOMAIN_ALIAS +
-# dev.$DOMAIN (dev .shop chưa forward như .com).
+# panel_install_hosts: 9 host panel còn thiếu = 7 host DOMAIN_ALIAS +
+# dev.$DOMAIN + ws.$DOMAIN (.shop chưa forward như .com).
 panel_install_hosts() {
     local pre
     for pre in "${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$DOMAIN_ALIAS"; done
     printf 'dev.%s\n' "$DOMAIN"
+    printf 'ws.%s\n' "$DOMAIN"
 }
 panel_install_manual() {
     warn "  Không tự sửa panel (không chắc chắn). Làm tay trên aaPanel:"
     info "  Website -> site $DOMAIN -> Domain management -> thêm: $(panel_install_hosts | tr '\n' ' ')"
     info "  Xong chạy lại: ./menu.sh vps ssl-auto"
 }
-# panel_install (011-008): tự thêm 7 host thiếu vào vhost panel aaPanel.
+# panel_install (011-008): tự thêm 9 host thiếu vào vhost panel aaPanel.
 # Chỉ sửa khi CHẮC CHẮN: đúng một file trong $PANEL_VHOST_DIR có
 # server_name chứa apex $DOMAIN và proxy_pass về MER nginx
 # (127.0.0.1:$HTTPS_PORT|$HTTP_PORT), không host đích nào đã thuộc
@@ -1368,7 +1374,7 @@ PYEOF
     if (( rc != 0 )); then
         rm -f "$tmp"
         if (( rc == 3 )); then
-            ok "  Vhost panel $vhost đã đủ 7 host — idempotent, không sửa."
+            ok "  Vhost panel $vhost đã đủ 9 host — idempotent, không sửa."
             return 0
         fi
         warn "  Không tính được nội dung vhost mới (python3 lỗi)."
@@ -1402,12 +1408,12 @@ cmd_ssl_auto() {
         esac
     done
     require_docker
-    sect "SSL tự động hai domain: $DOMAIN + $DOMAIN_ALIAS (12 host)"
+    sect "SSL tự động hai domain: $DOMAIN + $DOMAIN_ALIAS (14 host)"
     if (( panel_install_flag == 1 )); then
         panel_install || warn "Panel-install chưa xong — tiếp tục ssl-auto thường (probe sẽ chỉ rõ host chưa forward)."
     fi
     local host ip dns_fail=0 probe_fail=()
-    sect "1) DNS 12 host"
+    sect "1) DNS 14 host"
     while IFS= read -r host; do
         ip="$(getent hosts "$host" 2>/dev/null | awk '{print $1}' | head -n1 || true)"
         if [[ -n "$ip" ]]; then ok "  $host -> $ip"; else err "  $host chưa phân giải DNS"; dns_fail=1; fi
@@ -1421,7 +1427,7 @@ cmd_ssl_auto() {
     if (( ${#probe_fail[@]} > 0 )); then
         local vf; vf="$(write_panel_vhost)"
         warn "Panel chưa forward: ${probe_fail[*]}. Đã sinh sẵn vhost panel: $vf"
-        info "  Bước panel tối thiểu (aaPanel): Website -> Add site $DOMAIN_ALIAS (+ www/admin/api/docs/dev.$DOMAIN_ALIAS) -> Config: dán toàn bộ $vf -> Save."
+        info "  Bước panel tối thiểu (aaPanel): Website -> Add site $DOMAIN_ALIAS (+ www/admin/api/docs/dev/ws.$DOMAIN_ALIAS) -> Config: dán toàn bộ $vf -> Save."
         info "  Xong chạy lại đúng một lệnh: ./menu.sh vps ssl-auto (hoặc tự động: ./menu.sh vps ssl-auto --panel-install)"
         # Vẫn cấp lineage nào probe đạt; lineage chưa forward để lần sau.
     fi
@@ -1438,7 +1444,7 @@ cmd_ssl_auto() {
         local vf2; vf2="$(write_panel_vhost)"
         info "Cert $DOMAIN_ALIAS đã có — vhost panel bản đủ 80+443: $vf2 (dán vào Config site $DOMAIN_ALIAS trên panel nếu lớp 2 .com còn 000/502, rồi reload panel)."
     fi
-    sect "4) Nạp lại nginx hai lớp + health 12 host"
+    sect "4) Nạp lại nginx hai lớp + health 14 host"
     recreate_nginx
     reload_panel_nginx
     cmd_health
@@ -1605,13 +1611,13 @@ cmd_restore() {
     # Dừng các dịch vụ ghi dữ liệu trong lúc khôi phục để không có
     # ghi xen giữa chừng; db/nginx giữ nguyên. Bật lại ngay sau, kể
     # cả khi khôi phục lỗi (stack phải sống để còn xử lý tiếp).
-    info ">> Dừng api/worker/web/frontend trong lúc khôi phục..."
-    dc stop api worker web frontend >/dev/null 2>&1 || true
+    info ">> Dừng api/realtime/worker/web/frontend trong lúc khôi phục..."
+    dc stop api realtime worker web frontend >/dev/null 2>&1 || true
     info ">> Đang khôi phục (bản trước-khôi-phục: $pre)..."
     local rc=0
     gunzip -c "$file" | dc exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$PG_DB" >/dev/null || rc=$?
-    info ">> Bật lại api/worker/web/frontend..."
-    dc up -d api worker web frontend >/dev/null 2>&1 || warn "Chưa bật lại được hết dịch vụ — kiểm tra: $0 ps"
+    info ">> Bật lại api/realtime/worker/web/frontend..."
+    dc up -d api realtime worker web frontend >/dev/null 2>&1 || warn "Chưa bật lại được hết dịch vụ — kiểm tra: $0 ps"
     if (( rc == 0 )); then
         ok "Khôi phục xong. Nên chạy: $0 health"
     else
@@ -2040,7 +2046,7 @@ cmd_rebuild_clean() {
     local target="${1:-all}" svcs
     case "$target" in
         all) svcs="$(printf '%s\n' "${BUILDABLE_SERVICES[@]}")" ;;
-        app) svcs="$(printf '%s\n' api worker web frontend)" ;;
+        app) svcs="$(printf '%s\n' api realtime worker web frontend)" ;;
         *) validate_service "$target" || die "rebuild-clean: đích không hợp lệ: $target (all | app | <dịch vụ>)"
            svcs="$target" ;;
     esac
@@ -2183,8 +2189,8 @@ HẰNG NGÀY
                           Build --no-cache; BẢO TOÀN 100% volume mer-cms_* + uploads (gõ xác nhận)
 
 SSL
-  ssl-auto [--panel-install] SSL hai domain một lệnh: DNS 12 host -> probe panel -> cấp cert HTTP-01 -> health
-                          --panel-install: tự thêm 7 host thiếu vào vhost panel (backup + nginx -t gate)
+  ssl-auto [--panel-install] SSL hai domain một lệnh: DNS 14 host -> probe panel -> cấp cert HTTP-01 -> health
+                          --panel-install: tự thêm 9 host thiếu vào vhost panel (backup + nginx -t gate)
   ssl check               Kiểm tra cert mọi host (hạn dùng + SAN) + thông tin cert trong volume
   ssl renew               Gia hạn wildcard, reload MER nginx VÀ panel nginx
   ssl init [--staging|--force]
@@ -2205,7 +2211,7 @@ KHỞI TẠO & DỮ LIỆU
   backups                 Liệt kê các bản sao lưu DB-only
   restore <file.sql.gz>   Khôi phục DB (kiểm sha256, tự sao lưu hiện tại trước; gõ xác nhận)
 
-Dịch vụ hợp lệ: db migrate api web worker frontend nginx certbot docs pgadmin
+Dịch vụ hợp lệ: db migrate api realtime web worker frontend nginx certbot docs pgadmin
 
 AN TOÀN: script không bao giờ chạy git stash / reset --hard / down -v / xoá volume.
 Kéo code chỉ ff-only; cây bẩn hoặc lịch sử phân kỳ -> dừng và báo rõ.

@@ -18,6 +18,21 @@ export type DomainEventHandler = (
 	envelope: DomainEventEnvelope,
 ) => void | Promise<void>;
 
+/**
+ * Realtime sink (011-009): the api process registers one sink that
+ * republishes newly appended envelopes to the realtime service over
+ * Postgres NOTIFY. Module-level so every OutboxStore instance in the
+ * process is covered; fire-and-forget, a sink failure never fails or
+ * delays the append. Idempotent replays do not re-notify.
+ */
+let realtimeSink: DomainEventHandler | undefined;
+
+export function setOutboxRealtimeSink(
+	sink: DomainEventHandler | undefined,
+): void {
+	realtimeSink = sink;
+}
+
 export interface AppendEventInput<
 	TType extends DomainEventType = DomainEventType,
 > {
@@ -108,6 +123,15 @@ export class OutboxStore {
 		// outbox. Schedule a serialized pass on a microtask so
 		// same-tick related appends land first.
 		this.scheduleDispatch();
+		if (realtimeSink) {
+			try {
+				void Promise.resolve(
+					realtimeSink(envelope as DomainEventEnvelope),
+				).catch(() => undefined);
+			} catch {
+				// Realtime is a signal path; never break the append.
+			}
+		}
 		return envelope;
 	}
 

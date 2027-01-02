@@ -5,9 +5,9 @@ import test from "node:test";
 
 /**
  * MER-011-003 SSL/domain/subdomain đầy đủ .shop + .com một lệnh:
- * `./menu.sh vps ssl-auto` — DNS 12 host, probe ACME qua panel, cấp
+ * `./menu.sh vps ssl-auto` — DNS 14 host, probe ACME qua panel, cấp
  * cert HTTP-01 webroot idempotent, sinh vhost panel khi chưa forward,
- * health đủ 12 host + hạn cert từng lineage.
+ * health đủ 14 host + hạn cert từng lineage.
  */
 const manage = readFileSync("scripts/manage.sh", "utf8");
 const menu = readFileSync("menu.sh", "utf8");
@@ -22,8 +22,8 @@ test("ssl-auto wired through menu and manage dispatch", () => {
 	assert.match(manage, /auto\) cmd_ssl_auto "\$@"/);
 });
 
-test("12 hosts: apex/www/admin/api/docs/dev x both domains", () => {
-	assert.match(manage, /SSL_HOSTS_PREFIXES=\("" "www\." "admin\." "api\." "docs\." "dev\."\)/);
+test("14 hosts: apex/www/admin/api/docs/dev/ws x both domains", () => {
+	assert.match(manage, /SSL_HOSTS_PREFIXES=\("" "www\." "admin\." "api\." "docs\." "dev\." "ws\."\)/);
 	assert.match(manage, /ssl_all_hosts\(\)/);
 	for (const spec of [
 		'"$DOMAIN|/|$legacy_expect|fail"',
@@ -32,12 +32,14 @@ test("12 hosts: apex/www/admin/api/docs/dev x both domains", () => {
 		'"api.$DOMAIN|/api/v1/health|200|fail"',
 		'"docs.$DOMAIN|/|200|warn"',
 		'"dev.$DOMAIN|/dev-console|200,302|warn"',
+		'"ws.$DOMAIN|/healthz|200|warn"',
 		'"$DOMAIN_ALIAS|/|200|warn"',
 		'"www.$DOMAIN_ALIAS|/|301|warn"',
 		'"admin.$DOMAIN_ALIAS|/login|200|warn"',
 		'"api.$DOMAIN_ALIAS|/api/v1/health|200|warn"',
 		'"docs.$DOMAIN_ALIAS|/|200|warn"',
 		'"dev.$DOMAIN_ALIAS|/dev-console|200,302|warn"',
+		'"ws.$DOMAIN_ALIAS|/healthz|200|warn"',
 	]) assert.ok(manage.includes(spec), `health spec ${spec}`);
 });
 
@@ -74,7 +76,7 @@ test("health reports cert expiry per lineage", () => {
 
 test("panel-install: backup, nginx -t gate, restore, idempotent, no blind edits (011-008)", () => {
 	const fn = manage.slice(manage.indexOf("panel_install_hosts()"), manage.indexOf("cmd_ssl_auto()"));
-	// 7 missing hosts: 6 alias + dev.$DOMAIN
+	// 9 missing hosts: 7 alias + dev.$DOMAIN + ws.$DOMAIN (011-009)
 	assert.match(fn, /printf 'dev\.%s\\n' "\$DOMAIN"/);
 	assert.match(manage, /PANEL_VHOST_DIR="\$\{MER_PANEL_VHOST_DIR:-\/www\/server\/panel\/vhost\/nginx\}"/);
 	// exactly one candidate vhost (apex + MER proxy) or manual fallback

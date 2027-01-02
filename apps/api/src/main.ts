@@ -4,6 +4,8 @@ import { NestFactory } from "@nestjs/core";
 import {
 	DATABASE,
 	initializePersistentStores,
+	publishRealtimeEvent,
+	setOutboxRealtimeSink,
 	stopStorePersistence,
 } from "@mer/backend-platform";
 import { AppModule } from "./app.module";
@@ -154,6 +156,13 @@ async function bootstrap() {
 			});
 		});
 	}
+	// Realtime (011-009): newly appended domain events are republished
+	// to the dedicated realtime service over Postgres NOTIFY
+	// (allowlist + size cap inside publishRealtimeEvent). Failure is
+	// swallowed by the outbox sink wrapper — REST stays authoritative.
+	setOutboxRealtimeSink(async (envelope) => {
+		await publishRealtimeEvent(db, envelope);
+	});
 	const port = Number(process.env.PORT ?? 3001);
 	await app.listen(port, "0.0.0.0");
 	// Dev Console real-time stream (WebSocket, platform session only).
