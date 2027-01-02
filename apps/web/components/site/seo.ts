@@ -24,9 +24,12 @@ import { landingText, type LandingKey } from "../landing/locales";
 const configuredSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "")
 	.trim()
 	.replace(/\/+$/, "");
-export const SITE_URL = /^https:\/\/[a-z0-9.-]+$/i.test(configuredSiteUrl)
-	? configuredSiteUrl
-	: "https://mercms.com";
+// Legacy .shop in env must never become canonical: .com is primary.
+export const SITE_URL = (
+	/^https:\/\/[a-z0-9.-]+$/i.test(configuredSiteUrl)
+		? configuredSiteUrl
+		: "https://mercms.com"
+).replace(/^(https:\/\/)(www\.)?mercms\.shop$/i, "https://mercms.com");
 
 /**
  * Date the current public content set went live (matches the

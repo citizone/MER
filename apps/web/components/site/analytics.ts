@@ -177,19 +177,27 @@ export function googleTagSnippet(
         });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    void ${gtm ? "1" : "0"}; // GTM id present: head tag owns loading
     var load = function () {
         var script = document.createElement("script");
         script.async = true;
         script.src = "https://www.googletagmanager.com/gtag/js?id=${id}";
         document.head.appendChild(script);
-        ${gtm ? `window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-        var gtmScript = document.createElement("script");
-        gtmScript.async = true;
-        gtmScript.src = "https://www.googletagmanager.com/gtm.js?id=${gtm}";
-        document.head.appendChild(gtmScript);` : ""}
+        // GTM itself is rendered SSR in <head> by app/layout.tsx
+        // (direct async gtm.js tag) so Google's tag detector sees
+        // it; this lazy loader only fetches GA4 gtag.js.
     };
     ${lazy ? 'if ("requestIdleCallback" in window) { window.requestIdleCallback(load, { timeout: 2500 }); } else { window.setTimeout(load, 2500); }' : "load();"}
 })();`;
+}
+
+/** Inline head bootstrap BEFORE the direct async gtm.js tag: consent
+ * default first, then dataLayer + gtm.start. Rendered SSR in layout so
+ * Google's tag detector finds gtm.js?id=GTM-TCJNDT48 in the HTML head
+ * (011-017: lazy/dynamic GTM load was reported "tag wasn't detected"). */
+export function gtmHeadSnippet(gtmId: string = gtmContainerId()): string {
+	if (!gtmContainerId(gtmId)) return "";
+	return `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("consent","default",{analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});window.dataLayer.push({"gtm.start":new Date().getTime(),event:"gtm.js"});`;
 }
 
 /** Fire an event to dataLayer (GTM) + GA4 when present; no-op elsewhere. */

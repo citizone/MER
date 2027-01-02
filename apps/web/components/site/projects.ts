@@ -141,20 +141,20 @@ export const PROJECTS: SiteProject[] = [
     },
     tech: ["React", "Next.js", "Node.js", "Tailwind CSS", "Figma"],
     highlights: {
-      vi: ["Một nền tảng dựng nhiều loại website khách hàng", "Song ngữ Việt–Anh xuyên suốt hệ thống", "Thêm, cập nhật, gỡ module không xây lại admin", "Giới thiệu công khai tại mercms.shop"],
-      en: ["One platform for building many kinds of client websites", "Vietnamese–English bilingual throughout the system", "Add, update or remove modules without rebuilding admin", "Publicly presented at mercms.shop"],
+      vi: ["Một nền tảng dựng nhiều loại website khách hàng", "Song ngữ Việt–Anh xuyên suốt hệ thống", "Thêm, cập nhật, gỡ module không xây lại admin", "Giới thiệu công khai tại mercms.com"],
+      en: ["One platform for building many kinds of client websites", "Vietnamese–English bilingual throughout the system", "Add, update or remove modules without rebuilding admin", "Publicly presented at mercms.com"],
     },
     body: {
       vi: [
         "MER ra đời từ nhu cầu không phải xây lại backend và trang quản trị cho mỗi dự án khách hàng. Nền tảng gồm lõi bắt buộc dùng chung, các gói ngành cho từng loại hình kinh doanh và lớp tùy biến, trong khi frontend được thiết kế riêng theo Figma của từng khách để mỗi website vẫn có cá tính riêng.",
-        `Hệ thống hiện có ${MODULE_COUNT} module và ${formatRouteCount("vi")} route API, bao phủ quản trị nội dung, sự kiện, bán hàng tại quầy, đa kênh và thanh toán, với giao diện song ngữ Việt–Anh. Website mercms.shop giới thiệu nền tảng, các giải pháp theo ngành và danh mục module để khách hàng tham khảo trước khi triển khai.`,
+        `Hệ thống hiện có ${MODULE_COUNT} module và ${formatRouteCount("vi")} route API, bao phủ quản trị nội dung, sự kiện, bán hàng tại quầy, đa kênh và thanh toán, với giao diện song ngữ Việt–Anh. Website mercms.com giới thiệu nền tảng, các giải pháp theo ngành và danh mục module để khách hàng tham khảo trước khi triển khai.`,
       ],
       en: [
         "MER grew out of the need to stop rebuilding the backend and admin for every client project. The platform combines a shared mandatory core, industry packs for each business type and a customisation layer, while the frontend is designed per client in Figma so every website keeps its own character.",
-        `The system currently has ${MODULE_COUNT} modules and ${formatRouteCount("en")} API routes covering content and event administration, point of sale, multi-channel selling and payments, with a Vietnamese–English bilingual interface. The mercms.shop website presents the platform, industry solutions and module catalogue for customers to explore before deployment.`,
+        `The system currently has ${MODULE_COUNT} modules and ${formatRouteCount("en")} API routes covering content and event administration, point of sale, multi-channel selling and payments, with a Vietnamese–English bilingual interface. The mercms.com website presents the platform, industry solutions and module catalogue for customers to explore before deployment.`,
       ],
     },
-    link: "https://mercms.shop",
+    link: "https://mercms.com",
   },
   {
     slug: "noi-that-tam-dan",

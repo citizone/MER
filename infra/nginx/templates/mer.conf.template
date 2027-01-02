@@ -192,7 +192,7 @@ server {
 
 
   # Same-origin API path, kept for the storefront web app and for
-  # backwards compatibility. The canonical API host is api.${DOMAIN}
+  # backwards compatibility. The canonical API host is api.${DOMAIN_ALIAS}
   # (ARCH-20); new integrations must use that host.
   location /api/ {
     limit_req zone=api_limit burst=20 nodelay;
@@ -216,10 +216,10 @@ server {
   # the apex permanently redirects with the prefix stripped, so
   # existing bookmarks land on the same screen on admin.${DOMAIN}.
   location /admin/ {
-    rewrite ^/admin/(.*)$ https://admin.${DOMAIN}/$1 permanent;
+    rewrite ^/admin/(.*)$ https://admin.${DOMAIN_ALIAS}/$1 permanent;
   }
   location = /admin {
-    return 301 https://admin.${DOMAIN}/;
+    return 301 https://admin.${DOMAIN_ALIAS}/;
   }
 
   # Uploaded media (DATA-SAFETY): files live on the host at

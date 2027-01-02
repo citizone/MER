@@ -328,13 +328,13 @@ export function merPlatformApiBase(): string {
 		// Local dev without a build-time public URL talks to the local
 		// API (same rule demo-enter already used), never production:
 		// forms/cart/checkout from a dev browser must not create real
-		// leads or orders on mercms.shop.
+		// leads or orders on mercms.com.
 		const host = window.location.hostname;
 		if (host === "localhost" || host === "127.0.0.1") {
 			return "http://localhost:13001/api/v1";
 		}
 	}
-	return "https://api.mercms.shop/api/v1";
+	return "https://api.mercms.com/api/v1";
 }
 
 export function merPlatformSiteKey(): string {
