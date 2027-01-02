@@ -11,6 +11,8 @@
 #   admin.${DOMAIN}    frontend admin console, noindex (ARCH-19)
 #   api.${DOMAIN}      REST API gateway, noindex (ARCH-20)
 #   docs.${DOMAIN}     public API documentation, indexable (ARCH-21)
+#   dev.${DOMAIN}      Dev Console (develop API UI), noindex
+#   dev.${DOMAIN_ALIAS} Dev Console on the alias domain, identical, noindex
 #
 # TLS: ONE certificate lineage named ${DOMAIN} covers the apex plus
 # the wildcard *.${DOMAIN} (DNS-01, ARCH-22), so every vhost below
@@ -48,7 +50,7 @@
 # ---------------------------------------------------------------------
 server {
   listen 80;
-  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN} dev.${DOMAIN};
+  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN} dev.${DOMAIN} dev.${DOMAIN_ALIAS};
 
   location /.well-known/acme-challenge/ {
     root /var/www/certbot;
@@ -588,21 +590,22 @@ server {
 }
 
 # ---------------------------------------------------------------------
-# Dev Console — dev.${DOMAIN} (own subdomain, OWN SSL certificate,
-# noindex, WebSocket upgrade for the real-time request stream).
-# Issue its certificate separately, e.g.:
-#   certbot certonly --webroot -w /var/www/certbot -d dev.${DOMAIN}
-# The same pattern applies to every REST surface: api.${DOMAIN}
-# (REST), admin.${DOMAIN} (admin UI), docs.${DOMAIN} (docs),
-# dev.${DOMAIN} (developer console) — one subdomain + cert each.
+# Dev Console — dev.${DOMAIN} (develop API UI, noindex, WebSocket upgrade
+# for the real-time request stream). Root redirects into the console;
+# every other path is the admin frontend (same upstream as
+# admin.${DOMAIN}), and /api/ goes to the MAIN api service: it
+# already hosts the dev-console module, the request-trace buffer and
+# the stream, so production needs no opt-in profile service (the
+# dedicated dev-console compose profile stays available for isolated
+# runs and is not on this path).
 # ---------------------------------------------------------------------
 server {
   listen 443 ssl;
   http2 on;
   server_name dev.${DOMAIN};
 
-  ssl_certificate     /etc/letsencrypt/live/dev.${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/dev.${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;
@@ -623,15 +626,17 @@ server {
     return 200 "User-agent: *\nDisallow: /\n";
   }
 
-  # REST + WebSocket stream to the dedicated dev-console instance
-  # (own localhost port 13002 in compose; falls back to api:3001
-  # when the profile service is not running via Docker DNS 502).
+  location = / {
+    return 302 /dev-console;
+  }
+
+  # REST + WebSocket stream (platform session only, API guard).
   location /api/ {
     limit_req zone=api_limit burst=20 nodelay;
 
     resolver 127.0.0.11 valid=10s ipv6=off;
-    set $mer_dev_console_upstream http://dev-console:3001;
-    proxy_pass $mer_dev_console_upstream;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -643,18 +648,97 @@ server {
     proxy_read_timeout 3600s;
   }
 
-  # Dev Console UI (admin frontend, /dev-console route).
+  # Dev Console UI + platform login: the admin frontend app.
   location / {
     resolver 127.0.0.11 valid=10s ipv6=off;
-    set $mer_web_upstream http://web:3000;
-    proxy_pass $mer_web_upstream;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_read_timeout 60s;
   }
 }
+
+# MER-DEV-ALIAS-BEGIN (stripped at render time until its cert exists)
+# ---------------------------------------------------------------------
+# Dev Console — dev.${DOMAIN_ALIAS} (develop API UI, noindex, WebSocket upgrade
+# for the real-time request stream). Root redirects into the console;
+# every other path is the admin frontend (same upstream as
+# admin.${DOMAIN}), and /api/ goes to the MAIN api service: it
+# already hosts the dev-console module, the request-trace buffer and
+# the stream, so production needs no opt-in profile service (the
+# dedicated dev-console compose profile stays available for isolated
+# runs and is not on this path).
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name dev.${DOMAIN_ALIAS};
+
+  ssl_certificate     /etc/letsencrypt/live/dev.${DOMAIN_ALIAS}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/dev.${DOMAIN_ALIAS}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 25m;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  location = / {
+    return 302 /dev-console;
+  }
+
+  # REST + WebSocket stream (platform session only, API guard).
+  location /api/ {
+    limit_req zone=api_limit burst=20 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_api_upstream http://api:3001;
+    proxy_pass $mer_api_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+  }
+
+  # Dev Console UI + platform login: the admin frontend app.
+  location / {
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_frontend_upstream http://frontend:3000;
+    proxy_pass $mer_frontend_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 60s;
+  }
+}
+# MER-DEV-ALIAS-END

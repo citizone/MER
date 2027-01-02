@@ -37,6 +37,7 @@ x-app: &app
     # 2026-12-09 production login outage — nginx and the frontend
     # build received DOMAIN, the api never did).
     DOMAIN: ${DOMAIN:-}
+    DOMAIN_ALIAS: ${DOMAIN_ALIAS:-mercms.com}
     # Dev Console own database (separate Postgres service below).
     DEV_CONSOLE_DATABASE_URL: ${DEV_CONSOLE_DATABASE_URL:-postgres://mer_dev_console:${DEV_CONSOLE_DB_PASSWORD:-mer_dev_console_local}@dev-console-db:5432/mer_dev_console}
     CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
