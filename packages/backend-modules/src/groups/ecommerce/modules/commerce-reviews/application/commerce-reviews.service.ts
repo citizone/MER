@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertBoolean,
@@ -846,7 +847,8 @@ export class CommerceReviewsService {
 			);
 			return existing;
 		}
-		if (current.length >= COMPARE_MAX_ITEMS) {
+		const compareMaxItems = getNumberSetting(tenant, "reviews.compareMaxItems", COMPARE_MAX_ITEMS);
+		if (current.length >= compareMaxItems) {
 			this.audit(
 				options,
 				tenant,
@@ -855,7 +857,7 @@ export class CommerceReviewsService {
 				customerKey,
 				{
 					productId,
-					maxItems: COMPARE_MAX_ITEMS,
+					maxItems: compareMaxItems,
 					reasonCode: "COMPARE_LIMIT",
 				},
 				{
@@ -866,9 +868,9 @@ export class CommerceReviewsService {
 			);
 			throw new ApiError(
 				"COMPARE_LIMIT",
-				`Compare list holds at most ${COMPARE_MAX_ITEMS} products`,
+				`Compare list holds at most ${compareMaxItems} products`,
 				422,
-				{ maxItems: COMPARE_MAX_ITEMS },
+				{ maxItems: compareMaxItems },
 			);
 		}
 		const item: CompareItem = {

@@ -19,6 +19,10 @@ import {
 	type LandingKey,
 	type LandingLanguage,
 } from "../landing/locales";
+import {
+	fetchMerPlatformContent,
+	resolveLandingCopy,
+} from "./mer-platform";
 
 export type { LandingKey, LandingLanguage };
 export type Localized = { vi: string; en: string };
@@ -34,6 +38,27 @@ const LanguageContext = createContext<LanguageState | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
 	const [language, setLanguage] = useState<LandingLanguage>("vi");
+	// Published site-copy (mer-platform kind "site-copy", slug
+	// "landing") overrides the built-in dictionary per field once it
+	// loads; until then — and on any fetch failure — the shipped copy
+	// renders unchanged (fail-closed, never blank).
+	const [copy, setCopy] = useState<Record<
+		LandingLanguage,
+		Record<LandingKey, string>
+	> | null>(null);
+	useEffect(() => {
+		let live = true;
+		void fetchMerPlatformContent().then((content) => {
+			if (!live || !content) return;
+			setCopy({
+				vi: resolveLandingCopy(content, "vi"),
+				en: resolveLandingCopy(content, "en"),
+			});
+		});
+		return () => {
+			live = false;
+		};
+	}, []);
 	useEffect(() => {
 		if (window.localStorage.getItem("I18N_LANGUAGE") === "en") {
 			setLanguage("en");
@@ -49,7 +74,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 			window.localStorage.setItem("I18N_LANGUAGE", next);
 		},
 		t: (key, values) =>
-			landingText[language][key].replace(
+			(copy?.[language][key] ?? landingText[language][key]).replace(
 				/\{\{(\w+)\}\}/g,
 				(_, name: string) => String(values?.[name] ?? ""),
 			),

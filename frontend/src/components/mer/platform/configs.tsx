@@ -1631,6 +1631,7 @@ const merPlatformKinds = (): [string, string][] => [
   ["tech-product", t("mer.merPlatform.kindTechProduct")],
   ["food-item", t("mer.merPlatform.kindFoodItem")],
   ["classified-listing", t("mer.merPlatform.kindClassifiedListing")],
+  ["site-copy", t("mer.merPlatform.kindSiteCopy")],
 ];
 
 // Website-content items: every per-kind data key (the backend
@@ -1651,7 +1652,8 @@ type MerPlatformItemKindName =
   | "seo"
   | "tech-product"
   | "food-item"
-  | "classified-listing";
+  | "classified-listing"
+  | "site-copy";
 
 const merPlatformItemFields = (withKind: boolean): PlatformField[] => {
   const when =

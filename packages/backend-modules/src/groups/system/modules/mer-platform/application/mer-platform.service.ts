@@ -53,6 +53,7 @@ import {
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
 import { PRICE_TOOL_DEFAULT_DATA } from "../domain/price-tool-default";
+import { SITE_COPY_LANDING_DEFAULT_DATA } from "../domain/site-copy-default";
 import type { MerPlatformStore } from "./mer-platform-store";
 import { PublicContentCache } from "./public-content-cache";
 import {
@@ -4590,6 +4591,55 @@ export class MerPlatformService {
 		};
 	}
 
+	/**
+	 * Validate + deep-copy a site-copy text tree. Only plain objects,
+	 * arrays and strings survive; keys must be safe identifiers,
+	 * depth/node/string sizes are bounded and script-like text is
+	 * refused. Returns null on any violation (fail-closed).
+	 */
+	private siteCopyTree(raw: unknown): Record<string, unknown> | null {
+		if (!isRecord(raw)) return null;
+		if ((JSON.stringify(raw) ?? "").length > 600_000) return null;
+		let nodes = 0;
+		const walk = (value: unknown, depth: number): unknown => {
+			nodes += 1;
+			if (nodes > 3_000 || depth > 6) return undefined;
+			if (typeof value === "string") {
+				return value.length <= 4_000 && !SCRIPT_PATTERN.test(value)
+					? value
+					: undefined;
+			}
+			if (Array.isArray(value)) {
+				if (value.length > 200) return undefined;
+				const items: unknown[] = [];
+				for (const entry of value) {
+					const clean = walk(entry, depth + 1);
+					if (clean === undefined) return undefined;
+					items.push(clean);
+				}
+				return items;
+			}
+			if (isRecord(value)) {
+				const out: Record<string, unknown> = {};
+				for (const [key, entry] of Object.entries(value)) {
+					if (
+						DANGEROUS_KEYS.has(key) ||
+						!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(key)
+					) {
+						return undefined;
+					}
+					const clean = walk(entry, depth + 1);
+					if (clean === undefined) return undefined;
+					out[key] = clean;
+				}
+				return out;
+			}
+			return undefined;
+		};
+		const clean = walk(raw, 0);
+		return isRecord(clean) && Object.keys(clean).length > 0 ? clean : null;
+	}
+
 	private parseItemData(
 		kind: MerPlatformItemKind,
 		raw: unknown,
@@ -4609,6 +4659,27 @@ export class MerPlatformService {
 			const field = `data.${key}`;
 			if (DANGEROUS_KEYS.has(key) || !allowed.includes(key)) {
 				validator.add(field, "UNKNOWN_FIELD", `${field} is not a ${kind} field`);
+				continue;
+			}
+			if (kind === "site-copy") {
+				// Editable copy tree: version number + data.copy, a
+				// nested plain-text tree (string/array/object leaves
+				// only). Bounded size/depth, safe keys, no scripts —
+				// the public web merges it fail-closed per field.
+				if (key === "version") {
+					if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1_000_000) {
+						validator.add(field, "INVALID_NUMBER", `${field} must be a positive number`);
+					} else {
+						out[key] = value;
+					}
+					continue;
+				}
+				const clean = this.siteCopyTree(value);
+				if (!clean) {
+					validator.add(field, "INVALID_TYPE", `${field} must be a bounded nested text tree (string/array/object leaves, safe keys, no scripts)`);
+				} else {
+					out[key] = clean;
+				}
 				continue;
 			}
 			if (kind === "price-tool") {
@@ -4740,6 +4811,9 @@ export class MerPlatformService {
 				continue;
 			}
 			out[key] = this.text(validator, field, value, 1_000);
+		}
+		if (kind === "site-copy" && !out.copy) {
+			validator.add("data.copy", "REQUIRED", "data.copy is required for site-copy items");
 		}
 		if (kind === "menu-item" && !out.href) {
 			validator.add("data.href", "REQUIRED", "data.href is required for menu-item items");
@@ -5020,6 +5094,15 @@ function seedItems(): SeedItem[] {
 	items.push(
 		{ kind: "price-tool", slug: "flex-pricing", locale: "vi", title: "Cấu hình công cụ ước tính chi phí", summary: "Ngân sách, loại dự án, tính năng, chi phí vận hành và mốc thanh toán cho trang bảng giá.", sortOrder: 1, data: PRICE_TOOL_DEFAULT_DATA },
 		{ kind: "price-tool", slug: "flex-pricing", locale: "en", title: "Flex pricing tool configuration", summary: "Budget bounds, project types, features, running costs and payment stages for the pricing page.", sortOrder: 1, data: PRICE_TOOL_DEFAULT_DATA },
+	);
+	// Landing site copy: the shipped landing dictionary (vi + en),
+	// published so the public landing reads from the database and an
+	// admin can edit every string. Module/route counts stay
+	// {{moduleCount}}/{{routeCount}} tokens resolved at render time.
+	// Existing items are never overwritten (skip by kind+slug+locale).
+	items.push(
+		{ kind: "site-copy", slug: "landing", locale: "vi", title: "Nội dung trang chủ (landing)", summary: "Toàn bộ chữ trang chủ tiếng Việt, sửa trong admin; số module/route tự suy khi hiển thị.", sortOrder: 1, data: SITE_COPY_LANDING_DEFAULT_DATA.vi },
+		{ kind: "site-copy", slug: "landing", locale: "en", title: "Landing page copy", summary: "All English landing strings, editable in admin; module/route counts resolve at render time.", sortOrder: 1, data: SITE_COPY_LANDING_DEFAULT_DATA.en },
 	);
 	// Articles (vi + en): real, benefit-first explainers an admin can
 	// edit; each carries a category, tags and a shipped cover image.

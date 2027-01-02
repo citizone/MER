@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertNonEmptyString,
@@ -1706,10 +1707,11 @@ export class HrmPayrollService {
 		period: string,
 	): number {
 		let minutes = 0;
+		const standardDayMinutes = getNumberSetting(tenantId, "payroll.standardDayMinutes", STANDARD_DAY_MINUTES);
 		for (const record of this.store.listAttendance(tenantId)) {
 			if (record.employeeId !== employeeId) continue;
 			if (!record.date.startsWith(period)) continue;
-			minutes += Math.max(0, record.workedMinutes - STANDARD_DAY_MINUTES);
+			minutes += Math.max(0, record.workedMinutes - standardDayMinutes);
 		}
 		return minutes / 60;
 	}

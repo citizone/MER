@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	assertNumber,
@@ -876,7 +877,8 @@ export class GrowthCommerceService {
 		const windowDays = input.windowDays ?? 28;
 		const surplusCoverDays = input.surplusCoverDays ?? 45;
 		const transferCostPerUnit =
-			input.transferCostPerUnit ?? DEFAULT_TRANSFER_COST_PER_UNIT;
+			input.transferCostPerUnit ??
+			getNumberSetting(tenantId, "growth.transferCostPerUnitVnd", DEFAULT_TRANSFER_COST_PER_UNIT);
 		const balances = this.core.collectBalances(tenantId);
 		const velocity = this.core.salesVelocity(tenantId, windowDays);
 		const bySku = new Map<string, typeof balances>();
@@ -1034,7 +1036,9 @@ export class GrowthCommerceService {
 				400,
 			);
 		}
-		const costPerKm = input.costPerKm ?? DEFAULT_COST_PER_KM;
+		const costPerKm =
+			input.costPerKm ??
+			getNumberSetting(tenantId, "growth.costPerKmVnd", DEFAULT_COST_PER_KM);
 		const distance = new Map<string, { km: number; minutes: number }>();
 		for (const leg of input.zoneDistances) {
 			distance.set(`${leg.from}->${leg.to}`, {
@@ -1411,7 +1415,7 @@ export class GrowthCommerceService {
 				input.invoiceNumber,
 				{
 					invoiceNumber: input.invoiceNumber,
-					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					supplierTaxCodeLast4: input.supplierTaxCode?.slice(-4),
 					totalAmount: input.totalAmount,
 					vatAmount: input.vatAmount,
 					vatRate: input.vatRate,
@@ -1419,7 +1423,7 @@ export class GrowthCommerceService {
 				},
 				{
 					invoiceNumber: input.invoiceNumber,
-					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					supplierTaxCodeLast4: input.supplierTaxCode?.slice(-4),
 					totalAmount: input.totalAmount,
 					vatAmount: input.vatAmount,
 					vatRate: input.vatRate,
@@ -1434,7 +1438,7 @@ export class GrowthCommerceService {
 				alerts[0]!.id,
 				{
 					invoiceNumber: input.invoiceNumber,
-					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					supplierTaxCodeLast4: input.supplierTaxCode?.slice(-4),
 					totalAmount: input.totalAmount,
 					vatAmount: input.vatAmount,
 					vatRate: input.vatRate,
@@ -1445,7 +1449,7 @@ export class GrowthCommerceService {
 				},
 				{
 					invoiceNumber: input.invoiceNumber,
-					supplierTaxCodeLast4: input.supplierTaxCode.slice(-4),
+					supplierTaxCodeLast4: input.supplierTaxCode?.slice(-4),
 					totalAmount: input.totalAmount,
 					vatAmount: input.vatAmount,
 					vatRate: input.vatRate,
@@ -1863,7 +1867,8 @@ export class GrowthCommerceService {
 					s.period === period &&
 					cohortTenantIds.has(tenantKey(s.tenantId)),
 			);
-		if (snapshots.length < BENCHMARK_MIN_COHORT) {
+		const benchmarkMinCohort = getNumberSetting(tenantId, "growth.benchmarkMinCohort", BENCHMARK_MIN_COHORT);
+		if (snapshots.length < benchmarkMinCohort) {
 			this.core.audit(
 				tenantId,
 				options,
@@ -1872,7 +1877,7 @@ export class GrowthCommerceService {
 				{
 					period,
 					cohortSize: snapshots.length,
-					minCohort: BENCHMARK_MIN_COHORT,
+					minCohort: benchmarkMinCohort,
 					reasonCode: "BENCHMARK_COHORT_TOO_SMALL",
 				},
 				this.core.auditSnapshot(own),
@@ -1880,7 +1885,7 @@ export class GrowthCommerceService {
 			);
 			throw new ApiError(
 				"BENCHMARK_COHORT_TOO_SMALL",
-				`Benchmark needs at least ${BENCHMARK_MIN_COHORT} opted-in tenants in the cohort; currently ${snapshots.length}`,
+				`Benchmark needs at least ${benchmarkMinCohort} opted-in tenants in the cohort; currently ${snapshots.length}`,
 				422,
 				{ cohortSize: snapshots.length },
 			);

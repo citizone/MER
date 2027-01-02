@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
 	createCorrelationId,
@@ -1372,7 +1373,7 @@ export class SocialLiveCommerceService {
 				status: "open",
 				liveSessionId: input.liveSessionId,
 				firstMessageAt: now,
-				slaResponseMinutes: 60,
+				slaResponseMinutes: getNumberSetting(tenantId, "social.slaResponseMinutes", 60),
 				unreadCount: 0,
 				lastMessageAt: now,
 				createdAt: now,

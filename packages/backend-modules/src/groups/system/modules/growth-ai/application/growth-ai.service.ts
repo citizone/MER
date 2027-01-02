@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	assertEnum,
 	assertNonEmptyString,
@@ -1636,6 +1637,7 @@ export class GrowthAiService {
 		options: GrowthCallOptions = {},
 	): CustomerInsight[] {
 		const windowDays = input.windowDays ?? 180;
+		const churnFlagThreshold = getNumberSetting(tenantId, "growth.churnFlagThreshold", CHURN_FLAG_THRESHOLD);
 		const now = Date.now();
 		const since = now - windowDays * DAY_MS;
 		const customers = this.collectCustomers(tenantId);
@@ -1702,7 +1704,7 @@ export class GrowthAiService {
 			};
 			insights.push(insight);
 			if (
-				churnRisk >= CHURN_FLAG_THRESHOLD &&
+				churnRisk >= churnFlagThreshold &&
 				options.emitSideEffects !== false
 			) {
 				this.deps.outbox?.append({
@@ -1732,14 +1734,14 @@ export class GrowthAiService {
 				windowDays,
 				customers: insights.length,
 				highRisk: insights.filter(
-					(i) => i.churnRisk >= CHURN_FLAG_THRESHOLD,
+					(i) => i.churnRisk >= churnFlagThreshold,
 				).length,
 				totalClv: insights.reduce((sum, i) => sum + i.clvEstimate, 0),
 			},
 			{
 				customers: previousInsights.length,
 				highRisk: previousInsights.filter(
-					(i) => i.churnRisk >= CHURN_FLAG_THRESHOLD,
+					(i) => i.churnRisk >= churnFlagThreshold,
 				).length,
 				totalClv: previousInsights.reduce(
 					(sum, i) => sum + i.clvEstimate,
@@ -2418,11 +2420,12 @@ export class GrowthAiService {
 		}
 		if (counted === 0) return undefined;
 		const mape = Number((errorSum / counted).toFixed(4));
+		const mapeThreshold = getNumberSetting(tenantId, "growth.forecastMapeThreshold", FORECAST_MAPE_THRESHOLD);
 		return {
 			holdoutDays,
 			mape,
-			threshold: FORECAST_MAPE_THRESHOLD,
-			passed: mape <= FORECAST_MAPE_THRESHOLD,
+			threshold: mapeThreshold,
+			passed: mape <= mapeThreshold,
 		};
 	}
 

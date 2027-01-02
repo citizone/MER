@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertEnum,
@@ -1547,7 +1548,7 @@ export class ProjectsTasksService {
 			);
 		const remainingOf = (task: ProjectTask) =>
 			Math.max(
-				(task.estimatedMinutes ?? DEFAULT_TASK_MINUTES) -
+				(task.estimatedMinutes ?? getNumberSetting(tenantId, "projects.defaultTaskMinutes", DEFAULT_TASK_MINUTES)) -
 					(loggedByTask.get(task.id) ?? 0),
 				0,
 			);
@@ -1645,8 +1646,8 @@ export class ProjectsTasksService {
 	): ProjectForecast {
 		const project = this.getProject(tenantId, projectId);
 		const validator = new FieldValidator();
-		let dailyCapacity = 480;
-		let atRiskDays = 2;
+		let dailyCapacity = getNumberSetting(tenantId, "projects.dailyCapacityMinutes", 480);
+		let atRiskDays = getNumberSetting(tenantId, "projects.atRiskThresholdDays", 2);
 		validator.check(() => {
 			if (input.dailyCapacityMinutes !== undefined)
 				dailyCapacity = assertNumber(
@@ -1678,7 +1679,7 @@ export class ProjectsTasksService {
 		}
 		const remainingOf = (task: ProjectTask) =>
 			Math.max(
-				(task.estimatedMinutes ?? DEFAULT_TASK_MINUTES) -
+				(task.estimatedMinutes ?? getNumberSetting(tenantId, "projects.defaultTaskMinutes", DEFAULT_TASK_MINUTES)) -
 					(loggedByTask.get(task.id) ?? 0),
 				0,
 			);
@@ -2113,7 +2114,7 @@ export class ProjectsTasksService {
 				(sum, task) =>
 					sum +
 					Math.max(
-						(task.estimatedMinutes ?? DEFAULT_TASK_MINUTES) -
+						(task.estimatedMinutes ?? getNumberSetting(tenantId, "projects.defaultTaskMinutes", DEFAULT_TASK_MINUTES)) -
 							(loggedByTask.get(task.id) ?? 0),
 						0,
 					),
