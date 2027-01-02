@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	divideTo,
 	getNumberSetting,
 	ApiError,
 	FieldValidator,
@@ -141,7 +142,7 @@ function listItemFields(
 function averageRating(reviews: ProductReview[]): number {
 	if (reviews.length === 0) return 0;
 	const sum = reviews.reduce((total, review) => total + review.rating, 0);
-	return Math.round((sum / reviews.length) * 10) / 10;
+	return divideTo(sum, reviews.length, 1);
 }
 
 /**

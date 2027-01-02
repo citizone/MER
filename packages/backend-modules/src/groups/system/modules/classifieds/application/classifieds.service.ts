@@ -10,6 +10,7 @@ import {
 	paginate,
 	parsePageQuery,
 	matchesSearch,
+	slugify,
 	normalizeSearchText,
 	redactValue,
 } from "@mer/backend-platform";
@@ -243,12 +244,7 @@ export function normalizeListingTitle(title: string): string {
 
 /** Slugified title base for a listing permalink (no id suffix). */
 export function slugifyListingTitle(title: string): string {
-	const slug = normalizeSearchText(title)
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 120)
-		.replace(/-+$/g, "");
-	return slug || "tin-dang";
+	return slugify(title, 120) || "tin-dang";
 }
 
 /**

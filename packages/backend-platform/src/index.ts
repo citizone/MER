@@ -29,7 +29,8 @@ export const DATABASE = Symbol("MER database");
 
 export * from "./api-standard";
 export * from "./validation";
-export * from "./text-normalize";
+export { searchTextSqlExpression } from "./text-normalize";
+export * from "./core";
 export * from "./tenant";
 export * from "./observability/redaction";
 export * from "./observability/logger";

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { parsePagination } from "../../i18n/src/core";
 
 /**
  * Handler metadata key marking a route as reachable without an API
@@ -173,31 +174,16 @@ export interface PageQuery {
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 200;
 
-function toPositiveInt(value: unknown, fallback: number): number {
-	// Strict: "3abc", "3.9", " 3 ", "0x10", "+3" are garbage, not page 3.
-	// Plain digit strings and finite numbers normalize; everything else
-	// falls back so a hostile query can never produce a wild offset.
-	const parsed =
-		typeof value === "string"
-			? /^\d{1,15}$/.test(value)
-				? Number.parseInt(value, 10)
-				: Number.NaN
-			: typeof value === "number" && Number.isFinite(value)
-				? Math.trunc(value)
-				: Number.NaN;
-	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 /** Normalizes raw pagination input; pageSize is clamped to MAX_PAGE_SIZE. */
 export function parsePageQuery(input: {
 	page?: unknown;
 	pageSize?: unknown;
 }): PageQuery {
-	const page = Math.min(toPositiveInt(input?.page, 1), MAX_PAGE);
-	const pageSize = Math.min(
-		toPositiveInt(input?.pageSize, DEFAULT_PAGE_SIZE),
-		MAX_PAGE_SIZE,
-	);
+	const { page, pageSize } = parsePagination(input, {
+		defaultPageSize: DEFAULT_PAGE_SIZE,
+		maxPageSize: MAX_PAGE_SIZE,
+		maxPage: MAX_PAGE,
+	});
 	return { page, pageSize };
 }
 
@@ -214,11 +200,11 @@ export function paginate<T>(
 	total: number,
 	query: PageQuery,
 ): PaginatedResult<T> {
-	const page = Math.min(toPositiveInt(query?.page, 1), MAX_PAGE);
-	const pageSize = Math.min(
-		toPositiveInt(query?.pageSize, DEFAULT_PAGE_SIZE),
-		MAX_PAGE_SIZE,
-	);
+	const { page, pageSize } = parsePagination(query, {
+		defaultPageSize: DEFAULT_PAGE_SIZE,
+		maxPageSize: MAX_PAGE_SIZE,
+		maxPage: MAX_PAGE,
+	});
 	const safeTotal =
 		typeof total === "number" && Number.isFinite(total) && total > 0
 			? Math.min(Math.trunc(total), Number.MAX_SAFE_INTEGER)
