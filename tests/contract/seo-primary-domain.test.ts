@@ -43,33 +43,66 @@ test("robots + sitemap + schema use mercms.com", async () => {
 	);
 });
 
-test("nginx: .shop apex 301 to .com, subdomains serve on both", () => {
-	const rendered = read("infra/nginx/templates/mer.conf.template")
+test("nginx: static certs per domain, .shop 301 to .com, alias strippable", () => {
+	const template = read("infra/nginx/templates/mer.conf.template");
+	const rendered = template
 		.replaceAll("${DOMAIN_ALIAS}", "mercms.com")
 		.replaceAll("${DOMAIN}", "mercms.shop");
-	// Apex block serves .com and 301-redirects the legacy .shop host
-	// with path+query preserved.
-	assert.match(rendered, /server_name mercms\.shop mercms\.com;/);
+	// NO variable ssl_certificate: workers load those at handshake
+	// and die Permission denied on the root-only live tree (outage
+	// 2027-01-02). Every cert path is static, loaded by master.
+	assert.doesNotMatch(rendered, /ssl_certificate(_key)?\s+[^;]*\$/);
+	assert.doesNotMatch(rendered, /mer_cert_lineage/);
+	// Legacy apex/www .shop: redirect-only blocks, static .shop cert,
+	// path+query preserved.
 	assert.match(
 		rendered,
-		/if \(\$host = mercms\.shop\) \{\s*return 301 https:\/\/mercms\.com\$request_uri;/,
+		/server_name mercms\.shop;\s*\n\s*ssl_certificate\s+\/etc\/letsencrypt\/live\/mercms\.shop\/fullchain\.pem;[\s\S]*?return 301 https:\/\/mercms\.com\$request_uri;/,
 	);
 	assert.match(
 		rendered,
-		/server_name www\.mercms\.shop www\.mercms\.com;[\s\S]*?return 301 https:\/\/mercms\.com\$request_uri;/,
+		/server_name www\.mercms\.shop;[\s\S]*?return 301 https:\/\/mercms\.com\$request_uri;/,
 	);
-	// Internal/public subdomains identical on both domains, no
-	// redirect breaking sessions or API integrations.
-	for (const role of ["admin", "api", "docs"]) {
+	// Primary apex + subdomains serve on .com with the static alias
+	// lineage; .shop subdomains keep serving with the .shop lineage.
+	for (const host of [
+		"mercms.com",
+		"www.mercms.com",
+		"admin.mercms.com",
+		"api.mercms.com",
+		"docs.mercms.com",
+		"dev.mercms.com",
+	]) {
 		assert.match(
 			rendered,
-			new RegExp(`server_name ${role}\\.mercms\\.shop ${role}\\.mercms\\.com;`),
+			new RegExp(
+				`server_name ${host.replaceAll(".", "\\.")};\\s*\\n\\s*ssl_certificate\\s+/etc/letsencrypt/live/mercms\\.com/fullchain\\.pem;`,
+			),
+			host,
 		);
 	}
-	assert.match(rendered, /server_name dev\.mercms\.shop;/);
-	assert.match(rendered, /server_name dev\.mercms\.com;/);
-	// Per-SNI cert lineage so a missing .com wildcard never blocks .shop.
-	assert.match(rendered, /map \$ssl_server_name \$mer_cert_lineage/);
+	for (const role of ["admin", "api", "docs", "dev"]) {
+		assert.match(
+			rendered,
+			new RegExp(
+				`server_name ${role}\\.mercms\\.shop;\\s*\\n\\s*ssl_certificate\\s+/etc/letsencrypt/live/mercms\\.shop/fullchain\\.pem;`,
+			),
+			role,
+		);
+	}
+	// Every alias block is wrapped for stripping until the .com
+	// lineage exists, and the wrapper strips exactly those markers.
+	assert.equal(template.match(/MER-ALIAS-BEGIN/g)?.length, 6);
+	assert.equal(template.match(/MER-ALIAS-END/g)?.length, 6);
+	const compose = read("compose.prod.yaml");
+	assert.match(compose, /live\/\$\$\{DOMAIN_ALIAS\}\/fullchain\.pem/);
+	assert.match(compose, /sed -i '\/MER-ALIAS-BEGIN\/,\/MER-ALIAS-END\/d'/);
+	// Health: .com apex mandatory only when its cert exists.
+	const manage = read("scripts/manage.sh");
+	assert.match(
+		manage,
+		/docker exec mer-cms-nginx test -f "\/etc\/letsencrypt\/live\/\$DOMAIN_ALIAS\/fullchain\.pem"/,
+	);
 });
 
 test("host policy: .com canonical, .shop kept alive, internal noindex", async () => {
@@ -129,7 +162,7 @@ test("IndexNow + CORS default to the primary domain, both tracked", async () => 
 		assert.ok(origins.includes(origin), origin);
 	}
 	// GA tag loads on both domains (tracking never abandons a host).
-	const layout = read("apps/web/app/layout.tsx");
-	assert.match(layout, /host !== "mercms\.com"/);
-	assert.match(layout, /host !== "mercms\.shop"/);
+	const analytics = read("apps/web/components/site/analytics.ts");
+	assert.match(analytics, /GA_TRACKED_DOMAINS = \["mercms\.com", "mercms\.shop"\]/);
+	assert.match(read("apps/web/app/layout.tsx"), /googleTagSnippet/);
 });

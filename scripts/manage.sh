@@ -869,7 +869,11 @@ cmd_health() {
     wait_nginx
     sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua panel)"
     code="$(http_code "https://$DOMAIN_ALIAS:$HTTPS_PORT/" --resolve "$DOMAIN_ALIAS:$HTTPS_PORT:127.0.0.1" -k)"
-    [[ "$code" == "200" ]] && ok "  apex $DOMAIN_ALIAS / -> 200" || { err "  apex $DOMAIN_ALIAS / -> $code"; fail=1; }
+    if docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null; then
+        [[ "$code" == "200" ]] && ok "  apex $DOMAIN_ALIAS / -> 200" || { err "  apex $DOMAIN_ALIAS / -> $code"; fail=1; }
+    else
+        warn "  apex $DOMAIN_ALIAS / -> $code (cert $DOMAIN_ALIAS chưa cấp, alias vhost đang tắt; $DOMAIN vẫn phục vụ)"
+    fi
     code="$(http_code "https://$DOMAIN:$HTTPS_PORT/" --resolve "$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"
     [[ "$code" == "301" ]] && ok "  apex $DOMAIN / -> 301 sang $DOMAIN_ALIAS" || { err "  apex $DOMAIN / -> $code (kỳ vọng 301)"; fail=1; }
     code="$(http_code "https://api.$DOMAIN:$HTTPS_PORT/api/v1/health" --resolve "api.$DOMAIN:$HTTPS_PORT:127.0.0.1" -k)"

@@ -35,21 +35,21 @@ for (const host of ["dev.mercms.shop", "dev.mercms.com"]) {
 	});
 }
 
-test("dev console certs: wildcard lineage primary, own lineage alias", () => {
+test("dev console certs: static wildcard lineage per domain", () => {
 	assert.match(
 		serverBlock("dev.mercms.shop"),
 		/ssl_certificate\s+\/etc\/letsencrypt\/live\/mercms\.shop\/fullchain\.pem;/,
 	);
 	assert.match(
 		serverBlock("dev.mercms.com"),
-		/ssl_certificate\s+\/etc\/letsencrypt\/live\/dev\.mercms\.com\/fullchain\.pem;/,
+		/ssl_certificate\s+\/etc\/letsencrypt\/live\/mercms\.com\/fullchain\.pem;/,
 	);
 	// Alias block is strippable until its cert exists.
-	assert.match(template, /MER-DEV-ALIAS-BEGIN/);
-	assert.match(template, /MER-DEV-ALIAS-END/);
+	assert.match(template, /MER-ALIAS-BEGIN/);
+	assert.match(template, /MER-ALIAS-END/);
 	const compose = readFileSync("compose.prod.yaml", "utf8");
 	assert.match(compose, /DOMAIN_ALIAS: \$\{DOMAIN_ALIAS:-mercms\.com\}/);
-	assert.match(compose, /MER-DEV-ALIAS-BEGIN.*MER-DEV-ALIAS-END/s);
+	assert.match(compose, /MER-ALIAS-BEGIN.*MER-ALIAS-END/s);
 	assert.match(compose, /envsubst '\$\$\{DOMAIN\} \$\$\{DOMAIN_ALIAS\}'/);
 });
 
