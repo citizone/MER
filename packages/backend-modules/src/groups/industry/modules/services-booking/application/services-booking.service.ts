@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+	applyRate,
 	getNumberSetting,
+	percentOf,
 	ApiError,
 	assertNonEmptyString,
 	assertNumber as assertValidNumber,
@@ -575,7 +577,7 @@ export class ServicesBookingService {
 			);
 		}
 		const correlationId = options.correlationId ?? createCorrelationId();
-		const vatAmount = Math.round(booking.price * booking.vatRate);
+		const vatAmount = applyRate(booking.price, booking.vatRate);
 		let journalEntryId = booking.journalEntryId;
 		if (booking.price > 0) {
 			const entry = this.deps.accounting.postSalesRevenue(
@@ -1101,7 +1103,7 @@ export class ServicesBookingService {
 			};
 			row.bookings += 1;
 			row.revenue += b.price;
-			row.commission += Math.round((b.price * ratePct) / 100);
+			row.commission += percentOf(b.price, ratePct);
 			byEmployee.set(b.employeeId, row);
 		}
 		return {

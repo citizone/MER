@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	applyRate,
 	getNumberSetting,
 	ApiError,
 	assertNonEmptyString,
@@ -166,7 +167,7 @@ function priceLine(
 	vatRate: number,
 ): ImportedOrderLine {
 	const subtotal = quantity * unitPrice;
-	const vatAmount = Math.round(subtotal * vatRate);
+	const vatAmount = applyRate(subtotal, vatRate);
 	return {
 		sku: "",
 		quantity,

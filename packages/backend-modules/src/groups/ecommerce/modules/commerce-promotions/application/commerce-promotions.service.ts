@@ -8,6 +8,7 @@ import {
 	assertNumber,
 	assertString,
 	normalizeSearchText,
+	percentOf,
 } from "@mer/backend-platform";
 import type { AuditStore } from "@mer/backend-platform";
 import {
@@ -215,7 +216,7 @@ function discountAmount(
 	maxDiscountVnd: number | null,
 ): number {
 	const raw =
-		type === "percent" ? Math.round((subtotalVnd * value) / 100) : value;
+		type === "percent" ? percentOf(subtotalVnd, value) : value;
 	const capped =
 		maxDiscountVnd !== null ? Math.min(raw, maxDiscountVnd) : raw;
 	return Math.max(0, Math.min(capped, subtotalVnd));

@@ -9,6 +9,7 @@ import {
 	paginate,
 	parsePageQuery,
 	redactValue,
+	slugify,
 } from "@mer/backend-platform";
 import type { AuditStore, PaginatedResult } from "@mer/backend-platform";
 import {
@@ -137,15 +138,7 @@ function isValidMediaUrl(value: string): boolean {
 
 /** Permalink derivation: strip Vietnamese diacritics, dash-join words. */
 function slugifyBlogName(name: string): string {
-	return name
-		.replace(/[đĐ]/g, "d")
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 200)
-		.replace(/-+$/g, "");
+	return slugify(name, 200);
 }
 
 /**

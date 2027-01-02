@@ -6,6 +6,7 @@ import { listProducts } from "./catalog";
 import { listOrders } from "./pos";
 import { filterModuleMenus, getSessionPermissions } from "./permissions";
 import { matchesSearch, normalizeSearchText } from "./text";
+import { formatMoney } from "./core";
 import { enumLabel } from "./systemLabels";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -183,8 +184,9 @@ export function searchScreens(term: string): SearchHit[] {
 
 const fmtVnd = (v?: number | null): string => {
   if (v === undefined || v === null) return "";
-  const locale = i18n.language?.startsWith("en") ? "en-US" : "vi-VN";
-  return `${v.toLocaleString(locale)} ₫`;
+  return formatMoney(v, {
+    locale: i18n.language?.startsWith("en") ? "en" : "vi",
+  });
 };
 
 /**
