@@ -43,32 +43,39 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 	// "landing") overrides the built-in dictionary per field once it
 	// loads; until then — and on any fetch failure — the shipped copy
 	// renders unchanged (fail-closed, never blank).
-	const [copy, setCopy] = useState<Record<
-		LandingLanguage,
-		Record<LandingKey, string>
-	> | null>(null);
-	useEffect(() => {
-		let live = true;
-		void fetchMerPlatformContent().then((content) => {
-			if (!live || !content) return;
-			// Content/articles/value/pillars copy from the database,
-			// merged fail-closed onto the built-in structures; the
-			// setCopy below re-renders the tree with it applied.
-			applySiteCopyOverrides(content);
-			setCopy({
-				vi: resolveLandingCopy(content, "vi"),
-				en: resolveLandingCopy(content, "en"),
-			});
-		});
-		return () => {
-			live = false;
-		};
-	}, []);
+	const [copy, setCopy] = useState<Partial<
+		Record<LandingLanguage, Record<LandingKey, string>>
+	>>({});
+	// Fetch only the active locale (the public API filters items by
+	// ?locale=, halving the site-copy payload — articles alone were
+	// ~700KB for vi+en) and refetch when the visitor switches
+	// language. Until a locale loads — and on any fetch failure —
+	// the shipped copy renders unchanged (fail-closed, never
+	// blank); a locale already loaded stays cached in state.
+	const [hydrated, setHydrated] = useState(false);
 	useEffect(() => {
 		if (window.localStorage.getItem("I18N_LANGUAGE") === "en") {
 			setLanguage("en");
 		}
+		setHydrated(true);
 	}, []);
+	useEffect(() => {
+		if (!hydrated) return;
+		let live = true;
+		void fetchMerPlatformContent(language).then((content) => {
+			if (!live || !content) return;
+			// Site-copy from the database, merged fail-closed onto
+			// the built-in structures; setCopy re-renders the tree.
+			applySiteCopyOverrides(content);
+			setCopy((prev) => ({
+				...prev,
+				[language]: resolveLandingCopy(content, language),
+			}));
+		});
+		return () => {
+			live = false;
+		};
+	}, [hydrated, language]);
 	useEffect(() => {
 		document.documentElement.lang = language;
 	}, [language]);
@@ -79,7 +86,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 			window.localStorage.setItem("I18N_LANGUAGE", next);
 		},
 		t: (key, values) =>
-			(copy?.[language][key] ?? landingText[language][key]).replace(
+			(copy[language]?.[key] ?? landingText[language][key]).replace(
 				/\{\{(\w+)\}\}/g,
 				(_, name: string) => String(values?.[name] ?? ""),
 			),

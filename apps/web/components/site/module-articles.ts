@@ -27,7 +27,7 @@ export interface ModuleArticle {
 	relatedSlugs: string[];
 }
 
-const GROUP_CONTEXT: Record<
+export const MODULE_ARTICLE_GROUP_CONTEXT: Record<
 	string,
 	{ problem: Localized; angle: Localized }
 > = {
@@ -123,8 +123,8 @@ function tierLabel(tier: string): Localized {
 
 export function buildModuleArticle(product: SiteProduct): ModuleArticle {
 	const context =
-		GROUP_CONTEXT[product.groupVi] ??
-		GROUP_CONTEXT["Nhóm G — Nền tảng hệ thống & tăng trưởng"]!;
+		MODULE_ARTICLE_GROUP_CONTEXT[product.groupVi] ??
+		MODULE_ARTICLE_GROUP_CONTEXT["Nhóm G — Nền tảng hệ thống & tăng trưởng"]!;
 	const industries = CATEGORIES.filter((category) =>
 		product.categories.includes(
 			category.slug as SiteProduct["categories"][number],

@@ -35,7 +35,7 @@ import { merGet, merPatch, merPost } from "@/lib/mer/api";
 import { matchesSearch } from "@/lib/mer/text";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Site-copy editor (Muse 010, việc 006): the mer-platform "site-copy"
+// Site-copy editor (Muse 010, task 006): the mer-platform "site-copy"
 // items (slug + locale, e.g. landing vi/en with ~763 strings) edited
 // string by string in the admin — labelled fields by key path, never
 // a raw JSON box, no popup: list at /modules/mer-platform/site-copy,

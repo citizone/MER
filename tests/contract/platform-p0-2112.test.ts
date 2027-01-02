@@ -29,6 +29,7 @@ import {
 	PACKAGE_QUOTAS,
 	packageModules,
 } from "../../packages/backend-modules/src/groups/system/modules/platform-core/domain/package-entitlements";
+import { MODULE_CATALOG } from "../../packages/backend-modules/src/module-catalog";
 import { listBackendRoutes, REPO_ROOT } from "../support/inventory";
 
 /**
@@ -69,7 +70,7 @@ test("entitlements: tier resolves modules/quotas, core always on, dependency blo
 	const effective = service.effective(TENANT);
 	assert.equal(effective.packageTier, "starter");
 	assert.equal(effective.packageTierSource, "platform-registry");
-	assert.equal(effective.totalModules, 72);
+	assert.equal(effective.totalModules, MODULE_CATALOG.length);
 	assert.equal(
 		effective.entitledCount,
 		effective.modules.filter((m) => m.entitled).length,
@@ -196,7 +197,7 @@ test("solution composer: industry + scale + extras -> config, tier, estimate; sa
 	assert.ok(
 		options.industryPacks.some((p) => p.code === "retail-electronics"),
 	);
-	assert.equal(options.modules.length, 72);
+	assert.equal(options.modules.length, MODULE_CATALOG.length);
 
 	const composed = service.compose({
 		industryPackCode: "retail-electronics",
