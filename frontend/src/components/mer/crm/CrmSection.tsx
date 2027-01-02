@@ -30,6 +30,7 @@ import {
 } from "@/components/mer/shared/CrudFormModal";
 import { DeleteConfirmModal } from "@/components/mer/shared/DeleteConfirmModal";
 import { EntityPage } from "@/components/mer/shared/EntityPage";
+import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 import { BulkActionPage } from "@/components/mer/shared/BulkActionPage";
 import {
   ExportPage,
@@ -55,6 +56,7 @@ import {
   getChain,
   getChainSettlement,
   getClv,
+  getLeadTimeSeries,
   getCustomer,
   getPointsBalance,
   listChainTransfers,
@@ -1918,6 +1920,23 @@ function LeadsSection() {
       />
       <ErrorNotice error={error} />
       <SuccessNotice message={notice} />
+      <TimeSeriesChartCard
+        title={t("mer.crm.leadsTitle")}
+        reloadKey={`${orgId}|${pillar}|${status}`}
+        load={granularity =>
+          getLeadTimeSeries(orgId, {
+            granularity,
+            pillar: pillar || undefined,
+            status: status || undefined,
+          })
+        }
+        labelKeys={{
+          leads: "mer.chart.leads",
+          platform: "mer.crm.pillarPlatform",
+          tech: "mer.crm.pillarTech",
+          market: "mer.crm.pillarMarket",
+        }}
+      />
       <Row>
         <Col lg={selected ? 7 : 12}>
           <Card>
