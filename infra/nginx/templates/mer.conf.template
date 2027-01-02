@@ -16,6 +16,8 @@
 #   docs.* (both)      public API documentation, indexable, canonical
 #                      docs.${DOMAIN_ALIAS}
 #   dev.* (both)       Dev Console (develop API UI), noindex, identical
+#   ws.* (both)        Realtime WebSocket gateway (011-009), noindex,
+#                      identical; /healthz + ws upgrade to realtime:3003
 #
 # TLS: ONE certificate lineage named ${DOMAIN} covers the apex plus
 # the wildcard *.${DOMAIN} (DNS-01, ARCH-22), so every vhost below
@@ -65,7 +67,7 @@
 # ---------------------------------------------------------------------
 server {
   listen 80;
-  server_name ${DOMAIN} ${DOMAIN_ALIAS} admin.${DOMAIN} admin.${DOMAIN_ALIAS} api.${DOMAIN} api.${DOMAIN_ALIAS} docs.${DOMAIN} docs.${DOMAIN_ALIAS} dev.${DOMAIN} dev.${DOMAIN_ALIAS};
+  server_name ${DOMAIN} ${DOMAIN_ALIAS} admin.${DOMAIN} admin.${DOMAIN_ALIAS} api.${DOMAIN} api.${DOMAIN_ALIAS} docs.${DOMAIN} docs.${DOMAIN_ALIAS} dev.${DOMAIN} dev.${DOMAIN_ALIAS} ws.${DOMAIN} ws.${DOMAIN_ALIAS};
 
   location /.well-known/acme-challenge/ {
     root /var/www/certbot;
@@ -979,6 +981,113 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_read_timeout 60s;
+  }
+}
+# MER-ALIAS-END
+
+# ---------------------------------------------------------------------
+# Realtime — ws.${DOMAIN} (WebSocket gateway, noindex). Dedicated
+# realtime service (compose, container 3003, host 127.0.0.1:13003);
+# session-token auth + tenant scoping live in the gateway, nginx
+# only terminates TLS and proxies the upgrade. /healthz is the
+# unauthenticated liveness probe manage.sh health checks.
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ws.${DOMAIN};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 64k;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  location / {
+    limit_req zone=api_limit burst=20 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_realtime_upstream http://realtime:3003;
+    proxy_pass $mer_realtime_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+}
+
+# MER-ALIAS-BEGIN (stripped at render time until the ${DOMAIN_ALIAS} cert exists)
+# ---------------------------------------------------------------------
+# Realtime — ws.${DOMAIN_ALIAS} (WebSocket gateway, noindex).
+# Identical to ws.${DOMAIN}; stripped with the other alias blocks
+# until the ${DOMAIN_ALIAS} lineage is issued, so a missing .com
+# cert can never block nginx or the .shop gateway.
+# ---------------------------------------------------------------------
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ws.${DOMAIN_ALIAS};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN_ALIAS}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_ALIAS}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+
+  client_max_body_size 64k;
+
+  location = /robots.txt {
+    access_log off;
+    default_type "text/plain";
+    return 200 "User-agent: *\nDisallow: /\n";
+  }
+
+  location / {
+    limit_req zone=api_limit burst=20 nodelay;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $mer_realtime_upstream http://realtime:3003;
+    proxy_pass $mer_realtime_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
   }
 }
 # MER-ALIAS-END
