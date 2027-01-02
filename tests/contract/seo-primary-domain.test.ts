@@ -92,11 +92,19 @@ test("nginx: static certs per domain, .shop 301 to .com, alias strippable", () =
 	}
 	// Every alias block is wrapped for stripping until the .com
 	// lineage exists, and the wrapper strips exactly those markers.
-	assert.equal(template.match(/MER-ALIAS-BEGIN/g)?.length, 6);
-	assert.equal(template.match(/MER-ALIAS-END/g)?.length, 6);
+	assert.equal(template.match(/MER-ALIAS-BEGIN/g)?.length, 4);
+	assert.equal(template.match(/MER-ALIAS-END/g)?.length, 4);
+	// 011-005: legacy 301 blocks + alias apex/www are separately
+	// marked so a missing alias cert serves .shop instead of
+	// redirecting to a dead .com.
+	assert.equal(template.match(/MER-LEGACY-BEGIN/g)?.length, 2);
+	assert.match(template, /MER-ALIAS-APEX-BEGIN/);
+	assert.match(template, /MER-ALIAS-WWW-BEGIN/);
 	const compose = read("compose.prod.yaml");
 	assert.match(compose, /live\/\$\$\{DOMAIN_ALIAS\}\/fullchain\.pem/);
 	assert.match(compose, /sed -i '\/MER-ALIAS-BEGIN\/,\/MER-ALIAS-END\/d'/);
+	assert.match(compose, /MER-LEGACY-BEGIN/, "legacy 301 stripped before alias cert");
+	assert.match(compose, /MER-ALIAS-APEX-BEGIN/, "alias apex rewritten to legacy storefront");
 	// Health: .com apex mandatory only when its cert exists.
 	const manage = read("scripts/manage.sh");
 	assert.match(
