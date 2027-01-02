@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 /**
@@ -85,16 +87,98 @@ test("panel-install: backup, nginx -t gate, restore, idempotent, no blind edits 
 	assert.match(fn, /panel_install_manual/);
 	// host owned by another vhost -> abort, never steal
 	assert.match(fn, /đã có trong vhost khác/);
-	// timestamped backup before edit; restore on nginx -t / reload failure
+	// timestamped backup before edit; restore ONLY on nginx -t failure
+	// (011-011: -t passes but reload fails -> keep new vhost, never restore)
 	assert.match(fn, /\.mer-backup-\$\(date \+%Y%m%d%H%M%S\)/);
 	assert.match(fn, /cp -a "\$vhost" "\$backup"/);
-	assert.ok((fn.match(/cat "\$backup" > "\$vhost"/g) ?? []).length >= 2, "restore on -t and reload failure");
-	assert.match(fn, /"\$PANEL_NGINX_BIN" -t -c "\$PANEL_NGINX_CONF"/);
-	assert.match(fn, /"\$PANEL_NGINX_BIN" -s reload -c "\$PANEL_NGINX_CONF"/);
+	assert.equal((fn.match(/cat "\$backup" > "\$vhost"/g) ?? []).length, 1, "restore only on -t failure");
+	assert.match(fn, /panel_nginx_test/);
+	assert.match(fn, /panel_nginx_reload_try/);
+	assert.match(fn, /GIỮ vhost mới/);
 	// idempotent: all hosts present -> exit 3 path, no edit
 	assert.match(fn, /sys\.exit\(0 if changed else 3\)/);
 	assert.match(fn, /rc == 3/);
 	assert.match(fn, /idempotent, không sửa/);
 	// unknown flag rejected
 	assert.match(manage, /ssl-auto: dùng \[--panel-install\]/);
+});
+
+test("panel nginx reload: stderr shown, fallbacks, keep vhost on reload failure (011-011)", () => {
+	// shared helper: -s reload, -p prefix, HUP verified pid, init.d
+	assert.match(manage, /panel_nginx_reload_try\(\)/);
+	assert.match(manage, /-s reload -p "\$PANEL_NGINX_PREFIX"/);
+	assert.match(manage, /kill -HUP "\$pid"/);
+	assert.match(manage, /không phải tiến trình nginx/);
+	assert.match(manage, /"\$PANEL_NGINX_INITD" reload/);
+	assert.ok(!/PANEL_NGINX_BIN" -s reload[^\n]*>\/dev\/null/.test(manage), "reload stderr never swallowed");
+	assert.ok(!/PANEL_NGINX_BIN" -t[^\n]*>\/dev\/null/.test(manage), "-t stderr never swallowed");
+
+	const dir = mkdtempSync(join(tmpdir(), "mer-panel-"));
+	const vhostDir = join(dir, "vhost");
+	execFileSync("mkdir", ["-p", vhostDir]);
+	const vhost = join(vhostDir, "mercms.shop.conf");
+	writeFileSync(vhost, "server {\n  server_name mercms.shop www.mercms.shop;\n  location / { proxy_pass https://127.0.0.1:18443; }\n}\n");
+	const conf = join(dir, "nginx.conf");
+	writeFileSync(conf, "events {}\nhttp {}\n");
+	// stub panel nginx: -t ok unless STUB_T_FAIL; reload fails unless
+	// STUB_RELOAD_OK=1 or (STUB_RELOAD_PREFIX_OK=1 and -p present)
+	const stub = join(dir, "nginx");
+	writeFileSync(stub, `#!/usr/bin/env bash
+for a in "$@"; do
+  if [[ "$a" == "-t" ]]; then
+    if [[ -n "$STUB_T_FAIL" ]]; then echo "nginx: [emerg] stub config error" >&2; exit 1; fi
+    echo "nginx: configuration file test is successful" >&2; exit 0
+  fi
+done
+if [[ -n "$STUB_RELOAD_OK" ]]; then exit 0; fi
+for a in "$@"; do if [[ "$a" == "-p" && -n "$STUB_RELOAD_PREFIX_OK" ]]; then exit 0; fi; done
+echo "nginx: [error] stub reload failed: no master process" >&2; exit 1
+`);
+	chmodSync(stub, 0o755);
+	const harness = join(dir, "harness.sh");
+	writeFileSync(harness, `#!/usr/bin/env bash
+C_OK= C_OFF= C_WARN= C_ERR= C_BOLD=
+info() { printf '%s\n' "$*"; }
+ok() { printf 'OK %s\n' "$*"; }
+warn() { printf 'WARN %s\n' "$*" >&2; }
+sect() { printf '== %s\n' "$*"; }
+DOMAIN=mercms.shop DOMAIN_ALIAS=mercms.com HTTPS_PORT=18443 HTTP_PORT=18080
+SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev." "ws.")
+PANEL_NGINX_BIN="${stub}" PANEL_NGINX_CONF="${conf}" PANEL_NGINX_PREFIX="${dir}/"
+PANEL_NGINX_PID_FILES="${dir}/no.pid" PANEL_NGINX_INITD="${dir}/no-initd"
+PANEL_VHOST_DIR="${vhostDir}"
+eval "$(sed -n '/^panel_nginx_run()/,/^reload_panel_nginx()/p' scripts/manage.sh | sed '$d')"
+eval "$(sed -n '/^panel_install_hosts()/,/^cmd_ssl_auto()/p' scripts/manage.sh | sed '$d')"
+panel_install
+echo "RC=$?"
+`);
+	const run = (env: Record<string, string>) => {
+		try {
+			return execFileSync("bash", ["-c", `exec bash "${harness}" 2>&1`], { encoding: "utf8", env: { ...process.env, ...env } });
+		} catch (e) {
+			const err = e as { stdout?: string; stderr?: string };
+			return `${err.stdout ?? ""}${err.stderr ?? ""}`;
+		}
+	};
+	// A: reload fails plain, succeeds via -p prefix fallback; stderr visible
+	let out = run({ STUB_RELOAD_PREFIX_OK: "1" });
+	assert.match(out, /stub reload failed/);
+	assert.match(out, /Đã reload panel nginx/);
+	assert.match(out, /RC=0/);
+	assert.match(readFileSync(vhost, "utf8"), /dev\.mercms\.com/);
+	assert.match(readFileSync(vhost, "utf8"), /ws\.mercms\.shop/);
+	// B: all reload methods fail -> vhost KEPT (hosts remain), stderr shown
+	writeFileSync(vhost, "server {\n  server_name mercms.shop www.mercms.shop;\n  location / { proxy_pass https://127.0.0.1:18443; }\n}\n");
+	out = run({});
+	assert.match(out, /stub reload failed/);
+	assert.match(out, /GIỮ vhost mới/);
+	assert.match(out, /RC=1/);
+	assert.match(readFileSync(vhost, "utf8"), /dev\.mercms\.com/, "new hosts kept despite reload failure");
+	assert.ok(readdirSync(vhostDir).some((f) => f.includes(".mer-backup-")), "backup exists");
+	// C: nginx -t fails -> backup restored, hosts gone, stderr shown
+	writeFileSync(vhost, "server {\n  server_name mercms.shop www.mercms.shop;\n  location / { proxy_pass https://127.0.0.1:18443; }\n}\n");
+	out = run({ STUB_T_FAIL: "1" });
+	assert.match(out, /stub config error/);
+	assert.match(out, /đã khôi phục backup/);
+	assert.ok(!readFileSync(vhost, "utf8").includes("dev.mercms.com"), "restored on -t failure");
 });
