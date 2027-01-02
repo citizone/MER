@@ -42,6 +42,7 @@ env_get() { # chỉ khoá không bí mật (DOMAIN, cổng)
     printf '%s' "$line"
 }
 DOMAIN="$(env_get DOMAIN)"; DOMAIN="${DOMAIN:-mercms.shop}"
+DOMAIN_ALIAS="$(env_get DOMAIN_ALIAS)"; DOMAIN_ALIAS="${DOMAIN_ALIAS:-mercms.com}"
 
 # --- Nhận diện môi trường -------------------------------------------------
 detect_env() {
@@ -106,6 +107,8 @@ print_vps_links() {
     info "  Admin      : https://admin.$DOMAIN/login"
     info "  API health : https://api.$DOMAIN/api/v1/health"
     info "  Docs       : https://docs.$DOMAIN"
+    info "  Dev Console: https://dev.$DOMAIN/dev-console"
+    info "  Dev Console: https://dev.$DOMAIN_ALIAS/dev-console (alias, cần DNS + cert riêng)"
 }
 
 wait_local_health() {

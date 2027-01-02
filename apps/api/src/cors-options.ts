@@ -27,6 +27,7 @@ export interface CorsEnv {
 	CORS_ALLOWED_ORIGINS?: string;
 	CORS_ALLOWED_ORIGIN_SUFFIXES?: string;
 	DOMAIN?: string;
+	DOMAIN_ALIAS?: string;
 	NODE_ENV?: string;
 }
 
@@ -58,7 +59,18 @@ export function allowedOriginsFromEnv(env: CorsEnv): string[] {
 	const explicit = splitList(env.CORS_ALLOWED_ORIGINS);
 	if (explicit.length > 0) return explicit;
 	const domain = env.DOMAIN?.trim().toLowerCase();
-	if (domain) return [`https://${domain}`, `https://admin.${domain}`];
+	if (domain) {
+		const origins = [
+			`https://${domain}`,
+			`https://admin.${domain}`,
+			// Dev Console UI runs on dev.<DOMAIN> and, identically, on
+			// dev.<DOMAIN_ALIAS>; both call this API cross-origin.
+			`https://dev.${domain}`,
+		];
+		const alias = env.DOMAIN_ALIAS?.trim().toLowerCase();
+		if (alias && alias !== domain) origins.push(`https://dev.${alias}`);
+		return origins;
+	}
 	if (env.NODE_ENV !== "production") return [...DEV_ORIGINS];
 	return [];
 }

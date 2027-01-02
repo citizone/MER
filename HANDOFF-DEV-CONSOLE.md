@@ -66,13 +66,47 @@ menu và gọi API bị 403 — đúng thiết kế cách ly, không phải lỗ
    hiện, các menu tổ chức ẩn vì session không thuộc tổ chức nào.
 4. Muốn quay lại tài khoản tổ chức: đăng xuất rồi đăng nhập `/login` thường.
 
+## Dev Console trên dev.mercms.shop + dev.mercms.com (Muse 010 việc 005)
+
+Peter chốt: giao diện Dev Console chạy **tương tự nhau trên cả hai domain**
+`https://dev.mercms.shop` và `https://dev.mercms.com` (root `/` redirect
+302 vào `/dev-console`; đăng nhập platform tại `/login?org=platform` trên
+chính domain đó, xong vào thẳng `/dev-console` cùng domain).
+
+- nginx `infra/nginx/templates/mer.conf.template`: hai vhost dev giống hệt
+  nhau — UI proxy `frontend:3000` (admin frontend), `/api/` + WebSocket
+  proxy **api chính** `api:3001` (module dev-console + trace buffer + stream
+  nằm ở đó; profile `dev-console` riêng chỉ còn cho chạy cô lập, production
+  không cần bật). noindex cả hai.
+- Cert: `dev.mercms.shop` dùng luôn lineage wildcard `mercms.shop`
+  (`*.mercms.shop` đã phủ). `dev.mercms.com` cần lineage riêng
+  `dev.mercms.com`; biến `DOMAIN_ALIAS` (mặc định `mercms.com`) trong
+  `.env`. Chưa có cert alias thì nginx render bỏ vhost alias (không chặn
+  stack chính), health chỉ cảnh báo.
+- CORS API mặc định gồm `https://dev.mercms.shop` +
+  `https://dev.mercms.com` (suy từ `DOMAIN`/`DOMAIN_ALIAS`, không hardcode
+  trong code nghiệp vụ; `CORS_ALLOWED_ORIGINS` đặt tay thì ghi đè toàn bộ).
+- DNS cần có: A record `dev.mercms.shop` và `dev.mercms.com` trỏ về VPS
+  (cùng IP với apex), panel gateway forward hai host này về cổng nginx MER
+  như các subdomain khác.
+
+Lệnh VPS một dòng (cấp cert alias + deploy + health; chạy sau khi DNS
+`dev.mercms.com` đã trỏ về VPS):
+
+```bash
+cd /www/wwwroot/MER; chmod +x menu.sh manage.sh scripts/manage.sh; docker compose -f compose.yaml -f compose.prod.yaml run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot -d dev.mercms.com; ./menu.sh vps auto; ./menu.sh vps health
+```
+
+Chưa có DNS/cert alias thì bỏ đoạn certbot, deploy vẫn chạy, health cảnh
+báo riêng dòng dev.mercms.com.
+
 ## Kiểm chứng đã chạy
 - `tsc -p tsconfig.build.json --noEmit` sạch; test dev-console + contract 12/12 (lát cuối);
   trước đó platform-admin + dev-console + contract 18/18; module chart/calendar 83/83.
 - YAML compose parse ok. Máy Muse không có docker.
 
 ## Chưa kiểm chứng / việc tiếp theo (ưu tiên)
-1. Deploy production + cấp cert `dev.mercms.shop`, click-test live Dev Console bằng platform session.
+1. Deploy production, DNS + cert `dev.mercms.com`, click-test live Dev Console trên cả hai domain dev bằng platform session.
 2. Build frontend (máy này chưa cài frontend deps) + kiểm tra trang `/dev-console` thật.
 3. Lịch sử trace từ database riêng: `GET history?from&to&granularity` + biểu đồ ngày/giờ từ DB.
 4. Saved try-it requests + settings (ngưỡng alert, retention) lưu `dev_console_settings`.
