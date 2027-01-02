@@ -6,13 +6,16 @@
 # environment and is the apex (production: mercms.shop). Every public
 # host is a subdomain by role:
 #
-#   ${DOMAIN}          apex — main site / storefront (apps/web), indexable
-#   www.${DOMAIN}      301 -> apex (one canonical host, ARCH-18)
-#   admin.${DOMAIN}    frontend admin console, noindex (ARCH-19)
-#   api.${DOMAIN}      REST API gateway, noindex (ARCH-20)
-#   docs.${DOMAIN}     public API documentation, indexable (ARCH-21)
-#   dev.${DOMAIN}      Dev Console (develop API UI), noindex
-#   dev.${DOMAIN_ALIAS} Dev Console on the alias domain, identical, noindex
+#   ${DOMAIN_ALIAS}    PRIMARY apex (mercms.com) — main site, indexable,
+#                      canonical for SEO/Google (Peter, 2027-01-02)
+#   ${DOMAIN}          legacy apex (mercms.shop) — 301 -> ${DOMAIN_ALIAS},
+#                      path+query preserved, never abandoned
+#   www.* (both)       301 -> ${DOMAIN_ALIAS}
+#   admin.* (both)     frontend admin console, noindex, identical
+#   api.* (both)       REST API gateway, noindex, identical
+#   docs.* (both)      public API documentation, indexable, canonical
+#                      docs.${DOMAIN_ALIAS}
+#   dev.* (both)       Dev Console (develop API UI), noindex, identical
 #
 # TLS: ONE certificate lineage named ${DOMAIN} covers the apex plus
 # the wildcard *.${DOMAIN} (DNS-01, ARCH-22), so every vhost below
@@ -24,6 +27,19 @@
 # (X-Robots-Tag + robots.txt on admin/api) and in the SEO foundation
 # (platform-seo host policy, PSEO-23), so neither layer alone can
 # leak the internal hosts into Google's index.
+
+# TLS lineage per SNI host: *.${DOMAIN_ALIAS} + apex live in lineage
+# ${DOMAIN_ALIAS}, *.${DOMAIN} + apex in lineage ${DOMAIN} (both
+# wildcard DNS-01). The variable form means a missing alias lineage
+# fails only alias handshakes, never nginx start or the .shop hosts.
+# Issue the alias lineage BEFORE relying on .com:
+#   infra/scripts/init-ssl-wildcard.sh with DOMAIN=${DOMAIN_ALIAS}
+# (or certbot DNS-01 for ${DOMAIN_ALIAS} + *.${DOMAIN_ALIAS}).
+map $ssl_server_name $mer_cert_lineage {
+  ~\.${DOMAIN_ALIAS}$  ${DOMAIN_ALIAS};
+  ${DOMAIN_ALIAS}      ${DOMAIN_ALIAS};
+  default              ${DOMAIN};
+}
 
 # ---------------------------------------------------------------------
 # Upstreams are resolved DYNAMICALLY at request time — the pattern
@@ -50,7 +66,7 @@
 # ---------------------------------------------------------------------
 server {
   listen 80;
-  server_name ${DOMAIN} admin.${DOMAIN} api.${DOMAIN} docs.${DOMAIN} dev.${DOMAIN} dev.${DOMAIN_ALIAS};
+  server_name ${DOMAIN} ${DOMAIN_ALIAS} admin.${DOMAIN} admin.${DOMAIN_ALIAS} api.${DOMAIN} api.${DOMAIN_ALIAS} docs.${DOMAIN} docs.${DOMAIN_ALIAS} dev.${DOMAIN} dev.${DOMAIN_ALIAS};
 
   location /.well-known/acme-challenge/ {
     root /var/www/certbot;
@@ -64,43 +80,44 @@ server {
 
 server {
   listen 80;
-  server_name www.${DOMAIN};
+  server_name www.${DOMAIN} www.${DOMAIN_ALIAS};
 
   location / {
-    return 301 https://${DOMAIN}$request_uri;
+    return 301 https://${DOMAIN_ALIAS}$request_uri;
   }
 }
 
 # ---------------------------------------------------------------------
-# www -> apex (ARCH-18): permanent, path and query preserved, so the
-# apex is the only canonical host ever serving storefront content.
+# www (both domains) -> primary apex: permanent, path and query
+# preserved, so ${DOMAIN_ALIAS} is the only canonical storefront host.
 # ---------------------------------------------------------------------
 server {
   listen 443 ssl;
   http2 on;
-  server_name www.${DOMAIN};
+  server_name www.${DOMAIN} www.${DOMAIN_ALIAS};
 
-  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/$mer_cert_lineage/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$mer_cert_lineage/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;
   ssl_session_timeout 1d;
   ssl_session_tickets off;
 
-  return 301 https://${DOMAIN}$request_uri;
+  return 301 https://${DOMAIN_ALIAS}$request_uri;
 }
 
 # ---------------------------------------------------------------------
-# Apex — main site / storefront (ARCH-18). Indexable.
+# Apex — main site / storefront on ${DOMAIN_ALIAS} (indexable,
+# canonical); legacy ${DOMAIN} 301-redirects here, never abandoned.
 # ---------------------------------------------------------------------
 server {
   listen 443 ssl;
   http2 on;
-  server_name ${DOMAIN};
+  server_name ${DOMAIN} ${DOMAIN_ALIAS};
 
-  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/$mer_cert_lineage/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$mer_cert_lineage/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;
@@ -119,6 +136,13 @@ server {
   add_header X-Cache-Status $upstream_cache_status always;
 
   client_max_body_size 25m;
+
+  # Legacy apex: permanent redirect to the primary domain, path and
+  # query preserved (SEO equity moves to mercms.com; .shop bookmarks
+  # and Search Console property keep working through the 301).
+  if ($host = ${DOMAIN}) {
+    return 301 https://${DOMAIN_ALIAS}$request_uri;
+  }
 
   # Same-origin API path, kept for the storefront web app and for
   # backwards compatibility. The canonical API host is api.${DOMAIN}
@@ -389,10 +413,10 @@ server {
 server {
   listen 443 ssl;
   http2 on;
-  server_name admin.${DOMAIN};
+  server_name admin.${DOMAIN} admin.${DOMAIN_ALIAS};
 
-  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/$mer_cert_lineage/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$mer_cert_lineage/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;
@@ -486,10 +510,10 @@ server {
 server {
   listen 443 ssl;
   http2 on;
-  server_name api.${DOMAIN};
+  server_name api.${DOMAIN} api.${DOMAIN_ALIAS};
 
-  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/$mer_cert_lineage/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$mer_cert_lineage/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;
@@ -560,10 +584,10 @@ server {
 server {
   listen 443 ssl;
   http2 on;
-  server_name docs.${DOMAIN};
+  server_name docs.${DOMAIN} docs.${DOMAIN_ALIAS};
 
-  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/$mer_cert_lineage/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$mer_cert_lineage/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
   ssl_prefer_server_ciphers off;
   ssl_session_cache shared:SSL:10m;

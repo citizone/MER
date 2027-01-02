@@ -189,7 +189,7 @@ test("sitemap drops reserved/noindex dynamic slugs, keeps real ones", async () =
 			);
 		}
 		assert.ok(
-			urls.every((u) => !u.endsWith("/") || u === "https://mercms.shop"),
+			urls.every((u) => !u.endsWith("/") || u === "https://mercms.com"),
 		);
 	} finally {
 		if (previous === undefined) delete process.env.MER_API_URL;
@@ -204,7 +204,7 @@ test("robots disallows the api proxy, keeps pages crawlable", async () => {
 	};
 	const robots = mod.default();
 	assert.ok(robots.rules.every((r) => r.disallow === "/api/"));
-	assert.equal(robots.sitemap, "https://mercms.shop/sitemap.xml");
+	assert.equal(robots.sitemap, "https://mercms.com/sitemap.xml");
 });
 
 test("admin middleware: exact public paths, safe next, real matcher", async () => {

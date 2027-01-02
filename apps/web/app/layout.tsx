@@ -9,7 +9,8 @@ import {
 	organizationJsonLd,
 	websiteJsonLd,
 } from "../components/site/jsonld";
-import { ogImageUrl } from "../components/site/seo";
+import { ogImageUrl, SITE_URL } from "../components/site/seo";
+import { googleTagSnippet } from "../components/site/analytics";
 import "./globals.css";
 
 /**
@@ -38,41 +39,14 @@ const playfairDisplay = Playfair_Display({
 });
 
 /**
- * Google tag (gtag.js), measurement ID G-SS0HEQPR5S. Loaded only on
- * mercms.shop and its subdomains so localhost/preview traffic never
- * reaches the production property. The same snippet lives in the admin
- * root layout (frontend/src/app/layout.tsx) and the static docs pages
- * (infra/docs-site/*.html) — keep all copies in sync.
+ * Google Analytics 4 on every MER domain/subdomain (.com + .shop);
+ * see components/site/analytics.ts for the shared snippet, host
+ * allowlist, cross-domain linker and consent defaults.
  */
-const GOOGLE_TAG = `(function () {
-    var host = window.location.hostname;
-    if (host !== "mercms.shop" && !host.endsWith(".mercms.shop")) return;
-    window.dataLayer = window.dataLayer || [];
-    function gtag() {
-        window.dataLayer.push(arguments);
-    }
-    window.gtag = gtag;
-    gtag("js", new Date());
-    gtag("config", "G-SS0HEQPR5S");
-    // Load gtag.js when the browser is idle (or after 2.5s) so its
-    // ~180KiB never competes with first paint; events queue in
-    // dataLayer meanwhile and flush once the script arrives.
-    var load = function () {
-        var script = document.createElement("script");
-        script.async = true;
-        script.src =
-            "https://www.googletagmanager.com/gtag/js?id=G-SS0HEQPR5S";
-        document.head.appendChild(script);
-    };
-    if ("requestIdleCallback" in window) {
-        window.requestIdleCallback(load, { timeout: 2500 });
-    } else {
-        window.setTimeout(load, 2500);
-    }
-})();`;
+const GOOGLE_TAG = googleTagSnippet();
 
 /**
- * Root layout for the public apex app (mercms.shop). The apex is the
+ * Root layout for the public apex app (mercms.com). The apex is the
  * indexable storefront surface (ARCH-18/PSEO-23 host policy), so the layout
  * carries no blanket noindex — pages set their own metadata (the landing
  * page builds its SEO via @mer/ui buildSeoMetadata).
@@ -92,14 +66,14 @@ export const viewport: Viewport = {
 const defaultOgImage = ogImageUrl(landingText.vi["mer.landing.seoTitle"]);
 
 export const metadata: Metadata = {
-	metadataBase: new URL("https://mercms.shop"),
+	metadataBase: new URL(SITE_URL),
 	title: {
 		default: landingText.vi["mer.landing.seoTitle"],
 		template: "%s",
 	},
 	description: landingText.vi["mer.landing.seoDescriptionShort"],
 	applicationName: "MER Platform",
-	authors: [{ name: "MER Team", url: "https://mercms.shop/portfolio" }],
+	authors: [{ name: "MER Team", url: `${SITE_URL}/portfolio` }],
 	creator: "MER Team",
 	publisher: "MER Platform",
 	// Favicon / apple-touch icon come from app/icon.tsx and

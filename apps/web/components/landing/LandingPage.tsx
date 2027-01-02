@@ -1,8 +1,9 @@
 "use client";
 import { API_ROUTE_COUNT, MODULE_COUNT } from "../site/platform-stats";
+import { SITE_URL } from "../site/seo";
 
 /**
- * MER Platform public landing page (apex - mercms.shop).
+ * MER Platform public landing page (apex - mercms.com).
  *
  * Layout follows the reference Figma board the owner supplied
  * (desktop + mobile): full-bleed hero with a floating pill action
@@ -250,7 +251,7 @@ const LandingPage = ({
 			messengerUrl: "https://m.me/subin.subin.90",
 			seoTitle: t("mer.landing.seoTitle"),
 			seoDescription: t("mer.landing.seoDescription"),
-			ogImageUrl: "https://mercms.shop/images/mer-wide-poster-backend.svg",
+			ogImageUrl: `${SITE_URL}/images/mer-wide-poster-backend.svg`,
 			faq: FAQS.map((faq) => ({ question: t(faq.q), answer: t(faq.a) })),
 			pricing: [],
 		},

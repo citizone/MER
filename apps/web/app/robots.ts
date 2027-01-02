@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "../components/site/seo";
 
 /**
  * Everything on the apex is public and indexable except /da-luu,
@@ -40,7 +41,7 @@ export default function robots(): MetadataRoute.Robots {
 				disallow: "/api/",
 			})),
 		],
-		sitemap: "https://mercms.shop/sitemap.xml",
-		host: "https://mercms.shop",
+		sitemap: `${SITE_URL}/sitemap.xml`,
+		host: SITE_URL,
 	};
 }

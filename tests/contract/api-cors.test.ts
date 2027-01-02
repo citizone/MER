@@ -17,13 +17,16 @@ test("cors: defaults derive from DOMAIN — apex + admin + dev subdomains", () =
 		"https://mercms.shop",
 		"https://admin.mercms.shop",
 		"https://dev.mercms.shop",
+		"https://mercms.com",
+		"https://admin.mercms.com",
 		"https://dev.mercms.com",
 	]);
 	assert.equal(isOriginAllowed("https://mercms.shop", PROD_ENV), true);
 	assert.equal(isOriginAllowed("https://admin.mercms.shop", PROD_ENV), true);
 	assert.equal(isOriginAllowed("https://dev.mercms.shop", PROD_ENV), true);
 	assert.equal(isOriginAllowed("https://dev.mercms.com", PROD_ENV), true);
-	assert.equal(isOriginAllowed("https://mercms.com", PROD_ENV), false);
+	assert.equal(isOriginAllowed("https://mercms.com", PROD_ENV), true);
+	assert.equal(isOriginAllowed("https://admin.mercms.com", PROD_ENV), true);
 	// The API host itself is not a browser origin that needs access,
 	// and lookalike hosts never match.
 	assert.equal(isOriginAllowed("https://api.mercms.shop", PROD_ENV), false);

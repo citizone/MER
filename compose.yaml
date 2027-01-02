@@ -196,7 +196,13 @@ services:
   web:
     <<: *app
     image: mer-cms-web:latest
-    build: { context: ., dockerfile: infra/docker/Dockerfile, target: runtime-web }
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: runtime-web
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://mercms.com}
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
     container_name: mer-cms-web
     environment:
       NODE_ENV: ${NODE_ENV:-development}
