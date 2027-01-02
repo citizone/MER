@@ -1,26 +1,30 @@
 /**
- * Google Analytics 4 (gtag.js) — one property for every MER domain.
+ * GA4 + Google Tag Manager — one property/container for every MER domain.
  *
  * Peter's rule (2027-01-02): mercms.com is the professional/international
- * face, mercms.shop stays live, and NO domain or subdomain is left
- * untracked. The snippet therefore loads on mercms.com, *.mercms.com,
- * mercms.shop and *.mercms.shop (apex, www, admin, docs, dev,
- * storefront...) and nowhere else, so localhost/preview traffic never
- * reaches the production property.
+ * face, mercms.shop stays live (301 to .com), and NO domain or subdomain
+ * is left untracked. The snippet therefore loads on mercms.com,
+ * *.mercms.com, mercms.shop and *.mercms.shop (apex, www, admin, docs,
+ * dev, ws, storefront...) and nowhere else, so localhost/preview traffic
+ * never reaches production. Admin/dev consoles keep GA4 only (no GTM,
+ * no usage-area capture) — see frontend/src/lib/mer/analytics.ts.
  *
- * Measurement ID comes from NEXT_PUBLIC_GA_MEASUREMENT_ID at build time
- * and defaults to the live property so tracking never silently stops.
- * Cross-domain linker joins .com <-> .shop sessions; SPA route changes
- * send page_view; consent defaults keep analytics granted (as before)
- * and ads denied. Never send PII or secrets as event parameters.
+ * IDs: GA4 from NEXT_PUBLIC_GA_MEASUREMENT_ID (default live property),
+ * GTM from NEXT_PUBLIC_GTM_ID (default Peter's container GTM-TCJNDT48;
+ * set NEXT_PUBLIC_GTM_ID=off to disable, NEXT_PUBLIC_GA_MEASUREMENT_ID=off
+ * is NOT supported — to avoid double page_view, do NOT add a GA4 config
+ * tag inside the GTM container while the direct gtag config below runs;
+ * GTM should only consume the dataLayer events pushed here).
  *
- * Copies of this snippet: apps/web/components/site/analytics.ts,
- * frontend/src/lib/mer/analytics.ts and the static docs pages
- * (infra/docs-site/*.html, default ID baked in — no env there).
- * Keep all copies in sync; tests/contract/google-analytics.test.ts
- * enforces the shared host allowlist, linker and consent defaults.
+ * Usage-area capture (layout/module level, no PII): every event carries
+ * mer_host, mer_route, mer_module (first path segment or
+ * [data-mer-module]), mer_region ([data-mer-region] or nearest section
+ * heading) and mer_locale. Clicks, form submits (id/name only, never
+ * field values), scroll depth and outbound links push to dataLayer and
+ * mirror to GA4. Consent defaults: analytics granted, ads denied.
  */
 export const GA_DEFAULT_MEASUREMENT_ID = "G-SS0HEQPR5S";
+export const GTM_DEFAULT_CONTAINER_ID = "GTM-TCJNDT48";
 export const GA_TRACKED_DOMAINS = ["mercms.com", "mercms.shop"] as const;
 
 export function gaMeasurementId(
@@ -32,12 +36,41 @@ export function gaMeasurementId(
 		: GA_DEFAULT_MEASUREMENT_ID;
 }
 
-/** Inline gtag bootstrap; `lazy` defers the script load to idle time. */
+/** GTM container id, or "" when explicitly disabled with "off". */
+export function gtmContainerId(
+	raw: string | undefined = process.env.NEXT_PUBLIC_GTM_ID,
+): string {
+	const value = (raw ?? "").trim();
+	if (/^off$/i.test(value)) return "";
+	return /^GTM-[A-Z0-9]+$/i.test(value)
+		? value.toUpperCase()
+		: GTM_DEFAULT_CONTAINER_ID;
+}
+
+/** Trim/collapse text and strip anything email/phone-like. No PII. */
+export function sanitizeTrackText(raw: string, max = 80): string {
+	return raw
+		.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+		.replace(/(?:\+?\d[\s.-]?){8,}\d/g, "[phone]")
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, max);
+}
+
+/** Module slug from a pathname: first segment, "home" for apex. */
+export function moduleFromPath(pathname: string): string {
+	const seg = pathname.split("/").filter(Boolean)[0] ?? "";
+	return sanitizeTrackText(seg, 60) || "home";
+}
+
+/** Inline GA4+GTM bootstrap with usage-area capture; lazy defers load. */
 export function googleTagSnippet(
 	measurementId: string = gaMeasurementId(),
 	lazy = true,
+	gtmId: string = gtmContainerId(),
 ): string {
 	const id = gaMeasurementId(measurementId);
+	const gtm = gtmContainerId(gtmId);
 	return `(function () {
     var host = window.location.hostname;
     if (!/(^|\\.)mercms\\.(com|shop)$/.test(host)) return;
@@ -54,19 +87,51 @@ export function googleTagSnippet(
     gtag("config", "${id}", {
         linker: { domains: ["mercms.com", "mercms.shop"] }
     });
-    // SPA route changes (Next.js client navigation) never reload the
-    // page, so hook history and report page_view ourselves. The first
-    // page_view comes from the config call above.
+    var clean = function (text, max) {
+        return String(text || "")
+            .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+            .replace(/(?:\\+?\\d[\\s.-]?){8,}\\d/g, "[phone]")
+            .replace(/\\s+/g, " ").trim().slice(0, max || 80);
+    };
+    var context = function (el) {
+        var moduleEl = el && el.closest ? el.closest("[data-mer-module]") : null;
+        var regionEl = el && el.closest ? el.closest("[data-mer-region]") : null;
+        var section = el && el.closest ? el.closest("section,header,footer,nav,main,aside") : null;
+        var heading = section ? section.querySelector("h1,h2,h3") : null;
+        var seg = window.location.pathname.split("/").filter(Boolean)[0] || "home";
+        return {
+            mer_host: host,
+            mer_route: window.location.pathname,
+            mer_module: clean(moduleEl ? moduleEl.getAttribute("data-mer-module") : seg, 60),
+            mer_region: clean(regionEl ? regionEl.getAttribute("data-mer-region")
+                : (heading ? heading.textContent : (section ? section.tagName.toLowerCase() : "page")), 80),
+            mer_locale: document.documentElement.lang || ""
+        };
+    };
+    var push = function (event, params, el) {
+        var payload = context(el || null);
+        for (var key in params) payload[key] = params[key];
+        payload.event = event;
+        window.dataLayer.push(payload);
+        var gaParams = {};
+        for (var k in payload) if (k !== "event") gaParams[k] = payload[k];
+        gtag("event", event, gaParams);
+    };
+    window.merTrack = push;
+    // Enriched first page_view context for GTM (GA4 config already sent
+    // its own page_view; this is a dataLayer-only context event).
+    window.dataLayer.push(Object.assign({ event: "mer_page_context" }, context(null)));
     var lastPath = window.location.pathname + window.location.search;
     var pageView = function () {
         var path = window.location.pathname + window.location.search;
         if (path === lastPath) return;
         lastPath = path;
-        gtag("event", "page_view", {
+        push("page_view", {
             page_path: path,
             page_location: window.location.origin + path,
-            page_title: document.title
-        });
+            page_title: clean(document.title, 120)
+        }, null);
+        scrollSent = {};
     };
     ["pushState", "replaceState"].forEach(function (method) {
         var original = window.history[method];
@@ -77,26 +142,75 @@ export function googleTagSnippet(
         };
     });
     window.addEventListener("popstate", pageView);
+    document.addEventListener("click", function (event) {
+        var el = event.target && event.target.closest
+            ? event.target.closest("a,button,[role=button],[data-mer-track]") : null;
+        if (!el) return;
+        var href = el.getAttribute ? (el.getAttribute("href") || "") : "";
+        var outbound = false;
+        try { outbound = !!href && new URL(href, window.location.href).hostname !== host; } catch (e) {}
+        push(outbound ? "mer_outbound_click" : "mer_click", {
+            mer_element: el.tagName.toLowerCase(),
+            mer_label: clean(el.getAttribute("data-mer-track") || el.getAttribute("aria-label") || el.textContent, 80),
+            mer_href: outbound ? clean(href.split("?")[0], 120) : clean(href.split("?")[0], 120)
+        }, el);
+    }, true);
+    document.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (!form || !form.tagName || form.tagName !== "FORM") return;
+        // Form identity only — never field names' values, never PII.
+        push("mer_form_submit", {
+            mer_form: clean(form.id || form.getAttribute("name") || "form", 60)
+        }, form);
+    }, true);
+    var scrollSent = {};
+    var onScroll = function () {
+        var doc = document.documentElement;
+        var max = doc.scrollHeight - window.innerHeight;
+        if (max <= 0) return;
+        var pct = Math.round((window.scrollY / max) * 100);
+        [25, 50, 75, 100].forEach(function (mark) {
+            if (pct >= mark && !scrollSent[mark]) {
+                scrollSent[mark] = true;
+                push("mer_scroll_depth", { mer_scroll_percent: mark }, null);
+            }
+        });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     var load = function () {
         var script = document.createElement("script");
         script.async = true;
         script.src = "https://www.googletagmanager.com/gtag/js?id=${id}";
         document.head.appendChild(script);
+        ${gtm ? `window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var gtmScript = document.createElement("script");
+        gtmScript.async = true;
+        gtmScript.src = "https://www.googletagmanager.com/gtm.js?id=${gtm}";
+        document.head.appendChild(gtmScript);` : ""}
     };
     ${lazy ? 'if ("requestIdleCallback" in window) { window.requestIdleCallback(load, { timeout: 2500 }); } else { window.setTimeout(load, 2500); }' : "load();"}
 })();`;
 }
 
-/** Fire a GA4 event when gtag is present; no-op elsewhere. No PII. */
+/** Fire an event to dataLayer (GTM) + GA4 when present; no-op elsewhere. */
 export function trackGaEvent(
 	name: string,
 	params: Record<string, string | number | boolean> = {},
 ): void {
 	if (typeof window === "undefined") return;
-	const gtag = (
-		window as unknown as {
-			gtag?: (command: string, ...args: unknown[]) => void;
-		}
-	).gtag;
-	if (typeof gtag === "function") gtag("event", name, params);
+	const w = window as unknown as {
+		gtag?: (command: string, ...args: unknown[]) => void;
+		merTrack?: (
+			event: string,
+			params: Record<string, string | number | boolean>,
+			el: null,
+		) => void;
+		dataLayer?: Record<string, unknown>[];
+	};
+	if (typeof w.merTrack === "function") {
+		w.merTrack(name, params, null);
+		return;
+	}
+	if (Array.isArray(w.dataLayer)) w.dataLayer.push({ event: name, ...params });
+	if (typeof w.gtag === "function") w.gtag("event", name, params);
 }
