@@ -33,3 +33,4 @@ settings.json
 /uploads/
 /backups/
 .env.before-restore-*
+.mer-service-fingerprints

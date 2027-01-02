@@ -114,8 +114,11 @@ test("nginx template/compose changes force-recreate nginx on update paths", () =
 		manage,
 		/recreate_nginx\(\) \{[^}]*dc up -d --force-recreate nginx[^}]*wait_nginx/s,
 	);
-	const calls = manage.match(/^\s+recreate_nginx$/gm) ?? [];
-	assert.ok(calls.length >= 4, `recreate_nginx wired on deploy/update paths (${calls.length})`);
+	// 011-016: nginx chỉ recreate khi fingerprint template/compose đổi
+	// (maybe_recreate_nginx), không còn recreate mọi lần update.
+	assert.match(manage, /maybe_recreate_nginx\(\) \{[\s\S]*?PLAN_NGINX == 1[\s\S]*?recreate_nginx/);
+	const calls = manage.match(/^\s+maybe_recreate_nginx$/gm) ?? [];
+	assert.ok(calls.length >= 3, `maybe_recreate_nginx wired on deploy/update paths (${calls.length})`);
 	// Sự cố việc 005+006: đường diff rỗng (chỉ scripts/tests) và diff
 	// không chứa nginx bỏ sót recreate -> health kỳ vọng mới, nginx cũ.
 	// cmd_update phải recreate đúng một lần sau mọi nhánh diff/marker
@@ -123,17 +126,12 @@ test("nginx template/compose changes force-recreate nginx on update paths", () =
 	const upd = manage.slice(manage.indexOf("cmd_update() {"));
 	const fn = upd.slice(0, upd.indexOf("\n}\n"));
 	assert.match(fn, /\[\[ "\$target" == "nginx" \]\] \|\| recreate_nginx/);
-	assert.match(fn, /grep -vx nginx/);
+	assert.match(fn, /smart_plan/);
 	const tail = fn.slice(fn.lastIndexOf("\n    fi\n"));
-	assert.match(tail, /^\n    fi\n(?:.*\n)*?    recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/);
+	assert.match(tail, /maybe_recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/);
 	assert.ok(
-		tail.indexOf("recreate_nginx") < tail.indexOf("write_deployed_revision"),
-		"marker written only after recreate + health",
-	);
-	assert.equal(
-		(fn.match(/^\s+recreate_nginx$/gm) ?? []).length,
-		2,
-		"marker-match early path + single shared recreate, no per-branch duplicates",
+		tail.indexOf("maybe_recreate_nginx") < tail.indexOf("write_deployed_revision"),
+		"marker written only after nginx decision + health",
 	);
 	// Không recreate thừa db ở helper.
 	const helper = manage.slice(manage.indexOf("recreate_nginx() {"));
@@ -162,7 +160,7 @@ test("update/deploy paths create missing core services (realtime incident 011-00
 	const tail = updFn.slice(updFn.lastIndexOf("\n    fi\n"));
 	assert.match(
 		tail,
-		/ensure_core_services\n    recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/,
+		/ensure_core_services\n    maybe_recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/,
 	);
 	// Health gợi ý đúng lệnh khi container realtime chưa được tạo.
 	assert.match(manage, /container realtime chưa được tạo/);
@@ -193,4 +191,67 @@ test("update/deploy paths create missing core services (realtime incident 011-00
 	assert.doesNotMatch(out, /DC (build|up -d) (db|api|web|worker|frontend|nginx|certbot|migrate)\b/);
 	assert.equal((out.match(/^DC /gm) ?? []).length, 2, "second run is a no-op");
 	assert.match(out, /DONE/);
+});
+
+
+test("smart reuse: fingerprint plan builds only changed services, force builds all (011-016)", () => {
+	assert.match(manage, /service_fingerprint\(\)/);
+	assert.match(manage, /compose_service_hash\(\)/);
+	assert.match(manage, /MER_FORCE_REBUILD/);
+	assert.match(menu, /vps auto \[--force\]/);
+	assert.match(manage, /dc build --no-cache/);
+	assert.match(manage, /up -d --no-deps/);
+	// Shared package fan-out mapping giữ nguyên: packages/* -> backend,
+	// packages/ui -> web, compose -> __ALL__ (fingerprint lọc tiếp).
+	assert.match(manage, /packages\/ui\/\*\|packages\/api-client\/\*\|packages\/i18n\/\*/);
+
+	const dir = mkdtempSync(join(tmpdir(), "mer-smart-"));
+	const fpFile = join(dir, "fingerprints");
+	const start = manage.indexOf("services_for_changes() {");
+	const end = manage.indexOf("# Chờ các dịch vụ lõi khoẻ");
+	assert.ok(start >= 0 && end > start, "extract smart helpers");
+	const harness = [
+		"set -uo pipefail",
+		'CORE_SERVICES=(db migrate api realtime web worker frontend nginx certbot)',
+		'BUILDABLE_SERVICES=(api realtime worker web frontend)',
+		`SERVICE_FINGERPRINT_FILE=${JSON.stringify(fpFile)}`,
+		'FORCE_REBUILD=0',
+		'info() { printf "%s\\n" "$*"; }',
+		'ok() { printf "OK %s\\n" "$*"; }',
+		'warn() { printf "WARN %s\\n" "$*" >&2; }',
+		'sect() { printf "== %s\\n" "$*"; }',
+		'die() { printf "DIE %s\\n" "$*" >&2; exit 1; }',
+		'env_get() { printf ""; }',
+		'container_state() { printf "running/healthy"; }',
+		'recreate_nginx() { printf "RECREATE_NGINX\\n"; }',
+		'up_or_die() { shift; printf "UP %s\\n" "$*"; }',
+		'dc() { printf "DC %s\\n" "$*"; }',
+		manage.slice(start, end),
+		'write_service_fingerprints',
+		'echo "--- unchanged"',
+		'smart_plan "__ALL__"; apply_plan; maybe_recreate_nginx',
+		'echo "--- api changed"',
+		'sed -i "s/^api=.*/api=deadbeefdeadbeef/" "$SERVICE_FINGERPRINT_FILE"',
+		'smart_plan "api"; apply_plan',
+		'echo "--- force"',
+		'FORCE_REBUILD=1; smart_plan "__ALL__"; apply_plan; maybe_recreate_nginx',
+		'echo "--- shared mapping"',
+		'services_for_changes "packages/backend-core/src/x.ts"',
+		'services_for_changes "apps/web/app/page.tsx"',
+	].join("\n");
+	const out = execFileSync("bash", ["-c", harness], { encoding: "utf8" });
+	const unchanged = out.split("--- unchanged")[1].split("--- api changed")[0];
+	assert.match(unchanged, /api\s+reuse/);
+	assert.doesNotMatch(unchanged, /DC build|UP dc up/, "unchanged: no build/up calls");
+	assert.match(unchanged, /nginx: fingerprint không đổi/);
+	const apiChanged = out.split("--- api changed")[1].split("--- force")[0];
+	assert.match(apiChanged, /DC build api/);
+	assert.doesNotMatch(apiChanged, /DC build .*web|DC build .*frontend/, "only api builds");
+	assert.match(apiChanged, /web\s+reuse/);
+	const force = out.split("--- force")[1].split("--- shared mapping")[0];
+	assert.match(force, /DC build --no-cache api realtime web worker frontend/);
+	assert.match(force, /RECREATE_NGINX/);
+	const shared = out.split("--- shared mapping")[1];
+	assert.match(shared, /api\nrealtime\nworker/);
+	assert.match(shared, /\nweb\n?$/);
 });

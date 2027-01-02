@@ -291,6 +291,10 @@ vps_preflight() {
 # code ff-only, build phần đổi, migrate, up, health 2 lớp) -> trạng thái.
 # Health fail: manage.sh đã in chẩn đoán; menu in thêm log đuôi + rollback.
 vps_auto() {
+    # --force: Peter ép làm lại từ đầu; mặc định thông minh tái sử dụng
+    # service không đổi (fingerprint trong manage.sh, 011-016).
+    local force_env=""
+    [[ "${1:-}" == "--force" ]] && force_env="MER_FORCE_REBUILD=1"
     sect "MER VPS — tự động cập nhật an toàn"
     vps_preflight
     sect "1/3 Backup toàn diện TRƯỚC khi update"
@@ -298,7 +302,7 @@ vps_auto() {
         die "Backup trước update THẤT BẠI — dừng, không update khi chưa có đường lui."
     fi
     sect "2/3 Update (kéo code + build + up + health)"
-    if ! run env MER_ENV=vps bash manage.sh update; then
+    if ! run env MER_ENV=vps $force_env bash manage.sh update; then
         warn "Update/health THẤT BẠI. Log đuôi api/nginx:"
         run docker compose -f compose.yaml -f compose.prod.yaml logs --no-color --tail=50 api nginx || true
         sect "Rollback"
@@ -356,7 +360,7 @@ MER menu.sh — Local hay VPS, một cửa vào.
   ./menu.sh local            Bật Docker local + bảng link check + menu
   ./menu.sh local start|stop|restart|status|logs|links
   ./menu.sh vps              Menu VPS (không terminal: chạy auto luôn)
-  ./menu.sh vps auto         Backup-full -> update -> health -> link public
+  ./menu.sh vps auto [--force] Backup-full -> update thông minh (chỉ service đổi; --force làm lại từ đầu) -> health
   ./menu.sh vps ssl-auto [--panel-install]  SSL hai domain: DNS 14 host -> gateway -> cert -> health
   ./menu.sh backup           Backup toàn diện: DB + uploads + .env(600)
                              + manifest commit + SHA256SUMS (xoay 7 ngày/4 tuần,
@@ -406,7 +410,7 @@ main() {
             shift
             case "${1:-menu}" in
                 menu) vps_menu ;;
-                auto|update|deploy) vps_auto ;;
+                auto|update|deploy) shift; vps_auto "${1:-}" ;;
                 status) run env MER_ENV=vps bash manage.sh status ;;
                 health) run env MER_ENV=vps bash manage.sh health ;;
                 ssl-auto) shift; run env MER_ENV=vps bash manage.sh ssl-auto "$@" ;;
