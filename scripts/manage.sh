@@ -1305,14 +1305,19 @@ cert_days_left() {
 # http://host/.well-known/acme-challenge/<token>; khớp nội dung = panel
 # đã forward HTTP host này về MER nginx (điều kiện HTTP-01).
 acme_probe() {
-    local host="$1" token body
+    local host="$1" token resp body status
     token="mer-probe-$(date +%s)-$$"
     docker run --rm -v mer-cms_mer-certbot-www:/var/www/certbot alpine \
         sh -c "mkdir -p /var/www/certbot/.well-known/acme-challenge && printf '%s' '$token' > /var/www/certbot/.well-known/acme-challenge/$token" >/dev/null 2>&1 || return 1
-    body="$(curl -s --max-time 15 "http://$host/.well-known/acme-challenge/$token" 2>/dev/null || true)"
+    resp="$(curl -s -w $'\n%{http_code}' --max-time 15 "http://$host/.well-known/acme-challenge/$token" 2>/dev/null || true)"
     docker run --rm -v mer-cms_mer-certbot-www:/var/www/certbot alpine \
         rm -f "/var/www/certbot/.well-known/acme-challenge/$token" >/dev/null 2>&1 || true
-    [[ "$body" == "$token" ]]
+    status="${resp##*$'\n'}"; body="${resp%$'\n'*}"
+    [[ "$status" =~ ^[0-9]{3}$ ]] || status="000"
+    if [[ "$body" != "$token" ]]; then
+        warn "  $host: probe ACME HTTP $status, nội dung không khớp token (kỳ vọng 200 qua khối listen 80 acme-challenge -> 127.0.0.1:$HTTP_PORT)"
+        return 1
+    fi
 }
 # Sinh file vhost panel (aaPanel/nginx gateway 80/443 -> MER nginx
 # 127.0.0.1:$HTTPS_PORT, giữ Host/SNI; HTTP chỉ acme-challenge + 301).
@@ -1441,16 +1446,38 @@ panel_install() {
             fi
         done
     done < <(panel_install_hosts)
+    # Khối ACME listen 80 sắp thêm/giữ đủ 14 host: file khác đã có
+    # listen 80 + bất kỳ host đích nào = conflicting server name,
+    # nginx bỏ qua một khối -> không tự sửa, báo làm tay.
+    while IFS= read -r host; do
+        local host_re2="${host//./\\.}"
+        for other in "$PANEL_VHOST_DIR"/*.conf; do
+            [[ "$other" == "$vhost" ]] && continue
+            if grep -Eq '^[[:space:]]*listen[[:space:]]+80([[:space:];]|$)' "$other" 2>/dev/null \
+               && grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re2}([[:space:];]|$)" "$other" 2>/dev/null; then
+                warn "  Host $host đã có khối listen 80 trong vhost khác: $other (conflicting server name nếu thêm khối ACME)"
+                panel_install_manual; return 1
+            fi
+        done
+    done < <(ssl_all_hosts)
     local hosts_csv; hosts_csv="$(panel_install_hosts | paste -sd, -)"
+    local all_hosts_csv; all_hosts_csv="$(ssl_all_hosts | paste -sd, -)"
     # Tính nội dung mới vào file tạm trước; chưa đụng vhost gốc.
     local tmp; tmp="$(mktemp)"
-    MER_PANEL_VHOST="$vhost" MER_PANEL_HOSTS="$hosts_csv" MER_PANEL_DOMAIN="$DOMAIN" python3 - > "$tmp" <<'PYEOF'
+    MER_PANEL_VHOST="$vhost" MER_PANEL_HOSTS="$hosts_csv" MER_PANEL_ALL_HOSTS="$all_hosts_csv" MER_PANEL_DOMAIN="$DOMAIN" MER_PANEL_HTTP_PORT="$HTTP_PORT" python3 - > "$tmp" <<'PYEOF'
 import os, re, sys
 path = os.environ["MER_PANEL_VHOST"]
 hosts = os.environ["MER_PANEL_HOSTS"].split(",")
+all_hosts = os.environ["MER_PANEL_ALL_HOSTS"].split(",")
 domain = os.environ["MER_PANEL_DOMAIN"]
-out, changed = [], False
-for line in open(path, encoding="utf-8", errors="surrogateescape"):
+http_port = os.environ["MER_PANEL_HTTP_PORT"]
+text = open(path, encoding="utf-8", errors="surrogateescape").read()
+changed = False
+
+# (a) Thêm 9 host thiếu vào mọi dòng server_name chứa apex $DOMAIN
+#     (khối 443 hiện hữu; khối ACME marker xử lý riêng ở (b)).
+out = []
+for line in text.splitlines(keepends=True):
     m = re.match(r"^(\s*server_name\s+)([^;]*)(;.*)$", line.rstrip("\n"))
     if m and domain in m.group(2).split():
         names = m.group(2).split()
@@ -1459,14 +1486,71 @@ for line in open(path, encoding="utf-8", errors="surrogateescape"):
             changed = True
             line = m.group(1) + " ".join(names + missing) + m.group(3) + "\n"
     out.append(line)
-sys.stdout.write("".join(out))
+text = "".join(out)
+
+# (b) Khối ACME HTTP (011-012): probe HTTP-01 cần listen 80 +
+#     /.well-known/acme-challenge/ proxy về MER nginx cho đủ 14 host;
+#     thiếu khối này thì probe không khớp cả .shop lẫn .com dù 443
+#     chạy tốt. Marker block sinh lại tại chỗ (idempotent); khối
+#     listen 80 sẵn có phủ apex + acme thì chỉ bổ sung server_name;
+#     chưa có thì thêm khối marker ở cuối file.
+acme_block = (
+    "# MER-ACME-HTTP-BEGIN (sinh bởi ssl-auto --panel-install, đừng sửa tay)\n"
+    "server {\n"
+    "    listen 80;\n"
+    "    server_name " + " ".join(all_hosts) + ";\n"
+    "    location /.well-known/acme-challenge/ {\n"
+    "        proxy_pass http://127.0.0.1:" + http_port + ";\n"
+    "        proxy_set_header Host $host;\n"
+    "    }\n"
+    "    location / { return 301 https://$host$request_uri; }\n"
+    "}\n"
+    "# MER-ACME-HTTP-END\n"
+)
+marker = re.search(r"# MER-ACME-HTTP-BEGIN.*?# MER-ACME-HTTP-END\n?", text, re.S)
+if marker:
+    if marker.group(0) != acme_block:
+        text = text[:marker.start()] + acme_block + text[marker.end():]
+        changed = True
+else:
+    # Tìm khối server { listen 80 ... acme-challenge ... } phủ apex.
+    covered = False
+    for m in re.finditer(r"(?m)^[ \t]*server[ \t]*\{", text):
+        depth, i = 0, m.end() - 1
+        while i < len(text):
+            if text[i] == "{": depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0: break
+            i += 1
+        block = text[m.start():i + 1]
+        if not re.search(r"(?m)^[ \t]*listen[ \t]+80([ \t;]|$)", block):
+            continue
+        if "/.well-known/acme-challenge/" not in block:
+            continue
+        sn = re.search(r"(?m)^([ \t]*server_name[ \t]+)([^;]*)(;)", block)
+        if not sn or domain not in sn.group(2).split():
+            continue
+        names = sn.group(2).split()
+        missing = [h for h in all_hosts if h not in names]
+        if missing:
+            new_block = block[:sn.start()] + sn.group(1) + " ".join(names + missing) + sn.group(3) + block[sn.end():]
+            text = text[:m.start()] + new_block + text[i + 1:]
+            changed = True
+        covered = True
+        break
+    if not covered:
+        if text and not text.endswith("\n"): text += "\n"
+        text += acme_block
+        changed = True
+sys.stdout.write(text)
 sys.exit(0 if changed else 3)
 PYEOF
     local rc=$?
     if (( rc != 0 )); then
         rm -f "$tmp"
         if (( rc == 3 )); then
-            ok "  Vhost panel $vhost đã đủ 9 host — idempotent, không sửa."
+            ok "  Vhost panel $vhost đã đủ 9 host + khối ACME HTTP 14 host — idempotent, không sửa."
             return 0
         fi
         warn "  Không tính được nội dung vhost mới (python3 lỗi)."
@@ -1481,7 +1565,7 @@ PYEOF
         warn "  Panel nginx -t KHÔNG đạt (stderr ở trên) — đã khôi phục backup $backup, không reload."
         panel_install_manual; return 1
     fi
-    ok "  Panel nginx -t đạt: đã thêm host thiếu vào $vhost"
+    ok "  Panel nginx -t đạt: đã cập nhật host + khối ACME HTTP (listen 80, 14 host) trong $vhost"
     if ! panel_nginx_reload_try; then
         # Config hợp lệ (-t đạt) nhưng chưa reload được: GIỮ vhost mới,
         # KHÔNG khôi phục backup (011-011 — khôi phục làm mất host vừa
