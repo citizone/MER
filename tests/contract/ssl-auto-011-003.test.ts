@@ -144,6 +144,7 @@ warn() { printf 'WARN %s\n' "$*" >&2; }
 sect() { printf '== %s\n' "$*"; }
 DOMAIN=mercms.shop DOMAIN_ALIAS=mercms.com HTTPS_PORT=18443 HTTP_PORT=18080
 SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev." "ws.")
+ssl_all_hosts() { local d pre; for d in "$DOMAIN" "$DOMAIN_ALIAS"; do for pre in "\${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$d"; done; done; }
 PANEL_NGINX_BIN="${stub}" PANEL_NGINX_CONF="${conf}" PANEL_NGINX_PREFIX="${dir}/"
 PANEL_NGINX_PID_FILES="${dir}/no.pid" PANEL_NGINX_INITD="${dir}/no-initd"
 PANEL_VHOST_DIR="${vhostDir}"
@@ -181,4 +182,77 @@ echo "RC=$?"
 	assert.match(out, /stub config error/);
 	assert.match(out, /đã khôi phục backup/);
 	assert.ok(!readFileSync(vhost, "utf8").includes("dev.mercms.com"), "restored on -t failure");
+});
+
+test("panel-install ACME HTTP block: appended, idempotent, regenerated, conflict-safe (011-012)", () => {
+	// probe diagnostics: HTTP status printed on mismatch
+	assert.match(manage, /probe ACME HTTP \$status/);
+	assert.match(manage, /%\{http_code\}/);
+	assert.match(manage, /MER-ACME-HTTP-BEGIN/);
+
+	const dir = mkdtempSync(join(tmpdir(), "mer-acme-"));
+	const vhostDir = join(dir, "vhost");
+	execFileSync("mkdir", ["-p", vhostDir]);
+	const vhost = join(vhostDir, "00_mer_gateway.conf");
+	const conf = join(dir, "nginx.conf");
+	writeFileSync(conf, "events {}\nhttp {}\n");
+	const stub = join(dir, "nginx");
+	writeFileSync(stub, "#!/usr/bin/env bash\nexit 0\n");
+	chmodSync(stub, 0o755);
+	const harness = join(dir, "harness.sh");
+	writeFileSync(harness, `#!/usr/bin/env bash
+C_OK= C_OFF= C_WARN= C_ERR= C_BOLD=
+info() { printf '%s\n' "$*"; }
+ok() { printf 'OK %s\n' "$*"; }
+warn() { printf 'WARN %s\n' "$*" >&2; }
+sect() { printf '== %s\n' "$*"; }
+DOMAIN=mercms.shop DOMAIN_ALIAS=mercms.com HTTPS_PORT=18443 HTTP_PORT=18080
+SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev." "ws.")
+ssl_all_hosts() { local d pre; for d in "$DOMAIN" "$DOMAIN_ALIAS"; do for pre in "\${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$d"; done; done; }
+PANEL_NGINX_BIN="${stub}" PANEL_NGINX_CONF="${conf}" PANEL_NGINX_PREFIX="${dir}/"
+PANEL_NGINX_PID_FILES="${dir}/no.pid" PANEL_NGINX_INITD="${dir}/no-initd"
+PANEL_VHOST_DIR="${vhostDir}"
+eval "$(sed -n '/^panel_nginx_run()/,/^reload_panel_nginx()/p' scripts/manage.sh | sed '$d')"
+eval "$(sed -n '/^panel_install_hosts()/,/^cmd_ssl_auto()/p' scripts/manage.sh | sed '$d')"
+panel_install
+echo "RC=$?"
+`);
+	const run = () => {
+		try {
+			return execFileSync("bash", ["-c", `exec bash "${harness}" 2>&1`], { encoding: "utf8" });
+		} catch (e) {
+			const err = e as { stdout?: string; stderr?: string };
+			return `${err.stdout ?? ""}${err.stderr ?? ""}`;
+		}
+	};
+	const allHosts = "mercms.shop www.mercms.shop admin.mercms.shop api.mercms.shop docs.mercms.shop dev.mercms.shop ws.mercms.shop mercms.com www.mercms.com admin.mercms.com api.mercms.com docs.mercms.com dev.mercms.com ws.mercms.com";
+	// A: 443-only vhost, all 9 hosts already present, NO listen 80 block
+	// (exact VPS state) -> ACME block still appended, not early-return
+	writeFileSync(vhost, `server {\n  listen 443 ssl;\n  server_name mercms.shop www.mercms.shop admin.mercms.shop api.mercms.shop docs.mercms.shop dev.mercms.shop ws.mercms.shop mercms.com www.mercms.com admin.mercms.com api.mercms.com docs.mercms.com dev.mercms.com ws.mercms.com;\n  location / { proxy_pass https://127.0.0.1:18443; }\n}\n`);
+	let out = run();
+	assert.match(out, /RC=0/);
+	let content = readFileSync(vhost, "utf8");
+	assert.match(content, /# MER-ACME-HTTP-BEGIN/);
+	assert.ok(content.includes(`server_name ${allHosts};`), "ACME block covers all 14 hosts");
+	assert.match(content, /listen 80;/);
+	assert.match(content, /location \/.well-known\/acme-challenge\/ \{\n\s+proxy_pass http:\/\/127\.0\.0\.1:18080;/);
+	assert.match(content, /return 301 https:\/\/\$host\$request_uri;/);
+	// B: rerun idempotent, file unchanged
+	out = run();
+	assert.match(out, /idempotent, không sửa/);
+	assert.match(out, /RC=0/);
+	assert.equal(readFileSync(vhost, "utf8"), content, "second run changes nothing");
+	// C: stale marker block regenerated in place (wrong port/hosts)
+	writeFileSync(vhost, content.replace("127.0.0.1:18080", "127.0.0.1:9999"));
+	out = run();
+	assert.match(out, /RC=0/);
+	assert.equal(readFileSync(vhost, "utf8"), content, "marker block regenerated to canonical");
+	// D: another vhost file already has listen 80 + target host -> no edit
+	const other = join(vhostDir, "other.conf");
+	writeFileSync(other, "server {\n  listen 80;\n  server_name www.mercms.shop;\n  location / { return 301 https://$host$request_uri; }\n}\n");
+	const before = readFileSync(vhost, "utf8");
+	out = run();
+	assert.match(out, /conflicting server name/);
+	assert.match(out, /RC=1/);
+	assert.equal(readFileSync(vhost, "utf8"), before, "conflict -> gateway vhost untouched");
 });
