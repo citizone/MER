@@ -174,3 +174,28 @@ test("IndexNow + CORS default to the primary domain, both tracked", async () => 
 	assert.match(analytics, /GA_TRACKED_DOMAINS = \["mercms\.com", "mercms\.shop"\]/);
 	assert.match(read("apps/web/app/layout.tsx"), /googleTagSnippet/);
 });
+
+test("011-017: no public-facing mercms.shop links/copy, GSC env plumbing", () => {
+	for (const file of [
+		"apps/web/components/site/content.ts",
+		"apps/web/components/landing/locales.ts",
+		"apps/web/components/site/projects.ts",
+		"apps/web/components/site/pain-articles-6.ts",
+		"apps/web/components/site/og-card.tsx",
+		"apps/web/components/site/SiteShell.tsx",
+		"apps/web/components/site/demo-enter.tsx",
+		"apps/web/components/site/admin-showcase.tsx",
+	]) {
+		assert.doesNotMatch(read(file), /mercms\.shop/, file);
+	}
+	// Legacy .shop env can never become canonical.
+	assert.match(read("apps/web/components/site/seo.ts"), /mercms\\\.shop\$\/i, "https:\/\/mercms\.com"/);
+	// /admin shortcut lands on admin.mercms.com, path preserved.
+	assert.match(read("infra/nginx/templates/mer.conf.template"), /rewrite \^\/admin\/\(\.\*\)\$ https:\/\/admin\.\$\{DOMAIN_ALIAS\}\/\$1 permanent;/);
+	// Search Console verification meta via env, plumbed to web build.
+	for (const file of ["apps/web/app/layout.tsx", "compose.yaml", "infra/docker/Dockerfile", ".env.production.example"]) {
+		assert.ok(read(file).includes("GOOGLE_SITE_VERIFICATION"), file);
+	}
+	// IndexNow submits the .com host by default.
+	assert.match(read("scripts/indexnow-submit.mjs"), /DOMAIN_ALIAS \|\| "mercms\.com"/);
+});

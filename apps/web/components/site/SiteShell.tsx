@@ -31,14 +31,14 @@ import {
 	TECH_CATEGORIES,
 } from "./pillars-data";
 
-export const ADMIN_URL = "https://admin.mercms.shop";
+export const ADMIN_URL = "https://admin.mercms.com";
 /** Public read-only demo: guide page on the apex; entry itself is
  * one-touch and credential-free (demo-enter.tsx mints a single-use
  * ticket, the admin exchanges it for a read-only session — no demo
  * password exists in any frontend bundle or URL). */
 export const DEMO_PAGE_URL = "/demo-admin";
 export const DEMO_ADMIN_LOGIN_URL = `${ADMIN_URL}/login?demo=1`;
-export const DOCS_URL = "https://docs.mercms.shop";
+export const DOCS_URL = "https://docs.mercms.com";
 export const CONTACT_EMAIL = "phuc.pham.dev@gmail.com";
 
 function MobileCta() {

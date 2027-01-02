@@ -7,6 +7,7 @@ import {
 	gaMeasurementId,
 	googleTagSnippet,
 	gtmContainerId,
+	gtmHeadSnippet,
 	moduleFromPath,
 	sanitizeTrackText,
 } from "../../apps/web/components/site/analytics";
@@ -151,10 +152,15 @@ test("GTM container on public web, usage-area capture, no PII", () => {
 	assert.equal(gtmContainerId(""), GTM_DEFAULT_CONTAINER_ID);
 	assert.equal(gtmContainerId("off"), "");
 	assert.equal(gtmContainerId("GTM-ABC123"), "GTM-ABC123");
-	assert.ok(snippet.includes("googletagmanager.com/gtm.js?id=GTM-TCJNDT48"));
-	assert.ok(snippet.includes('"gtm.start"'));
-	// Consent gate precedes GTM load; host allowlist covers .com subdomains.
-	assert.ok(snippet.indexOf('gtag("consent", "default"') < snippet.indexOf("gtm.js"));
+	// 011-017: GTM is a direct SSR <head> tag (Google detector), NOT
+	// lazy/dynamic. Layout renders consent+gtm.start inline, then the
+	// async gtm.js script tag; the GA snippet must not load GTM again.
+	const layout = readFileSync("apps/web/app/layout.tsx", "utf8");
+	assert.match(layout, /gtmHeadSnippet\(GTM_ID\)[\s\S]*?src=\{`https:\/\/www\.googletagmanager\.com\/gtm\.js\?id=\$\{GTM_ID\}`\}/);
+	assert.doesNotMatch(snippet, /gtm\.js\?id=/);
+	assert.doesNotMatch(snippet, /requestIdleCallback[\s\S]*gtm/);
+	const head = gtmHeadSnippet();
+	assert.ok(head.indexOf('gtag("consent","default"') < head.indexOf('"gtm.start"'));
 	for (const host of ["mercms.com","www.mercms.com","admin.mercms.com","api.mercms.com","docs.mercms.com","dev.mercms.com","ws.mercms.com","mercms.shop","ws.mercms.shop"]) {
 		assert.ok(hostPattern(snippet).test(host), host);
 	}

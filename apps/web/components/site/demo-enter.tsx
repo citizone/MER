@@ -44,7 +44,7 @@ function adminBase(): string {
 			return "http://localhost:13002";
 		}
 	}
-	return "https://admin.mercms.shop";
+	return "https://admin.mercms.com";
 }
 
 /** Mint a one-time demo ticket and navigate to the admin demo. */
