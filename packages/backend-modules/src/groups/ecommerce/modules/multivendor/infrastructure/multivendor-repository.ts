@@ -61,6 +61,9 @@ function clampPercent(value: number): number {
 
 export interface MultivendorCallOptions {
 	actorId?: string;
+	/** Internal: sub-order was created while KYC-approved; delivery
+	 * still earns even if the seller was suspended afterwards. */
+	recordSaleDespiteKyc?: boolean;
 }
 
 export class MultivendorRepository {
@@ -145,6 +148,14 @@ export class MultivendorRepository {
 		if (slug && !SLUG_PATTERN.test(slug)) return null;
 		const accountId = cleanText(input.accountId, 36);
 		if (accountId && !UUID_PATTERN.test(accountId)) return null;
+		const commissionPercent = Number(input.commissionPercent ?? 0);
+		if (
+			!Number.isFinite(commissionPercent) ||
+			commissionPercent < 0 ||
+			commissionPercent > 100
+		) {
+			return null;
+		}
 		const beforeSeller = await this.beforeRow(
 			`SELECT * FROM mv_sellers WHERE tenant_id = $1 AND code = $2`,
 			[tenantId, input.code.trim()],
@@ -189,7 +200,7 @@ export class MultivendorRepository {
 				cleanText(input.bankBin, 16),
 				cleanText(input.bankAccountNumber, 64),
 				cleanText(input.bankAccountName, 200),
-				clampPercent(input.commissionPercent ?? 0),
+				commissionPercent,
 				slug,
 				accountId || null,
 				cleanText(input.description, 2000),
@@ -323,7 +334,12 @@ export class MultivendorRepository {
 	) {
 		const slug = cleanText(categorySlug, 120).toLowerCase();
 		const percent = Number(commissionPercent);
-		if (!slug || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+		if (
+			!slug ||
+			!Number.isFinite(percent) ||
+			percent < 0 ||
+			percent > 100
+		) {
 			throw new ApiError(
 				"VALIDATION_FAILED",
 				"categorySlug is required and commissionPercent must be between 0 and 100",
@@ -331,10 +347,25 @@ export class MultivendorRepository {
 				{
 					fields: [
 						...(!slug
-							? [{ field: "categorySlug", code: "REQUIRED", message: "categorySlug is required" }]
+							? [
+									{
+										field: "categorySlug",
+										code: "REQUIRED",
+										message: "categorySlug is required",
+									},
+								]
 							: []),
-						...(!Number.isFinite(percent) || percent < 0 || percent > 100
-							? [{ field: "commissionPercent", code: "INVALID_PERCENT", message: "commissionPercent must be between 0 and 100" }]
+						...(!Number.isFinite(percent) ||
+						percent < 0 ||
+						percent > 100
+							? [
+									{
+										field: "commissionPercent",
+										code: "INVALID_PERCENT",
+										message:
+											"commissionPercent must be between 0 and 100",
+									},
+								]
 							: []),
 					],
 				},
@@ -418,7 +449,7 @@ export class MultivendorRepository {
 			`WITH seller AS (
 			   SELECT id, commission_percent FROM mv_sellers
 			    WHERE tenant_id = $1 AND code = $2
-			      AND kyc_status = 'approved'
+			      AND (kyc_status = 'approved' OR $6::boolean)
 			 ), rule AS (
 			   SELECT commission_percent FROM mv_commission_rules
 			    WHERE tenant_id = $1 AND category_slug = $5
@@ -444,6 +475,7 @@ export class MultivendorRepository {
 				cleanText(input.orderCode, 100),
 				gross,
 				cleanText(input.categorySlug, 120).toLowerCase(),
+				options?.recordSaleDespiteKyc === true,
 			],
 		);
 		const saved = rows(result)[0] ?? null;
@@ -468,10 +500,13 @@ export class MultivendorRepository {
 	}
 
 	/**
-	 * Refund reverses a sale's net amount back out of the balance.
-	 * Capped in SQL at the sale's net minus refunds already recorded
-	 * for that order, and idempotent when a key is supplied, so a
-	 * retried or inflated refund can never drain a seller twice.
+	 * Refund reverses a sale proportionally: the buyer amount is a
+	 * gross refund, so the seller net and the platform commission
+	 * are each reversed in the sale's own ratio (a full return that
+	 * also includes shipping clamps to the remaining sale gross and
+	 * reverses the whole remaining net + commission instead of
+	 * silently recording nothing). Cumulative refunds can never
+	 * exceed the sale, and an idempotency key records exactly once.
 	 */
 	async recordRefund(
 		tenantId: string,
@@ -489,20 +524,49 @@ export class MultivendorRepository {
 			`WITH seller AS (
 			   SELECT id FROM mv_sellers
 			    WHERE tenant_id = $1 AND code = $2
-			 ), cap AS (
-			   SELECT COALESCE(SUM(net_vnd), 0) AS refundable_vnd
+			 ), totals AS (
+			   SELECT
+			     COALESCE(SUM(gross_vnd)
+			       FILTER (WHERE entry_type = 'sale'), 0) AS sale_gross,
+			     COALESCE(SUM(commission_vnd)
+			       FILTER (WHERE entry_type = 'sale'), 0) AS sale_commission,
+			     COALESCE(-SUM(gross_vnd)
+			       FILTER (WHERE entry_type = 'refund'), 0) AS refunded_gross,
+			     COALESCE(-SUM(commission_vnd)
+			       FILTER (WHERE entry_type = 'refund'), 0)
+			       AS refunded_commission
 			     FROM mv_ledger, seller
 			    WHERE mv_ledger.tenant_id = $1
 			      AND mv_ledger.seller_id = seller.id
 			      AND mv_ledger.order_code = $3
 			      AND mv_ledger.entry_type IN ('sale', 'refund')
+			 ), calc AS (
+			   SELECT seller.id AS seller_id,
+			          LEAST($4::bigint,
+			                GREATEST(t.sale_gross - t.refunded_gross, 0))
+			            AS gross_refund,
+			          CASE
+			            WHEN $4 >= t.sale_gross - t.refunded_gross
+			              THEN GREATEST(
+			                     t.sale_commission - t.refunded_commission, 0)
+			            WHEN t.sale_gross > 0
+			              THEN LEAST(
+			                     GREATEST(
+			                       t.sale_commission - t.refunded_commission, 0),
+			                     ROUND($4::numeric * t.sale_commission
+			                           / t.sale_gross)::bigint)
+			            ELSE 0
+			          END AS commission_reversal
+			     FROM seller, totals t
 			 )
 			 INSERT INTO mv_ledger
 			   (tenant_id, seller_id, order_code, entry_type,
 			    gross_vnd, commission_vnd, net_vnd, note, idempotency_key)
-			 SELECT $1, seller.id, $3, 'refund', -$4, 0, -$4, 'Refund', $5
-			   FROM seller, cap
-			  WHERE cap.refundable_vnd >= $4
+			 SELECT $1, seller_id, $3, 'refund',
+			        -gross_refund, -commission_reversal,
+			        -(gross_refund - commission_reversal), 'Refund', $5
+			   FROM calc
+			  WHERE gross_refund > 0
 			 ON CONFLICT DO NOTHING
 			 RETURNING *`,
 			[
@@ -525,8 +589,11 @@ export class MultivendorRepository {
 				{
 					sellerCode: input.sellerCode.trim(),
 					orderCode: cleanText(input.orderCode, 100),
-					amountVnd: amount,
-					netVnd: Number(saved.net_vnd ?? -amount),
+					amountVnd: Math.abs(Number(saved.gross_vnd ?? amount)),
+					commissionReversalVnd: Math.abs(
+						Number(saved.commission_vnd ?? 0),
+					),
+					netVnd: Number(saved.net_vnd ?? 0),
 				},
 			);
 		}
@@ -555,7 +622,8 @@ export class MultivendorRepository {
 		return rows(
 			await this.db.query(
 				`SELECT l.* FROM mv_ledger l
-				   JOIN mv_sellers s ON s.id = l.seller_id
+				   JOIN mv_sellers s
+				     ON s.id = l.seller_id AND s.tenant_id = l.tenant_id
 				  WHERE l.tenant_id = $1 AND s.code = $2
 				  ORDER BY l.created_at DESC LIMIT 200`,
 				[tenantId, cleanText(sellerCode, 64)],
@@ -674,11 +742,19 @@ export class MultivendorRepository {
 			}
 			return savedPaid;
 		}
-		const from = decision === "approved" ? "pending" : "pending";
+		const from =
+			decision === "approved" ? ["pending"] : ["pending", "approved"];
 		const result = await this.db.query(
-			`UPDATE mv_payouts SET status = $3
-			  WHERE tenant_id = $1 AND code = $2 AND status = $4
-			  RETURNING *`,
+			`WITH prev AS (
+			   SELECT status AS prev_status FROM mv_payouts
+			    WHERE tenant_id = $1 AND code = $2
+			      AND status = ANY($4::text[])
+			 )
+			 UPDATE mv_payouts p SET status = $3
+			   FROM prev
+			  WHERE p.tenant_id = $1 AND p.code = $2
+			    AND p.status = prev.prev_status
+			  RETURNING p.*, prev.prev_status`,
 			[tenantId, cleanText(code, 64), decision, from],
 		);
 		const saved = rows(result)[0] ?? null;
@@ -689,7 +765,7 @@ export class MultivendorRepository {
 				"multivendor.payout.decided",
 				"mv-payout",
 				String(saved.id ?? code),
-				{ status: from },
+				{ status: String(saved.prev_status ?? from[0]) },
 				{
 					code: cleanText(code, 64),
 					status: decision,
@@ -701,16 +777,22 @@ export class MultivendorRepository {
 		return saved;
 	}
 
-	async listPayouts(tenantId: string, status?: string) {
+	async listPayouts(tenantId: string, status?: string, sellerCode?: string) {
 		return rows(
 			await this.db.query(
 				`SELECT p.*, s.code AS seller_code, s.shop_name
 				   FROM mv_payouts p
-				   JOIN mv_sellers s ON s.id = p.seller_id
+				   JOIN mv_sellers s
+				     ON s.id = p.seller_id AND s.tenant_id = p.tenant_id
 				  WHERE p.tenant_id = $1
 				    AND ($2::text IS NULL OR p.status = $2)
+				    AND ($3::text IS NULL OR s.code = $3)
 				  ORDER BY p.requested_at DESC LIMIT 200`,
-				[tenantId, status?.trim() || null],
+				[
+					tenantId,
+					status?.trim() || null,
+					cleanText(sellerCode, 64) || null,
+				],
 			),
 		);
 	}
@@ -729,10 +811,12 @@ export class MultivendorRepository {
 				     WHERE tenant_id = $1
 				       AND kyc_status = 'pending') AS sellers_pending_kyc,
 				   COALESCE((SELECT SUM(gross_vnd) FROM mv_ledger
-				     WHERE tenant_id = $1 AND entry_type = 'sale'), 0)
+				     WHERE tenant_id = $1
+				       AND entry_type IN ('sale', 'refund')), 0)
 				     AS gross_vnd,
 				   COALESCE((SELECT SUM(commission_vnd) FROM mv_ledger
-				     WHERE tenant_id = $1 AND entry_type = 'sale'), 0)
+				     WHERE tenant_id = $1
+				       AND entry_type IN ('sale', 'refund')), 0)
 				     AS commission_vnd,
 				   COALESCE((SELECT SUM(net_vnd) FROM mv_ledger
 				     WHERE tenant_id = $1), 0) AS payout_owed_vnd,
@@ -792,8 +876,7 @@ export class MultivendorRepository {
 				"multivendor.seller-product.submitted",
 				"mv-seller-product",
 				String(
-					saved.id ??
-						cleanText(input.productSku, 64).toUpperCase(),
+					saved.id ?? cleanText(input.productSku, 64).toUpperCase(),
 				),
 				undefined,
 				{
@@ -819,8 +902,7 @@ export class MultivendorRepository {
 		if (!["approved", "rejected", "suspended"].includes(decision)) {
 			return null;
 		}
-		const from =
-			decision === "suspended" ? "approved" : "pending";
+		const from = decision === "suspended" ? "approved" : "pending";
 		const result = await this.db.query(
 			`UPDATE mv_seller_products sp
 			    SET status = $3, note = $4, decided_at = now(),
@@ -845,9 +927,7 @@ export class MultivendorRepository {
 				options,
 				"multivendor.seller-product.decided",
 				"mv-seller-product",
-				String(
-					saved.id ?? cleanText(productSku, 64).toUpperCase(),
-				),
+				String(saved.id ?? cleanText(productSku, 64).toUpperCase()),
 				{ status: from },
 				{
 					productSku: cleanText(productSku, 64).toUpperCase(),
@@ -874,8 +954,10 @@ export class MultivendorRepository {
 				            AND v.product_id = p.id
 				            AND v.status = 'active') AS price_vnd
 				   FROM mv_seller_products sp
-				   JOIN mv_sellers s ON s.id = sp.seller_id
-				   JOIN catalog_products p ON p.id = sp.product_id
+				   JOIN mv_sellers s
+				     ON s.id = sp.seller_id AND s.tenant_id = sp.tenant_id
+				   JOIN catalog_products p
+				     ON p.id = sp.product_id AND p.tenant_id = sp.tenant_id
 				  WHERE sp.tenant_id = $1
 				    AND ($2::text IS NULL OR s.code = $2)
 				    AND ($3::text IS NULL OR sp.status = $3)
@@ -965,8 +1047,10 @@ export class MultivendorRepository {
 				            AND v.compare_at_price > 0)
 				          AS compare_at_price_vnd
 				   FROM mv_seller_products sp
-				   JOIN mv_sellers s ON s.id = sp.seller_id
-				   JOIN catalog_products p ON p.id = sp.product_id
+				   JOIN mv_sellers s
+				     ON s.id = sp.seller_id AND s.tenant_id = sp.tenant_id
+				   JOIN catalog_products p
+				     ON p.id = sp.product_id AND p.tenant_id = sp.tenant_id
 				  WHERE sp.tenant_id = $1 AND s.slug = $2
 				    AND s.kyc_status = 'approved'
 				    AND sp.status = 'approved'
@@ -1035,7 +1119,8 @@ export class MultivendorRepository {
 				     ON sp.tenant_id = p.tenant_id
 				    AND sp.product_id = p.id AND sp.status = 'approved'
 				   JOIN mv_sellers s
-				     ON s.id = sp.seller_id AND s.kyc_status = 'approved'
+				     ON s.id = sp.seller_id AND s.tenant_id = sp.tenant_id
+				    AND s.kyc_status = 'approved'
 				    AND s.vacation_mode = false
 				  WHERE p.tenant_id = $1 AND p.status = 'active'
 				    AND p.sku = ANY($2::text[])`,
@@ -1104,7 +1189,7 @@ export class MultivendorRepository {
 					),
 				)[0];
 			if (!subOrder) continue;
-			for (const line of lines) {
+			for (const line of inserted ? lines : []) {
 				const quantity = wanted.get(String(line.sku)) ?? 0;
 				const unitPrice = Number(line.unit_price_vnd);
 				await this.db.query(
@@ -1167,7 +1252,8 @@ export class MultivendorRepository {
 				          WHERE i.tenant_id = so.tenant_id
 				            AND i.sub_order_id = so.id) AS item_count
 				   FROM mv_sub_orders so
-				   JOIN mv_sellers s ON s.id = so.seller_id
+				   JOIN mv_sellers s
+				     ON s.id = so.seller_id AND s.tenant_id = so.tenant_id
 				  WHERE so.tenant_id = $1
 				    AND ($2::text IS NULL OR s.code = $2)
 				    AND ($3::text IS NULL OR so.status = $3)
@@ -1186,7 +1272,8 @@ export class MultivendorRepository {
 			await this.db.query(
 				`SELECT so.*, s.code AS seller_code, s.shop_name
 				   FROM mv_sub_orders so
-				   JOIN mv_sellers s ON s.id = so.seller_id
+				   JOIN mv_sellers s
+				     ON s.id = so.seller_id AND s.tenant_id = so.tenant_id
 				  WHERE so.tenant_id = $1 AND so.code = $2`,
 				[tenantId, cleanText(code, 100)],
 			),
@@ -1244,7 +1331,7 @@ export class MultivendorRepository {
 				                             ELSE so.tracking_code END
 				   FROM mv_sellers s
 				  WHERE so.tenant_id = $1 AND so.code = $2
-				    AND s.id = so.seller_id
+				    AND s.id = so.seller_id AND s.tenant_id = so.tenant_id
 				    AND ($4::text IS NULL OR s.code = $4)
 				    AND so.status = ANY($7::text[])
 				  RETURNING so.*, s.code AS seller_code`,
@@ -1284,7 +1371,7 @@ export class MultivendorRepository {
 					orderCode: String(updated.code),
 					grossVnd: Number(updated.subtotal_vnd),
 				},
-				options,
+				{ ...options, recordSaleDespiteKyc: true },
 			);
 		}
 		return updated;
@@ -1366,7 +1453,8 @@ export class MultivendorRepository {
 				   FROM mv_sellers s, mv_sub_orders so
 				  WHERE r.tenant_id = $1 AND r.code = $2
 				    AND r.status = $5
-				    AND s.id = r.seller_id AND so.id = r.sub_order_id
+				    AND s.id = r.seller_id AND s.tenant_id = r.tenant_id
+				    AND so.id = r.sub_order_id AND so.tenant_id = r.tenant_id
 				  RETURNING r.*, s.code AS seller_code,
 				            so.code AS sub_order_code`,
 				[
@@ -1422,8 +1510,10 @@ export class MultivendorRepository {
 				`SELECT r.*, s.code AS seller_code, s.shop_name,
 				        so.code AS sub_order_code
 				   FROM mv_returns r
-				   JOIN mv_sellers s ON s.id = r.seller_id
-				   JOIN mv_sub_orders so ON so.id = r.sub_order_id
+				   JOIN mv_sellers s
+				     ON s.id = r.seller_id AND s.tenant_id = r.tenant_id
+				   JOIN mv_sub_orders so
+				     ON so.id = r.sub_order_id AND so.tenant_id = r.tenant_id
 				  WHERE r.tenant_id = $1
 				    AND ($2::text IS NULL OR r.status = $2)
 				  ORDER BY r.created_at DESC LIMIT 500`,
@@ -1481,7 +1571,9 @@ export class MultivendorRepository {
 					code: input.code.trim(),
 					subOrderCode: cleanText(input.subOrderCode, 100),
 					openedBy,
-					amountVnd: Number(saved.amount_vnd ?? cleanMoney(input.amountVnd)),
+					amountVnd: Number(
+						saved.amount_vnd ?? cleanMoney(input.amountVnd),
+					),
 					status: String(saved.status ?? "open"),
 				},
 				{ reason: cleanText(input.reason, 2000) || null },
@@ -1503,7 +1595,8 @@ export class MultivendorRepository {
 			        seller_response = $4, updated_at = now()
 			   FROM mv_sellers s
 			  WHERE d.tenant_id = $1 AND d.code = $2
-			    AND s.id = d.seller_id AND s.code = $3
+			    AND s.id = d.seller_id AND s.tenant_id = d.tenant_id
+				    AND s.code = $3
 			    AND d.status = 'open'
 			  RETURNING d.*`,
 			[
@@ -1539,7 +1632,9 @@ export class MultivendorRepository {
 		note?: string,
 		options?: MultivendorCallOptions,
 	) {
-		if (!["resolved_buyer", "resolved_seller", "closed"].includes(decision)) {
+		if (
+			!["resolved_buyer", "resolved_seller", "closed"].includes(decision)
+		) {
 			return null;
 		}
 		const result = await this.db.query(
@@ -1576,8 +1671,10 @@ export class MultivendorRepository {
 				`SELECT d.*, s.code AS seller_code, s.shop_name,
 				        so.code AS sub_order_code
 				   FROM mv_disputes d
-				   JOIN mv_sellers s ON s.id = d.seller_id
-				   JOIN mv_sub_orders so ON so.id = d.sub_order_id
+				   JOIN mv_sellers s
+				     ON s.id = d.seller_id AND s.tenant_id = d.tenant_id
+				   JOIN mv_sub_orders so
+				     ON so.id = d.sub_order_id AND so.tenant_id = d.tenant_id
 				  WHERE d.tenant_id = $1
 				    AND ($2::text IS NULL OR d.status = $2)
 				  ORDER BY d.created_at DESC LIMIT 500`,
@@ -1644,8 +1741,10 @@ export class MultivendorRepository {
 				`SELECT r.rating, r.comment, r.buyer_name, r.created_at,
 				        so.code AS sub_order_code
 				   FROM mv_seller_reviews r
-				   JOIN mv_sellers s ON s.id = r.seller_id
-				   JOIN mv_sub_orders so ON so.id = r.sub_order_id
+				   JOIN mv_sellers s
+				     ON s.id = r.seller_id AND s.tenant_id = r.tenant_id
+				   JOIN mv_sub_orders so
+				     ON so.id = r.sub_order_id AND so.tenant_id = r.tenant_id
 				  WHERE r.tenant_id = $1 AND s.code = $2
 				  ORDER BY r.created_at DESC LIMIT 200`,
 				[tenantId, cleanText(sellerCode, 64)],
@@ -1665,8 +1764,19 @@ export class MultivendorRepository {
 		periodEnd: string,
 		options?: MultivendorCallOptions,
 	) {
-		const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-		if (!datePattern.test(periodStart) || !datePattern.test(periodEnd)) {
+		const validDate = (value: string) => {
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+			const parsed = new Date(`${value}T00:00:00Z`);
+			return (
+				!Number.isNaN(parsed.getTime()) &&
+				parsed.toISOString().slice(0, 10) === value
+			);
+		};
+		if (
+			!validDate(periodStart) ||
+			!validDate(periodEnd) ||
+			periodStart > periodEnd
+		) {
 			return null;
 		}
 		const generated = rows(
@@ -1681,9 +1791,9 @@ export class MultivendorRepository {
 				          to_char($3::date, 'YYYYMMDD'),
 				        s.id, $2::date, $3::date,
 				        COALESCE(SUM(l.gross_vnd)
-				          FILTER (WHERE l.entry_type = 'sale'), 0),
+				          FILTER (WHERE l.entry_type IN ('sale', 'refund')), 0),
 				        COALESCE(SUM(l.commission_vnd)
-				          FILTER (WHERE l.entry_type = 'sale'), 0),
+				          FILTER (WHERE l.entry_type IN ('sale', 'refund')), 0),
 				        COALESCE(-SUM(l.net_vnd)
 				          FILTER (WHERE l.entry_type = 'refund'), 0),
 				        COALESCE(-SUM(l.net_vnd)
@@ -1736,7 +1846,8 @@ export class MultivendorRepository {
 			await this.db.query(
 				`SELECT st.*, s.code AS seller_code, s.shop_name
 				   FROM mv_settlements st
-				   JOIN mv_sellers s ON s.id = st.seller_id
+				   JOIN mv_sellers s
+				     ON s.id = st.seller_id AND s.tenant_id = st.tenant_id
 				  WHERE st.tenant_id = $1
 				    AND ($2::text IS NULL OR st.status = $2)
 				  ORDER BY st.period_end DESC, s.shop_name ASC
@@ -1807,7 +1918,7 @@ export class MultivendorRepository {
 				this.sellerBalance(tenantId, code),
 				this.listSellerProducts(tenantId, { sellerCode: code }),
 				this.listSubOrders(tenantId, { sellerCode: code }),
-				this.listPayouts(tenantId),
+				this.listPayouts(tenantId, undefined, code),
 				this.listSellerReviews(tenantId, code),
 			]);
 		return {
@@ -1818,16 +1929,13 @@ export class MultivendorRepository {
 				kyc_status: seller.kyc_status,
 				vacation_mode: seller.vacation_mode,
 				shipping_fee_vnd: seller.shipping_fee_vnd,
-				free_shipping_threshold_vnd:
-					seller.free_shipping_threshold_vnd,
+				free_shipping_threshold_vnd: seller.free_shipping_threshold_vnd,
 				commission_percent: seller.commission_percent,
 			},
 			balance,
 			products,
 			subOrders,
-			payouts: payouts.filter(
-				(payout) => String(payout.seller_code) === code,
-			),
+			payouts,
 			reviews,
 		};
 	}

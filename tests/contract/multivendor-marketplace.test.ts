@@ -83,15 +83,11 @@ test("splitOrder prices from catalog, groups per seller, shipping per seller", a
 	assert.ok(result);
 	assert.equal(result.subOrders.length, 2);
 	// SHOP1: 3 x 200k = 600k >= 500k threshold -> free shipping.
-	const shop1 = result.subOrders.find(
-		(row) => row.seller_code === "SHOP1",
-	);
+	const shop1 = result.subOrders.find((row) => row.seller_code === "SHOP1");
 	assert.equal(shop1?.subtotal_vnd, 600000);
 	assert.equal(shop1?.shipping_fee_vnd, 0);
 	// SHOP2: 100k + 25k shipping.
-	const shop2 = result.subOrders.find(
-		(row) => row.seller_code === "SHOP2",
-	);
+	const shop2 = result.subOrders.find((row) => row.seller_code === "SHOP2");
 	assert.equal(shop2?.shipping_fee_vnd, 25000);
 	// Platform-owned SKU stays unassigned, never invented a seller.
 	assert.deepEqual(result.unassignedSkus, ["SKU-OWN"]);
@@ -150,9 +146,7 @@ test("listing submission requires approved KYC and cannot hijack another seller"
 	const sql = db.calls[0]?.sql ?? "";
 	assert.ok(sql.includes("kyc_status = 'approved'"));
 	assert.ok(
-		sql.includes(
-			"mv_seller_products.seller_id = EXCLUDED.seller_id",
-		),
+		sql.includes("mv_seller_products.seller_id = EXCLUDED.seller_id"),
 	);
 });
 
@@ -167,9 +161,8 @@ test("public shop is fail-closed and allowlisted", async () => {
 	const result = await repo.publicShop(TENANT, "shop-1");
 	assert.equal(result?.products.length, 1);
 	const productSql =
-		db.calls.find((call) =>
-			call.sql.includes("FROM mv_seller_products sp"),
-		)?.sql ?? "";
+		db.calls.find((call) => call.sql.includes("FROM mv_seller_products sp"))
+			?.sql ?? "";
 	assert.ok(productSql.includes("publishStatus' = 'published'"));
 	assert.ok(productSql.includes("sp.status = 'approved'"));
 	assert.ok(productSql.includes("MER-DEMO-"));
@@ -197,9 +190,7 @@ test("payout request reserves pending/approved payouts; refund is capped + idemp
 		amountVnd: 100000,
 	});
 	assert.ok(
-		(db.calls[0]?.sql ?? "").includes(
-			"status IN ('pending', 'approved')",
-		),
+		(db.calls[0]?.sql ?? "").includes("status IN ('pending', 'approved')"),
 	);
 	await repo.recordRefund(TENANT, {
 		sellerCode: "SHOP1",
@@ -208,7 +199,8 @@ test("payout request reserves pending/approved payouts; refund is capped + idemp
 		idempotencyKey: "return:RT-1",
 	});
 	const refundSql = db.calls[1]?.sql ?? "";
-	assert.ok(refundSql.includes("refundable_vnd >= $4"));
+	assert.ok(refundSql.includes("gross_refund > 0"));
+	assert.ok(refundSql.includes("commission_reversal"));
 	assert.ok(refundSql.includes("idempotency_key"));
 	assert.equal(db.calls[1]?.params[4], "return:RT-1");
 });
@@ -217,14 +209,20 @@ test("seller center resolves by account and filters own payouts only", async () 
 	const db = fakeDb([
 		(sql) =>
 			sql.includes("account_id = $2::uuid")
-				? [{ code: "SHOP1", shop_name: "Shop 1", kyc_status: "approved" }]
+				? [
+						{
+							code: "SHOP1",
+							shop_name: "Shop 1",
+							kyc_status: "approved",
+						},
+					]
 				: undefined,
-		(sql) =>
+		(sql, params) =>
 			sql.includes("FROM mv_payouts p")
 				? [
 						{ code: "PO-1", seller_code: "SHOP1" },
 						{ code: "PO-2", seller_code: "SHOP2" },
-					]
+					].filter((row) => row.seller_code === params[2])
 				: undefined,
 		() => [],
 	]);
@@ -303,9 +301,7 @@ test("migration 018 keeps catalog as source of truth, one seller per product", (
 	}
 	assert.ok(sql.includes("UNIQUE (tenant_id, product_id)"));
 	assert.ok(sql.includes("REFERENCES catalog_products (tenant_id, id)"));
-	assert.ok(
-		sql.includes("UNIQUE (tenant_id, parent_order_code, seller_id)"),
-	);
+	assert.ok(sql.includes("UNIQUE (tenant_id, parent_order_code, seller_id)"));
 });
 
 test("controller: seller-center is seller-permission, public shop is public route", () => {
@@ -316,8 +312,136 @@ test("controller: seller-center is seller-permission, public shop is public rout
 	assert.ok(src.includes('"multivendor.seller"'));
 	assert.ok(src.includes("@SetMetadata(PUBLIC_ROUTE, true)"));
 	// KYC + listing decisions stay manage-only (no seller self-approval).
-	const kyc = src.slice(src.indexOf('sellers/:code/kyc'));
+	const kyc = src.slice(src.indexOf("sellers/:code/kyc"));
 	assert.ok(kyc.slice(0, 200).includes("multivendor.manage"));
 	const decision = src.slice(src.indexOf("seller-products/:sku/decision"));
 	assert.ok(decision.slice(0, 200).includes("multivendor.manage"));
+});
+
+test("tenant isolation: every multivendor join binds tenant_id", async () => {
+	const db = fakeDb([() => []]);
+	const repo = new MultivendorRepository(db);
+	await repo.listLedger(TENANT, "SHOP1");
+	await repo.listPayouts(TENANT, undefined, "SHOP1");
+	await repo.listSellerProducts(TENANT, { sellerCode: "SHOP1" });
+	await repo.listSubOrders(TENANT, { sellerCode: "SHOP1" });
+	await repo.listReturns(TENANT);
+	await repo.listDisputes(TENANT);
+	await repo.listSellerReviews(TENANT, "SHOP1");
+	await repo.listSettlements(TENANT);
+	for (const call of db.calls) {
+		assert.equal(call.params[0], TENANT);
+		assert.ok(call.sql.includes("tenant_id = $1"), call.sql.slice(0, 120));
+		// No bare id-only join may cross into another org's rows.
+		assert.ok(
+			!/JOIN mv_sellers s ON s\.id = \w+\.seller_id\s*\n/.test(call.sql),
+			call.sql.slice(0, 160),
+		);
+	}
+	const payoutCall = db.calls[1];
+	assert.ok(payoutCall?.sql.includes("s.tenant_id = p.tenant_id"));
+	assert.equal(payoutCall?.params[2], "SHOP1");
+});
+
+test("approved payout can be rejected, releasing its reserve", async () => {
+	const db = fakeDb([
+		() => [{ code: "PO-1", status: "rejected", prev_status: "approved" }],
+	]);
+	const repo = new MultivendorRepository(db);
+	const saved = await repo.decidePayout(TENANT, "PO-1", "rejected");
+	assert.equal(saved?.status, "rejected");
+	assert.deepEqual(db.calls[0]?.params[3], ["pending", "approved"]);
+});
+
+test("settlement period rejects impossible and reversed dates", async () => {
+	const db = fakeDb([() => [{ id: "x" }]]);
+	const repo = new MultivendorRepository(db);
+	assert.equal(
+		await repo.generateSettlements(TENANT, "2026-02-31", "2026-03-01"),
+		null,
+	);
+	assert.equal(
+		await repo.generateSettlements(TENANT, "2026-03-02", "2026-03-01"),
+		null,
+	);
+	assert.equal(db.calls.length, 0);
+});
+
+test("seller commission percent is validated, never silently clamped", async () => {
+	const db = fakeDb([() => [{ id: "x" }]]);
+	const repo = new MultivendorRepository(db);
+	assert.equal(
+		await repo.registerSeller(TENANT, {
+			code: "SHOP1",
+			shopName: "Shop",
+			commissionPercent: 150,
+		}),
+		null,
+	);
+	assert.equal(db.calls.length, 0);
+});
+
+test("delivery records the sale even if KYC was suspended after shipping", async () => {
+	const db = fakeDb([
+		(sql) =>
+			sql.includes("UPDATE mv_sub_orders")
+				? [
+						{
+							code: "ORD-1-SHOP1",
+							seller_code: "SHOP1",
+							subtotal_vnd: 600000,
+							status: "delivered",
+						},
+					]
+				: undefined,
+		(sql) =>
+			sql.includes("INSERT INTO mv_ledger") ? [{ id: "l1" }] : undefined,
+	]);
+	const repo = new MultivendorRepository(db);
+	await repo.transitionSubOrder(TENANT, "ORD-1-SHOP1", "delivered", {
+		sellerCode: "SHOP1",
+	});
+	const sale = db.calls.find((call) =>
+		call.sql.includes("INSERT INTO mv_ledger"),
+	);
+	assert.equal(sale?.params[5], true);
+	assert.ok(sale?.sql.includes("OR $6::boolean"));
+});
+
+test("split retry returns existing sub-order without adding items", async () => {
+	const db = fakeDb([
+		(sql) =>
+			sql.includes("FROM catalog_products p")
+				? [
+						{
+							product_id: "p1",
+							sku: "SKU-A",
+							product_name: "A",
+							category_id: "cat",
+							seller_id: "s1",
+							seller_code: "SHOP1",
+							shipping_fee_vnd: 0,
+							free_shipping_threshold_vnd: null,
+							unit_price_vnd: 999000,
+						},
+					]
+				: undefined,
+		(sql) => (sql.includes("INSERT INTO mv_sub_orders") ? [] : undefined),
+		(sql) =>
+			sql.includes("FROM mv_sub_orders so")
+				? [{ id: "so-1", code: "ORD-1-SHOP1", subtotal_vnd: 200000 }]
+				: undefined,
+	]);
+	const repo = new MultivendorRepository(db);
+	const result = await repo.splitOrder(TENANT, {
+		parentOrderCode: "ORD-1",
+		items: [{ sku: "SKU-A", quantity: 5 }],
+	});
+	assert.equal(result?.subOrders[0]?.subtotal_vnd, 200000);
+	assert.equal(
+		db.calls.filter((call) =>
+			call.sql.includes("INSERT INTO mv_sub_order_items"),
+		).length,
+		0,
+	);
 });
