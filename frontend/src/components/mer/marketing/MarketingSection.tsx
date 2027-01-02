@@ -2055,7 +2055,7 @@ function EvaluateView() {
                   onChange={e => setChannel(e.target.value)}
                 >
                   <option value="pos">{t("mer.marketing.pointOfSale")}</option>
-                  <option value="online">Online</option>
+                  <option value="online">{t("mer.marketing.online")}</option>
                 </Input>
               </FormGroup>
               <FormGroup className="mb-3">
@@ -2291,7 +2291,7 @@ function CartsView() {
             label: t("mer.marketing.channel3"),
             type: "select",
             options: [
-              { value: "online", label: "Online" },
+              { value: "online", label: t("mer.marketing.online") },
               { value: "pos", label: t("mer.marketing.pointOfSale") },
             ],
           },

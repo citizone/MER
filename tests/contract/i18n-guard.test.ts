@@ -201,6 +201,18 @@ test("i18n guard: no hardcoded English UI text bypassing i18n", () => {
 		"regionCode",
 		"visitorId",
 		"module",
+		// Brand / product names, identical in vi and en.
+		"MER",
+		"MER Tech",
+		"MER Market",
+		"Zalo",
+		"SEO",
+		"gtm",
+		// TypeScript generic names caught by the JSX-text pattern
+		// (`=> Promise<...>`), not UI copy.
+		"Promise",
+		"Record",
+		"Result",
 	]);
 	const files = execFileSync(
 		"git",
@@ -212,13 +224,19 @@ test("i18n guard: no hardcoded English UI text bypassing i18n", () => {
 		.filter((f) => !f.includes("/locales/"))
 		.filter((f) => !ALLOWLIST.some((a) => f.startsWith(a)));
 	const offenders: string[] = [];
-	const attr = /(?:placeholder|aria-label)="([A-Za-z][A-Za-z ]{2,})"/g;
+	// label/title/alt attributes and single-word or acronym-led JSX
+	// text are UI copy too: a lone "Warehouse"/"Kho"/"API keys"
+	// header bypassed the multi-word pattern before (work 032).
+	const attr =
+		/(?:placeholder|aria-label|title|label|alt)="([A-Za-z][A-Za-z ]{1,30})"/g;
 	const jsxText = />\s*([A-Z][a-z]+(?: [A-Za-z]+){1,5})\s*</g;
+	const jsxSingleWord = />\s*([A-Z][a-z]{2,})\s*</g;
+	const jsxAcronymText = />\s*([A-Z]{2,}(?: [A-Za-z]+){1,3})\s*</g;
 	for (const file of files) {
 		readFileSync(file, "utf8")
 			.split("\n")
 			.forEach((line, i) => {
-				for (const pattern of [attr, jsxText]) {
+				for (const pattern of [attr, jsxText, jsxSingleWord, jsxAcronymText]) {
 					pattern.lastIndex = 0;
 					for (const match of line.matchAll(pattern)) {
 						if (!ALLOWED.has(match[1]!.trim())) {
@@ -255,4 +273,27 @@ test("search normalization parity: frontend and backend agree", async () => {
 	assert.ok(fe.matchesSearch("  dien   thoai ", "Điện thoại"));
 	assert.ok(be.matchesSearch("DIEN THOAI", "điện-thoại"));
 	assert.ok(fe.matchesSearch("điện thoại", "dien thoai"));
+});
+
+test("i18n guard: landing dictionary vi/en parity", async () => {
+	// The public site dictionary (mer.landing.*) is skipped by the
+	// referenced-key check above, so guard its parity directly:
+	// identical keys, non-empty values, identical placeholders.
+	const { landingText } = await import(
+		"../../apps/web/components/landing/locales.js"
+	);
+	const vi = landingText.vi as Record<string, string>;
+	const en = landingText.en as Record<string, string>;
+	assert.deepEqual(Object.keys(en).sort(), Object.keys(vi).sort());
+	const placeholders = (text: string) =>
+		[...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+	for (const key of Object.keys(vi)) {
+		assert.ok(vi[key]?.trim(), `landing vi[${key}] empty`);
+		assert.ok(en[key]?.trim(), `landing en[${key}] empty`);
+		assert.deepEqual(
+			placeholders(en[key]!),
+			placeholders(vi[key]!),
+			`landing placeholder mismatch ${key}`,
+		);
+	}
 });

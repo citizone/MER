@@ -308,7 +308,7 @@ const TenantsView = ({
           <Row>
             <Col md={2}>
               <FormGroup>
-                <Label>Slug</Label>
+                <Label>{t("mer.platformAdmin.slug")}</Label>
                 <Input
                   value={form.slug}
                   onChange={e => setForm({ ...form, slug: e.target.value })}
@@ -515,14 +515,14 @@ const TenantsView = ({
               }}
             >
               <option value="">{t("mer.platformAdmin.allStatuses")}</option>
-              <option value="active">active</option>
-              <option value="suspended">suspended</option>
+              <option value="active">{enumLabel(t, "active")}</option>
+              <option value="suspended">{enumLabel(t, "suspended")}</option>
             </Input>
           </div>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Slug</th>
+                <th>{t("mer.platformAdmin.slug")}</th>
                 <th>{t("mer.platformAdmin.name")}</th>
                 <th>{t("mer.platformAdmin.plan")}</th>
                 <th>{t("mer.platformAdmin.owner")}</th>
@@ -699,7 +699,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
             {t("mer.platformAdmin.perTenantBrandingPlatformSideCore06")}
           </h5>
           <FormGroup style={{ maxWidth: 420 }}>
-            <Label>Tenant</Label>
+            <Label>{t("mer.platformAdmin.tenant")}</Label>
             <Input
               type="select"
               value={selectedId}
@@ -763,7 +763,7 @@ const BrandingView = ({ tenant }: { tenant: PlatformTenant | null }) => {
                   <td>{ownBranding.appName}</td>
                 </tr>
                 <tr>
-                  <th>Logo</th>
+                  <th>{t("mer.platformAdmin.logo")}</th>
                   <td className="fs-13">
                     {ownBranding.logoUrl ??
                       t("mer.platformAdmin.usingTheTemplateDefaultLogo")}

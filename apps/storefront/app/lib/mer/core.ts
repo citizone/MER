@@ -489,7 +489,7 @@ export function formatMoney(
 }
 
 /**
- * Parses human money text in vi/en form: `1.290.000 ₫`, `1,290,000`,
+ * Parses human money text in vi/en form: `1.290.000 VND`, `1,290,000`,
  * `1.290.000,50` (vi), `1,290.50` (en), plain `1290000.5`.
  * With no locale, the last separator wins as the decimal mark and a
  * single separator followed by 3-digit groups reads as thousands.
@@ -504,10 +504,12 @@ export function parseMoney(
 			: err("INVALID_MONEY", "amount must be finite");
 	if (typeof input !== "string")
 		return err("INVALID_MONEY", "amount must be a number or text");
+	// Currency suffix/prefix accepted in vi/en input: dong sign
+	// (U+20AB), "vnd", or d-stroke (U+0111); escapes keep source ASCII.
 	const text = input
 		.trim()
-		.replace(/(?:₫|vnd|vnđ|đ)\s*$/i, "")
-		.replace(/^(?:₫|vnd|vnđ|đ)\s*/i, "")
+		.replace(/(?:\u20ab|vnd|vn\u0111|\u0111)\s*$/i, "")
+		.replace(/^(?:\u20ab|vnd|vn\u0111|\u0111)\s*/i, "")
 		.replace(/[\s_]/g, "");
 	if (!/^[+-]?[\d.,]+$/.test(text) || !/\d/.test(text))
 		return err("INVALID_MONEY", `not an amount: ${input.slice(0, 64)}`);
@@ -645,7 +647,7 @@ function needB(request: CalcRequest): DecimalInput {
 
 /**
  * Canonical search form (MER i18n standard): trim, collapse
- * whitespace, lowercase, strip Vietnamese diacritics (đ/Đ -> d) and
+ * whitespace, lowercase, strip Vietnamese diacritics (d-stroke -> d) and
  * turn punctuation into spaces. Arrays join their items, so
  * `matchesSearch(q, [sku, name])` works as callers expect;
  * null/undefined/objects normalize to "".
@@ -663,7 +665,7 @@ export function normalizeSearchText(value: unknown): string {
 				: "";
 	if (text.length === 0) return "";
 	return text
-		.replace(/[đĐ]/g, "d")
+		.replace(/[\u0111\u0110]/g, "d")
 		.normalize("NFD")
 		.replace(/[\u0300-\u036f]/g, "")
 		.toLowerCase()
@@ -691,7 +693,7 @@ export function matchesSearch(query: unknown, ...fields: unknown[]): boolean {
 	});
 }
 
-/** URL slug from any vi/en title: "Điện Thoại Xịn!" -> "dien-thoai-xin". */
+/** URL slug from any vi/en title, diacritics stripped: "Dien Thoai Xin!" -> "dien-thoai-xin". */
 export function slugify(value: unknown, maxLength = 200): string {
 	const slug = normalizeSearchText(value)
 		.replace(/[^a-z0-9 ]+/g, "")

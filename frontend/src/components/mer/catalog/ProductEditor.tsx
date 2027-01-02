@@ -1362,7 +1362,7 @@ export default function ProductEditor({
               </Col>
               <Col md={4}>
                 <FormGroup>
-                  <Label htmlFor="pe-barcode">Barcode</Label>
+                  <Label htmlFor="pe-barcode">{t("mer.catalog.barcode")}</Label>
                   <Input
                     id="pe-barcode"
                     value={form.barcode}
@@ -1516,7 +1516,7 @@ export default function ProductEditor({
                     <option value="configurable-build">
                       {t("mer.catalog.configurableBuild")}
                     </option>
-                    <option value="combo">Combo</option>
+                    <option value="combo">{t("mer.catalog.combo")}</option>
                     <option value="digital-service">
                       {t("mer.catalog.digitalService")}
                     </option>

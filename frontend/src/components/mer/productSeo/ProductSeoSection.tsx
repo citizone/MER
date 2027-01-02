@@ -338,7 +338,7 @@ const ProductsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Slug</Label>
+                <Label>{t("mer.productSeo.slug")}</Label>
                 <Input
                   value={form.slug}
                   onChange={e => setForm({ ...form, slug: e.target.value })}
@@ -367,14 +367,14 @@ const ProductsView = () => {
                 </Col>
               </Row>
               <FormGroup>
-                <Label>SEO title</Label>
+                <Label>{t("mer.productSeo.seoTitle")}</Label>
                 <Input
                   value={form.seoTitle}
                   onChange={e => setForm({ ...form, seoTitle: e.target.value })}
                 />
               </FormGroup>
               <FormGroup>
-                <Label>SEO description</Label>
+                <Label>{t("mer.productSeo.seoDescription")}</Label>
                 <Input
                   type="textarea"
                   rows={2}
@@ -688,7 +688,7 @@ const CategoriesView = () => {
                     <thead>
                       <tr>
                         <th>{t("mer.productSeo.category")}</th>
-                        <th>Slug</th>
+                        <th>{t("mer.productSeo.slug")}</th>
                         <th>{t("mer.productSeo.description")}</th>
                         <th style={{ width: 130 }}></th>
                       </tr>
@@ -756,7 +756,7 @@ const CategoriesView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Slug</Label>
+                <Label>{t("mer.productSeo.slug")}</Label>
                 <Input
                   value={form.slug}
                   disabled={!!editingId}
@@ -873,8 +873,8 @@ const TagsView = () => {
                     <Table className="align-middle mb-0" hover>
                       <thead>
                         <tr>
-                          <th>Tag</th>
-                          <th>Slug</th>
+                          <th>{t("mer.productSeo.tag")}</th>
+                          <th>{t("mer.productSeo.slug")}</th>
                           <th style={{ width: 220 }}>{t("mer.productSeo.action")}</th>
                         </tr>
                       </thead>
@@ -978,7 +978,7 @@ const TagsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>Slug</Label>
+                <Label>{t("mer.productSeo.slug")}</Label>
                 <Input
                   value={form.slug}
                   disabled={!!editingId}
@@ -1085,7 +1085,7 @@ const StorefrontsView = () => {
                   <Table className="align-middle mb-0" hover>
                     <thead>
                       <tr>
-                        <th>Slug</th>
+                        <th>{t("mer.productSeo.slug")}</th>
                         <th>{t("mer.productSeo.name")}</th>
                         <th>{t("mer.common.baseUrl")}</th>
                         <th>{t("mer.productSeo.language")}</th>
@@ -1369,8 +1369,8 @@ const BrandsView = () => {
                     <thead>
                       <tr>
                         <th>{t("mer.productSeo.branding")}</th>
-                        <th>Slug</th>
-                        <th>SEO title</th>
+                        <th>{t("mer.productSeo.slug")}</th>
+                        <th>{t("mer.productSeo.seoTitle")}</th>
                         <th>{t("mer.productSeo.status")}</th>
                         <th style={{ width: 90 }}></th>
                       </tr>
@@ -1471,14 +1471,14 @@ const BrandsView = () => {
                 />
               </FormGroup>
               <FormGroup>
-                <Label>SEO title</Label>
+                <Label>{t("mer.productSeo.seoTitle")}</Label>
                 <Input
                   value={form.seoTitle}
                   onChange={e => setForm({ ...form, seoTitle: e.target.value })}
                 />
               </FormGroup>
               <FormGroup>
-                <Label>SEO description</Label>
+                <Label>{t("mer.productSeo.seoDescription")}</Label>
                 <Input
                   type="textarea"
                   rows={2}
@@ -1910,7 +1910,7 @@ const PublicSurfaceView = () => {
           <Row className="align-items-end">
             <Col md={3}>
               <FormGroup>
-                <Label>Storefront</Label>
+                <Label>{t("mer.productSeo.storefront")}</Label>
                 <Input
                   value={storefront}
                   onChange={e => setStorefront(e.target.value)}
@@ -1927,7 +1927,7 @@ const PublicSurfaceView = () => {
                 >
                   <option value="product">{t("mer.productSeo.product")}</option>
                   <option value="category">{t("mer.productSeo.category")}</option>
-                  <option value="tag">Tag</option>
+                  <option value="tag">{t("mer.productSeo.tag")}</option>
                   <option value="brand">{t("mer.productSeo.branding")}</option>
                   <option value="tradein">{t("mer.productSeo.tradeInNoSlugNeeded")}</option>
                 </Input>
@@ -1935,7 +1935,7 @@ const PublicSurfaceView = () => {
             </Col>
             <Col md={4}>
               <FormGroup>
-                <Label>Slug</Label>
+                <Label>{t("mer.productSeo.slug")}</Label>
                 <Input
                   value={slug}
                   disabled={kind === "tradein"}
@@ -2120,7 +2120,7 @@ const PublicSurfaceView = () => {
           <Card>
             <CardBody>
               <div className="d-flex align-items-center gap-2 mb-3">
-                <h5 className="card-title mb-0 flex-grow-1">Sitemap</h5>
+                <h5 className="card-title mb-0 flex-grow-1">{t("mer.productSeo.sitemap")}</h5>
                 <Button
                   size="sm"
                   color="primary"

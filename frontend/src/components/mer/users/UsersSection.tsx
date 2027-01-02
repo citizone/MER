@@ -1077,7 +1077,7 @@ const TokenFlowView = ({ mode }: { mode: "accept-invite" | "verify-email" }) => 
           <Row>
             <Col md={6}>
               <FormGroup>
-                <Label>Token</Label>
+                <Label>{t("mer.users.token")}</Label>
                 <Input value={token} onChange={e => setToken(e.target.value)} placeholder={t("mer.users.tokenFromEmail")} />
               </FormGroup>
             </Col>

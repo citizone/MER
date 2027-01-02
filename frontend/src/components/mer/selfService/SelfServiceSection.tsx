@@ -568,7 +568,7 @@ const WarrantyView = ({ userId: initialUserId }: { userId: string }) => {
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
-                <th>Serial</th>
+                <th>{t("mer.selfService.serial")}</th>
                 <th>SKU</th>
                 <th>{t("mer.selfService.scope")}</th>
                 <th>{t("mer.selfService.expires")}</th>

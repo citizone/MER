@@ -123,9 +123,19 @@ export function normalizeSearchText(value: string): string {
 	return normalizeCoreSearchText(value);
 }
 
+/**
+ * Public-site search match (note the haystack-first argument order,
+ * unlike the core helper): every normalized query word must appear
+ * in the normalized haystack, in any order, and a space-free
+ * comparison is also tried so "0901 234 567" finds "0901234567"
+ * exactly like the core matchesSearch. Normalization itself is the
+ * shared core rule, so diacritics/case/spacing never skew results.
+ */
 export function matchesSearch(haystack: string, query: string): boolean {
 	const needle = normalizeSearchText(query);
 	if (!needle) return true;
 	const target = normalizeSearchText(haystack);
+	if (target.replace(/ /g, "").includes(needle.replace(/ /g, "")))
+		return true;
 	return needle.split(" ").every((word) => target.includes(word));
 }

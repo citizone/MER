@@ -1028,7 +1028,7 @@ function StockHistoryCard({
             <tr>
               <th>{t("mer.inventory.time")}</th>
               <th>SKU</th>
-              <th>Kho</th>
+              <th>{t("mer.inventory.warehouse")}</th>
               <th className="text-end">{t("mer.inventory.stockChange")}</th>
               <th>{t("mer.inventory.reason")}</th>
             </tr>
@@ -1109,7 +1109,7 @@ function ThresholdsSection() {
             <Row>
               <Col md={4}>
                 <FormGroup>
-                  <Label>Kho</Label>
+                  <Label>{t("mer.inventory.warehouse")}</Label>
                   <Input
                     type="select"
                     value={warehouseId}
@@ -1250,7 +1250,7 @@ function LotsSection() {
             <Row>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Kho</Label>
+                  <Label>{t("mer.inventory.warehouse")}</Label>
                   <Input
                     type="select"
                     value={form.warehouseId}

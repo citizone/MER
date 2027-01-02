@@ -106,7 +106,7 @@ const variantFields = (t: TFunction): CrudField[] => [
     min: 0,
     col: 6,
   },
-  { name: "barcode", label: "Barcode", col: 6 },
+  { name: "barcode", label: t("mer.catalog.barcode"), col: 6 },
   {
     name: "attributes",
     label: t("mer.catalog.attributesKeyValueCommaSeparated"),
@@ -711,7 +711,7 @@ export default function ProductDetailPage({
               <span className="font-monospace">{product.sku}</span>
             </InfoRow>
             <InfoRow label={t("mer.catalog.product")}>{product.name}</InfoRow>
-            <InfoRow label="Slug">
+            <InfoRow label={t("mer.catalog.slug")}>
               {product.publicVisibility?.eligible ? product.publicVisibility.publicPath : product.slug ?? "—"}
             </InfoRow>
             <InfoRow label={t("mer.catalog.brand")}>
@@ -771,7 +771,7 @@ export default function ProductDetailPage({
             <InfoRow label={t("mer.catalog.warrantyMonths")}>
               {product.warrantyMonths ?? "—"}
             </InfoRow>
-            <InfoRow label="Barcode">
+            <InfoRow label={t("mer.catalog.barcode")}>
               <span className="font-monospace">{product.barcode ?? "—"}</span>
             </InfoRow>
             <InfoRow label={t("mer.catalog.filterPublish")}>
@@ -816,7 +816,7 @@ export default function ProductDetailPage({
                       <th>{t("mer.catalog.variantSku")}</th>
                       <th>{t("mer.catalog.attributes")}</th>
                       <th>{t("mer.catalog.price")}</th>
-                      <th>Barcode</th>
+                      <th>{t("mer.catalog.barcode")}</th>
                       <th>{t("mer.catalog.status")}</th>
                       {mode === "view" && (
                         <th className="text-end">{t("mer.catalog.actions")}</th>

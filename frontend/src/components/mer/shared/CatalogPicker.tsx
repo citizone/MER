@@ -105,9 +105,7 @@ export default function CatalogPicker({
             opts = variantLists.flat();
             if (q)
               opts = opts.filter(
-                opt =>
-                  matchesSearch(q, opt.label, opt.ref) ||
-                  opt.ref.toLowerCase().includes(q.trim().toLowerCase())
+                opt => matchesSearch(q, opt.label, opt.ref)
               );
           }
         } else {

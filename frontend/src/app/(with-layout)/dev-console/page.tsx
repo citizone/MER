@@ -1249,13 +1249,13 @@ export default function DevConsolePage() {
                   <Table size="sm" hover>
                     <thead>
                       <tr>
-                        <th>Route</th>
-                        <th className="text-end">Req</th>
-                        <th className="text-end">Err %</th>
+                        <th>{t("mer.devConsole.route")}</th>
+                        <th className="text-end">{t("mer.devConsole.requestsShort")}</th>
+                        <th className="text-end">{t("mer.devConsole.errorPercent")}</th>
                         <th className="text-end">p50</th>
                         <th className="text-end">p95</th>
                         <th className="text-end">p99</th>
-                        <th className="text-end">Last</th>
+                        <th className="text-end">{t("mer.devConsole.lastSeen")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1264,7 +1264,7 @@ export default function DevConsolePage() {
                           key={`${row.method} ${row.path}`}
                           onClick={() => filterLogByRoute(row.method, row.path)}
                           style={{ cursor: "pointer" }}
-                          title="filter log"
+                          title={t("mer.devConsole.filterLog")}
                         >
                           <td>
                             <Badge color={METHOD_COLOR[row.method] ?? "secondary"} className="me-1">
@@ -1318,7 +1318,7 @@ export default function DevConsolePage() {
                     className="small py-1 border-bottom"
                     onClick={() => filterLogByRoute(cluster.method, cluster.path)}
                     style={{ cursor: "pointer" }}
-                    title="filter log"
+                    title={t("mer.devConsole.filterLog")}
                   >
                     <Badge color={statusColor(cluster.status)} className="me-1">{cluster.status}</Badge>
                     <code style={{ fontSize: 11 }}>{cluster.method} {cluster.path}</code>{" "}
@@ -1396,7 +1396,7 @@ export default function DevConsolePage() {
                         className="small py-1 border-bottom"
                         onClick={() => filterLogByRoute(route.method, route.path)}
                         style={{ cursor: "pointer" }}
-                        title="filter log"
+                        title={t("mer.devConsole.filterLog")}
                       >
                         <Badge color="danger" className="me-1">×{route.count}</Badge>
                         <code style={{ fontSize: 11 }}>{route.method} {route.path}</code>{" "}
@@ -1409,7 +1409,7 @@ export default function DevConsolePage() {
                         className="small py-1 border-bottom"
                         onClick={() => filterLogByRoute(route.method, route.path)}
                         style={{ cursor: "pointer" }}
-                        title="filter log"
+                        title={t("mer.devConsole.filterLog")}
                       >
                         <Badge color="warning" className="me-1">{route.method}</Badge>
                         <code style={{ fontSize: 11 }}>{route.path}</code>{" "}
@@ -1651,7 +1651,7 @@ export default function DevConsolePage() {
                         className="small py-1 border-bottom"
                         onClick={() => replayHistory(entry)}
                         style={{ cursor: "pointer" }}
-                        title="replay"
+                        title={t("mer.devConsole.replay")}
                       >
                         <span className="text-muted">
                           {new Date(entry.at).toLocaleTimeString()}
@@ -1664,7 +1664,7 @@ export default function DevConsolePage() {
                         </Badge>
                         {entry.pass !== null && (
                           <Badge color={entry.pass ? "success" : "danger"} className="me-1">
-                            {entry.pass ? "PASS" : "FAIL"}
+                            {entry.pass ? t("mer.devConsole.pass") : t("mer.devConsole.fail")}
                           </Badge>
                         )}
                         <code style={{ fontSize: 11 }}>{entry.route.path}</code>{" "}

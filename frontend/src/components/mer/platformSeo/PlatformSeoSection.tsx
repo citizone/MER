@@ -287,7 +287,7 @@ const SettingsView = () => {
               <tr>
                 <th>{t("mer.platformSeo.domain")}</th>
                 <th>{t("mer.platformSeo.primary")}</th>
-                <th>GSC property</th>
+                <th>{t("mer.platformSeo.gscProperty")}</th>
                 <th>GA4</th>
                 <th>{t("mer.platformSeo.verified")}</th>
                 <th>{t("mer.platformSeo.additionalDisallow")}</th>
@@ -378,8 +378,8 @@ const MetadataView = () => {
                 <th>{t("mer.platformSeo.pageType")}</th>
                 <th>{t("mer.platformSeo.titleTemplate")}</th>
                 <th>{t("mer.platformSeo.descriptionTemplate")}</th>
-                <th>OG type</th>
-                <th>Robots</th>
+                <th>{t("mer.platformSeo.ogType")}</th>
+                <th>{t("mer.platformSeo.robots")}</th>
               </tr>
             </thead>
             <tbody>
@@ -419,7 +419,7 @@ const MetadataView = () => {
             </Col>
             <Col md={2}>
               <FormGroup>
-                <Label>Robots</Label>
+                <Label>{t("mer.platformSeo.robots")}</Label>
                 <Input type="select" value={form.robots} onChange={e => setForm({ ...form, robots: e.target.value })}>
                   {["index,follow", "noindex,follow", "noindex,nofollow"].map(r => (
                     <option key={r} value={r}>{r}</option>
@@ -565,7 +565,7 @@ const EntitiesView = () => {
                 <th>{t("mer.platformSeo.path")}</th>
                 <th>{t("mer.platformSeo.moduleType")}</th>
                 <th>{t("mer.platformSeo.title")}</th>
-                <th>Index</th>
+                <th>{t("mer.platformSeo.index")}</th>
                 <th>{t("mer.platformSeo.linksTo")}</th>
               </tr>
             </thead>
@@ -575,7 +575,7 @@ const EntitiesView = () => {
                   <td><code>{e.path}</code></td>
                   <td className="fs-13">{e.module} / {e.entityType} ({e.pageType})</td>
                   <td className="fs-13">{e.title ?? "—"}</td>
-                  <td><Badge color={e.indexable ? "success" : "secondary"}>{e.indexable ? "indexable" : "noindex"}</Badge></td>
+                  <td><Badge color={e.indexable ? "success" : "secondary"}>{e.indexable ? t("mer.platformSeo.indexable") : t("mer.platformSeo.noindex")}</Badge></td>
                   <td className="fs-12">{e.linksTo.join(", ") || "—"}</td>
                 </tr>
               ))}
@@ -585,7 +585,7 @@ const EntitiesView = () => {
           <Row className="mt-3">
             <Col md={2}>
               <FormGroup>
-                <Label>Module</Label>
+                <Label>{t("mer.shared.module")}</Label>
                 <Input value={form.module} onChange={e => setForm({ ...form, module: e.target.value })} />
               </FormGroup>
             </Col>
@@ -669,7 +669,7 @@ const SlugsView = () => {
               <tr>
                 <th>{t("mer.platformSeo.path")}</th>
                 <th>{t("mer.platformSeo.entity")}</th>
-                <th>Module</th>
+                <th>{t("mer.shared.module")}</th>
                 <th>{t("mer.platformSeo.status")}</th>
                 <th></th>
               </tr>
@@ -769,7 +769,7 @@ const RedirectsView = () => {
                 <th>{t("mer.platformSeo.from")}</th>
                 <th>{t("mer.platformSeo.to")}</th>
                 <th>{t("mer.platformSeo.code")}</th>
-                <th>Module</th>
+                <th>{t("mer.shared.module")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -868,7 +868,7 @@ const SitemapsView = () => {
           <Table hover responsive className="align-middle">
             <thead>
               <tr>
-                <th>Module</th>
+                <th>{t("mer.shared.module")}</th>
                 <th>{t("mer.platformSeo.type")}</th>
                 <th>{t("mer.platformSeo.urlCount")}</th>
                 <th>{t("mer.platformSeo.registeredAt")}</th>
@@ -977,7 +977,7 @@ const SchemaView = () => {
             <thead>
               <tr>
                 <th>{t("mer.platformSeo.entityType")}</th>
-                <th>Schema</th>
+                <th>{t("mer.platformSeo.schema")}</th>
                 <th>{t("mer.platformSeo.requiredFields")}</th>
               </tr>
             </thead>
@@ -1347,7 +1347,7 @@ const LinksView = () => {
             <thead>
               <tr>
                 <th>{t("mer.platformSeo.path")}</th>
-                <th>Module</th>
+                <th>{t("mer.shared.module")}</th>
                 <th>{t("mer.platformSeo.inboundLinks")}</th>
                 <th>{t("mer.platformSeo.outboundLinks")}</th>
               </tr>
@@ -1446,7 +1446,7 @@ const IndexationView = () => {
               <tr>
                 <th>{t("mer.platformSeo.path")}</th>
                 <th>HTTP</th>
-                <th>Index</th>
+                <th>{t("mer.platformSeo.index")}</th>
                 <th>{t("mer.common.botHits")}</th>
                 <th>{t("mer.platformSeo.wordCount")}</th>
                 <th>{t("mer.platformSeo.issues")}</th>
@@ -1527,7 +1527,7 @@ const SearchConsoleView = () => {
               <tr>
                 <th>{t("mer.platformSeo.domain")}</th>
                 <th>{t("mer.platformSeo.verifiede728")}</th>
-                <th>Property</th>
+                <th>{t("mer.platformSeo.property")}</th>
                 <th>GA4</th>
               </tr>
             </thead>
@@ -1535,7 +1535,7 @@ const SearchConsoleView = () => {
               {(status?.domains ?? []).map(d => (
                 <tr key={d.domain}>
                   <td>{d.domain}</td>
-                  <td><Badge color={d.verified ? "success" : "warning"}>{d.verified ? "verified" : "pending"}</Badge></td>
+                  <td><Badge color={d.verified ? "success" : "warning"}>{d.verified ? t("mer.platformSeo.verified") : t("mer.platformSeo.pending")}</Badge></td>
                   <td className="fs-13">{d.property}</td>
                   <td className="fs-13">{d.ga4PropertyId ?? "—"}</td>
                 </tr>
@@ -1594,11 +1594,11 @@ const SearchConsoleView = () => {
               <tr>
                 <th>{t("mer.platformSeo.date")}</th>
                 <th>{t("mer.platformSeo.domain")}</th>
-                <th className="text-end">Clicks</th>
-                <th className="text-end">Impressions</th>
+                <th className="text-end">{t("mer.platformSeo.clicks")}</th>
+                <th className="text-end">{t("mer.platformSeo.impressions")}</th>
                 <th className="text-end">CTR</th>
                 <th className="text-end">{t("mer.platformSeo.avgPosition")}</th>
-                <th className="text-end">Sessions (GA4)</th>
+                <th className="text-end">{t("mer.platformSeo.sessionsGa4")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1624,11 +1624,11 @@ const SearchConsoleView = () => {
             <thead>
               <tr>
                 <th>{t("mer.platformSeo.date")}</th>
-                <th>Trang</th>
+                <th>{t("mer.platformSeo.page")}</th>
                 <th>{t("mer.platformSeo.query")}</th>
                 <th>{t("mer.platformSeo.feature")}</th>
                 <th>{t("mer.platformSeo.presence")}</th>
-                <th className="text-end">Clicks</th>
+                <th className="text-end">{t("mer.platformSeo.clicks")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1751,7 +1751,7 @@ const AuditsView = () => {
                     <th>{t("mer.platformSeo.code")}</th>
                     <th>{t("mer.platformSeo.content")}</th>
                     <th>{t("mer.platformSeo.path")}</th>
-                    <th>Module</th>
+                    <th>{t("mer.shared.module")}</th>
                   </tr>
                 </thead>
                 <tbody>

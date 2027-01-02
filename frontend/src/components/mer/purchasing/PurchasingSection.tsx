@@ -1175,7 +1175,7 @@ const ReceiptsView = () => {
                 <tr>
                   <th>{t("mer.purchasing.receivedAt")}</th>
                   <th>{t("mer.purchasing.purchaseOrder2")}</th>
-                  <th>Kho</th>
+                  <th>{t("mer.purchasing.warehouse")}</th>
                   <th>{t("mer.purchasing.lines")}</th>
                   <th className="text-end">{t("mer.purchasing.slipTotal")}</th>
                 </tr>
@@ -1317,7 +1317,7 @@ const DraftReceiptsView = () => {
                 <tr>
                   <th>{t("mer.purchasing.createdAt")}</th>
                   <th>{t("mer.purchasing.purchaseOrder2")}</th>
-                  <th>Kho</th>
+                  <th>{t("mer.purchasing.warehouse")}</th>
                   <th>{t("mer.purchasing.linesWithLotExpiryDate")}</th>
                   <th>{t("mer.purchasing.status")}</th>
                 </tr>

@@ -253,7 +253,7 @@ export function EntitlementsSection() {
                 <Table hover className="mb-0 align-middle">
                   <thead>
                     <tr>
-                      <th>Module</th>
+                      <th>{t("mer.shared.module")}</th>
                       <th>
                         {t("mer.platform.tier", { defaultValue: "Tier" })}
                       </th>
@@ -723,7 +723,7 @@ export function SolutionComposerSection() {
                   <th>{t("mer.platform.composer.industry")}</th>
                   <th>{t("mer.platform.composer.scale")}</th>
                   <th>{t("mer.platform.composer.recommendedTier")}</th>
-                  <th>Module</th>
+                  <th>{t("mer.shared.module")}</th>
                   <th>{t("mer.platform.composer.crmLead")}</th>
                   <th className="text-end">
                     {t("mer.platform.action", { defaultValue: "Action" })}

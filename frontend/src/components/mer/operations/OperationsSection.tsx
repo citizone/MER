@@ -178,7 +178,7 @@ const OperationsView = () => {
               <Table hover responsive className="align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Module</th>
+                    <th>{t("mer.shared.module")}</th>
                     <th>{t("mer.operations.group")}</th>
                     <th>{t("mer.operations.layer")}</th>
                     <th>{t("mer.operations.codeDirectory")}</th>

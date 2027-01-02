@@ -163,13 +163,13 @@ const ApiKeysView = () => {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">API keys</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.apiKeys")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>
                 <th>{t("mer.automation.name")}</th>
-                <th>Prefix</th>
-                <th>Scopes</th>
+                <th>{t("mer.automation.prefix")}</th>
+                <th>{t("mer.automation.scopes")}</th>
                 <th>{t("mer.automation.limit")}</th>
                 <th>{t("mer.automation.status")}</th>
                 <th>{t("mer.automation.lastUsed")}</th>
@@ -326,7 +326,7 @@ const WebhooksView = () => {
       </Card>
       <Card>
         <CardBody>
-          <h5 className="card-title mb-3">Webhooks</h5>
+          <h5 className="card-title mb-3">{t("mer.automation.webhooks")}</h5>
           <Table hover responsive className="align-middle mb-0">
             <thead>
               <tr>

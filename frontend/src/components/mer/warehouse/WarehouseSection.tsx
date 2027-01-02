@@ -644,7 +644,7 @@ const AssignmentsView = () => {
               <h5 className="card-title">{t("mer.warehouse.assignSkuToBin")}</h5>
               <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
                 <FormGroup className="mb-0">
-                  <Label>Kho</Label>
+                  <Label>{t("mer.warehouse.warehouse")}</Label>
                   <Input
                     type="select"
                     bsSize="sm"
@@ -682,7 +682,7 @@ const AssignmentsView = () => {
                     <tr>
                       <th>SKU</th>
                       <th>{t("mer.warehouse.bins")}</th>
-                      <th>Kho</th>
+                      <th>{t("mer.warehouse.warehouse")}</th>
                       <th>{t("mer.warehouse.assignedAt")}</th>
                     </tr>
                   </thead>
@@ -809,7 +809,7 @@ const PutawayView = () => {
             {t("mer.warehouse.suggestionsAreGeneratedFromRecentStockIn")}{" "}</p>
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <FormGroup className="mb-0">
-              <Label>Kho</Label>
+              <Label>{t("mer.warehouse.warehouse")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -849,7 +849,7 @@ const PutawayView = () => {
                   <th>SKU</th>
                   <th className="text-end">{t("mer.warehouse.quantity")}</th>
                   <th>{t("mer.warehouse.suggestedBin")}</th>
-                  <th>Kho</th>
+                  <th>{t("mer.warehouse.warehouse")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -999,7 +999,7 @@ const PickTasksView = () => {
               </Input>
             </FormGroup>
             <FormGroup className="mb-0">
-              <Label>Kho</Label>
+              <Label>{t("mer.warehouse.warehouse")}</Label>
               <Input
                 type="select"
                 bsSize="sm"
@@ -1127,7 +1127,7 @@ const PickTasksView = () => {
             <Row>
               <Col md={3}>
                 <FormGroup>
-                  <Label>Kho</Label>
+                  <Label>{t("mer.warehouse.warehouse")}</Label>
                   <Input
                     type="select"
                     required
@@ -1335,7 +1335,7 @@ const CountSessionsView = () => {
                   <thead>
                     <tr>
                       <th>{t("mer.warehouse.sessionNumber")}</th>
-                      <th>Kho</th>
+                      <th>{t("mer.warehouse.warehouse")}</th>
                       <th>{t("mer.warehouse.lines2")}</th>
                       <th>{t("mer.warehouse.status")}</th>
                       <th>{t("mer.warehouse.createdAt")}</th>
@@ -1473,7 +1473,7 @@ const CountSessionsView = () => {
               <h5 className="card-title">{t("mer.warehouse.openCountSession")}</h5>
               <Form onSubmit={create}>
                 <FormGroup>
-                  <Label>Kho</Label>
+                  <Label>{t("mer.warehouse.warehouse")}</Label>
                   <Input
                     type="select"
                     required
