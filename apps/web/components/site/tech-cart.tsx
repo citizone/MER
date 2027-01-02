@@ -1538,14 +1538,6 @@ export function TechCheckoutView() {
 					session.data.status !== "open")
 			) {
 				session = null;
-				// GA4 purchase on server-confirmed order; totals are
-			// server-recomputed, no buyer PII leaves the page.
-			trackGaEvent("purchase", {
-				transaction_id: order.code,
-				value: order.totals.grandTotalVnd,
-				currency: "VND",
-			});
-			clearTechIdempotencyKey();
 			}
 			if (!session) {
 				session = await createTechCheckout(cartToken, {
@@ -1582,6 +1574,15 @@ export function TechCheckoutView() {
 				return;
 			}
 			const order = placedResult.data.order;
+			// GA4 purchase on the server-confirmed order only; totals are
+			// server-recomputed, no buyer PII leaves the page. Fires once
+			// per successful place (idempotent replay returns the same
+			// order, and the key is cleared right after below).
+			trackGaEvent("purchase", {
+				transaction_id: order.code,
+				value: order.totals.grandTotalVnd,
+				currency: "VND",
+			});
 			setPlaced({
 				code: order.code,
 				name: form.name.trim(),

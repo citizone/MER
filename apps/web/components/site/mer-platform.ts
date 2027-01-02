@@ -294,6 +294,67 @@ export function resolveMerPlatformContent(
 }
 
 /**
+ * Slice published content down to what the homepage landing actually
+ * renders, for the server -> client (RSC) payload. The full /content
+ * corpus carries every site-copy slug and article in both locales
+ * (~1.4MB inline on the live homepage); LandingPage only resolves
+ * settings + faq/pricing-plan/seo/menu-item items via
+ * resolveMerPlatformContent. Keeping exactly the fields that resolver
+ * reads (both locales, so client-side vi/en switching is unchanged)
+ * preserves the rendered page byte-for-byte while the rest of the
+ * corpus stays server-side. Null/invalid content passes through so
+ * the fail-closed fallback behavior is untouched.
+ */
+const LANDING_ITEM_FIELDS: Record<
+	string,
+	{ summary: boolean; body: boolean; data: string[] }
+> = {
+	faq: { summary: false, body: true, data: [] },
+	"pricing-plan": {
+		summary: true,
+		body: false,
+		data: ["features", "popular", "ctaHref", "priceLabel"],
+	},
+	seo: { summary: true, body: false, data: ["path", "ogImageUrl"] },
+	"menu-item": { summary: false, body: false, data: ["href"] },
+};
+
+export function sliceMerPlatformContentForLanding(
+	content: MerPlatformPublicContent | null | undefined,
+): MerPlatformPublicContent | null {
+	if (!content || typeof content !== "object" || !content.settings)
+		return null;
+	const items: Record<string, MerPlatformItem[]> = {};
+	for (const [kind, fields] of Object.entries(LANDING_ITEM_FIELDS)) {
+		const rows = Array.isArray(content.items?.[kind])
+			? content.items[kind]
+			: [];
+		// The landing resolver only ever reads the "/" SEO item.
+		const kept =
+			kind === "seo"
+				? rows.filter((item) => text(item.data?.path) === "/")
+				: rows;
+		items[kind] = kept.map((item) => {
+			const data: Record<string, unknown> = {};
+			for (const key of fields.data) {
+				if (item.data && key in item.data) data[key] = item.data[key];
+			}
+			return {
+				kind: item.kind,
+				slug: item.slug,
+				locale: item.locale,
+				title: item.title,
+				summary: fields.summary ? item.summary : "",
+				body: fields.body ? item.body : "",
+				data,
+				sortOrder: item.sortOrder,
+			};
+		});
+	}
+	return { ...content, items };
+}
+
+/**
  * Normalize an API base to the versioned root every public call site
  * appends `/public/mer-platform/...` to. Operators configure this in
  * three shapes in the wild — origin only (`http://api:3001`, the
