@@ -5,12 +5,14 @@ import { Card, CardBody, Col, Row, Spinner } from "reactstrap";
 import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
 import {
+  getPurchasingTimeSeries,
   listOrders,
   listReceipts,
   listSuppliers,
   purOrgId,
   type PurchaseOrderStatus,
 } from "@/lib/mer/purchasing";
+import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 
 // Module dashboard (Velzon KPI cards + ApexCharts): live aggregates
 // from suppliers, purchase orders and goods receipts. Order sums
@@ -302,6 +304,18 @@ export default function PurchasingDashboard() {
           </Card>
         </Col>
       </Row>
+      <TimeSeriesChartCard
+        title={t("mer.purchasing.allPurchaseOrders")}
+        load={granularity =>
+          getPurchasingTimeSeries(purOrgId(), { granularity })
+        }
+        labelKeys={{
+          poValue: "mer.chart.poValue",
+          poCount: "mer.chart.poCount",
+          receiptValue: "mer.chart.receiptValue",
+          receiptCount: "mer.chart.receiptCount",
+        }}
+      />
     </React.Fragment>
   );
 }

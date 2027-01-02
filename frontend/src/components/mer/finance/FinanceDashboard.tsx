@@ -8,11 +8,13 @@ import {
   AGING_BUCKETS,
   getAging,
   getCashflowForecast,
+  getCashflowTimeSeries,
   type AgingReport,
   type CashflowForecast,
 } from "@/lib/mer/finance";
 import { ErrorNotice, errText, fmtVnd } from "@/components/mer/shared";
 import { StatusBadge } from "@/components/mer/shared/CrudDataTable";
+import TimeSeriesChartCard from "@/components/mer/shared/chart/TimeSeriesChartCard";
 
 // Module dashboard (Velzon card-animate KPI widgets + ApexCharts)
 // from real finance APIs: aging report for outstanding/overdue
@@ -328,6 +330,17 @@ export default function FinanceDashboard({ orgId }: { orgId: string }) {
         </Col>
       </Row>
       <div className="mb-3"></div>
+      <TimeSeriesChartCard
+        title={t("mer.chart.netCash")}
+        load={granularity => getCashflowTimeSeries(orgId, { granularity })}
+        labelKeys={{
+          cashIn: "mer.chart.cashIn",
+          cashOut: "mer.chart.cashOut",
+          netCash: "mer.chart.netCash",
+          receivableIssued: "mer.chart.receivableIssued",
+          payableIssued: "mer.chart.payableIssued",
+        }}
+      />
     </React.Fragment>
   );
 }
