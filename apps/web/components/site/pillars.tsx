@@ -31,7 +31,7 @@ import { addToTechCart, TechCartButton } from "./tech-cart";
 import { TechListButtons, TechReviewsSection } from "./tech-lists";
 import { FoodAddButton, FoodCartPanel } from "./food-cart";
 import {
-	fetchMerPlatformContent,
+	fetchMerPlatformArticles,
 	publishedArticles,
 	type MerPlatformArticle,
 } from "./mer-platform";
@@ -1205,7 +1205,7 @@ function TechArticles() {
 	const [articles, setArticles] = useState<MerPlatformArticle[]>([]);
 	useEffect(() => {
 		let cancelled = false;
-		void fetchMerPlatformContent().then((content) => {
+		void fetchMerPlatformArticles().then((content) => {
 			if (!cancelled)
 				setArticles(publishedArticles(content, language).slice(0, 3));
 		});
