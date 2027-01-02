@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	mockProvidersAllowed,
 	getStringSetting,
 	ApiError,
@@ -1284,9 +1285,21 @@ export class IntegrationsInvoicingService {
 				lastAttemptAt: batch.lastAttemptAt,
 			});
 		}
+		const draftOverdueMs =
+			getNumberSetting(
+				tenantId,
+				"einvoice.draftOverdueHours",
+				DRAFT_EINVOICE_OVERDUE_MS / 3_600_000,
+			) * 3_600_000;
+		const pendingOverdueMs =
+			getNumberSetting(
+				tenantId,
+				"einvoice.pendingPaymentOverdueMinutes",
+				PENDING_PAYMENT_OVERDUE_MS / 60_000,
+			) * 60_000;
 		for (const invoice of this.store.listEInvoices(tenantId)) {
 			if (invoice.status !== "draft") continue;
-			if (now - invoice.createdAt <= DRAFT_EINVOICE_OVERDUE_MS) continue;
+			if (now - invoice.createdAt <= draftOverdueMs) continue;
 			ensure(invoice.provider).overdueDraftInvoices.push({
 				einvoiceId: invoice.id,
 				series: invoice.series,
@@ -1300,7 +1313,7 @@ export class IntegrationsInvoicingService {
 		}
 		for (const tx of this.store.listTransactions(tenantId)) {
 			if (tx.status !== "pending") continue;
-			if (now - tx.createdAt <= PENDING_PAYMENT_OVERDUE_MS) continue;
+			if (now - tx.createdAt <= pendingOverdueMs) continue;
 			ensure(tx.provider).overduePendingPayments.push({
 				transactionId: tx.id,
 				number: tx.number,
@@ -1360,8 +1373,8 @@ export class IntegrationsInvoicingService {
 		return {
 			generatedAt: now,
 			thresholds: {
-				draftInvoiceOverdueHours: DRAFT_EINVOICE_OVERDUE_MS / 3_600_000,
-				pendingPaymentOverdueMinutes: PENDING_PAYMENT_OVERDUE_MS / 60_000,
+				draftInvoiceOverdueHours: draftOverdueMs / 3_600_000,
+				pendingPaymentOverdueMinutes: pendingOverdueMs / 60_000,
 			},
 			needsAction: totals.providersNeedingAction > 0,
 			totals,

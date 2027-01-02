@@ -39,7 +39,11 @@ export type MerPlatformItemKind =
 	// Muse 009: flex pricing config for /bang-gia + /uoc-tinh-chi-phi,
 	// one published item (slug flex-pricing) whose data is the
 	// FlexPricingConfig override the public price tool merges.
-	| "price-tool";
+	| "price-tool"
+	// Muse 010: editable site copy tree (slug "landing"): data.copy is
+	// a nested plain-text tree the public web merges over its built-in
+	// landing dictionary, field by field, fail-closed.
+	| "site-copy";
 
 export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"page",
@@ -54,6 +58,7 @@ export const MER_PLATFORM_ITEM_KINDS: readonly MerPlatformItemKind[] = [
 	"food-item",
 	"classified-listing",
 	"price-tool",
+	"site-copy",
 ];
 
 /** Category vocabularies for the three commerce kinds (data.category). */
@@ -178,6 +183,7 @@ export const MER_PLATFORM_ITEM_DATA_FIELDS: Readonly<
 		"runningCosts",
 		"paymentStages",
 	],
+	"site-copy": ["version", "copy"],
 	"classified-listing": [
 		"category",
 		"priceVnd",

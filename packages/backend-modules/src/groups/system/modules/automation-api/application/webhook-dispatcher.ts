@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { ApiError } from "@mer/backend-platform";
+import { ApiError, getNumberSetting } from "@mer/backend-platform";
 
 /**
  * Real outbound webhook dispatch (AUT).
@@ -312,9 +312,14 @@ export class HttpWebhookDispatcher implements WebhookDispatcher {
 			}
 		}
 
+		const maxAttempts = getNumberSetting(
+			input.envelope.tenantId,
+			"automation.webhookMaxAttempts",
+			WEBHOOK_MAX_ATTEMPTS,
+		);
 		let lastError = "Webhook delivery failed";
 		let lastStatusCode: number | undefined;
-		for (let attempt = 1; attempt <= WEBHOOK_MAX_ATTEMPTS; attempt++) {
+		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
 			if (attempt > 1) {
 				await sleep(backoffBaseMs * 2 ** (attempt - 2));
 			}
@@ -374,9 +379,9 @@ export class HttpWebhookDispatcher implements WebhookDispatcher {
 		}
 		return {
 			status: "failed",
-			attempts: WEBHOOK_MAX_ATTEMPTS,
+			attempts: maxAttempts,
 			statusCode: lastStatusCode,
-			error: `${lastError} after ${WEBHOOK_MAX_ATTEMPTS} attempts`,
+			error: `${lastError} after ${maxAttempts} attempts`,
 		};
 	}
 }

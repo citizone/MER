@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+	getNumberSetting,
 	ApiError,
 	FieldValidator,
 	assertNonEmptyString,
@@ -352,8 +353,8 @@ export class PurchasingPlanningService {
 	): PurchaseSuggestionReport {
 		const now = input.now ?? Date.now();
 		const validator = new FieldValidator();
-		let leadTimeDays = 7;
-		let coverDays = 14;
+		let leadTimeDays = getNumberSetting(tenantId, "inventory.defaultLeadTimeDays", 7);
+		let coverDays = getNumberSetting(tenantId, "inventory.replenishmentCoverDays", 14);
 		if (input.leadTimeDays !== undefined)
 			validator.check(() => {
 				leadTimeDays = assertNumber(
