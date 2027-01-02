@@ -116,6 +116,25 @@ test("nginx template/compose changes force-recreate nginx on update paths", () =
 	);
 	const calls = manage.match(/^\s+recreate_nginx$/gm) ?? [];
 	assert.ok(calls.length >= 4, `recreate_nginx wired on deploy/update paths (${calls.length})`);
+	// Sự cố việc 005+006: đường diff rỗng (chỉ scripts/tests) và diff
+	// không chứa nginx bỏ sót recreate -> health kỳ vọng mới, nginx cũ.
+	// cmd_update phải recreate đúng một lần sau mọi nhánh diff/marker
+	// thiếu, trước health; marker chỉ ghi sau health đạt.
+	const upd = manage.slice(manage.indexOf("cmd_update() {"));
+	const fn = upd.slice(0, upd.indexOf("\n}\n"));
+	assert.match(fn, /\[\[ "\$target" == "nginx" \]\] \|\| recreate_nginx/);
+	assert.match(fn, /grep -vx nginx/);
+	const tail = fn.slice(fn.lastIndexOf("\n    fi\n"));
+	assert.match(tail, /^\n    fi\n(?:.*\n)*?    recreate_nginx\n    wait_healthy 240 \|\| true\n    health_or_die/);
+	assert.ok(
+		tail.indexOf("recreate_nginx") < tail.indexOf("write_deployed_revision"),
+		"marker written only after recreate + health",
+	);
+	assert.equal(
+		(fn.match(/^\s+recreate_nginx$/gm) ?? []).length,
+		2,
+		"marker-match early path + single shared recreate, no per-branch duplicates",
+	);
 	// Không recreate thừa db ở helper.
 	const helper = manage.slice(manage.indexOf("recreate_nginx() {"));
 	assert.doesNotMatch(helper.slice(0, helper.indexOf("\n}\n")), /force-recreate (db|api|web)/);
