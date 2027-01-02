@@ -36,8 +36,9 @@ function lastmod(updatedAt: unknown): string {
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
-  const site = String(config.public.siteUrl || "https://mercms.shop")
-    .replace(/\/+$/, "");
+  const site = String(config.public.siteUrl || "https://mercms.com")
+    .replace(/\/+$/, "")
+    .replace(/^https:\/\/(www\.)?mercms\.shop$/i, "https://mercms.com");
   const api = String(config.public.apiBase || "").replace(/\/+$/, "");
   const siteKey = String(config.public.siteKey || "mercms");
   const entries = new Map<string, string>([

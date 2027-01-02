@@ -173,7 +173,7 @@ const PACK_ARTWORK: Record<string, string> = {
 	cosmetics: "mer-wide-img-cosmetics.svg",
 };
 const img = (pack: string, _name: string) =>
-	`https://mercms.shop/images/${PACK_ARTWORK[pack] ?? "mer-wide-img-erp-dashboard.svg"}`;
+	`https://mercms.com/images/${PACK_ARTWORK[pack] ?? "mer-wide-img-erp-dashboard.svg"}`;
 
 /** Content-manager role every package starts from, plus its own roles. */
 const contentRole = (extra: string[] = []): BlueprintRole =>

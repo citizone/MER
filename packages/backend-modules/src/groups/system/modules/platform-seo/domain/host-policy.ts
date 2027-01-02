@@ -11,7 +11,7 @@ import { normalizeDomain, type RobotsValue } from "./platform-seo";
  *   mercms.com         storefront / main site   indexable, canonical
  *   www.mercms.com     301 redirect to apex     never indexed itself
  *   docs.mercms.com    public documentation     indexable, in sitemaps
- *   admin/api/dev.*    internal, BOTH domains   forced noindex, robots
+ *   admin/api/dev/ws.* internal, BOTH domains   forced noindex, robots
  *                                               disallow-all, never in
  *                                               any sitemap
  *   mercms.shop        301 redirect to .com     never canonical
@@ -95,6 +95,7 @@ export const PLATFORM_HOST_POLICIES: readonly HostIndexationPolicy[] = [
 	policy(`admin.${PRIMARY_DOMAIN}`, "admin", `admin.${PRIMARY_DOMAIN}`),
 	policy(`api.${PRIMARY_DOMAIN}`, "api", `api.${PRIMARY_DOMAIN}`),
 	policy(`dev.${PRIMARY_DOMAIN}`, "admin", `dev.${PRIMARY_DOMAIN}`),
+	policy(`ws.${PRIMARY_DOMAIN}`, "api", `ws.${PRIMARY_DOMAIN}`),
 	// Legacy domain — kept alive, never canonical for public pages:
 	// apex/www 301 to mercms.com, docs canonicalizes to docs.mercms.com,
 	// admin/api/dev keep working identically (no redirect breaking
@@ -105,6 +106,7 @@ export const PLATFORM_HOST_POLICIES: readonly HostIndexationPolicy[] = [
 	policy(`admin.${PLATFORM_DOMAIN}`, "admin", `admin.${PLATFORM_DOMAIN}`),
 	policy(`api.${PLATFORM_DOMAIN}`, "api", `api.${PLATFORM_DOMAIN}`),
 	policy(`dev.${PLATFORM_DOMAIN}`, "admin", `dev.${PLATFORM_DOMAIN}`),
+	policy(`ws.${PLATFORM_DOMAIN}`, "api", `ws.${PLATFORM_DOMAIN}`),
 ];
 
 const POLICY_BY_HOST = new Map(
@@ -196,3 +198,27 @@ export function effectiveHostPolicy(host: string): HostIndexationPolicy {
 		canonicalHost: normalized,
 	};
 }
+
+/**
+ * Search Console migration checklist (.shop -> .com), kept in code
+ * next to the host policy it depends on. No verification token is
+ * ever hard-coded: the Domain Property is proven by a DNS TXT
+ * record Peter adds at the registrar, and the optional HTML-meta
+ * value arrives only via GOOGLE_SITE_VERIFICATION in the VPS .env
+ * (empty in .env.production.example). Order matters: verify BOTH
+ * properties first, submit the .com sitemap, then Change of
+ * Address, and keep the .shop 301s (path + query preserved) for at
+ * least a year before even considering narrowing .shop.
+ */
+export const SEARCH_CONSOLE_MIGRATION_CHECKLIST: readonly string[] = [
+	"Add Domain Property mercms.com in Search Console; verify via DNS TXT at the registrar (never commit the token).",
+	"Keep the mercms.shop Domain Property verified too — Change of Address requires both properties verified by the same account.",
+	"Optional HTML-meta verification: set GOOGLE_SITE_VERIFICATION in the VPS .env from the .com property, rebuild web, confirm the meta tag on https://mercms.com/.",
+	"Submit sitemap https://mercms.com/sitemap.xml in the mercms.com property; confirm 0 errors and discovered URLs only on mercms.com.",
+	"Confirm canonical/hreflang/OG/JSON-LD on sampled pages point at https://mercms.com (scripts/seo-audit-crawl.py) and robots.txt advertises the .com sitemap.",
+	"Confirm https://mercms.shop/<path>?<query> and www variants answer 301 to the same path+query on mercms.com (no redirect chains).",
+	"Run Change of Address in the mercms.shop property, pointing at mercms.com; watch the validation result in both properties.",
+	"Monitor Coverage/Pages + Performance in both properties weekly: .shop indexed count falls, .com rises; investigate any .shop URL that stays indexed.",
+	"Keep GA4/GTM cross-domain linker (mercms.com + mercms.shop) and the .shop 301s for at least 12 months; do not close .shop before indexation has fully moved.",
+	"Re-submit changed URLs via IndexNow (host mercms.com) after deploys; Bing Webmaster Tools mirrors the same property move.",
+];

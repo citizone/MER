@@ -14,7 +14,7 @@ import {
 /**
  * MER Platform public-site bootstrap.
  *
- * The public website (mercms.shop) posts booking / contact /
+ * The public website (mercms.com) posts booking / contact /
  * estimate forms to the published site key "mercms" and reads
  * published articles/settings from it. That key must belong to the
  * organisation the super admin signs in to — never the reserved
@@ -46,7 +46,7 @@ import {
  */
 
 const SITE_KEY = "mercms";
-const SITE_DOMAIN = "mercms.shop";
+const SITE_DOMAIN = "mercms.com";
 
 /** Same slug folding as FirstRunBootstrapService. */
 function slugify(value: string): string {

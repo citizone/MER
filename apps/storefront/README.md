@@ -5,7 +5,7 @@ Frontend khach hang cua MER Platform theo Phuong an A
 `template_admin`, frontend Nuxt, cung doc/ghi qua API MER + PostgreSQL.
 
 Chay dev: `pnpm --filter @mer/storefront dev` (cong 13000).
-API mac dinh `https://api.mercms.shop/api/v1`, ghi de bang
+API mac dinh `https://api.mercms.com/api/v1`, ghi de bang
 `NUXT_PUBLIC_API_BASE`.
 
 Trang khung: `/`, `/mer-tech`, `/mer-market`, `/gio-hang`, `/tra-cuu`.

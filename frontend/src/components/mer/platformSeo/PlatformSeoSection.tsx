@@ -1503,7 +1503,7 @@ const SearchConsoleView = () => {
   const { data: trends } = useLoad<SerpTrends>(() => getSerpTrends(orgId), [orgId]);
   const [serpPage, setSerpPage] = useState<PageResult<import("@/lib/mer/platformSeo").SerpFeatureRecord> | null>(null);
   const [serpNum, setSerpNum] = useState(1);
-  const [domain, setDomain] = useState("mercms.shop");
+  const [domain, setDomain] = useState("mercms.com");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {

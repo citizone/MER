@@ -1173,7 +1173,7 @@ const StorefrontsView = () => {
                 <Input
                   value={form.baseUrl}
                   onChange={e => setForm({ ...form, baseUrl: e.target.value })}
-                  placeholder="https://mercms.shop"
+                  placeholder="https://mercms.com"
                 />
               </FormGroup>
               <Row>

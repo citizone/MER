@@ -46,7 +46,7 @@ export interface IndexNowConfig {
 	maxQueue: number;
 	/**
 	 * When set, only mutations of this organisation submit URLs — the
-	 * demo/other tenants must never announce mercms.shop pages.
+	 * demo/other tenants must never announce platform pages.
 	 * Unset = single-organisation deployment, every org submits.
 	 */
 	ownerOrgId?: string;
@@ -71,11 +71,16 @@ export function normalizeIndexNowHost(raw: string | undefined): string {
 			.toLowerCase()
 			.replace(/^https?:\/\//, "")
 			.split(/[/?#:]/)[0] ?? "";
-	return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
-		host,
-	)
-		? host
-		: "mercms.com";
+	const valid =
+		/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
+			host,
+		);
+	if (!valid) return "mercms.com";
+	// Legacy apex is never announced: IndexNow only ever submits the
+	// canonical mercms.com host, even if env still carries .shop.
+	return host === "mercms.shop" || host === "www.mercms.shop"
+		? "mercms.com"
+		: host;
 }
 
 export function resolveIndexNowConfig(

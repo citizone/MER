@@ -33,6 +33,7 @@ import {
 	MER_PLATFORM_STOCK_STATUSES,
 	MER_PLATFORM_TECH_CATEGORIES,
 	defaultMerPlatformSettings,
+	normalizeLegacyPlatformUrl,
 	type MerDeliveryFeeStatus,
 	type MerDeliveryZone,
 	type MerFoodOrder,
@@ -2686,11 +2687,13 @@ export class MerPlatformService {
 			description:
 				seoItem?.summary ??
 				(vi ? content.settings.seo.descriptionVi : content.settings.seo.descriptionEn),
-			ogImageUrl:
+			ogImageUrl: normalizeLegacyPlatformUrl(
 				(typeof seoItem?.data.ogImageUrl === "string" && seoItem.data.ogImageUrl) ||
-				content.settings.seo.ogImageUrl,
-			canonicalUrl:
+					content.settings.seo.ogImageUrl,
+			),
+			canonicalUrl: normalizeLegacyPlatformUrl(
 				typeof seoItem?.data.canonicalUrl === "string" ? seoItem.data.canonicalUrl : "",
+			),
 			noIndex: seoItem?.data.noIndex === true,
 		};
 	}
@@ -5094,8 +5097,8 @@ function seedItems(): SeedItem[] {
 	});
 	const defaults = defaultMerPlatformSettings();
 	items.push(
-		{ kind: "seo", slug: "home", locale: "vi", title: defaults.seo.titleVi, summary: defaults.seo.descriptionVi, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.shop/" } },
-		{ kind: "seo", slug: "home", locale: "en", title: defaults.seo.titleEn, summary: defaults.seo.descriptionEn, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.shop/" } },
+		{ kind: "seo", slug: "home", locale: "vi", title: defaults.seo.titleVi, summary: defaults.seo.descriptionVi, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.com/" } },
+		{ kind: "seo", slug: "home", locale: "en", title: defaults.seo.titleEn, summary: defaults.seo.descriptionEn, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.com/" } },
 		{ kind: "page", slug: "home", locale: "vi", title: defaults.home.heroTitleVi, summary: defaults.home.heroLeadVi, body: defaults.home.heroLeadVi, data: { ctaLabel: defaults.home.ctaLabelVi, ctaHref: defaults.home.ctaHref } },
 		{ kind: "page", slug: "home", locale: "en", title: defaults.home.heroTitleEn, summary: defaults.home.heroLeadEn, body: defaults.home.heroLeadEn, data: { ctaLabel: defaults.home.ctaLabelEn, ctaHref: defaults.home.ctaHref } },
 	);
@@ -5261,8 +5264,8 @@ function seedItems(): SeedItem[] {
 		["mer-market-rao-vat", "/mer-market/rao-vat", "MER Rao Vặt — Đăng tin mua bán", "Đăng tin và tìm mua điện tử, xe cộ, nhà đất, đồ gia dụng, thời trang, việc làm và dịch vụ theo khu vực.", "MER Rao Vặt — Classified listings", "Post and browse electronics, vehicles, property, home goods, fashion, jobs and services by area."],
 	];
 	seoPages.forEach(([slug, path, titleVi, descVi, titleEn, descEn]) => {
-		items.push({ kind: "seo", slug, locale: "vi", title: titleVi, summary: descVi, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.shop${path}` } });
-		items.push({ kind: "seo", slug, locale: "en", title: titleEn, summary: descEn, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.shop${path}` } });
+		items.push({ kind: "seo", slug, locale: "vi", title: titleVi, summary: descVi, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.com${path}` } });
+		items.push({ kind: "seo", slug, locale: "en", title: titleEn, summary: descEn, data: { path, ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: `https://mercms.com${path}` } });
 	});
 	return items;
 }

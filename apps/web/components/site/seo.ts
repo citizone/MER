@@ -53,6 +53,20 @@ export function stripBrandSuffix(title: string): string {
 
 const RASTER_IMAGE = /\.(jpe?g|png|webp)(\?|$)/i;
 
+/**
+ * A stored/seeded absolute URL on the legacy apex (mercms.shop or
+ * www.mercms.shop) must never surface as canonical, og:image or
+ * JSON-LD image: mercms.com is the only canonical host, .shop only
+ * 301-redirects. Path and query are preserved; any other host
+ * (tenant/CDN artwork) passes through untouched.
+ */
+export function normalizeLegacyPlatformUrl(url: string): string {
+	return url.replace(
+		/^https:\/\/(www\.)?mercms\.shop(?=[/?#]|$)/i,
+		"https://mercms.com",
+	);
+}
+
 const RASTER_MIME: Record<string, string> = {
 	jpg: "image/jpeg",
 	jpeg: "image/jpeg",
@@ -72,7 +86,9 @@ export function schemaImageUrl(
 	kicker?: string,
 ): string {
 	if (image && RASTER_IMAGE.test(image)) {
-		return image.startsWith("http") ? image : `${SITE_URL}${image}`;
+		return image.startsWith("http")
+			? normalizeLegacyPlatformUrl(image)
+			: `${SITE_URL}${image}`;
 	}
 	return ogImageUrl(title, kicker);
 }

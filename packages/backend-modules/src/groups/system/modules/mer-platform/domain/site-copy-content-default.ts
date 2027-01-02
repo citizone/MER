@@ -1294,7 +1294,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1322,7 +1322,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1350,7 +1350,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/bat-dong-san trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1375,7 +1375,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1400,7 +1400,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1425,7 +1425,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dang-tin-rao-vat trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1450,7 +1450,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1475,7 +1475,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1500,7 +1500,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tin-tuc-noi-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1525,7 +1525,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1550,7 +1550,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1575,7 +1575,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nen-tang-tuy-bien trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1600,7 +1600,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1625,7 +1625,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1650,7 +1650,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/ban-le-erp trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1675,7 +1675,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1700,7 +1700,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1725,7 +1725,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thuong-mai-dien-tu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1750,7 +1750,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1775,7 +1775,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1800,7 +1800,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/fnb-dich-vu trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1825,7 +1825,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1850,7 +1850,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1875,7 +1875,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/thoi-trang trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1900,7 +1900,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1925,7 +1925,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1950,7 +1950,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/my-pham-lam-dep trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -1975,7 +1975,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2000,7 +2000,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2025,7 +2025,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/salon-spa trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2050,7 +2050,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2075,7 +2075,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2100,7 +2100,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/me-va-be trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2125,7 +2125,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2150,7 +2150,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2175,7 +2175,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/sach-van-phong-pham trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2200,7 +2200,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2225,7 +2225,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2250,7 +2250,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/tap-hoa-sieu-thi-mini trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2275,7 +2275,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2300,7 +2300,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2325,7 +2325,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/nha-thuoc trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2350,7 +2350,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2375,7 +2375,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2400,7 +2400,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/dien-thoai-dien-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2425,7 +2425,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2450,7 +2450,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2475,7 +2475,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/vat-lieu-xay-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2500,7 +2500,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2525,7 +2525,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2550,7 +2550,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/noi-that-gia-dung trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2575,7 +2575,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2600,7 +2600,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -2625,7 +2625,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Xem giải pháp cho ngành của bạn"
 						},
 						{
-							"text": "Trang giải pháp ngành tại mercms.shop/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
+							"text": "Trang giải pháp ngành tại mercms.com/giai-phap/gara-o-to-xe-may trình bày lợi ích, nỗi lo, cách xử lý và công cụ tính thử riêng cho ngành này, kèm demo admin xem thật trước khi quyết định."
 						}
 					]
 				},
@@ -5443,7 +5443,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, pack F&B lắp module fnb-kitchen cho màn hình bếp (KDS) xếp món theo thứ tự và trạng thái, pos-sales cho gọi món và thanh toán tại bàn hoặc quầy, services-booking cho đặt bàn và nhắc hẹn, catalog-inventory trừ nguyên liệu theo định lượng từng món để món sắp hết được cảnh báo trước khi nhận order thừa, và reporting-alerts cho báo cáo món bán chạy, giờ đông khách và thời gian ra món theo ca. Frontend đặt bàn và thực đơn được code tay theo Figma của nhà hàng, backend và admin dùng chung lõi MER, đội Design/Dev/QA bảo trì dài hạn. Muốn xem demo admin và ước tính phạm vi cho quán của mình, nhắn Zalo 093.878.8091 hoặc xem admin.mercms.shop, bảng giá tại /bang-gia và ước tính nhanh tại /uoc-tinh-chi-phi."
+							"text": "Trên MER Platform, pack F&B lắp module fnb-kitchen cho màn hình bếp (KDS) xếp món theo thứ tự và trạng thái, pos-sales cho gọi món và thanh toán tại bàn hoặc quầy, services-booking cho đặt bàn và nhắc hẹn, catalog-inventory trừ nguyên liệu theo định lượng từng món để món sắp hết được cảnh báo trước khi nhận order thừa, và reporting-alerts cho báo cáo món bán chạy, giờ đông khách và thời gian ra món theo ca. Frontend đặt bàn và thực đơn được code tay theo Figma của nhà hàng, backend và admin dùng chung lõi MER, đội Design/Dev/QA bảo trì dài hạn. Muốn xem demo admin và ước tính phạm vi cho quán của mình, nhắn Zalo 093.878.8091 hoặc xem admin.mercms.com, bảng giá tại /bang-gia và ước tính nhanh tại /uoc-tinh-chi-phi."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -5517,7 +5517,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, module real-estate quản lý dự án, tòa, căn, trạng thái mở bán và giỏ hàng cập nhật thật; customer-crm giữ hồ sơ lead, chấm điểm theo hành vi và nhu cầu, phân công người phụ trách và lịch sử chăm sóc; services-booking đặt lịch hẹn xem nhà mẫu; marketing-automation chăm sóc tự động nhóm lead chưa nóng bằng nội dung đúng dự án; notifications nhắc lịch hẹn và việc chăm sóc đến hạn; reporting-alerts báo cáo lead theo nguồn, tỷ lệ chuyển đổi theo giai đoạn để biết tiền quảng cáo đang sinh khách thật ở kênh nào. Website dự án code tay theo Figma nối thẳng form đăng ký vào CRM. Xem demo admin tại admin.mercms.shop, nhắn Zalo 093.878.8091 để trao đổi phạm vi, hoặc ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
+							"text": "Trên MER Platform, module real-estate quản lý dự án, tòa, căn, trạng thái mở bán và giỏ hàng cập nhật thật; customer-crm giữ hồ sơ lead, chấm điểm theo hành vi và nhu cầu, phân công người phụ trách và lịch sử chăm sóc; services-booking đặt lịch hẹn xem nhà mẫu; marketing-automation chăm sóc tự động nhóm lead chưa nóng bằng nội dung đúng dự án; notifications nhắc lịch hẹn và việc chăm sóc đến hạn; reporting-alerts báo cáo lead theo nguồn, tỷ lệ chuyển đổi theo giai đoạn để biết tiền quảng cáo đang sinh khách thật ở kênh nào. Website dự án code tay theo Figma nối thẳng form đăng ký vào CRM. Xem demo admin tại admin.mercms.com, nhắn Zalo 093.878.8091 để trao đổi phạm vi, hoặc ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -5591,7 +5591,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, customer-crm giữ hồ sơ khách, tình trạng da, sản phẩm và liệu trình đã dùng; services-booking quản lý đặt lịch theo kỹ thuật viên, giường và khung giờ, trừ buổi trong gói liệu trình sau mỗi lần khách đến; notifications và marketing-automation nhắc hẹn lại, nhắc tái mua đúng chu kỳ và gửi ưu đãi thành viên đúng người; pos-sales bán sản phẩm, gói liệu trình và thẻ thành viên tại quầy, tích điểm tự động. Website thương hiệu code tay theo Figma nối đặt lịch và mua hàng về cùng admin. Xem demo admin tại admin.mercms.shop, nhắn Zalo 093.878.8091 để trao đổi, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
+							"text": "Trên MER Platform, customer-crm giữ hồ sơ khách, tình trạng da, sản phẩm và liệu trình đã dùng; services-booking quản lý đặt lịch theo kỹ thuật viên, giường và khung giờ, trừ buổi trong gói liệu trình sau mỗi lần khách đến; notifications và marketing-automation nhắc hẹn lại, nhắc tái mua đúng chu kỳ và gửi ưu đãi thành viên đúng người; pos-sales bán sản phẩm, gói liệu trình và thẻ thành viên tại quầy, tích điểm tự động. Website thương hiệu code tay theo Figma nối đặt lịch và mua hàng về cùng admin. Xem demo admin tại admin.mercms.com, nhắn Zalo 093.878.8091 để trao đổi, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -5665,7 +5665,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, báo giá được cấu hình từ hạng mục, vật liệu và đơn giá chuẩn trong catalog-inventory, khách sửa yêu cầu thì bản báo giá cập nhật và lưu vết từng phiên bản; documents-approvals quản lý duyệt giá theo cấp, không còn duyệt qua tin nhắn; projects-tasks theo dõi tiến độ thi công theo hạng mục sau khi chốt; vật tư xuất kho gắn với từng công trình; finance-receivables quản lý tiền cọc, thanh toán theo đợt và công nợ; customer-crm giữ hồ sơ khách và lịch sử báo giá để chăm sóc tiếp những khách chưa chốt. Website showroom code tay theo Figma nhận yêu cầu báo giá đổ thẳng về hệ thống. Xem demo admin tại admin.mercms.shop, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
+							"text": "Trên MER Platform, báo giá được cấu hình từ hạng mục, vật liệu và đơn giá chuẩn trong catalog-inventory, khách sửa yêu cầu thì bản báo giá cập nhật và lưu vết từng phiên bản; documents-approvals quản lý duyệt giá theo cấp, không còn duyệt qua tin nhắn; projects-tasks theo dõi tiến độ thi công theo hạng mục sau khi chốt; vật tư xuất kho gắn với từng công trình; finance-receivables quản lý tiền cọc, thanh toán theo đợt và công nợ; customer-crm giữ hồ sơ khách và lịch sử báo giá để chăm sóc tiếp những khách chưa chốt. Website showroom code tay theo Figma nhận yêu cầu báo giá đổ thẳng về hệ thống. Xem demo admin tại admin.mercms.com, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -5739,7 +5739,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, catalog-inventory quản lý tồn theo từng tổ hợp size, màu tại từng cửa hàng, cảnh báo sắp hết cho biến thể bán chạy và tồn lâu cho mẫu chậm; omnichannel nối bán tại quầy, website, sàn và livestream trừ chung một kho; pos-sales bán và đổi size, màu tại quầy có theo dõi; reporting-alerts báo cáo mẫu bán chạy, bán chậm, tốc độ bán theo biến thể và chi nhánh để quyết định nhập thêm, điều chuyển hay khuyến mãi xử lý tồn. Website thương hiệu code tay theo Figma hiển thị tồn thật theo size, màu. Xem demo admin tại admin.mercms.shop, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
+							"text": "Trên MER Platform, catalog-inventory quản lý tồn theo từng tổ hợp size, màu tại từng cửa hàng, cảnh báo sắp hết cho biến thể bán chạy và tồn lâu cho mẫu chậm; omnichannel nối bán tại quầy, website, sàn và livestream trừ chung một kho; pos-sales bán và đổi size, màu tại quầy có theo dõi; reporting-alerts báo cáo mẫu bán chạy, bán chậm, tốc độ bán theo biến thể và chi nhánh để quyết định nhập thêm, điều chuyển hay khuyến mãi xử lý tồn. Website thương hiệu code tay theo Figma hiển thị tồn thật theo size, màu. Xem demo admin tại admin.mercms.com, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -5813,7 +5813,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "Giải pháp trên MER Platform"
 						},
 						{
-							"text": "Trên MER Platform, pack giáo dục được lắp từ lõi CORE và lớp tùy biến theo quy trình của trung tâm: customer-crm giữ hồ sơ học viên và lịch sử chăm sóc, services-booking quản lý lớp, lịch học và điểm danh, notifications nhắc lịch học, nhắc học phí và cảnh báo học viên nghỉ liên tiếp cho nhân viên phụ trách, finance-receivables quản lý học phí theo kỳ, công nợ và lịch sử đóng, reporting-alerts báo cáo tiến độ, tỷ lệ chuyên cần và học viên có nguy cơ bỏ học theo lớp, giáo viên và khóa. Website tuyển sinh code tay theo Figma nhận đăng ký đổ thẳng vào hệ thống. Xem demo admin tại admin.mercms.shop, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
+							"text": "Trên MER Platform, pack giáo dục được lắp từ lõi CORE và lớp tùy biến theo quy trình của trung tâm: customer-crm giữ hồ sơ học viên và lịch sử chăm sóc, services-booking quản lý lớp, lịch học và điểm danh, notifications nhắc lịch học, nhắc học phí và cảnh báo học viên nghỉ liên tiếp cho nhân viên phụ trách, finance-receivables quản lý học phí theo kỳ, công nợ và lịch sử đóng, reporting-alerts báo cáo tiến độ, tỷ lệ chuyên cần và học viên có nguy cơ bỏ học theo lớp, giáo viên và khóa. Website tuyển sinh code tay theo Figma nhận đăng ký đổ thẳng vào hệ thống. Xem demo admin tại admin.mercms.com, nhắn Zalo 093.878.8091, ước tính tại /uoc-tinh-chi-phi và xem /bang-gia."
 						},
 						{
 							"text": "Lợi ích đo được bằng chỉ số bạn tự theo dõi"
@@ -6548,7 +6548,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6576,7 +6576,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6604,7 +6604,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/bat-dong-san lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6629,7 +6629,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6654,7 +6654,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6679,7 +6679,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dang-tin-rao-vat lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6704,7 +6704,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6729,7 +6729,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6754,7 +6754,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tin-tuc-noi-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6779,7 +6779,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6804,7 +6804,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6829,7 +6829,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nen-tang-tuy-bien lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6854,7 +6854,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6879,7 +6879,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6904,7 +6904,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/ban-le-erp lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6929,7 +6929,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6954,7 +6954,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -6979,7 +6979,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thuong-mai-dien-tu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7004,7 +7004,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7029,7 +7029,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7054,7 +7054,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/fnb-dich-vu lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7079,7 +7079,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7104,7 +7104,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7129,7 +7129,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/thoi-trang lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7154,7 +7154,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7179,7 +7179,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7204,7 +7204,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/my-pham-lam-dep lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7229,7 +7229,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7254,7 +7254,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7279,7 +7279,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/salon-spa lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7304,7 +7304,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7329,7 +7329,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7354,7 +7354,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/me-va-be lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7379,7 +7379,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7404,7 +7404,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7429,7 +7429,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/sach-van-phong-pham lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7454,7 +7454,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7479,7 +7479,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7504,7 +7504,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/tap-hoa-sieu-thi-mini lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7529,7 +7529,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7554,7 +7554,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7579,7 +7579,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/nha-thuoc lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7604,7 +7604,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7629,7 +7629,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7654,7 +7654,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/dien-thoai-dien-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7679,7 +7679,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7704,7 +7704,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7729,7 +7729,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/vat-lieu-xay-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7754,7 +7754,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7779,7 +7779,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7804,7 +7804,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/noi-that-gia-dung lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7829,7 +7829,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7854,7 +7854,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -7879,7 +7879,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "See the solution for your industry"
 						},
 						{
-							"text": "The industry solution page at mercms.shop/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
+							"text": "The industry solution page at mercms.com/giai-phap/gara-o-to-xe-may lays out benefits, pains, fixes and an interactive tool for this industry, with a real admin demo to try before deciding."
 						}
 					]
 				},
@@ -10697,7 +10697,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, the F&B pack assembles fnb-kitchen for a kitchen display (KDS) that queues dishes by order and status, pos-sales for at-table and counter ordering and payment, services-booking for reservations and reminders, catalog-inventory deducting ingredients by recipe so dishes about to run out are flagged before over-ordering, and reporting-alerts for best-seller, peak-hour and dish-time reports by shift. The booking and menu frontend is hand-coded from the restaurant's Figma design over the shared MER core and admin, maintained long-term by the Design/Dev/QA team. To see the admin demo and estimate scope for your venue, message Zalo 093.878.8091 or visit admin.mercms.shop, pricing at /bang-gia and a quick estimate at /uoc-tinh-chi-phi."
+							"text": "On MER Platform, the F&B pack assembles fnb-kitchen for a kitchen display (KDS) that queues dishes by order and status, pos-sales for at-table and counter ordering and payment, services-booking for reservations and reminders, catalog-inventory deducting ingredients by recipe so dishes about to run out are flagged before over-ordering, and reporting-alerts for best-seller, peak-hour and dish-time reports by shift. The booking and menu frontend is hand-coded from the restaurant's Figma design over the shared MER core and admin, maintained long-term by the Design/Dev/QA team. To see the admin demo and estimate scope for your venue, message Zalo 093.878.8091 or visit admin.mercms.com, pricing at /bang-gia and a quick estimate at /uoc-tinh-chi-phi."
 						},
 						{
 							"text": "Benefits you can measure yourself"
@@ -10771,7 +10771,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, the real-estate module manages projects, towers, units, sales status and live inventory; customer-crm holds lead profiles, scores them by behaviour and need, assigns owners and keeps care history; services-booking schedules show-flat visits; marketing-automation nurtures not-yet-hot leads with content about their project; notifications remind staff of appointments and due care tasks; and reporting-alerts shows leads by source and conversion by stage, so you know which ad channel produces real buyers. The project website is hand-coded from Figma with registration forms feeding straight into the CRM. See the admin demo at admin.mercms.shop, message Zalo 093.878.8091 to discuss scope, or estimate at /uoc-tinh-chi-phi and view /bang-gia."
+							"text": "On MER Platform, the real-estate module manages projects, towers, units, sales status and live inventory; customer-crm holds lead profiles, scores them by behaviour and need, assigns owners and keeps care history; services-booking schedules show-flat visits; marketing-automation nurtures not-yet-hot leads with content about their project; notifications remind staff of appointments and due care tasks; and reporting-alerts shows leads by source and conversion by stage, so you know which ad channel produces real buyers. The project website is hand-coded from Figma with registration forms feeding straight into the CRM. See the admin demo at admin.mercms.com, message Zalo 093.878.8091 to discuss scope, or estimate at /uoc-tinh-chi-phi and view /bang-gia."
 						},
 						{
 							"text": "Benefits you can measure yourself"
@@ -10845,7 +10845,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, customer-crm holds client profiles, skin condition, products and treatments used; services-booking manages appointments by therapist, bed and time slot, deducting package sessions after each visit; notifications and marketing-automation prompt rebooking and repurchase on each client's cycle and send member offers to the right people; and pos-sales sells products, treatment packages and memberships at the counter with automatic points. The brand website is hand-coded from Figma, connecting booking and shopping to the same admin. See the admin demo at admin.mercms.shop, message Zalo 093.878.8091 to talk, estimate at /uoc-tinh-chi-phi and view /bang-gia."
+							"text": "On MER Platform, customer-crm holds client profiles, skin condition, products and treatments used; services-booking manages appointments by therapist, bed and time slot, deducting package sessions after each visit; notifications and marketing-automation prompt rebooking and repurchase on each client's cycle and send member offers to the right people; and pos-sales sells products, treatment packages and memberships at the counter with automatic points. The brand website is hand-coded from Figma, connecting booking and shopping to the same admin. See the admin demo at admin.mercms.com, message Zalo 093.878.8091 to talk, estimate at /uoc-tinh-chi-phi and view /bang-gia."
 						},
 						{
 							"text": "Benefits you can measure yourself"
@@ -10919,7 +10919,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, quotes are configured from standard items, materials and unit prices in catalog-inventory, and client revisions update the quote with every version tracked; documents-approvals manages price approval by level instead of over chat; projects-tasks tracks construction progress by item after signing; materials issue from stock against each project; finance-receivables handles deposits, staged payments and balances; and customer-crm keeps client profiles and quote history to follow up those who have not signed yet. The showroom website is hand-coded from Figma, with quote requests flowing straight into the system. See the admin demo at admin.mercms.shop, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
+							"text": "On MER Platform, quotes are configured from standard items, materials and unit prices in catalog-inventory, and client revisions update the quote with every version tracked; documents-approvals manages price approval by level instead of over chat; projects-tasks tracks construction progress by item after signing; materials issue from stock against each project; finance-receivables handles deposits, staged payments and balances; and customer-crm keeps client profiles and quote history to follow up those who have not signed yet. The showroom website is hand-coded from Figma, with quote requests flowing straight into the system. See the admin demo at admin.mercms.com, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
 						},
 						{
 							"text": "Benefits you can measure yourself"
@@ -10993,7 +10993,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, catalog-inventory manages stock by every size-and-colour combination at each store, alerting on low stock for fast variants and long-held stock for slow styles; omnichannel connects counter, website, marketplace and livestream sales to one stock pool; pos-sales handles counter sales and size or colour exchanges with tracking; and reporting-alerts reports fast and slow styles and sales velocity by variant and branch, guiding replenishment, transfers and clearance promotions. The brand website is hand-coded from Figma and shows real stock by size and colour. See the admin demo at admin.mercms.shop, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
+							"text": "On MER Platform, catalog-inventory manages stock by every size-and-colour combination at each store, alerting on low stock for fast variants and long-held stock for slow styles; omnichannel connects counter, website, marketplace and livestream sales to one stock pool; pos-sales handles counter sales and size or colour exchanges with tracking; and reporting-alerts reports fast and slow styles and sales velocity by variant and branch, guiding replenishment, transfers and clearance promotions. The brand website is hand-coded from Figma and shows real stock by size and colour. See the admin demo at admin.mercms.com, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
 						},
 						{
 							"text": "Benefits you can measure yourself"
@@ -11067,7 +11067,7 @@ export const SITE_COPY_ARTICLES_DEFAULT_DATA: Readonly<
 							"text": "The solution on MER Platform"
 						},
 						{
-							"text": "On MER Platform, the education pack is assembled from the CORE plus a custom layer matching the centre's process: customer-crm holds student profiles and care history, services-booking manages classes, schedules and attendance, notifications remind students of classes and fees and alert assigned staff when a student misses consecutive sessions, finance-receivables manages term fees, balances and payment history, and reporting-alerts shows progress, attendance rates and at-risk students by class, teacher and course. The admissions website is hand-coded from Figma, with registrations flowing straight into the system. See the admin demo at admin.mercms.shop, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
+							"text": "On MER Platform, the education pack is assembled from the CORE plus a custom layer matching the centre's process: customer-crm holds student profiles and care history, services-booking manages classes, schedules and attendance, notifications remind students of classes and fees and alert assigned staff when a student misses consecutive sessions, finance-receivables manages term fees, balances and payment history, and reporting-alerts shows progress, attendance rates and at-risk students by class, teacher and course. The admissions website is hand-coded from Figma, with registrations flowing straight into the system. See the admin demo at admin.mercms.com, message Zalo 093.878.8091, estimate at /uoc-tinh-chi-phi and view /bang-gia."
 						},
 						{
 							"text": "Benefits you can measure yourself"

@@ -7,8 +7,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       // API MER: mac dinh production, dev ghi de bang NUXT_PUBLIC_API_BASE.
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || "https://api.mercms.shop/api/v1",
-      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "https://mercms.shop",
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || "https://api.mercms.com/api/v1",
+      siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "https://mercms.com",
       siteKey: process.env.NUXT_PUBLIC_SITE_KEY || "mercms",
     },
   },

@@ -123,7 +123,7 @@ summary = {
     "desc_missing": sorted(p for p, r in indexable.items() if r["desc_len"] == 0),
     "canonical_missing_or_wrong": sorted(
         p for p, r in indexable.items()
-        if r["canonical"] != ("https://mercms.shop" if p == "/" else f"https://mercms.shop{p}")),
+        if r["canonical"] != ("https://mercms.com" if p == "/" else f"https://mercms.com{p}")),
     "h1_not_1": sorted(p for p, r in indexable.items() if r["h1"] != 1),
     "product_pages": len(bucket("/san-pham/")),
     "product_missing_Product_schema": sorted(

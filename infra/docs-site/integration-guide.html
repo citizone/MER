@@ -30,6 +30,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MER ERP — Integration Guide</title>
 <meta name="description" content="How to integrate with the MER ERP REST API: base URL, auth, correlation IDs, idempotency, pagination, errors and rate limits.">
+<link rel="canonical" href="https://docs.mercms.com/integration-guide.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MER Platform">
+<meta property="og:title" content="MER ERP — Integration Guide">
+<meta property="og:description" content="How to integrate with the MER ERP REST API: base URL, auth, correlation IDs, idempotency, pagination, errors and rate limits.">
+<meta property="og:url" content="https://docs.mercms.com/integration-guide.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="MER ERP — Integration Guide">
+<meta name="twitter:description" content="How to integrate with the MER ERP REST API: base URL, auth, correlation IDs, idempotency, pagination, errors and rate limits.">
 <style>
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1c1917; background: #faf7f2; }
   main { max-width: 880px; margin: 0 auto; padding: 48px 24px 64px; line-height: 1.65; }
@@ -47,7 +56,7 @@
   <p>Every MER module exposes its full function set through one REST API built to a single standard (ARCH-03). This guide covers the rules that apply to <em>all</em> endpoints; per-endpoint details are in the <a href="/api-reference.html">API reference</a>.</p>
 
   <h2>Base URL and versioning</h2>
-  <p>Production base URL: <code>https://api.mercms.shop/api/v1</code>. The version is part of the path (<code>/api/v1/...</code>); breaking changes ship as a new version, never in place. Almost every route is tenant-scoped: <code>/api/v1/orgs/{orgId}/...</code>.</p>
+  <p>Production base URL: <code>https://api.mercms.com/api/v1</code>. The version is part of the path (<code>/api/v1/...</code>); breaking changes ship as a new version, never in place. Almost every route is tenant-scoped: <code>/api/v1/orgs/{orgId}/...</code>.</p>
 
   <h2>Authentication</h2>
   <p>Sign in through the user-accounts credential verification endpoint of your organisation; the response returns the account and, when MFA is enabled, an <code>mfaRequired</code> flag instead of a session. Send the session token as <code>Authorization: Bearer &lt;token&gt;</code>. Each operation in the reference lists the permission it requires (<code>x-permission</code>); a token whose role lacks it gets <code>403</code>.</p>
@@ -71,7 +80,7 @@
   <p>The API host rate-limits per client IP (a stricter zone guards credential verification). Browser calls are only accepted from the storefront and admin origins of the platform and from tenant domains the operator has allowlisted — server-to-server calls are unaffected by CORS.</p>
 
   <h2>Health</h2>
-  <p><code>GET https://api.mercms.shop/api/v1/health</code> is public and returns only <code>{"status":"ok"}</code> — use it for uptime checks, not as a readiness contract for business functions.</p>
+  <p><code>GET https://api.mercms.com/api/v1/health</code> is public and returns only <code>{"status":"ok"}</code> — use it for uptime checks, not as a readiness contract for business functions.</p>
 </main>
 </body>
 </html>

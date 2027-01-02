@@ -13,13 +13,15 @@ export function useMerSeo(input: {
   jsonLd?: Record<string, unknown> | null;
 }) {
   const config = useRuntimeConfig();
-  const site = String(config.public.siteUrl || "https://mercms.shop")
-    .replace(/\/+$/, "");
+  const site = String(config.public.siteUrl || "https://mercms.com")
+    .replace(/\/+$/, "")
+    .replace(/^https:\/\/(www\.)?mercms\.shop$/i, "https://mercms.com");
   const path = input.path === "/" ? "" : `/${input.path.replace(/^\/+|\/+$/g, "")}`;
   const canonical = `${site}${path || "/"}`.replace(/\/$/, "") || site;
   const image = input.image
     && (/^https?:\/\//i.test(input.image) || input.image.startsWith("/"))
-    ? (input.image.startsWith("/") ? `${site}${input.image}` : input.image)
+    ? (input.image.startsWith("/") ? `${site}${input.image}`
+      : input.image.replace(/^https:\/\/(www\.)?mercms\.shop(?=[/?#]|$)/i, "https://mercms.com"))
     : undefined;
   useSeoMeta({
     title: input.title,

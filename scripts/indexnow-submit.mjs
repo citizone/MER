@@ -33,7 +33,9 @@ const HOST = (process.env.MER_INDEXNOW_HOST || process.env.DOMAIN_ALIAS || "merc
 	.trim()
 	.toLowerCase()
 	.replace(/^https?:\/\//, "")
-	.split(/[/?#:]/)[0];
+	.split(/[/?#:]/)[0]
+	// Legacy apex is never announced (canonical host is mercms.com).
+	.replace(/^(www\.)?mercms\.shop$/, "mercms.com");
 const KEY = process.env.MER_INDEXNOW_KEY || "5451f28b0abe3ed33e065fa25e4adcbc";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");

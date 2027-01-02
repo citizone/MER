@@ -47,8 +47,8 @@ FROM deps AS build
 # (runtimeConfig.public.apiBase/siteUrl/siteKey); Nitro re-reads the
 # same NUXT_PUBLIC_* names at container start, so the compose
 # environment can still override what was baked here.
-ARG NUXT_PUBLIC_API_BASE=https://api.mercms.shop/api/v1
-ARG NUXT_PUBLIC_SITE_URL=https://mercms.shop
+ARG NUXT_PUBLIC_API_BASE=https://api.mercms.com/api/v1
+ARG NUXT_PUBLIC_SITE_URL=https://mercms.com
 ARG NUXT_PUBLIC_SITE_KEY=mercms
 ENV NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE} \
     NUXT_PUBLIC_SITE_URL=${NUXT_PUBLIC_SITE_URL} \

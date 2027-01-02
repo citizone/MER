@@ -602,10 +602,24 @@ export const MER_PLATFORM_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
  * seeding a tenant changes nothing visually until an admin edits it.
  * Contact channels are the public ones the owner supplied for the site.
  */
+/**
+ * A stored/seeded absolute URL on the legacy apex (mercms.shop or
+ * www.mercms.shop) must never surface as canonical/OG: mercms.com
+ * is the only canonical host, .shop only 301-redirects. Applied at
+ * read time so rows seeded before the .com switch are corrected
+ * without overwriting admin edits in the database.
+ */
+export function normalizeLegacyPlatformUrl(url: string): string {
+	return url.replace(
+		/^https:\/\/(www\.)?mercms\.shop(?=[/?#]|$)/i,
+		"https://mercms.com",
+	);
+}
+
 export function defaultMerPlatformSettings(): MerPlatformSettingsDocument {
 	return {
 		siteKey: "mercms",
-		domain: "mercms.shop",
+		domain: "mercms.com",
 		siteName: "MER Platform",
 		theme: {
 			primaryColor: "#3b2416",
@@ -661,7 +675,7 @@ export function defaultMerPlatformSettings(): MerPlatformSettingsDocument {
 				"MER Platform: một nền tảng dựng mọi loại website cho khách — CORE bắt buộc, pack ngành, module chọn thêm và frontend riêng theo Figma. Backend chắc, website nhanh, không WordPress, code tay 100%.",
 			descriptionEn:
 				"MER Platform: one platform for every customer website — mandatory CORE, industry packs, optional modules and a bespoke Figma frontend. Strong backend, fast website, no WordPress, 100% hand-coded.",
-			ogImageUrl: "https://mercms.shop/images/mer-poster-backend.svg",
+			ogImageUrl: "https://mercms.com/images/mer-poster-backend.svg",
 		},
 	};
 }
