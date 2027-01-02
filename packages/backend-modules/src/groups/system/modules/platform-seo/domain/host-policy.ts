@@ -22,6 +22,14 @@ import { normalizeDomain, type RobotsValue } from "./platform-seo";
  * disallow, no sitemap) until it is given an explicit role here.
  * Hosts outside both domains are tenant custom domains.
  *
+ * Org context (011 work 004): deliberately NOT threaded here.
+ * Platform hosts are system architecture, not tenant property —
+ * an org override of the canonical host would let one tenant
+ * canonicalize platform pages (or un-noindex admin/api), so the
+ * policy is pure host -> decision with no tenant input. Tenant
+ * custom domains return undefined and their own per-org SEO
+ * settings (platform-seo.service, tenantId-scoped) decide.
+ *
  * Search Console: one Domain Property per domain (mercms.com +
  * mercms.shop) so neither is abandoned; per-host rules below are
  * what the code enforces regardless of the properties' state.

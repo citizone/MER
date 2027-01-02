@@ -106,9 +106,11 @@ export class PurchasingPlanningService {
 		}
 		const validator = new FieldValidator();
 		let unitCost = 0;
-		let vatRate = 0.1;
+		let vatRate = getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 		let minQuantity = 1;
-		let leadTimeDays = supplier.leadTimeDays ?? 7;
+		let leadTimeDays =
+			supplier.leadTimeDays ??
+			getNumberSetting(tenantId, "inventory.defaultLeadTimeDays", 7);
 		validator.check(() => {
 			unitCost = assertNumber(input.unitCost, "unitCost", {
 				integer: true,
@@ -597,7 +599,7 @@ export class PurchasingPlanningService {
 		const lines: SupplierInvoiceLine[] = input.lines.map((line, index) => {
 			let quantity = 0;
 			let unitCost = 0;
-			let vatRate = 0.1;
+			let vatRate = getNumberSetting(tenantId, "tax.defaultVatRate", 0.1);
 			validator.check(() => {
 				quantity = assertNumber(
 					line?.quantity,

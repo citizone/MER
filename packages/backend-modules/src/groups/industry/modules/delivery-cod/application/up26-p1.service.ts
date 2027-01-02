@@ -1,5 +1,10 @@
 import type { AuditStore } from "@mer/backend-platform";
-import { ApiError, assertNumber, assertString } from "@mer/backend-platform";
+import {
+	ApiError,
+	assertNumber,
+	assertString,
+	getNumberSetting,
+} from "@mer/backend-platform";
 import type { DeliveryCodService } from "./delivery-cod.service";
 import type { Up26Store } from "../../../../system/modules/industry-packs/application/up26-p1.service";
 
@@ -251,11 +256,16 @@ export class DeliveryCodUp26Service {
 				max: 6,
 				integer: true,
 			}),
-			cutoffHour: assertNumber(input.cutoffHour ?? 17, "cutoffHour", {
-				min: 0,
-				max: 23,
-				integer: true,
-			}),
+			cutoffHour: assertNumber(
+				input.cutoffHour ??
+					getNumberSetting(tenantId, "delivery.cutoffHour", 17),
+				"cutoffHour",
+				{
+					min: 0,
+					max: 23,
+					integer: true,
+				},
+			),
 			updatedAt: Date.now(),
 		};
 		const previous = this.store.up26List<SettlementSchedule>(
