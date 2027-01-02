@@ -83,6 +83,14 @@ server {
   listen 80;
   server_name www.${DOMAIN} www.${DOMAIN_ALIAS};
 
+  # ACME HTTP-01 must answer on www too (both www hosts are in the cert
+  # lineages): redirecting the challenge to HTTPS fails validation
+  # while the alias cert does not exist yet (011-014).
+  location /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+    default_type "text/plain";
+  }
+
   location / {
     return 301 https://${DOMAIN_ALIAS}$request_uri;
   }

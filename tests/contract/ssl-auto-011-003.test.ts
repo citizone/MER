@@ -350,3 +350,20 @@ echo "RC=$?"
 	assert.match(out, /RC=0/);
 	assert.equal(readFileSync(gwFile, "utf8"), content, "second phase-2 run changes nothing");
 });
+
+test("011-014: every listen-80 block in MER nginx template serves ACME challenge", () => {
+	const tpl = readFileSync("infra/nginx/templates/mer.conf.template", "utf8");
+	const blocks = tpl.split(/^server \{/m).slice(1);
+	const httpBlocks = blocks.filter((b) => /^\s*listen 80;/m.test(b));
+	assert.ok(httpBlocks.length >= 2, "template has apex + www port-80 blocks");
+	for (const block of httpBlocks) {
+		const name = block.match(/server_name ([^;]+);/)?.[1] ?? "?";
+		assert.match(block, /location \/\.well-known\/acme-challenge\/ \{/, `acme location missing for ${name}`);
+		assert.match(block, /root \/var\/www\/certbot;/, `acme root missing for ${name}`);
+	}
+	const www = httpBlocks.find((b) => b.includes("www.${DOMAIN} www.${DOMAIN_ALIAS}"));
+	assert.ok(www, "www port-80 block exists");
+	assert.match(www, /location \/\.well-known\/acme-challenge\/ \{[\s\S]*?root \/var\/www\/certbot;/);
+	// acme location must precede the catch-all redirect in www block
+	assert.ok(www.indexOf("/.well-known/acme-challenge/") < www.indexOf("location / {"), "acme before redirect");
+});
