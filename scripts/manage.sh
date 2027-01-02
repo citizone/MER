@@ -89,6 +89,14 @@ PANEL_NGINX_PREFIX="${MER_PANEL_NGINX_PREFIX:-/www/server/nginx/}"
 PANEL_NGINX_PID_FILES="${MER_PANEL_NGINX_PID_FILES:-/www/server/nginx/logs/nginx.pid /var/run/nginx.pid}"
 PANEL_NGINX_INITD="${MER_PANEL_NGINX_INITD:-/etc/init.d/nginx}"
 PANEL_VHOST_DIR="${MER_PANEL_VHOST_DIR:-/www/server/panel/vhost/nginx}"
+# Gateway public thật trên VPS (011-013): nginx HỆ THỐNG Ubuntu
+# (/usr/sbin/nginx, sites-enabled/mercms.shop.conf) giữ 80/443, KHÔNG
+# phải aaPanel nginx — sửa vhost panel không tác động traffic public.
+# ssl-auto --panel-install dò cả hai nơi, ưu tiên file hệ thống.
+SYSTEM_NGINX_BIN="${MER_SYSTEM_NGINX_BIN:-/usr/sbin/nginx}"
+SYSTEM_NGINX_CONF="${MER_SYSTEM_NGINX_CONF:-/etc/nginx/nginx.conf}"
+SYSTEM_NGINX_SITES_DIR="${MER_SYSTEM_NGINX_SITES_DIR:-/etc/nginx/sites-enabled}"
+SYSTEM_NGINX_PID_FILES="${MER_SYSTEM_NGINX_PID_FILES:-/var/run/nginx.pid}"
 LE_VOLUME="mer-cms_mer-letsencrypt"
 
 # Marker ghi SHA git đã deploy THÀNH CÔNG (build + up + health đạt) lên
@@ -900,7 +908,7 @@ ensure_core_services() {
 cmd_health() {
     local fail=0 code
     wait_nginx
-    sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua panel)"
+    sect "Lớp 1 — MER nginx trực tiếp (127.0.0.1:$HTTPS_PORT, bỏ qua gateway)"
     code="$(http_code "https://$DOMAIN_ALIAS:$HTTPS_PORT/" --resolve "$DOMAIN_ALIAS:$HTTPS_PORT:127.0.0.1" -k)"
     if docker exec mer-cms-nginx test -f "/etc/letsencrypt/live/$DOMAIN_ALIAS/fullchain.pem" 2>/dev/null; then
         [[ "$code" == "200" ]] && ok "  apex $DOMAIN_ALIAS / -> 200" || { err "  apex $DOMAIN_ALIAS / -> $code"; fail=1; }
@@ -927,7 +935,7 @@ cmd_health() {
     fi
     local layer1=$fail
 
-    sect "Lớp 2 — Public qua panel nginx (80/443), đủ 14 host hai domain"
+    sect "Lớp 2 — Public qua gateway nginx hệ thống/panel (80/443), đủ 14 host hai domain"
     # host|path|kỳ vọng|mức: fail = chặn deploy, warn = cảnh báo (thiếu
     # DNS/panel/cert phía .com/docs/dev không chặn .shop đang phục vụ).
     local spec host path expect level
@@ -949,7 +957,7 @@ cmd_health() {
         elif [[ "$level" == "fail" ]]; then
             err "  https://$host$path -> $code (kỳ vọng $expect)"; fail=1
         else
-            warn "  https://$host$path -> $code (kỳ vọng $expect; kiểm tra DNS + panel forward + cert — chạy ./menu.sh vps ssl-auto)"
+            warn "  https://$host$path -> $code (kỳ vọng $expect; kiểm tra DNS + gateway forward + cert — chạy ./menu.sh vps ssl-auto --panel-install)"
         fi
     done
     sect "Hạn cert từng lineage"
@@ -968,7 +976,7 @@ cmd_health() {
     elif (( layer1 != 0 )); then
         err "Hỏng ở LỚP 1 (stack MER / MER nginx). Kiểm tra: $0 ps ; $0 logs nginx ; $0 logs api"
     else
-        err "Lớp 1 khoẻ nhưng LỚP 2 hỏng -> lỗi ở panel gateway (aaPanel nginx -> 127.0.0.1:$HTTPS_PORT). Kiểm tra vhost panel + cert panel đọc từ volume $LE_VOLUME, rồi reload panel nginx."
+        err "Lớp 1 khoẻ nhưng LỚP 2 hỏng -> lỗi ở gateway nginx public (hệ thống /etc/nginx/sites-enabled/ hoặc aaPanel -> 127.0.0.1:$HTTPS_PORT). Kiểm tra file gateway site $DOMAIN + cert đọc từ volume $LE_VOLUME, rồi ./menu.sh vps ssl-auto --panel-install."
     fi
     return $fail
 }
@@ -1223,33 +1231,53 @@ panel_nginx_run() {
     fi
     return $rc
 }
-# panel_nginx_test: nginx -t kèm stderr thật.
-panel_nginx_test() {
-    panel_nginx_run "nginx -t" "$PANEL_NGINX_BIN" -t -c "$PANEL_NGINX_CONF"
+# gateway_nginx_vars <kind>: đặt GW_BIN/GW_CONF/GW_PREFIX/GW_PID_FILES/
+# GW_LABEL theo gateway được chọn (system = nginx hệ thống Ubuntu giữ
+# 80/443 thật trên VPS; panel = aaPanel). Mặc định panel cho tương thích.
+gateway_nginx_vars() {
+    if [[ "${1:-panel}" == "system" ]]; then
+        GW_BIN="${SYSTEM_NGINX_BIN:-/usr/sbin/nginx}"
+        GW_CONF="${SYSTEM_NGINX_CONF:-/etc/nginx/nginx.conf}"
+        GW_PREFIX=""
+        GW_PID_FILES="${SYSTEM_NGINX_PID_FILES:-/var/run/nginx.pid}"
+        GW_LABEL="nginx hệ thống"
+    else
+        GW_BIN="$PANEL_NGINX_BIN"; GW_CONF="$PANEL_NGINX_CONF"
+        GW_PREFIX="$PANEL_NGINX_PREFIX"; GW_PID_FILES="$PANEL_NGINX_PID_FILES"
+        GW_LABEL="panel nginx"
+    fi
 }
-# panel_nginx_reload_try: thử reload theo thứ tự, dừng ở cách đầu tiên
-# thành công, in stderr từng cách fail:
+# panel_nginx_test [kind]: nginx -t của gateway đã chọn, stderr thật.
+panel_nginx_test() {
+    gateway_nginx_vars "${1:-panel}"
+    panel_nginx_run "nginx -t" "$GW_BIN" -t -c "$GW_CONF"
+}
+# panel_nginx_reload_try [kind]: thử reload gateway đã chọn theo thứ
+# tự, dừng ở cách đầu tiên thành công, in stderr từng cách fail:
 #   1) -s reload -c conf
-#   2) -s reload -p prefix -c conf (aaPanel prefix khác mặc định)
-#   3) HUP master pid (pid file panel/var-run/pid khai trong conf),
-#      chỉ khi pid đúng là tiến trình nginx
+#   2) -s reload -p prefix -c conf (chỉ panel: aaPanel prefix khác)
+#   3) HUP master pid (pid file/pid khai trong conf), chỉ khi pid đúng
+#      là tiến trình nginx (VPS: pid hệ thống /var/run/nginx.pid)
 #   4) /etc/init.d/nginx reload
 panel_nginx_reload_try() {
-    panel_nginx_run "reload" "$PANEL_NGINX_BIN" -s reload -c "$PANEL_NGINX_CONF" && return 0
-    warn "  Reload panel nginx cách 1 (-s reload) fail — thử prefix $PANEL_NGINX_PREFIX"
-    panel_nginx_run "reload -p" "$PANEL_NGINX_BIN" -s reload -p "$PANEL_NGINX_PREFIX" -c "$PANEL_NGINX_CONF" && return 0
+    gateway_nginx_vars "${1:-panel}"
+    panel_nginx_run "reload" "$GW_BIN" -s reload -c "$GW_CONF" && return 0
+    if [[ -n "$GW_PREFIX" ]]; then
+        warn "  Reload $GW_LABEL cách 1 (-s reload) fail — thử prefix $GW_PREFIX"
+        panel_nginx_run "reload -p" "$GW_BIN" -s reload -p "$GW_PREFIX" -c "$GW_CONF" && return 0
+    fi
     local pid_file pid declared
-    declared="$(sed -n 's/^[[:space:]]*pid[[:space:]]\+\([^;]*\);.*/\1/p' "$PANEL_NGINX_CONF" 2>/dev/null | head -n1)"
-    for pid_file in $PANEL_NGINX_PID_FILES ${declared:+"$declared"}; do
+    declared="$(sed -n 's/^[[:space:]]*pid[[:space:]]\+\([^;]*\);.*/\1/p' "$GW_CONF" 2>/dev/null | head -n1)"
+    for pid_file in $GW_PID_FILES ${declared:+"$declared"}; do
         [[ -r "$pid_file" ]] || continue
         pid="$(tr -dc '0-9' < "$pid_file" | head -c 10)"
         [[ -n "$pid" && -d "/proc/$pid" ]] || continue
         if grep -qa nginx "/proc/$pid/cmdline" 2>/dev/null || [[ "$(cat "/proc/$pid/comm" 2>/dev/null)" == nginx* ]]; then
             if kill -HUP "$pid" 2>/dev/null; then
-                info "  Đã HUP panel nginx master pid $pid ($pid_file)."
+                info "  Đã HUP $GW_LABEL master pid $pid ($pid_file)."
                 return 0
             fi
-            warn "  HUP panel nginx pid $pid ($pid_file) fail."
+            warn "  HUP $GW_LABEL pid $pid ($pid_file) fail."
         else
             warn "  Bỏ qua pid $pid ($pid_file): không phải tiến trình nginx."
         fi
@@ -1259,10 +1287,54 @@ panel_nginx_reload_try() {
     fi
     return 1
 }
+# gateway_candidates <dir>: in đường dẫn file gateway MER trong thư mục
+# (theo symlink tới file đích, khử trùng): server_name chứa apex
+# $DOMAIN + proxy_pass về MER nginx 127.0.0.1:$HTTPS_PORT|$HTTP_PORT.
+gateway_candidates() {
+    local dir="$1" f real domain_re="${DOMAIN//./\\.}" seen=" "
+    [[ -d "$dir" ]] || return 0
+    for f in "$dir"/*; do
+        [[ -f "$f" ]] || continue
+        [[ "$f" == *.mer-backup-* ]] && continue
+        real="$(readlink -f "$f" 2>/dev/null || printf '%s' "$f")"
+        [[ "$seen" == *" $real "* ]] && continue
+        seen="$seen$real "
+        if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${domain_re}([[:space:];]|$)" "$real" 2>/dev/null \
+           && grep -Eq "proxy_pass[[:space:]]+https?://127\.0\.0\.1:(${HTTPS_PORT}|${HTTP_PORT})([/;[:space:]]|$)" "$real" 2>/dev/null; then
+            printf '%s\n' "$real"
+        fi
+    done
+}
+# gateway_discover: đặt GW_KIND/GW_FILE = gateway public thật, ưu tiên
+# nginx hệ thống (sites-enabled) khi cả hai nơi đều có đúng 1 ứng viên;
+# trả 1 nếu không nơi nào có đúng 1 ứng viên.
+gateway_discover() {
+    local sys=() panel=()
+    mapfile -t sys < <(gateway_candidates "${SYSTEM_NGINX_SITES_DIR:-/etc/nginx/sites-enabled}")
+    mapfile -t panel < <(gateway_candidates "$PANEL_VHOST_DIR")
+    GW_SYS_COUNT=${#sys[@]}; GW_PANEL_COUNT=${#panel[@]}
+    if (( ${#sys[@]} == 1 )); then GW_KIND=system; GW_FILE="${sys[0]}"; return 0; fi
+    if (( ${#sys[@]} == 0 && ${#panel[@]} == 1 )); then GW_KIND=panel; GW_FILE="${panel[0]}"; return 0; fi
+    GW_KIND=""; GW_FILE=""; return 1
+}
 reload_panel_nginx() {
-    if [[ -x "$PANEL_NGINX_BIN" ]]; then
-        if panel_nginx_test; then
-            panel_nginx_reload_try \
+    # Reload đúng gateway public thật (011-013): ưu tiên nginx hệ thống.
+    if gateway_discover; then
+        gateway_nginx_vars "$GW_KIND"
+        if [[ ! -x "$GW_BIN" ]]; then
+            info "Không thấy $GW_LABEL ($GW_BIN) trên máy này — bỏ qua lớp gateway."
+            return 0
+        fi
+        if panel_nginx_test "$GW_KIND"; then
+            panel_nginx_reload_try "$GW_KIND" \
+                && ok "Đã reload $GW_LABEL ($GW_FILE; đọc cert trực tiếp từ volume $LE_VOLUME nên bắt buộc sau gia hạn)." \
+                || warn "Reload $GW_LABEL thất bại mọi cách (stderr ở trên) — chạy tay: $GW_BIN -s reload -c $GW_CONF"
+        else
+            warn "$GW_LABEL config test KHÔNG đạt (stderr ở trên) — bỏ qua reload. Kiểm tra: $GW_BIN -t -c $GW_CONF"
+        fi
+    elif [[ -x "$PANEL_NGINX_BIN" ]]; then
+        if panel_nginx_test panel; then
+            panel_nginx_reload_try panel \
                 && ok "Đã reload panel nginx (nó đọc cert trực tiếp từ volume $LE_VOLUME nên bước này bắt buộc sau gia hạn)." \
                 || warn "Reload panel nginx thất bại mọi cách (stderr ở trên) — chạy tay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF"
         else
@@ -1403,98 +1475,120 @@ panel_install_hosts() {
     printf 'ws.%s\n' "$DOMAIN"
 }
 panel_install_manual() {
-    warn "  Không tự sửa panel (không chắc chắn). Làm tay trên aaPanel:"
-    info "  Website -> site $DOMAIN -> Domain management -> thêm: $(panel_install_hosts | tr '\n' ' ')"
-    info "  Xong chạy lại: ./menu.sh vps ssl-auto"
+    warn "  Không tự sửa gateway (không chắc chắn). Làm tay trên gateway public thật:"
+    info "  nginx hệ thống: ${SYSTEM_NGINX_SITES_DIR:-/etc/nginx/sites-enabled}/ (file site $DOMAIN) hoặc aaPanel site $DOMAIN — thêm host: $(panel_install_hosts | tr '\n' ' ')"
+    info "  Xong chạy lại: ./menu.sh vps ssl-auto --panel-install"
 }
-# panel_install (011-008): tự thêm 9 host thiếu vào vhost panel aaPanel.
-# Chỉ sửa khi CHẮC CHẮN: đúng một file trong $PANEL_VHOST_DIR có
-# server_name chứa apex $DOMAIN và proxy_pass về MER nginx
-# (127.0.0.1:$HTTPS_PORT|$HTTP_PORT), không host đích nào đã thuộc
-# file vhost khác. Backup kèm timestamp trước khi sửa; panel nginx -t
-# fail thì khôi phục backup; -t đạt mà reload fail mọi cách thì GIỮ
-# vhost mới (config hợp lệ, panel restart/reload sau sẽ nạp). Idempotent: host đã có
-# trong dòng server_name thì bỏ qua, đủ hết thì không đụng file.
+# panel_install (011-008, nhắm gateway thật 011-013): tự cập nhật file
+# gateway public — ưu tiên nginx HỆ THỐNG (/etc/nginx/sites-enabled/*,
+# theo symlink) vì đó là tiến trình giữ 80/443 trên VPS; vhost aaPanel
+# chỉ là dự phòng khi hệ thống không có ứng viên. Chỉ sửa khi CHẮC
+# CHẮN: đúng một ứng viên ở nơi được chọn (server_name apex $DOMAIN +
+# proxy MER), host đích không thuộc file khác cùng thư mục. Nội dung:
+#   - khối listen 80 phủ apex: server_name đủ 14 host + location
+#     /.well-known/acme-challenge/ proxy về MER $HTTP_PORT;
+#   - khối listen 443 cert $DOMAIN: chỉ thêm dev/ws.$DOMAIN (wildcard
+#     .shop phủ), KHÔNG đưa host .com vào cert .shop;
+#   - cert $DOMAIN_ALIAS đã có: khối marker MER-ALIAS-443 riêng 7 host
+#     .com + cert lineage .com + proxy SNI về MER $HTTPS_PORT.
+# Backup timestamp; nginx -t (đúng binary của nơi chọn) fail thì khôi
+# phục backup; -t đạt mà reload fail mọi cách thì GIỮ file mới.
+# Idempotent: đủ hết thì không đụng file.
 panel_install() {
-    sect "Panel-install: thêm host thiếu vào vhost panel (backup + nginx -t gate)"
-    if [[ ! -d "$PANEL_VHOST_DIR" || ! -x "$PANEL_NGINX_BIN" ]]; then
-        warn "  Không thấy thư mục vhost panel ($PANEL_VHOST_DIR) hoặc panel nginx ($PANEL_NGINX_BIN)."
-        panel_install_manual; return 1
+    sect "Gateway-install: cập nhật gateway public thật (backup + nginx -t gate)"
+    command -v python3 >/dev/null 2>&1 || { warn "  Thiếu python3 để sửa gateway an toàn."; panel_install_manual; return 1; }
+    local sys_dir="${SYSTEM_NGINX_SITES_DIR:-/etc/nginx/sites-enabled}"
+    local sys_candidates=() panel_candidates=() candidates=() kind="" gw_dir=""
+    mapfile -t sys_candidates < <(gateway_candidates "$sys_dir")
+    mapfile -t panel_candidates < <(gateway_candidates "$PANEL_VHOST_DIR")
+    if (( ${#sys_candidates[@]} >= 1 )); then
+        candidates=("${sys_candidates[@]}"); kind=system; gw_dir="$sys_dir"
+    else
+        candidates=("${panel_candidates[@]}"); kind=panel; gw_dir="$PANEL_VHOST_DIR"
     fi
-    command -v python3 >/dev/null 2>&1 || { warn "  Thiếu python3 để sửa vhost an toàn."; panel_install_manual; return 1; }
-    local domain_re="${DOMAIN//./\\.}" candidates=() f host other
-    for f in "$PANEL_VHOST_DIR"/*.conf; do
-        [[ -f "$f" ]] || continue
-        if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${domain_re}([[:space:];]|$)" "$f" \
-           && grep -Eq "proxy_pass[[:space:]]+https?://127\\.0\\.0\\.1:(${HTTPS_PORT}|${HTTP_PORT})([/;[:space:]]|$)" "$f"; then
-            candidates+=("$f")
-        fi
-    done
     if (( ${#candidates[@]} != 1 )); then
-        warn "  Tìm thấy ${#candidates[@]} vhost panel khớp $DOMAIN + proxy MER (cần đúng 1)."
+        warn "  Tìm thấy ${#sys_candidates[@]} gateway nginx hệ thống ($sys_dir) + ${#panel_candidates[@]} vhost panel ($PANEL_VHOST_DIR) khớp $DOMAIN + proxy MER (cần đúng 1 ở nơi ưu tiên)."
         panel_install_manual; return 1
     fi
     local vhost="${candidates[0]}"
-    # Host đích đã nằm ở vhost khác = thuộc site khác, không cướp.
+    gateway_nginx_vars "$kind"
+    if [[ ! -x "$GW_BIN" ]]; then
+        warn "  Không thấy $GW_LABEL ($GW_BIN) để test/reload gateway $vhost."
+        panel_install_manual; return 1
+    fi
+    if [[ "$kind" == "system" ]]; then
+        info "  Gateway public thật: $vhost (nginx hệ thống $GW_BIN; vhost panel không giữ traffic public — bỏ qua)"
+    else
+        info "  Gateway public: $vhost (panel aaPanel; không thấy gateway nginx hệ thống)"
+    fi
+    # Host đích đã nằm ở file khác CÙNG thư mục gateway = thuộc site
+    # khác (vd sencibio.*), không cướp. File ở nơi còn lại không giữ
+    # traffic public nên không tính xung đột.
+    local host other other_real
     while IFS= read -r host; do
         local host_re="${host//./\\.}"
-        for other in "$PANEL_VHOST_DIR"/*.conf; do
-            [[ "$other" == "$vhost" ]] && continue
-            if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re}([[:space:];]|$)" "$other" 2>/dev/null; then
-                warn "  Host $host đã có trong vhost khác: $other"
+        for other in "$gw_dir"/*; do
+            [[ -f "$other" ]] || continue
+            [[ "$other" == *.mer-backup-* ]] && continue
+            other_real="$(readlink -f "$other" 2>/dev/null || printf '%s' "$other")"
+            [[ "$other_real" == "$vhost" ]] && continue
+            if grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re}([[:space:];]|$)" "$other_real" 2>/dev/null; then
+                warn "  Host $host đã có trong vhost khác: $other_real"
                 panel_install_manual; return 1
             fi
         done
     done < <(panel_install_hosts)
-    # Khối ACME listen 80 sắp thêm/giữ đủ 14 host: file khác đã có
-    # listen 80 + bất kỳ host đích nào = conflicting server name,
-    # nginx bỏ qua một khối -> không tự sửa, báo làm tay.
+    # Khối ACME listen 80 đủ 14 host: file khác cùng thư mục đã có
+    # listen 80 + bất kỳ host đích nào = conflicting server name.
     while IFS= read -r host; do
         local host_re2="${host//./\\.}"
-        for other in "$PANEL_VHOST_DIR"/*.conf; do
-            [[ "$other" == "$vhost" ]] && continue
-            if grep -Eq '^[[:space:]]*listen[[:space:]]+80([[:space:];]|$)' "$other" 2>/dev/null \
-               && grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re2}([[:space:];]|$)" "$other" 2>/dev/null; then
-                warn "  Host $host đã có khối listen 80 trong vhost khác: $other (conflicting server name nếu thêm khối ACME)"
+        for other in "$gw_dir"/*; do
+            [[ -f "$other" ]] || continue
+            [[ "$other" == *.mer-backup-* ]] && continue
+            other_real="$(readlink -f "$other" 2>/dev/null || printf '%s' "$other")"
+            [[ "$other_real" == "$vhost" ]] && continue
+            if grep -Eq '^[[:space:]]*listen[[:space:]]+80([[:space:];]|$)' "$other_real" 2>/dev/null \
+               && grep -Eq "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]${host_re2}([[:space:];]|$)" "$other_real" 2>/dev/null; then
+                warn "  Host $host đã có khối listen 80 trong vhost khác: $other_real (conflicting server name nếu thêm khối ACME)"
                 panel_install_manual; return 1
             fi
         done
     done < <(ssl_all_hosts)
-    local hosts_csv; hosts_csv="$(panel_install_hosts | paste -sd, -)"
-    local all_hosts_csv; all_hosts_csv="$(ssl_all_hosts | paste -sd, -)"
-    # Tính nội dung mới vào file tạm trước; chưa đụng vhost gốc.
+    local all_hosts_csv alias_hosts_csv alias_cert=0
+    all_hosts_csv="$(ssl_all_hosts | paste -sd, -)"
+    alias_hosts_csv="$(for pre in "${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$DOMAIN_ALIAS"; done | paste -sd, -)"
+    if declare -F cert_days_left >/dev/null 2>&1 && [[ -n "$(cert_days_left "$DOMAIN_ALIAS")" ]]; then
+        alias_cert=1
+    fi
+    # Tính nội dung mới vào file tạm trước; chưa đụng file gốc.
     local tmp; tmp="$(mktemp)"
-    MER_PANEL_VHOST="$vhost" MER_PANEL_HOSTS="$hosts_csv" MER_PANEL_ALL_HOSTS="$all_hosts_csv" MER_PANEL_DOMAIN="$DOMAIN" MER_PANEL_HTTP_PORT="$HTTP_PORT" python3 - > "$tmp" <<'PYEOF'
+    MER_PANEL_VHOST="$vhost" MER_PANEL_ALL_HOSTS="$all_hosts_csv" \
+    MER_PANEL_ALIAS_HOSTS="$alias_hosts_csv" MER_PANEL_DOMAIN="$DOMAIN" \
+    MER_PANEL_ALIAS="$DOMAIN_ALIAS" MER_PANEL_HTTP_PORT="$HTTP_PORT" \
+    MER_PANEL_HTTPS_PORT="$HTTPS_PORT" MER_PANEL_ALIAS_CERT="$alias_cert" \
+    MER_PANEL_LE_VOLUME="${LE_VOLUME:-mer-cms_mer-letsencrypt}" python3 - > "$tmp" <<'PYEOF'
 import os, re, sys
 path = os.environ["MER_PANEL_VHOST"]
-hosts = os.environ["MER_PANEL_HOSTS"].split(",")
 all_hosts = os.environ["MER_PANEL_ALL_HOSTS"].split(",")
+alias_hosts = os.environ["MER_PANEL_ALIAS_HOSTS"].split(",")
 domain = os.environ["MER_PANEL_DOMAIN"]
+alias = os.environ["MER_PANEL_ALIAS"]
 http_port = os.environ["MER_PANEL_HTTP_PORT"]
+https_port = os.environ["MER_PANEL_HTTPS_PORT"]
+alias_cert = os.environ.get("MER_PANEL_ALIAS_CERT") == "1"
+le_volume = os.environ["MER_PANEL_LE_VOLUME"]
 text = open(path, encoding="utf-8", errors="surrogateescape").read()
 changed = False
 
-# (a) Thêm 9 host thiếu vào mọi dòng server_name chứa apex $DOMAIN
-#     (khối 443 hiện hữu; khối ACME marker xử lý riêng ở (b)).
-out = []
-for line in text.splitlines(keepends=True):
-    m = re.match(r"^(\s*server_name\s+)([^;]*)(;.*)$", line.rstrip("\n"))
-    if m and domain in m.group(2).split():
-        names = m.group(2).split()
-        missing = [h for h in hosts if h not in names]
-        if missing:
-            changed = True
-            line = m.group(1) + " ".join(names + missing) + m.group(3) + "\n"
-    out.append(line)
-text = "".join(out)
-
-# (b) Khối ACME HTTP (011-012): probe HTTP-01 cần listen 80 +
-#     /.well-known/acme-challenge/ proxy về MER nginx cho đủ 14 host;
-#     thiếu khối này thì probe không khớp cả .shop lẫn .com dù 443
-#     chạy tốt. Marker block sinh lại tại chỗ (idempotent); khối
-#     listen 80 sẵn có phủ apex + acme thì chỉ bổ sung server_name;
-#     chưa có thì thêm khối marker ở cuối file.
-acme_block = (
+ACME_LOC = (
+    "    # MER-ACME-LOC-BEGIN (sinh bởi ssl-auto --panel-install, đừng sửa tay)\n"
+    "    location /.well-known/acme-challenge/ {\n"
+    "        proxy_pass http://127.0.0.1:" + http_port + ";\n"
+    "        proxy_set_header Host $host;\n"
+    "    }\n"
+    "    # MER-ACME-LOC-END\n"
+)
+ACME_BLOCK = (
     "# MER-ACME-HTTP-BEGIN (sinh bởi ssl-auto --panel-install, đừng sửa tay)\n"
     "server {\n"
     "    listen 80;\n"
@@ -1507,42 +1601,144 @@ acme_block = (
     "}\n"
     "# MER-ACME-HTTP-END\n"
 )
-marker = re.search(r"# MER-ACME-HTTP-BEGIN.*?# MER-ACME-HTTP-END\n?", text, re.S)
-if marker:
-    if marker.group(0) != acme_block:
-        text = text[:marker.start()] + acme_block + text[marker.end():]
-        changed = True
-else:
-    # Tìm khối server { listen 80 ... acme-challenge ... } phủ apex.
-    covered = False
-    for m in re.finditer(r"(?m)^[ \t]*server[ \t]*\{", text):
+ALIAS_BLOCK = (
+    "# MER-ALIAS-443-BEGIN (sinh bởi ssl-auto --panel-install, đừng sửa tay)\n"
+    "server {\n"
+    "    listen 443 ssl http2;\n"
+    "    server_name " + " ".join(alias_hosts) + ";\n"
+    "    ssl_certificate     /var/lib/docker/volumes/" + le_volume + "/_data/live/" + alias + "/fullchain.pem;\n"
+    "    ssl_certificate_key /var/lib/docker/volumes/" + le_volume + "/_data/live/" + alias + "/privkey.pem;\n"
+    "    ssl_protocols TLSv1.2 TLSv1.3;\n"
+    "    client_max_body_size 25m;\n"
+    "    location / {\n"
+    "        proxy_pass https://127.0.0.1:" + https_port + ";\n"
+    "        proxy_ssl_server_name on;\n"
+    "        proxy_ssl_name $host;\n"
+    "        proxy_ssl_verify off;\n"
+    "        proxy_set_header Host $host;\n"
+    "        proxy_set_header X-Real-IP $remote_addr;\n"
+    "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+    "        proxy_set_header X-Forwarded-Proto https;\n"
+    "        proxy_http_version 1.1;\n"
+    "        proxy_set_header Upgrade $http_upgrade;\n"
+    "        proxy_set_header Connection \"upgrade\";\n"
+    "        proxy_read_timeout 3600s;\n"
+    "    }\n"
+    "}\n"
+    "# MER-ALIAS-443-END\n"
+)
+
+def server_blocks(t):
+    """[(start, end_exclusive, block_text)] cho từng server { ... } cấp ngoài."""
+    blocks = []
+    for m in re.finditer(r"(?m)^[ \t]*server[ \t]*\{", t):
         depth, i = 0, m.end() - 1
-        while i < len(text):
-            if text[i] == "{": depth += 1
-            elif text[i] == "}":
+        while i < len(t):
+            if t[i] == "{": depth += 1
+            elif t[i] == "}":
                 depth -= 1
                 if depth == 0: break
             i += 1
-        block = text[m.start():i + 1]
-        if not re.search(r"(?m)^[ \t]*listen[ \t]+80([ \t;]|$)", block):
-            continue
-        if "/.well-known/acme-challenge/" not in block:
-            continue
-        sn = re.search(r"(?m)^([ \t]*server_name[ \t]+)([^;]*)(;)", block)
-        if not sn or domain not in sn.group(2).split():
-            continue
-        names = sn.group(2).split()
-        missing = [h for h in all_hosts if h not in names]
-        if missing:
-            new_block = block[:sn.start()] + sn.group(1) + " ".join(names + missing) + sn.group(3) + block[sn.end():]
-            text = text[:m.start()] + new_block + text[i + 1:]
-            changed = True
-        covered = True
-        break
-    if not covered:
-        if text and not text.endswith("\n"): text += "\n"
-        text += acme_block
+        blocks.append((m.start(), i + 1, t[m.start():i + 1]))
+    return blocks
+
+def in_marker(t, pos, name):
+    for m in re.finditer(r"# " + name + r"-BEGIN.*?# " + name + r"-END\n?", t, re.S):
+        if m.start() <= pos < m.end():
+            return True
+    return False
+
+def set_server_name(block, want, drop=()):
+    sn = re.search(r"(?m)^([ \t]*server_name[ \t]+)([^;]*)(;)", block)
+    if not sn:
+        return block, False
+    names = [n for n in sn.group(2).split() if n not in drop]
+    for h in want:
+        if h not in names:
+            names.append(h)
+    new = sn.group(1) + " ".join(names) + sn.group(3)
+    if new == sn.group(0):
+        return block, False
+    return block[:sn.start()] + new + block[sn.end():], True
+
+# (a) Sửa từng khối server sẵn có (ngoài marker): listen 80 phủ apex ->
+#     đủ 14 host + location ACME; listen 443 cert $DOMAIN -> chỉ
+#     dev/ws.$DOMAIN, gỡ host .com lỡ đưa vào cert .shop.
+has_http80 = False
+has_manual_alias443 = False
+for start, end, block in reversed(server_blocks(text)):
+    if in_marker(text, start, "MER-ACME-HTTP") or in_marker(text, start, "MER-ALIAS-443"):
+        continue
+    ports = re.findall(r"(?m)^[ \t]*listen[ \t]+(?:\[::\]:)?(\d+)", block)
+    sn = re.search(r"(?m)^[ \t]*server_name[ \t]+([^;]*);", block)
+    names = sn.group(1).split() if sn else []
+    new_block = block
+    if "80" in ports and domain in names:
+        has_http80 = True
+        new_block, _ = set_server_name(new_block, all_hosts)
+        loc = re.search(r"(?m)^[ \t]*# MER-ACME-LOC-BEGIN.*?^[ \t]*# MER-ACME-LOC-END\n?", new_block, re.S)
+        if loc:
+            if loc.group(0) != ACME_LOC:
+                new_block = new_block[:loc.start()] + ACME_LOC + new_block[loc.end():]
+        else:
+            plain = re.search(r"(?m)^[ \t]*location[ \t]+/\.well-known/acme-challenge/[ \t]*\{", new_block)
+            if plain:
+                depth, i = 0, plain.end() - 1
+                while i < len(new_block):
+                    if new_block[i] == "{": depth += 1
+                    elif new_block[i] == "}":
+                        depth -= 1
+                        if depth == 0: break
+                    i += 1
+                if "proxy_pass http://127.0.0.1:" + http_port not in new_block[plain.start():i + 1]:
+                    new_block = new_block[:plain.start()] + ACME_LOC.rstrip("\n") + new_block[i + 1:]
+            else:
+                # Chèn trước dấu } đóng khối server.
+                new_block = new_block[:-1].rstrip() + "\n" + ACME_LOC + "}"
+    if "443" in ports:
+        cert = re.search(r"(?m)^[ \t]*ssl_certificate[ \t]+([^;]*);", block)
+        cert_path = cert.group(1) if cert else ""
+        if alias in names and ("/live/" + alias + "/") in cert_path:
+            has_manual_alias443 = True
+        elif domain in names:
+            new_block, _ = set_server_name(
+                new_block, ["dev." + domain, "ws." + domain], drop=alias_hosts)
+    if new_block != block:
+        text = text[:start] + new_block + text[end:]
         changed = True
+
+# (b) Khối ACME HTTP marker: chỉ cần khi không có khối listen 80 thật
+#     phủ apex; có khối thật thì gỡ marker để tránh trùng server_name.
+marker = re.search(r"# MER-ACME-HTTP-BEGIN.*?# MER-ACME-HTTP-END\n?", text, re.S)
+if has_http80:
+    if marker:
+        text = text[:marker.start()] + text[marker.end():]
+        changed = True
+elif marker:
+    if marker.group(0) != ACME_BLOCK:
+        text = text[:marker.start()] + ACME_BLOCK + text[marker.end():]
+        changed = True
+else:
+    if text and not text.endswith("\n"): text += "\n"
+    text += ACME_BLOCK
+    changed = True
+
+# (c) Khối 443 alias marker: chỉ khi cert .com đã tồn tại (trỏ cert
+#     chưa có làm nginx -t fail). Cert mất -> gỡ marker.
+amarker = re.search(r"# MER-ALIAS-443-BEGIN.*?# MER-ALIAS-443-END\n?", text, re.S)
+if alias_cert and not has_manual_alias443:
+    if amarker:
+        if amarker.group(0) != ALIAS_BLOCK:
+            text = text[:amarker.start()] + ALIAS_BLOCK + text[amarker.end():]
+            changed = True
+    else:
+        if text and not text.endswith("\n"): text += "\n"
+        text += ALIAS_BLOCK
+        changed = True
+elif amarker:
+    text = text[:amarker.start()] + text[amarker.end():]
+    changed = True
+
 sys.stdout.write(text)
 sys.exit(0 if changed else 3)
 PYEOF
@@ -1550,32 +1746,31 @@ PYEOF
     if (( rc != 0 )); then
         rm -f "$tmp"
         if (( rc == 3 )); then
-            ok "  Vhost panel $vhost đã đủ 9 host + khối ACME HTTP 14 host — idempotent, không sửa."
+            ok "  Gateway $vhost đã đủ host + khối ACME HTTP 14 host — idempotent, không sửa."
             return 0
         fi
-        warn "  Không tính được nội dung vhost mới (python3 lỗi)."
+        warn "  Không tính được nội dung gateway mới (python3 lỗi)."
         panel_install_manual; return 1
     fi
     local backup="${vhost}.mer-backup-$(date +%Y%m%d%H%M%S)"
     cp -a "$vhost" "$backup" || { rm -f "$tmp"; warn "  Không backup được $vhost."; panel_install_manual; return 1; }
-    info "  Backup vhost gốc: $backup"
+    info "  Backup gateway gốc: $backup"
     cat "$tmp" > "$vhost"; rm -f "$tmp"
-    if ! panel_nginx_test; then
+    if ! panel_nginx_test "$kind"; then
         cat "$backup" > "$vhost"
-        warn "  Panel nginx -t KHÔNG đạt (stderr ở trên) — đã khôi phục backup $backup, không reload."
+        warn "  $GW_LABEL nginx -t KHÔNG đạt (stderr ở trên) — đã khôi phục backup $backup, không reload."
         panel_install_manual; return 1
     fi
-    ok "  Panel nginx -t đạt: đã cập nhật host + khối ACME HTTP (listen 80, 14 host) trong $vhost"
-    if ! panel_nginx_reload_try; then
+    ok "  $GW_LABEL nginx -t đạt: đã cập nhật host + khối ACME HTTP (listen 80, 14 host) trong $vhost"
+    if ! panel_nginx_reload_try "$kind"; then
         # Config hợp lệ (-t đạt) nhưng chưa reload được: GIỮ vhost mới,
-        # KHÔNG khôi phục backup (011-011 — khôi phục làm mất host vừa
-        # thêm, .com/dev/ws mãi 000). Panel restart/reload lần sau nạp
+        # KHÔNG khôi phục backup (011-011). Restart/reload lần sau nạp
         # config này; ssl-auto vẫn probe tiếp để báo trung thực.
-        warn "  Reload panel nginx thất bại mọi cách (stderr ở trên) — GIỮ vhost mới $vhost (config hợp lệ), backup gốc: $backup"
-        warn "  Chạy tay để nạp ngay: $PANEL_NGINX_BIN -s reload -c $PANEL_NGINX_CONF (hoặc restart nginx trong aaPanel), rồi ./menu.sh vps ssl-auto"
+        warn "  Reload $GW_LABEL thất bại mọi cách (stderr ở trên) — GIỮ vhost mới $vhost (config hợp lệ), backup gốc: $backup"
+        warn "  Chạy tay để nạp ngay: $GW_BIN -s reload -c $GW_CONF, rồi ./menu.sh vps ssl-auto --panel-install"
         return 1
     fi
-    ok "  Đã reload panel nginx. Tiếp tục probe ACME/cấp cert."
+    ok "  Đã reload $GW_LABEL. Tiếp tục probe ACME/cấp cert."
 }
 cmd_ssl_auto() {
     local panel_install_flag=0 arg
@@ -1598,15 +1793,15 @@ cmd_ssl_auto() {
         if [[ -n "$ip" ]]; then ok "  $host -> $ip"; else err "  $host chưa phân giải DNS"; dns_fail=1; fi
     done < <(ssl_all_hosts)
     (( dns_fail == 0 )) || warn "Host thiếu DNS sẽ fail HTTP-01 — sửa DNS A về VPS trước."
-    sect "2) Panel forward (probe ACME qua HTTP public)"
+    sect "2) Gateway forward (probe ACME qua HTTP public)"
     for host in "$DOMAIN" "$DOMAIN_ALIAS"; do
-        if acme_probe "$host"; then ok "  $host: panel đã forward về MER nginx (ACME HTTP-01 sẵn sàng)"
-        else warn "  $host: probe ACME không khớp — panel chưa forward host này"; probe_fail+=("$host"); fi
+        if acme_probe "$host"; then ok "  $host: gateway đã forward về MER nginx (ACME HTTP-01 sẵn sàng)"
+        else warn "  $host: probe ACME không khớp — gateway chưa forward host này"; probe_fail+=("$host"); fi
     done
     if (( ${#probe_fail[@]} > 0 )); then
         local vf; vf="$(write_panel_vhost)"
-        warn "Panel chưa forward: ${probe_fail[*]}. Đã sinh sẵn vhost panel: $vf"
-        info "  Bước panel tối thiểu (aaPanel): Website -> Add site $DOMAIN_ALIAS (+ www/admin/api/docs/dev/ws.$DOMAIN_ALIAS) -> Config: dán toàn bộ $vf -> Save."
+        warn "Gateway chưa forward: ${probe_fail[*]}. Đã sinh sẵn vhost dự phòng: $vf"
+        info "  Tự động: ./menu.sh vps ssl-auto --panel-install (sửa đúng gateway nginx hệ thống sites-enabled, ưu tiên hơn vhost aaPanel)."
         info "  Xong chạy lại đúng một lệnh: ./menu.sh vps ssl-auto (hoặc tự động: ./menu.sh vps ssl-auto --panel-install)"
         # Vẫn cấp lineage nào probe đạt; lineage chưa forward để lần sau.
     fi
@@ -1614,14 +1809,22 @@ cmd_ssl_auto() {
     local issued=0 domain
     for domain in "$DOMAIN" "$DOMAIN_ALIAS"; do
         if printf '%s\n' "${probe_fail[@]:-}" | grep -qx "$domain"; then
-            warn "  Bỏ qua cấp $domain lần này (panel chưa forward) — cert hiện tại: $(cert_days_left "$domain" || true) ngày còn lại (rỗng = chưa có)."
+            warn "  Bỏ qua cấp $domain lần này (gateway chưa forward) — cert hiện tại: $(cert_days_left "$domain" || true) ngày còn lại (rỗng = chưa có)."
             continue
         fi
         if issue_lineage "$domain"; then issued=1; else warn "  Cấp $domain chưa xong (xem lỗi trên)."; fi
     done
     if [[ -n "$(cert_days_left "$DOMAIN_ALIAS")" ]]; then
-        local vf2; vf2="$(write_panel_vhost)"
-        info "Cert $DOMAIN_ALIAS đã có — vhost panel bản đủ 80+443: $vf2 (dán vào Config site $DOMAIN_ALIAS trên panel nếu lớp 2 .com còn 000/502, rồi reload panel)."
+        if (( panel_install_flag == 1 )); then
+            # Pha 2 (011-013): cert .com vừa cấp xong -> thêm khối 443
+            # alias vào gateway thật ngay trong cùng lần ssl-auto,
+            # trước reload + health cuối.
+            sect "3b) Gateway pha 2: khối 443 $DOMAIN_ALIAS sau khi có cert"
+            panel_install || warn "Gateway pha 2 chưa xong — chạy lại ./menu.sh vps ssl-auto --panel-install."
+        else
+            local vf2; vf2="$(write_panel_vhost)"
+            info "Cert $DOMAIN_ALIAS đã có — chạy ./menu.sh vps ssl-auto --panel-install để thêm khối 443 $DOMAIN_ALIAS vào gateway thật (file dự phòng: $vf2)."
+        fi
     fi
     sect "4) Nạp lại nginx hai lớp + health 14 host"
     recreate_nginx
@@ -2368,8 +2571,8 @@ HẰNG NGÀY
                           Build --no-cache; BẢO TOÀN 100% volume mer-cms_* + uploads (gõ xác nhận)
 
 SSL
-  ssl-auto [--panel-install] SSL hai domain một lệnh: DNS 14 host -> probe panel -> cấp cert HTTP-01 -> health
-                          --panel-install: tự thêm 9 host thiếu vào vhost panel (backup + nginx -t gate)
+  ssl-auto [--panel-install] SSL hai domain một lệnh: DNS 14 host -> probe gateway -> cấp cert HTTP-01 -> health
+                          --panel-install: tự sửa gateway public thật (nginx hệ thống sites-enabled ưu tiên, aaPanel dự phòng; backup + nginx -t gate)
   ssl check               Kiểm tra cert mọi host (hạn dùng + SAN) + thông tin cert trong volume
   ssl renew               Gia hạn wildcard, reload MER nginx VÀ panel nginx
   ssl init [--staging|--force]

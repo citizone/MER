@@ -83,7 +83,7 @@ test("panel-install: backup, nginx -t gate, restore, idempotent, no blind edits 
 	assert.match(manage, /PANEL_VHOST_DIR="\$\{MER_PANEL_VHOST_DIR:-\/www\/server\/panel\/vhost\/nginx\}"/);
 	// exactly one candidate vhost (apex + MER proxy) or manual fallback
 	assert.match(fn, /\$\{#candidates\[@\]\} != 1/);
-	assert.match(fn, /proxy_pass\[\[:space:\]\]\+https\?/);
+	assert.match(manage, /proxy_pass\[\[:space:\]\]\+https\?/);
 	assert.match(fn, /panel_install_manual/);
 	// host owned by another vhost -> abort, never steal
 	assert.match(fn, /đã có trong vhost khác/);
@@ -106,7 +106,7 @@ test("panel-install: backup, nginx -t gate, restore, idempotent, no blind edits 
 test("panel nginx reload: stderr shown, fallbacks, keep vhost on reload failure (011-011)", () => {
 	// shared helper: -s reload, -p prefix, HUP verified pid, init.d
 	assert.match(manage, /panel_nginx_reload_try\(\)/);
-	assert.match(manage, /-s reload -p "\$PANEL_NGINX_PREFIX"/);
+	assert.match(manage, /-s reload -p "\$GW_PREFIX"/);
 	assert.match(manage, /kill -HUP "\$pid"/);
 	assert.match(manage, /không phải tiến trình nginx/);
 	assert.match(manage, /"\$PANEL_NGINX_INITD" reload/);
@@ -255,4 +255,98 @@ echo "RC=$?"
 	assert.match(out, /conflicting server name/);
 	assert.match(out, /RC=1/);
 	assert.equal(readFileSync(vhost, "utf8"), before, "conflict -> gateway vhost untouched");
+});
+
+test("gateway-install targets system nginx sites-enabled, alias 443 after cert (011-013)", () => {
+	assert.match(manage, /SYSTEM_NGINX_SITES_DIR="\$\{MER_SYSTEM_NGINX_SITES_DIR:-\/etc\/nginx\/sites-enabled\}"/);
+	assert.match(manage, /gateway_candidates\(\)/);
+	assert.match(manage, /MER-ALIAS-443-BEGIN/);
+	assert.match(manage, /Gateway pha 2/);
+
+	const dir = mkdtempSync(join(tmpdir(), "mer-gw-"));
+	const sitesEnabled = join(dir, "sites-enabled");
+	const sitesAvailable = join(dir, "sites-available");
+	const panelDir = join(dir, "panel-vhost");
+	execFileSync("mkdir", ["-p", sitesEnabled, sitesAvailable, panelDir]);
+	const shop5 = "mercms.shop www.mercms.shop admin.mercms.shop api.mercms.shop docs.mercms.shop";
+	const gwFile = join(sitesAvailable, "mercms.shop.conf");
+	writeFileSync(gwFile, `server {\n    listen 80;\n    server_name ${shop5};\n    location / { return 301 https://$host$request_uri; }\n}\nserver {\n    listen 443 ssl http2;\n    server_name ${shop5};\n    ssl_certificate /var/lib/docker/volumes/mer-cms_mer-letsencrypt/_data/live/mercms.shop/fullchain.pem;\n    ssl_certificate_key /var/lib/docker/volumes/mer-cms_mer-letsencrypt/_data/live/mercms.shop/privkey.pem;\n    location / {\n        proxy_pass https://127.0.0.1:18443;\n        proxy_ssl_server_name on;\n    }\n}\n`);
+	execFileSync("ln", ["-s", gwFile, join(sitesEnabled, "mercms.shop.conf")]);
+	const otherSite = join(sitesEnabled, "sencibio.shop.conf");
+	const otherContent = "server {\n    listen 80;\n    server_name sencibio.shop www.sencibio.shop;\n    location / { return 301 https://$host$request_uri; }\n}\nserver {\n    listen 443 ssl http2;\n    server_name sencibio.shop www.sencibio.shop;\n    location / { proxy_pass https://127.0.0.1:18443; }\n}\n";
+	writeFileSync(otherSite, otherContent);
+	// aaPanel candidate also exists -> system must win, panel untouched
+	const panelFile = join(panelDir, "00_mer_gateway.conf");
+	const panelContent = `server {\n    listen 443 ssl;\n    server_name ${shop5};\n    location / { proxy_pass https://127.0.0.1:18443; }\n}\n`;
+	writeFileSync(panelFile, panelContent);
+	const conf = join(dir, "nginx.conf");
+	writeFileSync(conf, "events {}\nhttp {}\n");
+	const sysStub = join(dir, "system-nginx");
+	const panelStub = join(dir, "panel-nginx");
+	writeFileSync(sysStub, `#!/usr/bin/env bash\necho "system $*" >> "${dir}/calls.log"\nexit 0\n`);
+	writeFileSync(panelStub, `#!/usr/bin/env bash\necho "panel $*" >> "${dir}/calls.log"\nexit 0\n`);
+	chmodSync(sysStub, 0o755);
+	chmodSync(panelStub, 0o755);
+	const harness = join(dir, "harness.sh");
+	writeFileSync(harness, `#!/usr/bin/env bash
+C_OK= C_OFF= C_WARN= C_ERR= C_BOLD=
+info() { printf '%s\n' "$*"; }
+ok() { printf 'OK %s\n' "$*"; }
+warn() { printf 'WARN %s\n' "$*" >&2; }
+sect() { printf '== %s\n' "$*"; }
+DOMAIN=mercms.shop DOMAIN_ALIAS=mercms.com HTTPS_PORT=18443 HTTP_PORT=18080
+LE_VOLUME=mer-cms_mer-letsencrypt
+SSL_HOSTS_PREFIXES=("" "www." "admin." "api." "docs." "dev." "ws.")
+ssl_all_hosts() { local d pre; for d in "$DOMAIN" "$DOMAIN_ALIAS"; do for pre in "\${SSL_HOSTS_PREFIXES[@]}"; do printf '%s%s\n' "$pre" "$d"; done; done; }
+cert_days_left() { if [[ "$1" == "$DOMAIN_ALIAS" && -n "$CERT_ALIAS_DAYS" ]]; then printf '%s' "$CERT_ALIAS_DAYS"; else printf ''; fi; }
+PANEL_NGINX_BIN="${panelStub}" PANEL_NGINX_CONF="${conf}" PANEL_NGINX_PREFIX="${dir}/"
+PANEL_NGINX_PID_FILES="${dir}/no.pid" PANEL_NGINX_INITD="${dir}/no-initd"
+PANEL_VHOST_DIR="${panelDir}"
+SYSTEM_NGINX_BIN="${sysStub}" SYSTEM_NGINX_CONF="${conf}"
+SYSTEM_NGINX_SITES_DIR="${sitesEnabled}" SYSTEM_NGINX_PID_FILES="${dir}/no.pid"
+eval "$(sed -n '/^panel_nginx_run()/,/^reload_panel_nginx()/p' scripts/manage.sh | sed '$d')"
+eval "$(sed -n '/^panel_install_hosts()/,/^cmd_ssl_auto()/p' scripts/manage.sh | sed '$d')"
+panel_install
+echo "RC=$?"
+`);
+	const run = (env: Record<string, string> = {}) => {
+		try {
+			return execFileSync("bash", ["-c", `exec bash "${harness}" 2>&1`], { encoding: "utf8", env: { ...process.env, ...env } });
+		} catch (e) {
+			const err = e as { stdout?: string; stderr?: string };
+			return `${err.stdout ?? ""}${err.stderr ?? ""}`;
+		}
+	};
+	const allHosts = "mercms.shop www.mercms.shop admin.mercms.shop api.mercms.shop docs.mercms.shop dev.mercms.shop ws.mercms.shop mercms.com www.mercms.com admin.mercms.com api.mercms.com docs.mercms.com dev.mercms.com ws.mercms.com";
+	// A: no .com cert yet -> system file edited via symlink target
+	let out = run();
+	assert.match(out, /Gateway public thật: .*mercms\.shop\.conf \(nginx hệ thống/);
+	assert.match(out, /RC=0/);
+	let content = readFileSync(gwFile, "utf8");
+	assert.ok(content.includes(`server_name ${allHosts};`), "listen 80 covers all 14 hosts");
+	assert.match(content, /# MER-ACME-LOC-BEGIN/);
+	assert.match(content, /location \/.well-known\/acme-challenge\/ \{\n\s+proxy_pass http:\/\/127\.0\.0\.1:18080;/);
+	const block443 = content.slice(content.indexOf("listen 443"));
+	assert.ok(block443.includes("dev.mercms.shop ws.mercms.shop"), "443 .shop gains dev/ws");
+	assert.ok(!block443.includes("mercms.com"), ".com hosts NOT in .shop-cert 443 block");
+	assert.ok(!content.includes("MER-ALIAS-443"), "no alias 443 before cert exists");
+	assert.equal(readFileSync(panelFile, "utf8"), panelContent, "panel vhost untouched when system wins");
+	assert.equal(readFileSync(otherSite, "utf8"), otherContent, "sencibio site untouched");
+	const calls = readFileSync(join(dir, "calls.log"), "utf8");
+	assert.match(calls, /system -t/);
+	assert.ok(!calls.includes("panel "), "panel nginx binary never invoked");
+	// B: cert issued -> phase 2 adds alias 443 marker block
+	out = run({ CERT_ALIAS_DAYS: "90" });
+	assert.match(out, /RC=0/);
+	content = readFileSync(gwFile, "utf8");
+	assert.match(content, /# MER-ALIAS-443-BEGIN/);
+	assert.ok(content.includes("server_name mercms.com www.mercms.com admin.mercms.com api.mercms.com docs.mercms.com dev.mercms.com ws.mercms.com;"), "alias 443 covers 7 .com hosts");
+	assert.match(content, /ssl_certificate\s+\/var\/lib\/docker\/volumes\/mer-cms_mer-letsencrypt\/_data\/live\/mercms\.com\/fullchain\.pem;/);
+	assert.match(content, /listen 443 ssl http2;/);
+	assert.equal(readFileSync(otherSite, "utf8"), otherContent, "sencibio still untouched");
+	// C: rerun idempotent
+	out = run({ CERT_ALIAS_DAYS: "90" });
+	assert.match(out, /idempotent, không sửa/);
+	assert.match(out, /RC=0/);
+	assert.equal(readFileSync(gwFile, "utf8"), content, "second phase-2 run changes nothing");
 });
