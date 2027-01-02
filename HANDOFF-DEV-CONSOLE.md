@@ -44,6 +44,28 @@ Ngày ghi: 2027-01-01. Trạng thái tại thời điểm ghi:
   cert riêng `/etc/letsencrypt/live/dev.${DOMAIN}/`, noindex, WS upgrade, proxy `/api/` → `dev-console:3001`,
   `/` → web. Mẫu áp dụng cho REST: `api.`/`admin.`/`docs.`/`dev.` mỗi subdomain một cert.
 
+## Cách vào Dev Console (platform operator, Muse 010 việc 002)
+
+Dev Console chỉ nhận **platform session** (tenant scope `platform`, quyền
+`platform.tenants.read` + `.manage`); tài khoản owner của tổ chức không thấy
+menu và gọi API bị 403 — đúng thiết kế cách ly, không phải lỗi menu.
+
+1. Trên VPS, đặt trong `.env` (cả hai, mật khẩu khác mật khẩu owner, đạt
+   policy ≥10 ký tự, ≥3 nhóm ký tự, không chứa tên email):
+   `PLATFORM_ADMIN_EMAIL=...`, `PLATFORM_ADMIN_PASSWORD=...`
+   (tuỳ chọn `PLATFORM_ADMIN_NAME=...`). Thiếu một trong hai = không tạo
+   tài khoản (fail-closed), log lỗi `[platform] ...`.
+2. Deploy/restart API (`./menu.sh vps auto`): bootstrap
+   `apps/api/src/bootstrap/platform-operator-bootstrap.service.ts` tạo hoặc
+   re-assert tài khoản operator mỗi lần API start (idempotent; đổi mật khẩu
+   trong `.env` = xoay credential ở lần start sau; việc cấp quyền ghi audit
+   `permission.change`, không log secret). Giữ nguyên các biến này trong `.env`.
+3. Đăng nhập tại `https://admin.mercms.shop/login?org=platform` bằng
+   email/mật khẩu trên (hoặc bấm link "Đăng nhập Platform operator" ở màn
+   login thường) → vào thẳng `/dev-console`, menu Dev Console + platform-admin
+   hiện, các menu tổ chức ẩn vì session không thuộc tổ chức nào.
+4. Muốn quay lại tài khoản tổ chức: đăng xuất rồi đăng nhập `/login` thường.
+
 ## Kiểm chứng đã chạy
 - `tsc -p tsconfig.build.json --noEmit` sạch; test dev-console + contract 12/12 (lát cuối);
   trước đó platform-admin + dev-console + contract 18/18; module chart/calendar 83/83.

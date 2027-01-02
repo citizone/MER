@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 /**
@@ -28,8 +30,56 @@ test("secret check names the three encryption keys, never rotates", () => {
 		assert.ok(manage.includes(key), `manage.sh checks ${key}`);
 		assert.ok(menu.includes(key), `menu.sh checks ${key}`);
 	}
-	assert.match(manage, /không tự sinh\/xoay khoá/);
+	// Deploy VPS tự sinh khi thiếu/rỗng/CHANGE_ME, không ghi đè khoá thật.
+	assert.match(manage, /ensure_encryption_secret_keys\(\)/);
+	assert.match(manage, /openssl rand -base64 32/);
+	assert.match(menu, /openssl rand -base64 32/);
 	assert.match(menu, /không xoay khoá đang dùng/);
+});
+
+test("ensure_encryption_secret_keys fills only missing keys, once", () => {
+	const dir = mkdtempSync(join(tmpdir(), "mer-env-secret-"));
+	const envFile = join(dir, ".env");
+	const existing = `${"A".repeat(43)}=`;
+	writeFileSync(
+		envFile,
+		[
+			"DOMAIN=example.test",
+			`MER_MFA_SECRET_KEY=${existing}`,
+			"MER_WEBHOOK_SECRET_KEY=",
+			"MER_PAYMENTS_SECRET_KEY=CHANGE_ME_GENERATE_32_BYTE_KEY",
+			"",
+		].join("\n"),
+		{ mode: 0o644 },
+	);
+	// Trích đúng các hàm thật từ scripts/manage.sh (env_get..ensure_*)
+	// rồi chạy trên .env tạm — không đụng .env thật, không in giá trị.
+	const start = manage.indexOf("env_get() {");
+	const end = manage.indexOf('DOMAIN="$(env_get DOMAIN)"');
+	assert.ok(start >= 0 && end > start, "extract env helpers");
+	const harness = [
+		"set -uo pipefail",
+		`ENV_FILE=${JSON.stringify(envFile)}`,
+		'MER_ENV="vps"',
+		'info() { printf "%s\\n" "$*"; }',
+		'ok() { printf "OK %s\\n" "$*"; }',
+		'warn() { printf "WARN %s\\n" "$*" >&2; }',
+		manage.slice(start, end),
+		"ensure_encryption_secret_keys",
+		"ensure_encryption_secret_keys",
+	].join("\n");
+	const out = execFileSync("bash", ["-c", harness], { encoding: "utf8" });
+	const lines = readFileSync(envFile, "utf8").trim().split("\n");
+	const value = (key: string) =>
+		lines.filter((l) => l.startsWith(`${key}=`)).map((l) => l.slice(key.length + 1));
+	assert.deepEqual(value("MER_MFA_SECRET_KEY"), [existing], "existing key untouched");
+	for (const key of ["MER_WEBHOOK_SECRET_KEY", "MER_PAYMENTS_SECRET_KEY"]) {
+		const values = value(key);
+		assert.equal(values.length, 1, `${key} exactly one line after two runs`);
+		assert.match(values[0], /^[A-Za-z0-9+/]{43}=$/, `${key} is 32-byte base64`);
+		assert.ok(!out.includes(values[0]), `${key} value never logged`);
+	}
+	assert.equal(statSync(envFile).mode & 0o777, 0o600, ".env chmod 600");
 });
 
 test("restore-full and backup-verify fail closed without SHA256SUMS", () => {

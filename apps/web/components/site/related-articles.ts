@@ -28,6 +28,7 @@ import { articleImage, guideImage, lookupImage, productImage } from "./images";
 import { MODULE_ARTICLES } from "./module-articles";
 import { PROJECTS } from "./projects";
 import { tagsFor } from "./tags";
+import { MODULE_COUNT } from "./platform-stats";
 
 export type RelatedKind = "article" | "module" | "guide";
 
@@ -658,8 +659,8 @@ export function moduleJourneyLinks(moduleSlug: string): JourneyLink[] {
 		{
 			href: "/bai-viet/module",
 			label: {
-				vi: "Tất cả 67 bài viết module MER Platform",
-				en: "All 67 MER Platform module articles",
+				vi: `Tất cả ${MODULE_COUNT} bài viết module MER Platform`,
+				en: `All ${MODULE_COUNT} MER Platform module articles`,
 			},
 			desc: {
 				vi: "Mỗi module một bài: vấn đề, cách giải quyết, triển khai và FAQ.",

@@ -52,6 +52,7 @@ import {
 	type MerPlatformSubmissionStatus,
 	type MerPlatformSettingsDocument,
 } from "../domain/mer-platform";
+import { PRICE_TOOL_DEFAULT_DATA } from "../domain/price-tool-default";
 import type { MerPlatformStore } from "./mer-platform-store";
 import { PublicContentCache } from "./public-content-cache";
 import {
@@ -5009,6 +5010,16 @@ function seedItems(): SeedItem[] {
 		{ kind: "seo", slug: "home", locale: "en", title: defaults.seo.titleEn, summary: defaults.seo.descriptionEn, data: { path: "/", ogImageUrl: defaults.seo.ogImageUrl, canonicalUrl: "https://mercms.shop/" } },
 		{ kind: "page", slug: "home", locale: "vi", title: defaults.home.heroTitleVi, summary: defaults.home.heroLeadVi, body: defaults.home.heroLeadVi, data: { ctaLabel: defaults.home.ctaLabelVi, ctaHref: defaults.home.ctaHref } },
 		{ kind: "page", slug: "home", locale: "en", title: defaults.home.heroTitleEn, summary: defaults.home.heroLeadEn, body: defaults.home.heroLeadEn, data: { ctaLabel: defaults.home.ctaLabelEn, ctaHref: defaults.home.ctaHref } },
+	);
+	// Flex pricing tool (/bang-gia + /uoc-tinh-chi-phi): the shipped
+	// default config, published so the public tool reads from the
+	// database and an admin can edit it. The config itself is
+	// bilingual (Localized fields), so vi + en carry the same data.
+	// Existing items (admin-edited or re-published) are never
+	// overwritten — seedDefaults skips by kind + slug + locale.
+	items.push(
+		{ kind: "price-tool", slug: "flex-pricing", locale: "vi", title: "Cấu hình công cụ ước tính chi phí", summary: "Ngân sách, loại dự án, tính năng, chi phí vận hành và mốc thanh toán cho trang bảng giá.", sortOrder: 1, data: PRICE_TOOL_DEFAULT_DATA },
+		{ kind: "price-tool", slug: "flex-pricing", locale: "en", title: "Flex pricing tool configuration", summary: "Budget bounds, project types, features, running costs and payment stages for the pricing page.", sortOrder: 1, data: PRICE_TOOL_DEFAULT_DATA },
 	);
 	// Articles (vi + en): real, benefit-first explainers an admin can
 	// edit; each carries a category, tags and a shipped cover image.

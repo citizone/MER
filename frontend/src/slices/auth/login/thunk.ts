@@ -6,6 +6,7 @@ import {
   safeNextPath,
   verifyMfaAndOpenSession,
   logout as merLogout,
+  isPlatformSession,
 } from "../../../lib/mer/auth";
 
 import Cookies from "js-cookie";
@@ -64,12 +65,18 @@ export const loginUser = (user: any, router: any) => async (dispatch: any) => {
       return;
     }
     dispatch(loginSuccess(result.session));
+    const next =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("next")
+        : null;
+    // Platform operator sessions land on the Dev Console: the
+    // tenant dashboard queries an organisation they do not belong to.
     router.push(
-      safeNextPath(
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search).get("next")
-          : null
-      )
+      next
+        ? safeNextPath(next)
+        : isPlatformSession(result.session)
+          ? "/dev-console"
+          : safeNextPath(null)
     );
   } catch (error) {
     dispatch(apiError(toErrorPayload(error)));
@@ -97,7 +104,7 @@ export const verifyMfa =
         loginProof: mfa.loginProof,
       });
       dispatch(loginSuccess(session));
-      router.push("/dashboard");
+      router.push(isPlatformSession(session) ? "/dev-console" : "/dashboard");
     } catch (error) {
       dispatch(apiError(toErrorPayload(error)));
     }

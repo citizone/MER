@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -420,5 +420,59 @@ test("route/module counts: single source matches live inventory + PRODUCTS", () 
 	]) {
 		const src = readFileSync(join(process.cwd(), file), "utf8");
 		assert.equal(/1\.498|1,498/.test(src), false, file);
+	}
+});
+
+test("public counts: no hardcoded module/route number anywhere in apps/web", () => {
+	// Module/route totals in visible copy must interpolate
+	// MODULE_COUNT / formatRouteCount from platform-stats (derived
+	// from PRODUCTS); a hand-typed total drifts stale (the old
+	// CountUp value={67} + "67 module" copy did). Comment lines are
+	// history, not public copy, and are skipped.
+	const stale = [
+		/<CountUp value=\{(?:67|73)\}/,
+		/\b[1-9]\d+\s+(?:module|modules)\b/,
+		/\b[1-9]\d+-module\b/,
+		/\b[1-9]\d+\s+bài\s+(?:viết|phân tích)/,
+		/\b[1-9]\d+\s+(?:real|business|proven|ready)\s+modules?\b/,
+		/\b[1-9]\d+\s+analyses\b/,
+		/\bAll [1-9]\d+\b[^\n]*module/,
+		/Tất cả [1-9]\d+\s+(?:bài|module)/,
+		/1[.,]61[01]\b/,
+		/1\.498|1,498/,
+	];
+	const walk = (dir: string): string[] =>
+		readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) return walk(path);
+			return /\.tsx?$/.test(entry.name) ? [path] : [];
+		});
+	for (const file of walk(join(process.cwd(), "apps/web"))) {
+		const lines = readFileSync(file, "utf8").split("\n");
+		lines.forEach((line, index) => {
+			const trimmed = line.trim();
+			if (
+				trimmed.startsWith("*") ||
+				trimmed.startsWith("//") ||
+				trimmed.startsWith("/*")
+			) {
+				return;
+			}
+			for (const pattern of stale) {
+				assert.equal(
+					pattern.test(line),
+					false,
+					`${file}:${index + 1} hardcoded public count: ${trimmed}`,
+				);
+			}
+		});
+	}
+	// The counters themselves are wired to the derived total.
+	for (const file of [
+		"apps/web/components/landing/LandingPage.tsx",
+		"apps/web/components/site/premium.tsx",
+	]) {
+		const src = readFileSync(join(process.cwd(), file), "utf8");
+		assert.match(src, /<CountUp value=\{MODULE_COUNT\}/, file);
 	}
 });

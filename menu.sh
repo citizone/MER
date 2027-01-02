@@ -241,12 +241,44 @@ vps_preflight() {
         [[ "$DRY_RUN" == "1" ]] && warn "[dry-run] Cây tracked bẩn — trên VPS thật sẽ dừng ở đây." \
             || die "Cây thư mục có thay đổi tracked chưa commit — xử lý trước (script không stash/reset), rồi chạy lại."
     fi
-    # Secret mã hoá: chỉ báo thiếu/rỗng theo TÊN khoá, không in giá trị,
-    # không tự sinh/xoay (thiếu thì tính năng liên quan fail-closed).
+    # Secret mã hoá 32 byte (MFA/webhook/payment credentials): thiếu/rỗng/
+    # CHANGE_ME thì tự sinh ĐÚNG MỘT LẦN ngay tại preflight — TRƯỚC backup
+    # pre-update để bản backup chứa khoá mới — ghi vào .env, chmod 600,
+    # không in giá trị, không bao giờ ghi đè/xoay khoá đang dùng (xoay =
+    # mất khả năng giải mã dữ liệu cũ). manage.sh preflight cũng gọi cơ
+    # chế tương tự khi deploy trực tiếp; lần gọi sau là no-op.
     if [[ -f .env ]]; then
-        local sk
+        local sk sv secret tmp
         for sk in MER_MFA_SECRET_KEY MER_WEBHOOK_SECRET_KEY MER_PAYMENTS_SECRET_KEY; do
-            [[ -n "$(env_get "$sk")" ]] || warn "$sk thiếu/rỗng trong .env — MFA/webhook/payment credentials sẽ từ chối ở production. Sinh CHỈ khi thiếu: openssl rand -base64 32 (không xoay khoá đang dùng)."
+            sv="$(env_get "$sk")"
+            case "$sv" in
+                ""|CHANGE_ME*) ;;
+                *) continue ;;
+            esac
+            if [[ "$DRY_RUN" == "1" ]]; then
+                warn "[dry-run] $sk thiếu/rỗng — trên VPS thật sẽ tự sinh (openssl rand -base64 32) ghi vào .env, không xoay khoá đang dùng."
+                continue
+            fi
+            secret="$(openssl rand -base64 32 2>/dev/null || true)"
+            if [[ -z "$secret" ]]; then
+                secret="$(head -c 32 /dev/urandom 2>/dev/null | base64 2>/dev/null | tr -d '\n' || true)"
+            fi
+            if [[ ! "$secret" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+                warn "$sk: không sinh được khoá (thiếu openssl//dev/urandom?) — tính năng liên quan vẫn fail-closed, sinh tay CHỈ khi thiếu: openssl rand -base64 32"
+                continue
+            fi
+            tmp="$(mktemp ./.env.tmp.XXXXXX)" || {
+                warn "$sk: không tạo được file tạm để ghi .env — bỏ qua, tính năng liên quan vẫn fail-closed."
+                continue
+            }
+            chmod 600 "$tmp" 2>/dev/null || true
+            grep -vE "^[[:space:]]*${sk}=" .env > "$tmp" || true
+            printf '%s=%s\n' "$sk" "$secret" >> "$tmp"
+            cat "$tmp" > .env
+            rm -f "$tmp"
+            chmod 600 .env 2>/dev/null || true
+            secret=""
+            ok ".env: đã tự sinh $sk (chỉ khi thiếu/rỗng, không ghi đè khoá đang dùng, không in giá trị)."
         done
     fi
 }

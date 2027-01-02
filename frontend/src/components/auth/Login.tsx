@@ -7,7 +7,7 @@ import { Alert, Button, Form, Input, Label, Spinner } from "reactstrap";
 import { loginUser, verifyMfa } from "@slices/auth/login/thunk";
 import type { AppDispatch } from "@slices/store";
 import { useTranslation } from "react-i18next";
-import { enterDemo, safeNextPath } from "@/lib/mer/auth";
+import { enterDemo, safeNextPath, PLATFORM_ORG_ID } from "@/lib/mer/auth";
 import { loginSuccess } from "@slices/auth/login/reducer";
 import { userFacingErrorText } from "@/lib/mer/api";
 
@@ -38,6 +38,12 @@ const Login = () => {
   // straight on the read-only demo dashboard: no registration, no
   // password to see or type. ?demo=expired (a demo session timed
   // out) only arms the button below — one deliberate tap, no loop.
+  // Platform operator sign-in (/login?org=platform): the Dev Console
+  // / platform-admin account lives in the reserved platform scope,
+  // not in the deployment organisation, so the credential check must
+  // target that scope explicitly. A plain link switches modes — no
+  // operator email or secret is baked into the bundle.
+  const [platformMode, setPlatformMode] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
   const [demoExpired, setDemoExpired] = useState(false);
@@ -68,6 +74,10 @@ const Login = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("org") === PLATFORM_ORG_ID) {
+      setPlatformMode(true);
+      return;
+    }
     const demo = params.get("demo");
     if (demo === "expired") {
       setDemoExpired(true);
@@ -104,7 +114,14 @@ const Login = () => {
     if (mfaRequired) {
       dispatch(verifyMfa(code, router) as any);
     } else {
-      dispatch(loginUser(formData, router) as any);
+      dispatch(
+        loginUser(
+          platformMode
+            ? { ...formData, orgId: PLATFORM_ORG_ID }
+            : formData,
+          router
+        ) as any
+      );
     }
   };
 
@@ -112,12 +129,18 @@ const Login = () => {
     <React.Fragment>
       <div>
         <h5 className="text-primary">
-          {mfaRequired ? t("mer.auth.mfaTitle") : t("mer.auth.welcomeBack")}
+          {mfaRequired
+            ? t("mer.auth.mfaTitle")
+            : platformMode
+              ? t("mer.auth.platformTitle")
+              : t("mer.auth.welcomeBack")}
         </h5>
         <p className="text-muted">
           {mfaRequired
             ? t("mer.auth.mfaSubtitle")
-            : t("mer.auth.loginSubtitle")}
+            : platformMode
+              ? t("mer.auth.platformSubtitle")
+              : t("mer.auth.loginSubtitle")}
         </p>
       </div>
 
@@ -212,7 +235,7 @@ const Login = () => {
           </div>
         </Form>
 
-        {!mfaRequired ? (
+        {!mfaRequired && !platformMode ? (
           <div className="mt-3">
             {demoExpired ? (
               <Alert color="info" className="py-2">
@@ -249,15 +272,36 @@ const Login = () => {
 
         {!mfaRequired ? (
           <div className="mt-5 text-center">
-            <p className="mb-0">
-              {t("mer.auth.noAccount")}{" "}
-              <Link
-                href="/register"
-                className="fw-semibold text-primary text-decoration-underline"
-              >
-                {t("mer.common.register")}
-              </Link>
-            </p>
+            {platformMode ? (
+              <p className="mb-0">
+                <Link
+                  href="/login"
+                  className="fw-semibold text-primary text-decoration-underline"
+                >
+                  {t("mer.auth.platformBackLink")}
+                </Link>
+              </p>
+            ) : (
+              <React.Fragment>
+                <p className="mb-0">
+                  {t("mer.auth.noAccount")}{" "}
+                  <Link
+                    href="/register"
+                    className="fw-semibold text-primary text-decoration-underline"
+                  >
+                    {t("mer.common.register")}
+                  </Link>
+                </p>
+                <p className="mb-0 mt-2">
+                  <Link
+                    href={`/login?org=${PLATFORM_ORG_ID}`}
+                    className="text-muted text-decoration-underline"
+                  >
+                    {t("mer.auth.platformLoginLink")}
+                  </Link>
+                </p>
+              </React.Fragment>
+            )}
             <p className="mb-0 mt-3">
               <a
                 href="https://mercms.shop"

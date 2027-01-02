@@ -56,6 +56,7 @@ function JsonFields({
   onChange: (next: unknown) => void;
   path: string;
 }) {
+  const { t } = useTranslation();
   if (Array.isArray(value)) {
     return (
       <div className="d-flex flex-column gap-2">
@@ -122,7 +123,7 @@ function JsonFields({
       <Input
         type="text"
         value=""
-        placeholder="null"
+        placeholder={t("mer.settings.nullPlaceholder")}
         onChange={event =>
           onChange(
             event.target.value.trim() === ""
